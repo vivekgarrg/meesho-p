@@ -362,7 +362,9 @@ class OrderLinkingTests(TestCase):
         r = self.c.post(f"{self.base}{link_id}/relink/", {}, format="json")              # Meesho didn't show it: send again
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(self.submit.call_args.args[1:3], ("DL2001", "KP9ZZZZ12345678"))
+        self.assertEqual(self.submit.call_args.kwargs["request_type"], "LINKING")                # the same packet: a link again
         r = self.c.post(f"{self.base}{link_id}/relink/", {"packet_id": " kp7newp11111111 "}, format="json")   # repacked
+        self.assertEqual(self.submit.call_args.kwargs["request_type"], "RELINKING")              # a new packet: moved
         self.assertEqual((r.status_code, r.data["link"]["packet_id"], r.data["previous_packet"]), (201, "KP7NEWP11111111", "KP9ZZZZ12345678"))
         self.assertEqual(MeeshoPacketLink.objects.get().packet_id, "KP7NEWP11111111")
         self.assertEqual(list(MeeshoLinkLog.objects.order_by("pk").values_list("action", flat=True)), ["LINK", "RELINK", "RELINK"])
@@ -371,6 +373,43 @@ class OrderLinkingTests(TestCase):
         self.assertEqual(r.status_code, 409)
         self.assertEqual(MeeshoPacketLink.objects.get().packet_id, "KP7NEWP11111111")
         self.assertEqual(self.c.post(f"{self.base}{link_id + 99}/relink/", {}, format="json").status_code, 404)
+
+    def test_a_packet_scanned_with_another_label_is_relinked_on_meesho(self):
+        self.link("DL2001", "KP9ZZZZ12345678")
+        self.submit.reset_mock()
+        # The same packet, now under VL1002's label: refused, with relink offered.
+        MeeshoSyncSnapshot.objects.update(payload=[{"sub_order_num": "12_1", "awb": "VL1002", "carrier_id": 19}], fetched_at=timezone.now())
+        r = self.link("VL1002", "KP9ZZZZ12345678")
+        self.assertEqual((r.data["code"], r.data["can_relink"]), ("packet_taken", True))
+        self.submit.assert_not_called()
+        r = self.link("VL1002", "KP9ZZZZ12345678", relink=True)
+        self.assertEqual((r.status_code, r.data["relinked"]), (201, True), r.data)
+        self.assertEqual(self.submit.call_args.kwargs["request_type"], "RELINKING")
+        self.assertEqual(list(MeeshoPacketLink.objects.values_list("awb_number", "packet_id")), [("VL1002", "KP9ZZZZ12345678")])
+        self.assertTrue(ScannedOrder.objects.filter(sub_order_no="12_1", status="PACKED").exists())
+        self.assertEqual(MeeshoLinkLog.objects.order_by("-pk").first().action, "RELINK")
+
+    def test_meesho_refusing_a_link_offers_relink_and_a_refused_relink_does_not(self):
+        self.submit.return_value = ("ERR_PACKET_ALREADY_LINKED", "r1")
+        r = self.link("VL1001", "KP4AUSE32034836")
+        self.assertEqual((r.data["code"], r.data["can_relink"]), ("meesho_refused", True))
+        r = self.link("VL1001", "KP4AUSE32034836", relink=True)
+        self.assertEqual((r.status_code, r.data["can_relink"], r.data["relinked"]), (409, False, True))
+        self.assertFalse(ScannedOrder.objects.exists())
+        self.assertEqual(self.link("VL9999", "KP4AUSE32034836").data.get("can_relink"), False)   # unknown AWB: nothing to relink
+
+    def test_the_relink_goes_to_meesho_as_its_scan_now_page_sends_it(self):
+        self.submit_patch.stop()
+        acct = MeeshoAccount.objects.get()
+        acct.supplier_id, acct.supplier_identifier = "3564327", "lffy4"
+        acct.cookies_enc = meesho_sync.encrypt(json.dumps({"connect.sid": "s"}))
+        acct.save()
+        answer = mock.Mock(status_code=200, text="{}")
+        answer.json.return_value = {"request_id": "r9", "status_code": "SUCCESS"}
+        with mock.patch.object(meesho_linking._HTTP, "post", return_value=answer) as post:
+            r = self.link("VL1001", "KP2SECT43976500", relink=True)
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(post.call_args.kwargs["json"]["request_type"], "RELINKING")
 
     def test_ready_to_ship_and_shipped_orders_show_their_link_state(self):
         self.link("DL2001", "KP9ZZZZ12345678")

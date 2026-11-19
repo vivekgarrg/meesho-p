@@ -70,7 +70,7 @@ function LinkedCard({ r }) {
       display: "flex", gap: 12, alignItems: "center", color: "#166534" }}>
       <Photo url={p.image_url} fallback={p.image_fallback_url} size={72} />
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: 17, fontWeight: 900 }}>✓ Linked & packed{r.ms != null ? <span style={{ fontSize: 12, fontWeight: 700, color: "#15803D" }}> · {secs(r.ms)}</span> : null}</div>
+        <div style={{ fontSize: 17, fontWeight: 900 }}>✓ {r.relinked ? "Relinked on Meesho" : "Linked"} & packed{r.ms != null ? <span style={{ fontSize: 12, fontWeight: 700, color: "#15803D" }}> · {secs(r.ms)}</span> : null}</div>
         <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap", marginTop: 2 }}>
           <span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: 16, color: C.gray900, wordBreak: "break-all" }}>{p.sku || l.sku || "—"}</span>
           {p.size ? <span style={{ fontSize: 13, fontWeight: 700, color: C.gray600 }}>{p.size}</span> : null}
@@ -111,13 +111,13 @@ function Logs({ onChanged }) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setPage(1); }, [errorsOnly, q]);
 
-  const retry = async (log, override = false) => {
+  const retry = async (log, override = false, relink = false) => {
     setBusy(log.id); setNote(null);
     const e = editing[log.id] || {};
-    const r = await call(`logs/${log.id}/`, "POST", { awb: e.awb ?? log.awb, packet_id: e.packet_id ?? log.packet_id, override });
+    const r = await call(`logs/${log.id}/`, "POST", { awb: e.awb ?? log.awb, packet_id: e.packet_id ?? log.packet_id, override, relink });
     setBusy(null);
-    setNote(r.ok ? { ok: true, text: `Linked ${r.data.link.awb} → ${r.data.link.packet_id} and marked packed.` }
-      : { ok: false, text: r.data.error || "Retry failed.", log, canOverride: r.data.can_override });
+    setNote(r.ok ? { ok: true, text: `${r.data.relinked ? "Relinked on Meesho" : "Linked"} ${r.data.link.awb} → ${r.data.link.packet_id} and marked packed.` }
+      : { ok: false, text: r.data.error || "Retry failed.", log, canOverride: r.data.can_override, canRelink: r.data.can_relink });
     load(); onChanged();
   };
   const handled = async (log) => {
@@ -137,7 +137,8 @@ function Logs({ onChanged }) {
       {note && (
         <div style={{ padding: "8px 14px", fontSize: 13, fontWeight: 700, color: note.ok ? C.green : C.red, display: "flex", gap: 8, alignItems: "center" }}>
           {note.text}
-          {note.canOverride && <button onClick={() => retry(note.log, true)} style={{ ...btn("ghost", "sm"), color: "#B45309" }}>Link anyway</button>}
+          {note.canRelink && <button onClick={() => retry(note.log, false, true)} style={{ ...btn("ghost", "sm"), color: "#7C3AED" }}>↻ Relink on Meesho</button>}
+          {note.canOverride && !note.canRelink && <button onClick={() => retry(note.log, true)} style={{ ...btn("ghost", "sm"), color: "#B45309" }}>Link anyway</button>}
         </div>
       )}
       <div style={{ overflowX: "auto" }}>
@@ -193,7 +194,7 @@ function Logs({ onChanged }) {
  * scanner ends every code with Enter, and the next parcel's scan mustn't slip
  * past the error.
  */
-function BlockingError({ e, onOk, onOverride }) {
+function BlockingError({ e, onOk, onOverride, onRelink }) {
   const stopKeys = (ev) => { if (["Enter", " ", "Spacebar"].includes(ev.key)) { ev.preventDefault(); ev.stopPropagation(); } };
   useEffect(() => {
     const swallow = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); } };
@@ -215,9 +216,16 @@ function BlockingError({ e, onOk, onOverride }) {
           <span style={{ color: C.gray500 }}>Packet</span><b style={{ fontFamily: "monospace" }}>{e.packet || "—"}</b>
           {e.meesho_code && <><span style={{ color: C.gray500 }}>Meesho said</span><span style={{ fontFamily: "monospace" }}>{e.meesho_code}</span></>}
         </div>
-        <div style={{ fontSize: 12.5, color: C.gray500 }}>Put this parcel aside and check it. It's in the log below{onOverride ? " — or link it anyway if the packet is right" : ""}.</div>
+        {onRelink ? (
+          <div style={{ fontSize: 13, color: "#5B21B6", background: "#F5F3FF", border: "1px solid #DDD6FE", borderRadius: 10, padding: "8px 10px", lineHeight: 1.45 }}>
+            Packed with another label? <b>Relink on Meesho</b> moves packet <b style={{ fontFamily: "monospace" }}>{e.packet}</b> to
+            AWB <b style={{ fontFamily: "monospace" }}>{e.awb}</b> on Meesho (its own relink) — and marks it packed here.
+          </div>
+        ) : null}
+        <div style={{ fontSize: 12.5, color: C.gray500 }}>Put this parcel aside and check it. It's in the log below{onRelink ? " — or relink it if this label is the right one" : onOverride ? " — or link it anyway if the packet is right" : ""}.</div>
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-          {onOverride && <button onClick={onOverride} onKeyDown={stopKeys} style={btn("ghost", "lg")}>Link anyway</button>}
+          {onRelink && <button onClick={onRelink} onKeyDown={stopKeys} style={{ ...btn("ghost", "lg"), color: "#6D28D9", borderColor: "#C4B5FD" }}>↻ Relink on Meesho</button>}
+          {onOverride && !onRelink && <button onClick={onOverride} onKeyDown={stopKeys} style={btn("ghost", "lg")}>Link anyway</button>}
           <button onClick={onOk} onKeyDown={stopKeys} style={{ ...btn("primary", "lg"), minWidth: 140 }}>OK — next</button>
         </div>
       </div>
@@ -720,10 +728,10 @@ export function MeeshoLinkingTab() {
     setter(e.target.value);
   };
 
-  const link = async (a, p, override = false) => {
+  const link = async (a, p, override = false, relink = false) => {
     if (inFlight.current) return;                          // one link at a time — a double Enter never sends twice
     // Linked here already with this very packet: said at once, without asking Meesho.
-    const dup = !override && data?.links.find((x) => x.awb === a && x.packet_id === p);
+    const dup = !override && !relink && data?.links.find((x) => x.awb === a && x.packet_id === p);
     if (dup) {
       stop({ awb: a, packet: p, code: "already_linked_here",
         error: `AWB ${a} was linked to ${p} here at ${time(dup.linked_at)}${dup.linked_by ? ` by ${dup.linked_by}` : ""} — scan the next parcel.` });
@@ -736,7 +744,7 @@ export function MeeshoLinkingTab() {
     let r;
     try {
       r = await call("", "POST", {
-        awb: a, packet_id: p, override,
+        awb: a, packet_id: p, override, relink,
         awb_method: t.awbMethod || "MANUAL", awb_ts: t.awbAt || Date.now(),
         packet_method: method(t.packet), packet_ts: Date.now(),
       });
@@ -771,6 +779,8 @@ export function MeeshoLinkingTab() {
       reloadSoon(r.data.code === "timeout" ? 500 : 4000);
     }
   };
+  // Scanned with another label: Meesho's relink moves the packet to this AWB.
+  const relinkBlocked = () => { const b = blockedRef.current; if (b) link(b.awb, b.packet, false, true); };
   // OK on the error: both fields are already empty — start again from the AWB.
   const acknowledge = () => {
     setBlocked(null);
@@ -840,7 +850,7 @@ export function MeeshoLinkingTab() {
                                 lines: [blocked.error || "Refused.", blocked.awb && `AWB ${blocked.awb}${blocked.packet ? ` ↔ ${blocked.packet}` : ""}`].filter(Boolean) }
     : camStep?.awb ? { kind: "warn", title: "AWB read — now the packet QR", lines: [camStep.awb] }
     : camStep?.packet ? { kind: "warn", title: "Packet read — now the AWB", lines: [camStep.packet] }
-    : result?.ok ? { kind: "ok", title: "Linked & packed — scan the next AWB",
+    : result?.ok ? { kind: "ok", title: result.relinked ? "Relinked on Meesho & packed — scan the next AWB" : "Linked & packed — scan the next AWB",
                      lines: [[result.product?.sku || result.link?.sku, result.product?.qty > 1 ? `× ${result.product.qty}` : ""].filter(Boolean).join(" "),
                              `${result.link?.awb} ↔ ${result.link?.packet_id}`, result.link?.courier].filter(Boolean),
                      image_url: result.product?.image_url }
@@ -895,7 +905,8 @@ export function MeeshoLinkingTab() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {blocked && !camera && <BlockingError e={blocked} onOk={acknowledge}
-        onOverride={blocked.can_override ? () => link(blocked.awb, blocked.packet, true) : null} />}
+        onOverride={blocked.can_override ? () => link(blocked.awb, blocked.packet, true) : null}
+        onRelink={blocked.can_relink ? relinkBlocked : null} />}
       {camera && (
         <BarcodeScanner
           continuous
@@ -909,7 +920,9 @@ export function MeeshoLinkingTab() {
           latestAction={blocked ? (
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={acknowledge} style={{ ...btn("primary", "md"), flex: 1 }}>OK — next parcel</button>
-              {blocked.can_override && <button onClick={() => link(blocked.awb, blocked.packet, true)} style={{ ...btn("ghost", "md"), color: "#fff", borderColor: "rgba(255,255,255,.5)" }}>Link anyway</button>}
+              {blocked.can_relink
+                ? <button onClick={relinkBlocked} style={{ ...btn("ghost", "md"), color: "#fff", borderColor: "rgba(196,181,253,.8)" }}>↻ Relink</button>
+                : blocked.can_override && <button onClick={() => link(blocked.awb, blocked.packet, true)} style={{ ...btn("ghost", "md"), color: "#fff", borderColor: "rgba(255,255,255,.5)" }}>Link anyway</button>}
             </div>
           ) : camStep ? (
             <button onClick={() => { camPending.current = { awb: null, packet: null }; setCamStep(null); }}

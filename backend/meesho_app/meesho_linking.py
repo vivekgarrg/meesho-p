@@ -19,6 +19,12 @@ and kept (MeeshoCourier).
 Every attempt — linked, refused, or failed — is logged (MeeshoLinkLog) with
 what was scanned and why it failed; a failed one can be retried from the log
 with the values put right.
+
+Relinking: a parcel scanned with another label — the packet already linked on
+Meesho to a different AWB, or the AWB to a different packet — is refused at
+first; the desk can then relink it, which sends Meesho's own RELINKING request
+(the same Scan now submit, request_type "RELINKING") so the packet moves to
+this AWB on Meesho too.
 """
 
 import json
@@ -46,6 +52,9 @@ PACKET_RE = re.compile(r"^KP[A-Z0-9]{6,}$")
 # Meesho's Scan now → link request (Fulfilment → Scan now).
 MEESHO_BASE = os.environ.get("MEESHO_BASE_URL", "https://supplier.meesho.com").rstrip("/")
 SUBMIT_PATH = "/api/fulfillment/scan-now/submit"
+LINKING, RELINKING = "LINKING", "RELINKING"            # the submit's request_type: a fresh link, or moving one
+# Refusals a relink can put right: the packet or the AWB is linked elsewhere — scanned with another label.
+RELINKABLE = ("packet_mismatch", "packet_taken", "meesho_refused")
 USER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36")       # as the sync worker sends
 ALREADY_LINKED = "ERR_ALREADY_LINKED_AWB_AND_PACKET_ID"
@@ -301,9 +310,10 @@ def _meesho_ok(code):
     return not (code.startswith("ERR") or "FAIL" in code or "INVALID" in code)
 
 
-def _meesho_submit(account, awb, packet, scan):
+def _meesho_submit(account, awb, packet, scan, request_type=LINKING):
     """
-    Link on Meesho. Returns (status_code, request_id). Meesho answers 200 either
+    Link on Meesho — or, with RELINKING, move the link (a packet scanned with
+    another label). Returns (status_code, request_id). Meesho answers 200 either
     way; whether it linked is in status_code (ERR_… when it didn't).
     Raises LinkRefused when Meesho can't be asked or won't answer.
     """
@@ -324,7 +334,8 @@ def _meesho_submit(account, awb, packet, scan):
             "packet_id_scan_ts": int(scan.get("packet_ts") or now),
             "supplier_details": {"id": int(account.supplier_id or 0), "identifier": account.supplier_identifier},
         },
-        "request_type": "LINKING", "identifier": account.supplier_identifier,
+        "request_type": request_type if request_type in (LINKING, RELINKING) else LINKING,
+        "identifier": account.supplier_identifier,
         "child_supplier_identifier": None, "child_supplier_id": None,
     }
     headers = {
@@ -360,7 +371,7 @@ def _meesho_submit(account, awb, packet, scan):
 SESSION_CODES = ("no_session", "meesho_session")
 
 
-def _send_link(owner, accounts, awb, packet, scan):
+def _send_link(owner, accounts, awb, packet, scan, request_type=LINKING):
     """
     Link on Meesho through the parcel's own business's session — or, when that
     one isn't connected or has expired, through any other connected business on
@@ -377,7 +388,7 @@ def _send_link(owner, accounts, awb, packet, scan):
     last = None
     for account in order:
         try:
-            code, request_id = _meesho_submit(account, awb, packet, scan)
+            code, request_id = _meesho_submit(account, awb, packet, scan, request_type=request_type)
             return code, request_id, account.business.name
         except LinkRefused as e:
             if e.code not in SESSION_CODES:
@@ -392,12 +403,15 @@ class LinkRefused(Exception):
         self.code, self.http, self.details = code, http, details
 
 
-def _link(request, business, awb, packet, override=False, scan=None):
+def _link(request, business, awb, packet, override=False, scan=None, relink=False):
     """
     Check, link on Meesho, record PACKED in Order Scan, and store one link.
+    `relink`: the parcel was scanned with another label — Meesho is sent its
+    RELINKING request, and the packet moves to this AWB (here too).
     Returns (link, previous packet, Order Scan's answer, Meesho's status code).
     Raises LinkRefused.
     """
+    override = override or relink
     v = _views()
     if not awb or not packet:
         raise LinkRefused("Scan both the AWB and the packet QR.", "missing", status.HTTP_400_BAD_REQUEST)
@@ -423,14 +437,14 @@ def _link(request, business, awb, packet, override=False, scan=None):
             check = MeeshoPacketLink.CHECK_MATCH
         elif not override:
             raise LinkRefused(f"Meesho has packet {ship['packet_id']} for AWB {awb}, not {packet}. Check the parcel — "
-                              f"or link anyway if this packet is right.", "packet_mismatch", meesho_packet=ship["packet_id"])
+                              f"or relink it if this packet is right.", "packet_mismatch", meesho_packet=ship["packet_id"])
         else:
             check = MeeshoPacketLink.CHECK_OVERRIDDEN
     taken = (MeeshoPacketLink.objects.filter(business__in=desk, packet_id=packet).exclude(awb_number=awb)
              .select_related("business").first())
     if taken and not override:
         raise LinkRefused(f"Packet {packet} is already linked to AWB {taken.awb_number} ({taken.business.name}). "
-                          f"Unlink that first — or link anyway.", "packet_taken", other_awb=taken.awb_number)
+                          f"Unlink that first — or relink it to this AWB.", "packet_taken", other_awb=taken.awb_number)
 
     # A cancelled order isn't packed: refused here, so it never counts in Order Scan.
     sub = (ship or {}).get("sub_order_num") or snap.get("sub_order_no") or ""
@@ -440,14 +454,16 @@ def _link(request, business, awb, packet, override=False, scan=None):
 
     # Meesho first: nothing is stored or marked packed unless Meesho takes it
     # (or already had it — then this only brings our side in line).
-    meesho_code, request_id, via = _send_link(owner, accounts, awb, packet, scan or {})
+    meesho_code, request_id, via = _send_link(owner, accounts, awb, packet, scan or {}, RELINKING if relink else LINKING)
     # Only a link Meesho made just now marks the parcel packed. Already linked,
     # or any refusal: nothing is stored or marked here — the desk is told, and
     # stops until someone acknowledges it.
-    if meesho_code == ALREADY_LINKED:
+    # A relink Meesho answers "already linked to this packet" has nothing left to move: it's right
+    # on Meesho, and the person asked for it — so it's taken here.
+    if meesho_code == ALREADY_LINKED and not relink:
         raise LinkRefused(_meesho_message(meesho_code) + " Not marked packed here.", "already_linked", status.HTTP_409_CONFLICT,
                           meesho_code=meesho_code, request_id=request_id)
-    if not _meesho_ok(meesho_code):
+    if not _meesho_ok(meesho_code) and not (relink and meesho_code == ALREADY_LINKED):
         raise LinkRefused(_meesho_message(meesho_code), "meesho_refused", status.HTTP_409_CONFLICT,
                           meesho_code=meesho_code, request_id=request_id)
 
@@ -564,14 +580,16 @@ def linking(request, business_id):
     """
     GET  — the day's links (?day=YYYY-MM-DD, default the packing day open now; ?q=),
            their counts by courier, and the couriers.
-    POST — link: {awb, packet_id, override?}. Records the parcel PACKED in Order Scan.
+    POST — link: {awb, packet_id, override?, relink?}. Records the parcel PACKED in Order Scan.
+           relink: scanned with another label — sent to Meesho as RELINKING.
     """
     v = _views()
     business = v.get_authorized_business(request, business_id)
     if request.method == "POST":
         d = request.data if isinstance(request.data, dict) else {}
-        return _do_link(request, business, _clean(d.get("awb")), _clean(d.get("packet_id")),
-                        bool(d.get("override")), MeeshoLinkLog.ACTION_LINK, scan=_scan_info(d))
+        relink = bool(d.get("relink"))
+        return _do_link(request, business, _clean(d.get("awb")), _clean(d.get("packet_id")), bool(d.get("override")),
+                        MeeshoLinkLog.ACTION_RELINK if relink else MeeshoLinkLog.ACTION_LINK, scan=_scan_info(d), relink=relink)
 
     desk, _ = _desk(request, business)
     day, start, end = _day_window(request, desk, request.GET.get("day"))
@@ -652,14 +670,16 @@ def _scan_info(d):
     return out
 
 
-def _do_link(request, business, awb, packet, override, action, retry_of=None, scan=None):
+def _do_link(request, business, awb, packet, override, action, retry_of=None, scan=None, relink=False):
     started = time.monotonic()
     try:
-        link, before, scan, meesho_code = _link(request, business, awb, packet, override, scan)
+        link, before, scan, meesho_code = _link(request, business, awb, packet, override, scan, relink=relink)
     except LinkRefused as e:
         log = _log(request, action, awb, packet, False, str(e), business=business, code=e.code, override=override,
-                   retry_of=retry_of, **e.details)
+                   retry_of=retry_of, **({"relink": True} if relink else {}), **e.details)
         return Response({"error": str(e), "code": e.code, "log_id": log.pk, "can_override": e.code in ("packet_mismatch", "packet_taken"),
+                         # Scanned with another label: Meesho's relink can move it (not after a relink just refused).
+                         "can_relink": e.code in RELINKABLE and not relink and bool(awb and packet), "relinked": relink,
                          **e.details}, status=e.http)
     except Exception as e:                                        # noqa: BLE001 — logged, so it can be found and retried
         log = _log(request, action, awb, packet, False, f"Unexpected error: {e.__class__.__name__}: {e}", business=business,
@@ -674,7 +694,7 @@ def _do_link(request, business, awb, packet, override, action, retry_of=None, sc
     if retry_of:
         MeeshoLinkLog.objects.filter(pk=retry_of).update(resolved=True)
     body = {"link": _link_json(link), "log_id": log.pk, "previous_packet": before, "meesho_code": meesho_code,
-            "already_scanned": bool(scan.get("already_scanned")), "stats": scan.get("stats"),
+            "already_scanned": bool(scan.get("already_scanned")), "stats": scan.get("stats"), "relinked": relink,
             "product": _product(link), "ms": int((time.monotonic() - started) * 1000), "via": getattr(link, "via", None)}
     # The day's counts as they stand with this link in them — the screen shows them from this answer at once.
     try:
@@ -964,7 +984,9 @@ def link_relink(request, business_id, link_id):
         return Response({"error": "No such link."}, status=status.HTTP_404_NOT_FOUND)
     d = request.data if isinstance(request.data, dict) else {}
     packet = _clean(d.get("packet_id")) or link.packet_id
-    return _do_link(request, business, link.awb_number, packet, True, MeeshoLinkLog.ACTION_RELINK, scan=_scan_info(d))
+    # A new packet moves the link on Meesho (RELINKING); the same one is sent again as a link.
+    moving = packet != link.packet_id or bool(d.get("relink"))
+    return _do_link(request, business, link.awb_number, packet, True, MeeshoLinkLog.ACTION_RELINK, scan=_scan_info(d), relink=moving)
 
 
 @api_view(["DELETE"])
@@ -1014,7 +1036,7 @@ def link_logs(request, business_id):
 @api_view(["POST", "PATCH"])
 def link_log_detail(request, business_id, log_id):
     """
-    POST  — retry a failed attempt, with the values put right: {awb?, packet_id?, override?}.
+    POST  — retry a failed attempt, with the values put right: {awb?, packet_id?, override?, relink?}.
     PATCH — {resolved: true|false}: mark a failure handled without retrying it.
     """
     v = _views()
@@ -1030,7 +1052,7 @@ def link_log_detail(request, business_id, log_id):
         return Response({"id": log.pk, "resolved": log.resolved})
     return _do_link(request, business, _clean(d.get("awb") or log.awb_number), _clean(d.get("packet_id") or log.packet_id),
                     bool(d.get("override")), MeeshoLinkLog.ACTION_RETRY, retry_of=log.pk,
-                    scan={"awb_method": "MANUAL", "packet_method": "MANUAL"})
+                    scan={"awb_method": "MANUAL", "packet_method": "MANUAL"}, relink=bool(d.get("relink")))
 
 
 @api_view(["POST"])
