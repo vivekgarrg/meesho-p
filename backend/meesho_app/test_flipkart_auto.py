@@ -8,7 +8,7 @@ from django.utils import timezone
 from pypdf import PdfWriter
 
 from . import flipkart_auto, notify
-from .models import FlipkartAutoSetting, MeeshoLabelFile
+from .models import FlipkartAutoSetting, FlipkartSellerAccount, MeeshoLabelFile
 from . import test_flipkart_actions as base
 from .test_flipkart_actions import DBD, Hub
 from .test_flipkart_seller import FakeFlipkart, _resp
@@ -123,7 +123,8 @@ class FlipkartAutoTests(base.FlipkartActionTests):
         self.assertEqual((f.platform, f.trigger, f.labels, f.business_ids), ("flipkart", "AUTO", 5, [self.biz.id]))
         self.assertTrue(bytes(f.pdf).startswith(b"%PDF"))
         self.assertIn("Marked 5 Ready to Dispatch", f.summary)
-        (title, caption), kw = self.sent[0]
+        self.assertIn("1 of 1 business ready", self.sent[0][0][1])          # the summary first, then each business's PDF
+        (title, caption), kw = self.sent[1]
         self.assertIn("Flipkart labels", title)
         self.assertEqual(kw["filename"][:16], "flipkart-labels-")
 
@@ -191,7 +192,7 @@ class FlipkartAutoTests(base.FlipkartActionTests):
         self.assertEqual([x["group_id"] for x in out["not_printed"]], ["1_LSTAAA"])
         rtd = next(x for x in self.hub.sent if x["op"] == "MarkRTD")
         self.assertEqual([g["group_id"] for g in rtd["variables"]["groups"]], ["1_LSTBBB"])
-        self.assertIn("couldn't make labels for yet", self.sent[0][0][1])      # said on Telegram with the PDF
+        self.assertIn("couldn't make labels for yet", self.sent[1][0][1])      # said on Telegram with the PDF
 
     def test_reprint_gives_the_labels_waiting_rtd_again_and_keeps_them(self):
         r = self.c.post(f"{self.base}auto/reprint/", {"business": self.biz.id}, format="json")
@@ -233,15 +234,31 @@ class FlipkartAutoTests(base.FlipkartActionTests):
         self.assertEqual(self.ops().count("Print"), flipkart_auto.PRINT_TRIES + 2 * flipkart_auto.SINGLE_TRIES)
         self.assertNotIn("MarkRTD", self.ops())
         self.assertFalse(MeeshoLabelFile.objects.filter(platform="flipkart").exists())
-        self.assertIn("couldn't finish", self.sent[-1][0][1])               # said on Telegram
+        self.assertIn("labels couldn't be made", self.sent[-1][0][1])       # said on Telegram
 
     def test_telegram_gets_the_pdf_then_its_pick_list_as_meeshos(self):
         from . import meesho_sync
         with mock.patch.object(meesho_sync, "pick_list_text", return_value="📋 On these labels — 5 orders"):
             out = flipkart_auto.run("labels")["Rudam"]
-        self.assertEqual([a[0] for a, _k in self.sent], [self.sent[0][0][0], self.sent[0][0][0] + " — items"])
-        self.assertEqual(self.sent[1][0][1], "📋 On these labels — 5 orders")
+        titles = [a[0] for a, _k in self.sent]
+        self.assertEqual(len(titles), 3)                                   # summary, the PDF, then its pick list
+        self.assertEqual(titles[2], titles[1] + " — items")
+        self.assertEqual(self.sent[2][0][1], "📋 On these labels — 5 orders")
         self.assertIn("pick_list_sent", out)
+
+    def test_every_business_is_sent_together_after_all_are_made(self):
+        from accounts.models import Business
+        from types import SimpleNamespace
+        b2 = Business.objects.create(name="Rudam 2")
+        a2 = FlipkartSellerAccount.objects.get(pk=self.account.pk)
+        batch = [{"account": a2, "out": {"printed": 2, "file_id": MeeshoLabelFile.objects.create(
+                    batch="x", platform="flipkart", business_ids=[a2.business_id], business_names=["Rudam"], labels=2,
+                    pages=2, pdf=b"%PDF-1").pk}},
+                 {"account": SimpleNamespace(business=b2), "error": "Seller Hub is down"}]
+        flipkart_auto.send_batch(batch, "now")
+        self.assertIn("1 of 2 businesses ready", self.sent[0][0][1])
+        self.assertIn("Rudam 2 — labels couldn't be made: Seller Hub is down", self.sent[0][0][1])
+        self.assertEqual(len(self.sent), 2)                                # summary + the one PDF made
 
     def test_rtd_and_sending_can_be_turned_off(self):
         s = FlipkartAutoSetting.get()

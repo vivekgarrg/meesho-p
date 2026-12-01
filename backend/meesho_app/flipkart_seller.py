@@ -61,6 +61,12 @@ QUERIES = {
 }
 
 
+# The pickup OTC(s) of a location (Seller Hub's "Get OTC" on Active Orders): the code the courier asks for.
+OTC_QUERY = ("query sfs_getOTC($locationId: String, $flow: String) {\n  sfs_getOTC(locationId: $locationId, flow: $flow) {\n"
+             "    location_id\n    otc_details {\n      type\n      otc\n      flow\n      __typename\n    }\n"
+             "    has_error\n    error_code\n    __typename\n  }\n}")
+
+
 # ── Orders (Seller Hub's Forward Orders page, read through /orchestrator/graphql) ──────────
 ORCH = "/orchestrator/graphql?"
 # The tabs read in full (up to ORDER_PAGES pages each); Completed is only counted.
@@ -343,6 +349,45 @@ def read_orders(account, s=None):
     return {"counts": {k: v for k, v in counts.items() if isinstance(v, int)}, "tabs": tabs, "cut": cut}
 
 
+def read_otc(account, s=None, flow="FORWARD"):
+    """The pickup OTC(s) of the account's location: {"details": [{type, otc, flow}], "error": str, "at": iso}."""
+    if not account.location_id:
+        raise FlipkartError("The pickup location isn't known yet — the OTC can't be read.")
+    data = graphql(account, "sfs_getOTC", {"locationId": account.location_id, "flow": flow}, OTC_QUERY, s=s,
+                   extra_headers={"x-location-id": account.location_id})
+    node = data.get("sfs_getOTC") or {}
+    details = [{"type": d.get("type") or "", "otc": str(d.get("otc") or ""), "flow": d.get("flow") or flow}
+               for d in node.get("otc_details") or [] if isinstance(d, dict)]
+    err = f"Flipkart said {node.get('error_code') or 'error'}" if node.get("has_error") else ""
+    return {"details": details, "error": err, "at": timezone.now().isoformat()}
+
+
+def mark_expired(account, e):
+    """Flipkart ended the session: mark it, and — the first time only — tell the people on Telegram."""
+    now = timezone.now()
+    first = A.objects.filter(pk=account.pk, status=A.STATUS_ACTIVE).update(
+        status=A.STATUS_EXPIRED, status_message=str(e)[:500], last_check_at=now, expired_alert_at=now, updated_at=now)
+    account.status, account.status_message, account.last_check_at = A.STATUS_EXPIRED, str(e)[:500], now
+    if not first:
+        return
+    try:
+        from . import notify
+        notify.send(f"⚠ Flipkart logged out — {account.business.name}",
+                    f"{account.business.name} ({account.username}) is logged out of Flipkart Seller Hub. Nothing is read, accepted "
+                    f"or printed for it until someone logs in again (password + a new OTP): Business Settings → Flipkart setup.")
+    except Exception:                                  # noqa: BLE001 — an alert never stops the refresh
+        pass
+
+
+def keepalive(account):
+    """Once a day: open Seller Hub as the browser does, so Flipkart renews the session's cookies and CSRF token,
+    and keep them. (A new password login needs an OTP, so a lapsed session can only be alerted, not re-made.)"""
+    s = _load(account, _http())
+    _warm(s)
+    account.keepalive_at = timezone.now()
+    _save(account, s, ["keepalive_at"])
+
+
 def _numbers(node, path=()):
     """Every number in a graphql result, as (label, value) — the dashboard's tiles."""
     if isinstance(node, str):
@@ -372,6 +417,7 @@ def _numbers(node, path=()):
     return out
 
 
+KEEPALIVE_EVERY = timedelta(hours=20)    # the session is renewed daily (keepalive)
 SYNC_EVERY = timedelta(minutes=30)     # the 10-minute refresh writes orders & payments into the tables this often
 
 
@@ -385,9 +431,7 @@ def refresh(account, sync=None):
             data = graphql(account, op, variables, query, s=s)
         except FlipkartError as e:
             if e.expired:
-                account.status, account.status_message = A.STATUS_EXPIRED, str(e)
-                account.last_check_at = timezone.now()
-                account.save(update_fields=["status", "status_message", "last_check_at", "updated_at"])
+                mark_expired(account, e)
                 raise
             problems.append(f"{key}: {e}")
             continue
@@ -402,11 +446,17 @@ def refresh(account, sync=None):
             fields += ["location_id"] if account.location_id else []
     except FlipkartError as e:
         if e.expired:
-            account.status, account.status_message = A.STATUS_EXPIRED, str(e)
-            account.last_check_at = timezone.now()
-            account.save(update_fields=["status", "status_message", "last_check_at", "updated_at"])
+            mark_expired(account, e)
             raise
         problems.append(f"orders: {e}")
+    try:
+        account.otc = read_otc(account, s)
+        fields.append("otc")
+    except FlipkartError as e:
+        if e.expired:
+            mark_expired(account, e)
+            raise
+        problems.append(f"OTC: {e}")
     # Then orders and payments into the app's Flipkart tables (flipkart_sync.py), as the Meesho sync does.
     from . import flipkart_sync
     if sync is None:
@@ -417,9 +467,7 @@ def refresh(account, sync=None):
             problems.append(out.get("message") or "the sync wrote nothing")
     except FlipkartError as e:
         if e.expired:
-            account.status, account.status_message = A.STATUS_EXPIRED, str(e)
-            account.last_check_at = timezone.now()
-            account.save(update_fields=["status", "status_message", "last_check_at", "updated_at"])
+            mark_expired(account, e)
             raise
         problems.append(f"payments: {e}")
     account.summary, account.summary_at, account.last_check_at = summary, timezone.now(), timezone.now()
@@ -431,8 +479,10 @@ def refresh(account, sync=None):
 def refresh_all():
     """Every connected account (the sync's schedule runs this). Returns {business_id: status}."""
     out = {}
-    for a in A.objects.filter(status=A.STATUS_ACTIVE):
+    for a in A.objects.filter(status=A.STATUS_ACTIVE).select_related("business"):
         try:
+            if a.keepalive_at is None or timezone.now() - a.keepalive_at >= KEEPALIVE_EVERY:
+                keepalive(a)
             refresh(a)
             out[a.business_id] = "ok"
         except FlipkartError as e:
@@ -473,7 +523,8 @@ def _account_json(business, account):
             "username": account.username, "seller_id": account.seller_id, "location_id": account.location_id,
             "otp_sent_at": account.otp_sent_at, "last_login_at": account.last_login_at, "last_check_at": account.last_check_at,
             "summary": account.summary, "summary_at": account.summary_at, "orders": account.orders, "orders_at": account.orders_at,
-            "sync": account.sync, "sync_at": account.sync_at, "rtd_mode": account.rtd_mode}
+            "sync": account.sync, "sync_at": account.sync_at, "rtd_mode": account.rtd_mode,
+            "otc": account.otc, "keepalive_at": account.keepalive_at}
 
 
 def _state(request, business_id):

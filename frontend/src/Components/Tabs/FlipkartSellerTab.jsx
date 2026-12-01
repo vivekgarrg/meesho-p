@@ -470,6 +470,37 @@ function FlipkartPayments({ accounts, mobile }) {
 const lbl = { display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 800, color: C.gray600, minWidth: 0 };
 
 /** One business's Seller Hub login: where it stands, logging it in (password → OTP), and its dashboard. */
+/** Every connected Flipkart account's pickup OTC (Seller Hub's "Get OTC"), together — read with each refresh. */
+function FlipkartOtc({ accounts, mobile }) {
+  const rows = accounts.filter((a) => a.connected || a.otc?.details?.length);
+  if (!rows.length) return null;
+  return (
+    <section style={{ ...S.card, padding: 16, display: "flex", flexDirection: "column", gap: 10, borderTop: "4px solid #2874F0" }}>
+      <div style={{ fontWeight: 900, fontSize: 16, color: C.gray900 }}>🔑 Pickup OTC — all accounts</div>
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: mobile ? "1fr" : "repeat(auto-fill, minmax(260px, 1fr))" }}>
+        {rows.map((a) => {
+          const list = a.otc?.details || [];
+          return (
+            <div key={a.business} style={{ border: `1px solid ${a.connected ? C.gray200 : "#FCA5A5"}`, borderRadius: 12, padding: "10px 12px", minWidth: 0 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 800, color: C.gray700, display: "flex", justifyContent: "space-between", gap: 8 }}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.business_name}</span>
+                {!a.connected && <span style={{ color: C.red }}>logged out</span>}
+              </div>
+              {list.length ? list.map((o, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                  <span style={{ fontSize: 12, color: C.gray500, textTransform: "capitalize" }}>{(o.type || "OTC").replace(/_/g, " ").toLowerCase()}</span>
+                  <span style={{ fontSize: 24, fontWeight: 900, color: C.gray900, fontFamily: "monospace", letterSpacing: 2 }}>{o.otc || "—"}</span>
+                </div>
+              )) : <div style={{ fontSize: 13, color: C.gray500 }}>{a.otc?.error || "No OTC read yet"}</div>}
+              <div style={{ fontSize: 11.5, color: C.gray400 || C.gray500 }}>read {when(a.otc?.at)}</div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function AccountCard({ d, isAdmin, mobile, onState }) {
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -628,6 +659,7 @@ export function FlipkartLiveOrders() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
       {err && <div role="alert" style={{ fontSize: 13, color: C.red, fontWeight: 700 }}>✕ {err}</div>}
+      <FlipkartOtc accounts={withOrders} mobile={mobile} />
       <FlipkartAutoStatus />
       <FlipkartActions accounts={connected} mobile={mobile} onState={setD} />
       {/* The labels printed (automatically or by Run now) — print again, download, send, see what's on them. */}
@@ -1011,6 +1043,7 @@ export function FlipkartSellerTab() {
         </button>
       )}
 
+      <FlipkartOtc accounts={d.accounts} mobile={mobile} />
       <FlipkartActions accounts={d.accounts.filter((a) => a.connected)} mobile={mobile} onState={setD} />
       <FlipkartOrders accounts={d.accounts.filter((a) => a.connected || a.orders_at)} mobile={mobile} />
       <FlipkartPayments accounts={d.accounts.filter((a) => a.connected || a.sync_at)} mobile={mobile} />

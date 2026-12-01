@@ -253,8 +253,7 @@ def _account(request, business_id):
 
 def _expired(a, e):
     if e.expired:
-        a.status, a.status_message = fs.A.STATUS_EXPIRED, str(e)
-        a.save(update_fields=["status", "status_message", "updated_at"])
+        fs.mark_expired(a, e)
 
 
 @api_view(["GET"])

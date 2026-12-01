@@ -219,6 +219,59 @@ def _keep(account, pdf, trigger, shipments, summary):
     return f
 
 
+def send_file(account, f, out, when=None):
+    """Send one kept labels PDF — and then its pick list — to Telegram (and the other channels set up)."""
+    from . import notify
+    when = when or timezone.localtime().strftime("%-I:%M %p, %-d %b")
+    shipments = out.get("printed") or f.labels or 0
+    not_printed = sum(x["orders"] for x in out.get("not_printed") or [])
+    caption = (f"{shipments} Flipkart label{'' if shipments == 1 else 's'} — {account.business.name}"
+               f"{', sorted by parent SKU' if f.sorted else ''}."
+               + (f"\n⚠ {not_printed} order(s) Flipkart couldn't make labels for yet — the next run tries again." if not_printed else ""))
+    out["sent"] = notify.send(f"Flipkart labels — {account.business.name} — {when}", caption,
+                              filename=f"flipkart-labels-{account.business.name.lower().replace(' ', '-')}-{timezone.localtime():%Y-%m-%d-%H%M}.pdf",
+                              data=bytes(f.pdf))
+    # Then what's on them — the pick list, as Meesho's: the desk sees the items without opening the PDF.
+    try:
+        from . import meesho_sync
+        picks = meesho_sync.pick_list_text(f)
+        if picks:
+            out["pick_list_sent"] = notify.send(f"Flipkart labels — {account.business.name} — {when} — items", picks)
+    except Exception as exc:                       # noqa: BLE001 — the PDF itself went out
+        out["pick_list_error"] = str(exc)[:200]
+
+
+def send_batch(batch, when=None):
+    """
+    Every business's labels together: sent only once EVERY business has finished making its labels (the runs
+    go one after another, each waiting for Seller Hub to make them), so the team gets them all at one time —
+    first a line per business, then each business's PDF. A business whose labels failed is named, not waited for.
+    """
+    from . import notify
+    if not batch:
+        return
+    when = when or timezone.localtime().strftime("%-I:%M %p, %-d %b")
+    lines = []
+    for x in batch:
+        name = x["account"].business.name
+        if x.get("error"):
+            lines.append(f"✕ {name} — labels couldn't be made: {x['error']}")
+        else:
+            n = x["out"].get("printed") or 0
+            lines.append(f"✓ {name} — {n} label{'' if n == 1 else 's'}")
+    ready = [x for x in batch if not x.get("error") and x["out"].get("file_id")]
+    notify.send(f"Flipkart labels — {when}",
+                f"{len(ready)} of {len(batch)} business{'' if len(batch) == 1 else 'es'} ready.\n" + "\n".join(lines))
+    from .models import MeeshoLabelFile
+    for x in ready:
+        f = MeeshoLabelFile.objects.filter(pk=x["out"]["file_id"]).first()
+        if f:
+            try:
+                send_file(x["account"], f, x["out"], when)
+            except Exception as exc:               # noqa: BLE001 — one business's file never stops the others
+                x["out"]["sent"] = {"error": str(exc)[:200]}
+
+
 def labels(account, trigger="AUTO", send=True, rtd=None, limit=None, accept_first=True, wait=None):
     """
     Accept (first), print every label waiting, keep the PDF, send it, mark those groups RTD.
@@ -279,19 +332,7 @@ def labels(account, trigger="AUTO", send=True, rtd=None, limit=None, accept_firs
     f = _keep(account, pdf, trigger, shipments, " · ".join(out["steps"]))
     out["file_id"] = f.pk
     if send:
-        caption = (f"{shipments} Flipkart label{'' if shipments == 1 else 's'} — {account.business.name}"
-                   f"{', sorted by parent SKU' if f.sorted else ''}."
-                   + (f"\n⚠ {not_printed} order(s) Flipkart couldn't make labels for yet — the next run tries again." if failed else ""))
-        out["sent"] = notify.send(f"Flipkart labels — {when}", caption,
-                                  filename=f"flipkart-labels-{timezone.localtime():%Y-%m-%d-%H%M}.pdf", data=bytes(f.pdf))
-        # Then what's on them — the pick list, as Meesho's: the desk sees the items without opening the PDF.
-        try:
-            from . import meesho_sync
-            picks = meesho_sync.pick_list_text(f)
-            if picks:
-                out["pick_list_sent"] = notify.send(f"Flipkart labels — {when} — items", picks)
-        except Exception as exc:                       # noqa: BLE001 — the PDF itself went out
-            out["pick_list_error"] = str(exc)[:200]
+        send_file(account, f, out, when)
     if rtd is None:
         rtd = account.rtd_mode == fs.A.RTD_PRINT
     if not rtd and account.rtd_mode == fs.A.RTD_SCAN:
@@ -440,22 +481,27 @@ def run(kind, business_id=None, trigger="AUTO", limit=None, send=None, rtd=None)
             .update(busy_until=now + timedelta(seconds=LOCK_TTL)):
         return {"*": {"error": "Another Flipkart run is still going — try again in a minute."}}
     try:
+        batch = []                                       # labels runs: held until every business is done
         for a in _accounts(business_id):
-            results[a.business.name] = _run_one(a, kind, trigger, limit, send, rtd)
+            results[a.business.name] = _run_one(a, kind, trigger, limit, send, rtd, batch)
+        if kind == "labels" and send:
+            send_batch(batch)
     finally:
         FlipkartAutoSetting.objects.filter(pk=setting.pk).update(busy_until=None)
     return results
 
 
-def _run_one(a, kind, trigger, limit, send, rtd):
-    from . import notify
+def _run_one(a, kind, trigger, limit, send, rtd, batch=None):
     started = timezone.now()
     try:
         if kind == "accept":
             r = accept(a, limit=limit)
             return {"accepted": r["shipments"], "failed": r["failed"], "errors": r["errors"], "skipped": len(r.get("skipped") or [])}
-        out = reprint(a, trigger=trigger) if kind == "reprint" else labels(a, trigger=trigger, send=send, rtd=rtd, limit=limit)
+        hold = kind == "labels" and send and batch is not None      # sent together with the other businesses'
+        out = reprint(a, trigger=trigger) if kind == "reprint" else labels(a, trigger=trigger, send=send and not hold, rtd=rtd, limit=limit)
         _record(a, kind, trigger, started, out)
+        if hold and out.get("file_id"):
+            batch.append({"account": a, "out": out})
         return out
     except (fs.FlipkartError, AutoError) as e:
         if getattr(e, "expired", False):
@@ -463,7 +509,11 @@ def _run_one(a, kind, trigger, limit, send, rtd):
         if kind != "accept":
             _record(a, kind, trigger, started, error=e)
         if kind == "labels" and send:
-            notify.send(f"Flipkart labels — {a.business.name}", f"The labels run couldn't finish: {e}")
+            if batch is not None:
+                batch.append({"account": a, "error": str(e)})
+            else:
+                from . import notify
+                notify.send(f"Flipkart labels — {a.business.name}", f"The labels run couldn't finish: {e}")
         return {"error": str(e)}
 
 

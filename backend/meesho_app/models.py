@@ -4087,6 +4087,10 @@ class FlipkartSellerAccount(models.Model):
     # upcoming), or why it wrote nothing — see flipkart_sync.py.
     sync = models.JSONField(default=dict, blank=True)
     sync_at = models.DateTimeField(null=True, blank=True)
+    # The pickup OTC(s) as last read: {"details": [{type, otc, flow}], "error", "at"}.
+    otc = models.JSONField(default=dict, blank=True)
+    keepalive_at = models.DateTimeField(null=True, blank=True)       # the session was last renewed (daily)
+    expired_alert_at = models.DateTimeField(null=True, blank=True)   # the "logged out" alert was last sent
     created_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

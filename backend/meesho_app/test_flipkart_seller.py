@@ -52,6 +52,9 @@ class FakeFlipkart(requests.Session):
             return FakeFlipkart.orders(kw)
         if path == "/napi/graphql":
             op = (kw.get("json") or {}).get("operationName")
+            if op == "sfs_getOTC":
+                return _resp(200, {"data": {"sfs_getOTC": {"location_id": "LOC1", "has_error": False, "error_code": None,
+                                                           "otc_details": [{"type": "PICKUP", "otc": "4821", "flow": "FORWARD"}]}}})
             if op not in DASHBOARD_OPS:
                 return FakeFlipkart.payments(kw)
             data = {
@@ -302,6 +305,35 @@ class FlipkartSellerTests(TestCase):
         r = self.c.post(f"{self.base}refresh/")
         self.assertEqual((r.status_code, self.me(r.data)["status"]), (409, "EXPIRED"))
         self.assertIn("new OTP", r.data["error"])
+
+    def test_the_otc_is_read_and_shown_with_the_account(self):
+        self.connected()
+        r = self.c.post(f"{self.base}refresh/")
+        self.assertEqual(self.me(r.data)["otc"]["details"], [{"type": "PICKUP", "otc": "4821", "flow": "FORWARD"}])
+        call = next(c for c in FakeFlipkart.calls if (c["json"] or {}).get("operationName") == "sfs_getOTC")
+        self.assertEqual(call["json"]["variables"], {"locationId": "LOC3695231456da41de87ae9704b810e002", "flow": "FORWARD"})
+
+    def test_a_logged_out_account_is_alerted_once_on_telegram(self):
+        self.connected()
+        FakeFlipkart.script["/napi/graphql"] = lambda s, kw: _resp(401, {"message": "Unauthorized"})
+        with mock.patch("meesho_app.notify.send") as send:
+            self.c.post(f"{self.base}refresh/")
+            a = A.objects.get()
+            flipkart_seller.mark_expired(a, flipkart_seller.FlipkartError("again", expired=True))   # a second sighting
+        self.assertEqual(send.call_count, 1)
+        self.assertIn("Flipkart logged out", send.call_args[0][0])
+        self.assertIsNotNone(A.objects.get().expired_alert_at)
+
+    def test_the_session_is_renewed_daily_by_the_schedule(self):
+        import io
+        self.connected()
+        for _ in range(2):
+            call_command("flipkart_refresh", stdout=io.StringIO())
+        a = A.objects.get()
+        self.assertIsNotNone(a.keepalive_at)
+        first = a.keepalive_at
+        call_command("flipkart_refresh", stdout=io.StringIO())     # not again within the day
+        self.assertEqual(A.objects.get().keepalive_at, first)
 
     def test_a_graphql_error_on_one_read_keeps_the_others(self):
         self.connected()
