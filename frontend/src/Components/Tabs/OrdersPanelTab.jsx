@@ -4,9 +4,9 @@ import { useAccess } from "../../contexts/AccessContext";
 import { PLATFORMS } from "../PlatformToggle";
 // Loaded only when its tab opens.
 const FlipkartLiveOrders = React.lazy(() => import("./FlipkartSellerTab").then((m) => ({ default: m.FlipkartLiveOrders })));
-import { API, C, S, btn, Tag } from "../../App";
+import { API, C, S, Tag } from "../../App";
 import { CircularProgress } from "@mui/material";
-import { Panel, BarList, StatusDot, ago, at, dayLabel, num } from "./MeeshoUI";
+import { ago, at, dayLabel, num } from "./MeeshoUI";
 import { ParentLinkButton } from "./ParentLink";
 
 /*
@@ -31,28 +31,7 @@ import { ParentLinkButton } from "./ParentLink";
  * (a compact table) and "wide" (the full table).
  */
 
-const META = {
-  to_accept: { tone: "info", color: "#2563EB", label: "Not accepted yet" },
-  on_hold: { tone: "neutral", color: "#94A3B8", label: "On hold" },
-  to_download: { tone: "warn", color: "#F59E0B", label: "Label to generate" },
-  downloaded: { tone: "brand", color: "#6D28D9", label: "Ready to ship" },
-  shipped: { tone: "good", color: "#059669", label: "Shipped" },
-  cancelled: { tone: "bad", color: "#E11D48", label: "Cancelled" },
-};
 const ORDER = ["to_accept", "on_hold", "to_download", "downloaded", "shipped", "cancelled"];
-const TABS = [
-  { key: "pending", label: "Pending", short: "Pending", statuses: ["to_accept", "on_hold", "to_download"] },
-  { key: "ready", label: "Ready to Ship", short: "Ready", statuses: ["downloaded"] },
-  { key: "shipped", label: "Shipped", short: "Shipped", statuses: ["shipped"] },
-  { key: "cancelled", label: "Cancelled", short: "Cancelled", statuses: ["cancelled"] },
-];
-// Pending's own filter: everything, only what auto-accept will take, or only what's accepted.
-const PENDING_VIEWS = [
-  { key: "all", label: "All pending", statuses: ["to_accept", "on_hold", "to_download"] },
-  { key: "accept", label: "Not accepted yet", statuses: ["to_accept", "on_hold"] },
-  { key: "label", label: "Accepted — label to generate", statuses: ["to_download"] },
-];
-const PAGE = 60;
 
 const shortDay = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const timeOf = (iso) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "");
@@ -96,19 +75,9 @@ function useLayout() {
 /** What an order is waiting on, in words — "Auto-accept 4:15 pm" for one not accepted yet. */
 function State({ r, automation }) {
   if (r.status === "to_accept" && automation?.enabled && automation.accept_every_minutes) {
-    return <StatusDot tone="info">Auto-accept {automation.next_accept_at ? timeOf(automation.next_accept_at) : "soon"}</StatusDot>;
+    return <span className="op-chip"><i style={{ background: STATUS_DOT.to_accept }} />Auto-accept {automation.next_accept_at ? timeOf(automation.next_accept_at) : "soon"}</span>;
   }
-  return <StatusDot tone={META[r.status].tone}>{META[r.status].label}</StatusDot>;
-}
-
-/** An open order against Meesho's dispatch-by date: overdue, due today, tomorrow, or the date. */
-function DueTag({ r }) {
-  if (!r.due) return null;
-  if (r.due === "overdue") return <Tag variant="red">Overdue · was due {r.dispatch_by ? shortDay(r.dispatch_by) : ""}</Tag>;
-  if (r.due === "today") return <Tag variant="amber">Due today</Tag>;
-  if (r.due === "tomorrow") return <Tag variant="blue">Due tomorrow</Tag>;
-  if (r.due === "later") return <Tag variant="gray">Due {shortDay(r.dispatch_by)}</Tag>;
-  return null;
+  return <StatusChip s={r.status} />;
 }
 
 const Img = ({ src, size = 44 }) => (src
@@ -131,29 +100,14 @@ function Switch({ on, onChange, label }) {
   );
 }
 
-/** One step of the order flow — clickable, it opens that tab. */
-function Step({ label, value, sub, color, active, onClick, alert, wide }) {
-  return (
-    <button onClick={onClick} aria-pressed={active}
-      style={{ ...S.card, padding: "12px 14px", gridColumn: wide ? "1 / -1" : "auto", textAlign: "left", fontFamily: "inherit", cursor: "pointer", minWidth: 0,
-        display: "flex", flexDirection: "column", gap: 4, position: "relative", overflow: "hidden",
-        border: `${active ? 2 : 1}px solid ${active ? color : C.gray200}`, background: active ? `${color}0D` : C.white,
-        boxShadow: active ? `0 0 0 3px ${color}1F` : S.card.boxShadow, transition: "border-color .15s, box-shadow .15s" }}>
-      <span aria-hidden style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: color }} />
-      <span style={{ fontSize: 12, fontWeight: 800, color: C.gray500, ...ellipsis }}>{label}</span>
-      <span style={{ fontSize: 26, fontWeight: 900, lineHeight: 1.05, color: alert ? C.red : C.gray900, fontVariantNumeric: "tabular-nums" }}>{value}</span>
-      {sub && <span style={{ fontSize: 11.5, color: C.gray500, lineHeight: 1.35 }}>{sub}</span>}
-    </button>
-  );
-}
-
 /** The orders one by one — a card each on a phone, a table otherwise (compact when space is tight). */
 function OrderList({ rows, layout, automation }) {
   if (layout === "phone") {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {rows.map((r) => (
-          <div key={`${r.business_id}-${r.sub_order_num}`} style={{ display: "flex", gap: 10, padding: 10, border: `1px solid ${C.gray200}`, borderRadius: 12, background: C.white, minWidth: 0 }}>
+          <div key={`${r.business_id}-${r.sub_order_num}`} style={{ display: "flex", gap: 10, padding: 10, border: `1px solid ${VIZ.line}`, borderRadius: 10, background: VIZ.surface, minWidth: 0,
+            borderLeft: `3px solid ${r.due === "overdue" ? VIZ.critical : STATUS_DOT[r.status]}` }}>
             <Img src={r.image} size={60} />
             <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
@@ -163,7 +117,7 @@ function OrderList({ rows, layout, automation }) {
               </div>
               {r.product_name && <div style={{ fontSize: 12, color: C.gray500, ...ellipsis }}>{r.product_name}</div>}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                <State r={r} automation={automation} /><DueTag r={r} />
+                <State r={r} automation={automation} />{r.due && <DueBadge r={r} />}
               </div>
               <div style={{ fontSize: 12, color: C.gray600 }}>
                 {r.due ? null : r.dispatch_by ? <>Dispatch date <b>{shortDay(r.dispatch_by)}</b> · </> : null}
@@ -212,7 +166,7 @@ function OrderList({ rows, layout, automation }) {
               {wide && <td style={{ ...td, whiteSpace: "nowrap" }}>{r.created_at ? shortDay(r.created_at.slice(0, 10)) : "—"}
                 <div style={{ fontSize: 11.5, color: C.gray400 }}>{timeOf(r.created_at)}</div></td>}
               <td style={td}>
-                {r.due ? <DueTag r={r} />
+                {r.due ? <DueBadge r={r} />
                   : <div style={{ fontWeight: 700, color: C.gray700, whiteSpace: "nowrap" }}>{r.dispatch_by ? shortDay(r.dispatch_by) : "—"}</div>}
                 {r.dispatch_by && r.due && r.due !== "later" && <div style={{ fontSize: 11.5, color: C.gray500, whiteSpace: "nowrap", marginTop: 3 }}>{dayLabel(r.dispatch_by)}</div>}
               </td>
@@ -257,7 +211,7 @@ function ParentGroups({ rows, today, layout, canLink, businesses, onLinked, auto
         </span>
         {groups.length > 1 && (
           <button onClick={() => setOpen(Object.keys(open).length ? {} : Object.fromEntries(groups.map((g) => [g.key, true])))}
-            style={{ background: "none", border: "none", color: C.orange, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, padding: 0 }}>
+            style={{ background: "none", border: "none", color: VIZ.ink, textDecoration: "underline", fontWeight: 800, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, padding: 0 }}>
             {Object.keys(open).length ? "Collapse all" : "Expand all"}</button>
         )}
       </div>
@@ -267,11 +221,11 @@ function ParentGroups({ rows, today, layout, canLink, businesses, onLinked, auto
         const linkable = !g.parent ? Object.keys(g.biz).filter((id) => canLink.has(Number(id))) : [];
         const states = ORDER.filter((s) => g.states[s]);
         return (
-          <div key={g.key} style={{ border: `1px solid ${isOpen ? C.orangeBorder : C.gray200}`, borderRadius: 12, background: C.white, minWidth: 0 }}>
+          <div key={g.key} style={{ border: `1px solid ${isOpen ? VIZ.ink3 : VIZ.line}`, borderRadius: 10, background: C.white, minWidth: 0 }}>
             <div role="button" tabIndex={0} aria-expanded={isOpen} onClick={() => toggle(g.key)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(g.key); } }}
               style={{ display: "grid", gridTemplateColumns: phone ? "auto 1fr auto" : "auto auto 1fr auto", gap: phone ? 10 : 12, alignItems: "center",
-                padding: phone ? "10px" : "10px 14px", cursor: "pointer", borderRadius: 12, background: isOpen ? C.orangeLight : C.white }}>
+                padding: phone ? "10px" : "10px 14px", cursor: "pointer", borderRadius: 10, background: isOpen ? VIZ.canvas : VIZ.surface }}>
               {!phone && <span aria-hidden style={{ color: isOpen ? C.orange : C.gray500, fontSize: 14, width: 12, textAlign: "center" }}>{isOpen ? "▾" : "▸"}</span>}
               <Img src={g.image} size={phone ? 48 : 52} />
               <div style={{ minWidth: 0 }}>
@@ -284,7 +238,7 @@ function ParentGroups({ rows, today, layout, canLink, businesses, onLinked, auto
                 </div>
                 {states.length > 1 && (
                   <div style={{ display: "flex", gap: "2px 10px", flexWrap: "wrap", marginTop: 4 }}>
-                    {states.map((s) => <StatusDot key={s} tone={META[s].tone}>{g.states[s]} {META[s].label.toLowerCase()}</StatusDot>)}
+                    {states.map((s) => <span key={s} className="op-chip" style={{ fontWeight: 600, fontSize: 12 }}><i style={{ background: STATUS_DOT[s] }} />{g.states[s]} {(STATUS_TEXT[s] || s).toLowerCase()}</span>)}
                   </div>
                 )}
                 {Object.keys(g.biz).length > 1 && (
@@ -327,127 +281,392 @@ function ParentGroups({ rows, today, layout, canLink, businesses, onLinked, auto
   );
 }
 
-// Today's dispatch, in the order an order moves: shipped → ready (waiting pickup) → label to make → not accepted.
-const PROGRESS = [
-  { k: "shipped", label: "Shipped", color: "#059669" },
-  { k: "downloaded", label: "Ready · awaiting pickup", color: "#6D28D9" },
-  { k: "to_download", label: "Label to generate", color: "#F59E0B" },
-  { k: "accept", label: "Not accepted yet", color: "#2563EB" },
+// ── The look ───────────────────────────────────────────────────────────────────
+//
+// Colour follows the order's state, the same on every chart, tile and row:
+// not accepted (blue), label to generate (orange), ready to ship (aqua) — the
+// open work — and shipped in a quiet grey, so what's left stands out. These
+// three hues are the validated categorical palette's first three slots (CVD-
+// and normal-vision-checked in stack order); aqua sits under 3:1 on white, so
+// every chart also has a table view and values printed beside it. Overdue is
+// a status (critical red) and always carries an icon and words.
+const VIZ = {
+  to_accept: "#2a78d6",
+  to_download: "#eb6834",
+  downloaded: "#1baf7a",
+  shipped: "#c4c3bd",
+  critical: "#d03b3b",
+  ink: "#0b0b0b",
+  ink2: "#52514e",
+  ink3: "#8a8984",
+  line: "#e6e5e1",
+  surface: "#ffffff",
+  canvas: "#f6f6f4",
+  neutralBar: "#6b6a65",
+};
+// Bottom of a stack to the top: what's done sits on the baseline, what still needs doing on top.
+const STACK = [
+  { k: "shipped", label: "Shipped" },
+  { k: "downloaded", label: "Ready to ship" },
+  { k: "to_download", label: "Label to generate" },
+  { k: "to_accept", label: "Not accepted" },
 ];
+const STATUS_TEXT = { to_accept: "Not accepted", on_hold: "On hold", to_download: "Label to generate", downloaded: "Ready to ship",
+  shipped: "Shipped", cancelled: "Cancelled" };
+const STATUS_DOT = { to_accept: VIZ.to_accept, on_hold: VIZ.to_accept, to_download: VIZ.to_download, downloaded: VIZ.downloaded,
+  shipped: VIZ.shipped, cancelled: VIZ.ink3 };
+const OPEN_ST = ["to_accept", "on_hold", "to_download", "downloaded"];
+const VIEWS = [
+  { k: "open", label: "All open", st: OPEN_ST },
+  { k: "accept", label: "Not accepted", st: ["to_accept", "on_hold"] },
+  { k: "label", label: "Label to generate", st: ["to_download"] },
+  { k: "ready", label: "Ready to ship", st: ["downloaded"] },
+  { k: "shipped", label: "Shipped", st: ["shipped"] },
+  { k: "cancelled", label: "Cancelled", st: ["cancelled"] },
+];
+const DUES = [
+  { k: "any", label: "Any date" },
+  { k: "overdue", label: "Overdue" },
+  { k: "today", label: "Today" },
+  { k: "tomorrow", label: "Tomorrow" },
+  { k: "later", label: "Later" },
+];
+const TABLE_PAGE = 50;
 
-/** What must leave today (overdue ones included), and how far along it is — one bar, labelled. */
-function TodayDispatch({ p, automation, phone, onPick }) {
-  const parts = { shipped: p.shipped, downloaded: p.downloaded, to_download: p.to_download, accept: p.to_accept + p.on_hold };
-  const total = PROGRESS.reduce((n, x) => n + parts[x.k], 0);
-  const pct = total ? Math.round((100 * parts.shipped) / total) : 0;
-  const a = automation;
+const OP_CSS = `
+.op-root { --op-ink:${VIZ.ink}; --op-ink2:${VIZ.ink2}; --op-ink3:${VIZ.ink3}; --op-line:${VIZ.line}; --op-surface:${VIZ.surface}; --op-canvas:${VIZ.canvas};
+  color: var(--op-ink); font-variant-numeric: tabular-nums; }
+.op-card { background: var(--op-surface); border: 1px solid var(--op-line); border-radius: 10px; min-width: 0; }
+.op-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--op-ink3); }
+.op-h2 { font-size: 15px; font-weight: 800; color: var(--op-ink); margin: 0; letter-spacing: -.01em; }
+.op-sub { font-size: 12.5px; color: var(--op-ink2); margin: 2px 0 0; }
+.op-btn { font-family: inherit; cursor: pointer; border: 1px solid var(--op-line); background: var(--op-surface); color: var(--op-ink);
+  border-radius: 8px; font-size: 12.5px; font-weight: 700; padding: 7px 12px; min-height: 34px; transition: background .12s, border-color .12s; }
+.op-btn:hover { background: var(--op-canvas); }
+.op-btn:focus-visible, .op-pill:focus-visible, .op-tile:focus-visible, .op-th:focus-visible, .op-row:focus-visible { outline: 2px solid #2a78d6; outline-offset: 2px; }
+.op-seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--op-canvas); border: 1px solid var(--op-line); border-radius: 9px; max-width: 100%; overflow-x: auto; }
+.op-pill { font-family: inherit; cursor: pointer; border: none; background: transparent; color: var(--op-ink2); border-radius: 6px;
+  font-size: 12.5px; font-weight: 700; padding: 6px 11px; white-space: nowrap; min-height: 30px; display: inline-flex; gap: 6px; align-items: center; }
+.op-pill[aria-pressed="true"], .op-pill[aria-selected="true"] { background: var(--op-surface); color: var(--op-ink); box-shadow: 0 1px 2px rgba(11,11,11,.12); }
+.op-pill .op-n { font-size: 11.5px; color: var(--op-ink3); font-weight: 800; }
+.op-tile { text-align: left; font-family: inherit; cursor: pointer; background: var(--op-surface); border: 1px solid var(--op-line); border-radius: 10px;
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; position: relative; transition: border-color .12s, box-shadow .12s; }
+.op-tile:hover { border-color: #c9c8c3; }
+.op-tile[aria-pressed="true"] { border-color: var(--op-ink); box-shadow: inset 0 0 0 1px var(--op-ink); }
+.op-big { font-size: 30px; font-weight: 900; line-height: 1; letter-spacing: -.02em; }
+.op-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.op-th { position: sticky; top: 0; z-index: 1; background: var(--op-canvas); text-align: left; font-size: 11px; font-weight: 800; letter-spacing: .05em;
+  text-transform: uppercase; color: var(--op-ink3); padding: 9px 12px; border-bottom: 1px solid var(--op-line); white-space: nowrap; user-select: none; }
+.op-th.op-sort { cursor: pointer; } .op-th.op-sort:hover { color: var(--op-ink); }
+.op-td { padding: 10px 12px; border-bottom: 1px solid var(--op-line); vertical-align: middle; }
+.op-row:hover .op-td { background: #fafaf8; }
+.op-num { text-align: right; }
+.op-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--op-ink); white-space: nowrap; }
+.op-chip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+.op-due { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; font-weight: 800; border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+.op-tip { position: absolute; pointer-events: none; z-index: 5; background: var(--op-ink); color: #fff; border-radius: 8px; padding: 9px 11px;
+  font-size: 12px; line-height: 1.5; min-width: 170px; box-shadow: 0 6px 20px rgba(11,11,11,.22); }
+.op-tip b { font-size: 13px; }
+.op-tip .op-key { display: inline-block; width: 12px; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 7px; }
+`;
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** A clean axis top: 5, 10, 20, 25, 50, 100… at or above the largest value. */
+function niceMax(v) {
+  if (v <= 5) return 5;
+  const p = 10 ** Math.floor(Math.log10(v));
+  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= v);
+}
+const compact = (v) => (v >= 10000 ? `${Math.round(v / 1000)}K` : num(v));
+
+/** Section heading, with optional controls on the right. */
+function Head({ eyebrow, title, sub, right }) {
   return (
-    <section aria-label="Today's dispatch" style={{ ...S.card, padding: phone ? 14 : 18, display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: C.gray500 }}>Today's dispatch</div>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-            <span style={{ fontSize: phone ? 30 : 36, fontWeight: 900, color: C.gray900, fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>{num(total)}</span>
-            <span style={{ fontSize: 14, fontWeight: 700, color: C.gray600 }}>order{total === 1 ? "" : "s"} must ship today</span>
-            {p.overdue > 0 && <button onClick={() => onPick("overdue")} style={{ border: "none", cursor: "pointer", fontFamily: "inherit", background: C.redLight, color: C.red,
-              fontWeight: 800, fontSize: 12.5, borderRadius: 999, padding: "3px 10px" }}>incl. {num(p.overdue)} overdue →</button>}
-          </div>
-        </div>
-        <div style={{ textAlign: phone ? "left" : "right" }}>
-          <div style={{ fontSize: phone ? 22 : 26, fontWeight: 900, color: pct === 100 ? "#059669" : C.gray900, fontVariantNumeric: "tabular-nums" }}>{total ? `${pct}%` : "—"}</div>
-          <div style={{ fontSize: 12, color: C.gray500, fontWeight: 700 }}>{total ? (p.left ? `${num(p.left)} still with us` : "✓ all shipped") : "Nothing due today"}</div>
-        </div>
+    <div style={{ display: "flex", gap: 10, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }}>
+      <div style={{ minWidth: 0 }}>
+        {eyebrow && <div className="op-eyebrow">{eyebrow}</div>}
+        <h2 className="op-h2">{title}</h2>
+        {sub && <p className="op-sub">{sub}</p>}
       </div>
-      {total > 0 && (
-        <div role="img" aria-label={PROGRESS.map((x) => `${x.label} ${parts[x.k]}`).join(", ")}
-          style={{ display: "flex", gap: 2, height: 14, borderRadius: 7, overflow: "hidden", background: C.gray100 }}>
-          {PROGRESS.filter((x) => parts[x.k]).map((x) => <span key={x.k} title={`${x.label}: ${parts[x.k]}`} style={{ flex: parts[x.k], background: x.color }} />)}
-        </div>
-      )}
-      <div style={{ display: "grid", gap: 8, gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))" }}>
-        {PROGRESS.map((x) => (
-          <div key={x.k} style={{ display: "flex", gap: 7, alignItems: "center", minWidth: 0 }}>
-            <span aria-hidden style={{ width: 10, height: 10, borderRadius: 3, background: x.color, flexShrink: 0 }} />
-            <b style={{ fontSize: 14, color: C.gray900, fontVariantNumeric: "tabular-nums" }}>{num(parts[x.k])}</b>
-            <span style={{ fontSize: 12.5, color: C.gray600, fontWeight: 600, ...ellipsis }}>{x.label}</span>
-          </div>
-        ))}
-      </div>
-      {(p.cancelled > 0 || a.enabled) && (
-        <div style={{ fontSize: 12, color: C.gray500, display: "flex", gap: "4px 14px", flexWrap: "wrap", borderTop: `1px solid ${C.gray100}`, paddingTop: 10 }}>
-          {p.cancelled > 0 && <span>{num(p.cancelled)} due today got cancelled</span>}
-          {a.enabled && a.accept_every_minutes ? <span>Auto-accept every {a.accept_every_minutes} min · next {timeOf(a.next_accept_at)}</span> : null}
-          {a.enabled && a.next_labels_at ? <span>Next labels {at(a.next_labels_at)}</span> : null}
-          {!a.enabled && <span>Automation is off — accept and make labels on Meesho Orders</span>}
-        </div>
-      )}
-    </section>
+      {right}
+    </div>
   );
 }
 
-/** Meesho's dispatch dates, one row each: what's due that day and where it stands. Tap a row to list those orders. */
-function DispatchPlan({ days, today, phone, picked, onPick }) {
-  const cols = [
-    { k: "to_accept", label: phone ? "Accept" : "Not accepted", color: "#2563EB" },
-    { k: "to_download", label: phone ? "Label" : "To label", color: "#F59E0B" },
-    { k: "downloaded", label: "Ready", color: "#6D28D9" },
-    { k: "shipped", label: "Shipped", color: "#059669" },
-    { k: "cancelled", label: "Cancelled", color: "#E11D48" },
-  ].filter((c) => !phone || c.k !== "cancelled");
-  const th = { ...S.th, padding: phone ? "8px 3px" : "8px 10px", textAlign: "right", whiteSpace: "nowrap", ...(phone ? { fontSize: 10, letterSpacing: 0 } : {}) };
-  const rows = [...days].reverse();
+/** Chart | Table — every chart's values are also a table. */
+function ViewToggle({ v, set }) {
   return (
-    <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", fontVariantNumeric: "tabular-nums", minWidth: phone ? 0 : 560 }}>
-        <thead><tr>
-          <th style={{ ...th, textAlign: "left" }}>{phone ? "Due" : "Dispatch by"}</th>
-          {cols.map((c) => <th key={c.k} style={{ ...th, ...(phone ? { borderBottom: `3px solid ${c.color}` } : {}) }}>
-            {!phone && <span aria-hidden style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: c.color, marginRight: 5 }} />}{c.label}</th>)}
-          <th style={th}>Total</th>
-        </tr></thead>
-        <tbody>
-          {rows.map((x) => {
-            const past = x.date < today;
-            const on = picked === x.date;
-            const left = x.to_accept + x.on_hold + x.to_download + x.downloaded;
-            const td = { ...S.td, padding: phone ? "9px 3px" : "9px 10px", textAlign: "right", fontSize: 13 };
-            return (
-              <tr key={x.date} onClick={() => onPick(on ? "all" : x.date)} style={{ cursor: "pointer", background: on ? C.orangeLight : past && left ? "#FEF2F2" : x.date === today ? "#FFFBEB" : undefined }}>
-                <td style={{ ...td, textAlign: "left", fontWeight: 800, color: C.gray800, whiteSpace: "nowrap" }}>
-                  {x.and_earlier ? `${shortDay(x.date)} & earlier` : x.and_later ? `${shortDay(x.date)} & later` : dayName(x.date, today)}
-                  {!x.and_earlier && !x.and_later && ["Today", "Tomorrow", "Yesterday"].includes(dayName(x.date, today)) && <span style={{ color: C.gray400, fontWeight: 600 }}> · {shortDay(x.date)}</span>}
-                  {past && left > 0 && <div style={{ fontSize: 11, color: C.red, fontWeight: 800 }}>{num(left)} overdue</div>}
-                </td>
-                {cols.map((c) => {
-                  const n = c.k === "to_accept" ? x.to_accept + x.on_hold : x[c.k];
-                  if (phone && c.k === "shipped" && x.cancelled) return <td key={c.k} style={{ ...td, color: n ? C.gray900 : C.gray300 }}>{n ? num(n) : "·"}<div style={{ fontSize: 10.5, color: "#E11D48" }}>{num(x.cancelled)} cxl</div></td>;
-                  return <td key={c.k} style={{ ...td, color: n ? C.gray900 : C.gray300, fontWeight: n && past && c.k !== "shipped" && c.k !== "cancelled" ? 900 : 600 }}>{n ? num(n) : "·"}</td>;
-                })}
-                <td style={{ ...td, fontWeight: 900 }}>{num(x.total)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
+    <div className="op-seg" role="tablist" aria-label="Show as">
+      {["chart", "table"].map((k) => <button key={k} role="tab" aria-selected={v === k} className="op-pill" onClick={() => set(k)}>{k === "chart" ? "Chart" : "Table"}</button>)}
+    </div>
+  );
+}
+
+function Legend({ items }) {
+  return (
+    <div style={{ display: "flex", gap: "6px 16px", flexWrap: "wrap" }}>
+      {items.map((x) => (
+        <span key={x.label} className="op-chip" style={{ fontWeight: 600, color: VIZ.ink2 }}><i style={{ background: x.color }} />{x.label}
+          {x.value != null && <b style={{ color: VIZ.ink }}>{num(x.value)}</b>}</span>
+      ))}
+    </div>
+  );
+}
+
+/** Thin segmented bar — one whole split into its parts (8px, round ends, no text). */
+function Segments({ parts, height = 8 }) {
+  const total = parts.reduce((n, p) => n + p.value, 0);
+  if (!total) return <div style={{ height, borderRadius: height, background: VIZ.line }} />;
+  return (
+    <div role="img" aria-label={parts.filter((p) => p.value).map((p) => `${p.label} ${p.value}`).join(", ")}
+      style={{ display: "flex", gap: 2, height }}>
+      {parts.filter((p) => p.value).map((p) => <span key={p.label} title={`${p.label}: ${num(p.value)}`} style={{ flex: p.value, background: p.color, borderRadius: height }} />)}
+    </div>
+  );
+}
+
+function DueBadge({ r }) {
+  if (r.due === "overdue") return <span className="op-due" style={{ color: VIZ.critical, background: "#fdecec" }}>⚠ Overdue · {shortDay(r.dispatch_by)}</span>;
+  if (r.due === "today") return <span className="op-due" style={{ color: "#8a4b00", background: "#fff2dc" }}>● Today</span>;
+  if (r.due === "tomorrow") return <span className="op-due" style={{ color: VIZ.ink2, background: VIZ.canvas }}>Tomorrow</span>;
+  if (r.dispatch_by) return <span className="op-due" style={{ color: VIZ.ink2, background: VIZ.canvas }}>{shortDay(r.dispatch_by)}</span>;
+  return <span style={{ color: VIZ.ink3 }}>—</span>;
+}
+
+function StatusChip({ s }) {
+  return <span className="op-chip"><i style={{ background: STATUS_DOT[s] }} />{STATUS_TEXT[s] || s}</span>;
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────────
+
+/**
+ * Columns on a time axis, stacked by state (or one series). Thin columns, the data end rounded 4px,
+ * the baseline square; a 2px gap between stacked parts; a hover/focus tooltip per column; click to filter.
+ */
+function ColumnChart({ width, data, series, height = 220, today, picked, onPick, tipRows, labelOf, ariaLabel }) {
+  const [hover, setHover] = useState(null);
+  const pad = { l: 34, r: 8, t: 22, b: 30 };
+  const W = Math.max(260, width);
+  const iw = W - pad.l - pad.r;
+  const ih = height - pad.t - pad.b;
+  const totals = data.map((d) => series.reduce((n, s) => n + (d[s.k] || 0), 0));
+  const top = niceMax(Math.max(1, ...totals));
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(top * f)).filter((v, i, a) => a.indexOf(v) === i);
+  const band = iw / Math.max(1, data.length);
+  const bw = clamp(band * 0.62, 6, 34);
+  const y = (v) => pad.t + ih - (v / top) * ih;
+  const GAP = 2;
+  const tight = band < 34;                        // narrow: the day number alone
+  const showEvery = band < (tight ? 18 : 26) ? Math.ceil((tight ? 18 : 26) / band) : 1;
+  const todayIdx = data.findIndex((x) => x.date === today);
+  const labelAt = (i) => i === todayIdx || (i % showEvery === 0 && (todayIdx < 0 || Math.abs(i - todayIdx) >= Math.max(showEvery, tight ? 2 : 1)));
+  const h = hover != null ? data[hover] : null;
+  const tipLeft = hover != null ? clamp(pad.l + band * hover + band / 2 - 95, 0, W - 190) : 0;
+
+  return (
+    <div style={{ position: "relative" }} onMouseLeave={() => setHover(null)}>
+      <svg width={W} height={height} role="img" aria-label={ariaLabel} style={{ display: "block", maxWidth: "100%" }}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={VIZ.line} strokeWidth={1} strokeDasharray={t ? "2 3" : undefined} />
+            <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize={10.5} fill={VIZ.ink3}>{compact(t)}</text>
+          </g>
+        ))}
+        {data.map((d, i) => {
+          const x = pad.l + band * i + (band - bw) / 2;
+          const isToday = d.date === today;
+          const dim = picked && picked !== d.date;
+          let acc = 0;
+          const parts = series.filter((s) => d[s.k] > 0);
+          return (
+            <g key={d.date} opacity={dim ? 0.35 : 1}>
+              {isToday && <rect x={pad.l + band * i + 1} y={pad.t - 14} width={band - 2} height={ih + 14} fill="#f1f0ec" rx={4} />}
+              {parts.map((s, j) => {
+                const v = d[s.k];
+                const y0 = y(acc);
+                acc += v;
+                const y1 = y(acc);
+                const last = j === parts.length - 1;
+                const hgt = Math.max(1, y0 - y1 - (last ? 0 : GAP));
+                const r = last ? Math.min(4, hgt / 2, bw / 2) : 0;
+                const top_ = y0 - hgt;
+                // Rounded data end on top, square on the baseline.
+                const path = r
+                  ? `M${x},${y0} V${top_ + r} Q${x},${top_} ${x + r},${top_} H${x + bw - r} Q${x + bw},${top_} ${x + bw},${top_ + r} V${y0} Z`
+                  : `M${x},${y0} V${top_} H${x + bw} V${y0} Z`;
+                return <path key={s.k} d={path} fill={s.color} />;
+              })}
+              {totals[i] > 0 && (hover === i || isToday || picked === d.date) && (
+                <text x={x + bw / 2} y={y(totals[i]) - 5} textAnchor="middle" fontSize={11} fontWeight={800} fill={VIZ.ink}>{num(totals[i])}</text>
+              )}
+              {labelAt(i) && (
+                <text x={pad.l + band * i + band / 2} y={height - 12} textAnchor="middle" fontSize={10.5} fontWeight={isToday ? 800 : 600}
+                  fill={isToday ? VIZ.ink : VIZ.ink3}>{labelOf(d, isToday, tight)}</text>
+              )}
+              {/* Hit target: the whole band, taller than the mark. */}
+              <rect x={pad.l + band * i} y={pad.t - 14} width={band} height={ih + 14 + pad.b} fill="transparent"
+                style={{ cursor: onPick ? "pointer" : "default", outline: "none" }} tabIndex={0} role="button"
+                aria-label={`${labelOf(d, isToday)}: ${num(totals[i])}`}
+                onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}
+                onClick={() => onPick?.(d)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick?.(d); } }} />
+            </g>
+          );
+        })}
+      </svg>
+      {h && (
+        <div className="op-tip" style={{ left: tipLeft, top: 0 }}>
+          {tipRows(h, totals[hover])}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Horizontal bars, one row each — stacked by parts when given; values at the tip. */
+function BarRows({ rows, parts, onRow, max: maxIn }) {
+  const max = maxIn || Math.max(1, ...rows.map((r) => parts.reduce((n, p) => n + (r[p.k] || 0), 0)));
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {rows.map((r) => {
+        const total = parts.reduce((n, p) => n + (r[p.k] || 0), 0);
+        return (
+          <div key={r.key} role={onRow ? "button" : undefined} tabIndex={onRow ? 0 : undefined} className={onRow ? "op-row" : undefined}
+            onClick={onRow ? () => onRow(r) : undefined} onKeyDown={onRow ? (e) => { if (e.key === "Enter") onRow(r); } : undefined}
+            title={`${r.label}: ${parts.map((p) => `${p.label} ${r[p.k] || 0}`).join(", ")}`}
+            style={{ display: "grid", gridTemplateColumns: "minmax(0, 38%) 1fr 44px", gap: 10, alignItems: "center", cursor: onRow ? "pointer" : "default" }}>
+            <span style={{ fontSize: 12.5, fontWeight: 700, color: VIZ.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.label}</span>
+            <span style={{ display: "flex", gap: 2, height: 10, width: `${Math.max(total ? 2 : 0, (100 * total) / max)}%` }}>
+              {parts.filter((p) => r[p.k]).map((p, i, a) => (
+                <span key={p.k} style={{ flex: r[p.k], background: p.color, borderRadius: i === a.length - 1 ? "0 4px 4px 0" : 0 }} />
+              ))}
+            </span>
+            <span style={{ fontSize: 12.5, fontWeight: 800, textAlign: "right" }}>{num(total)}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function MiniTable({ cols, rows, onRow }) {
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table className="op-table">
+        <thead><tr>{cols.map((c) => <th key={c.k} className={`op-th${c.num ? " op-num" : ""}`}>{c.label}</th>)}</tr></thead>
+        <tbody>{rows.map((r) => (
+          <tr key={r.key} className="op-row" onClick={onRow ? () => onRow(r) : undefined} style={{ cursor: onRow ? "pointer" : "default" }}>
+            {cols.map((c) => <td key={c.k} className={`op-td${c.num ? " op-num" : ""}`} style={c.style ? c.style(r) : undefined}>{c.render ? c.render(r) : r[c.k]}</td>)}
+          </tr>
+        ))}</tbody>
       </table>
     </div>
   );
 }
 
+// ── The orders table ──────────────────────────────────────────────────────────
+
+const SORTS = {
+  product: (r) => (r.sku || "").toLowerCase(),
+  qty: (r) => r.quantity,
+  status: (r) => ORDER.indexOf(r.status),
+  due: (r) => r.dispatch_by || "9999",
+  ordered: (r) => r.created_at || "",
+  business: (r) => r.business_name || "",
+  courier: (r) => r.courier || "~",
+};
+
+function OrdersTable({ rows, multi, automation }) {
+  const [sort, setSort] = useState({ k: "due", dir: 1 });
+  const [page, setPage] = useState(0);
+  useEffect(() => { setPage(0); }, [rows]);
+  const sorted = useMemo(() => {
+    const f = SORTS[sort.k];
+    return [...rows].sort((a, b) => {
+      const x = f(a); const y = f(b);
+      return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || (a.created_at || "").localeCompare(b.created_at || "");
+    });
+  }, [rows, sort]);
+  const pages = Math.max(1, Math.ceil(sorted.length / TABLE_PAGE));
+  const shown = sorted.slice(page * TABLE_PAGE, (page + 1) * TABLE_PAGE);
+  const cols = [
+    { k: "product", label: "Product" }, { k: "qty", label: "Qty", num: true }, { k: "status", label: "Status" }, { k: "due", label: "Dispatch by" },
+    { k: "ordered", label: "Ordered" }, ...(multi ? [{ k: "business", label: "Business" }] : []), { k: "courier", label: "Courier · AWB" },
+  ];
+  const th = (c) => {
+    const on = sort.k === c.k;
+    return (
+      <th key={c.k} className={`op-th op-sort${c.num ? " op-num" : ""}`} tabIndex={0} aria-sort={on ? (sort.dir > 0 ? "ascending" : "descending") : "none"}
+        onClick={() => setSort({ k: c.k, dir: on ? -sort.dir : 1 })} onKeyDown={(e) => { if (e.key === "Enter") setSort({ k: c.k, dir: on ? -sort.dir : 1 }); }}>
+        {c.label}<span aria-hidden style={{ marginLeft: 4, color: on ? VIZ.ink : "transparent" }}>{sort.dir > 0 ? "↑" : "↓"}</span>
+      </th>
+    );
+  };
+  return (
+    <div>
+      <div style={{ overflowX: "auto", maxHeight: 640, overflowY: "auto", borderTop: `1px solid ${VIZ.line}` }}>
+        <table className="op-table" style={{ minWidth: multi ? 920 : 820 }}>
+          <thead><tr>{cols.map(th)}</tr></thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={`${r.business_id}-${r.sub_order_num}`} className="op-row">
+                <td className="op-td" style={{ maxWidth: 360 }}>
+                  <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
+                    <Img src={r.image} size={38} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.sku}>
+                        {r.sku}{r.express ? <span title="Express" style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: VIZ.ink2 }}>⚡ EXPRESS</span> : null}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: VIZ.ink3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.product_name}>
+                        {r.sub_order_num}{r.parent && r.parent.toLowerCase() !== String(r.sku).toLowerCase() ? ` · ${r.parent}` : ""}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td className="op-td op-num" style={{ fontWeight: 900, color: r.quantity > 1 ? VIZ.critical : VIZ.ink }}>×{r.quantity}</td>
+                <td className="op-td">
+                  {r.status === "to_accept" && automation?.enabled && automation.accept_every_minutes
+                    ? <span className="op-chip"><i style={{ background: VIZ.to_accept }} />Auto-accept {timeOf(automation.next_accept_at)}</span>
+                    : <StatusChip s={r.status} />}
+                </td>
+                <td className="op-td">{r.due ? <DueBadge r={r} /> : <span style={{ color: VIZ.ink2 }}>{r.dispatch_by ? shortDay(r.dispatch_by) : "—"}</span>}</td>
+                <td className="op-td" style={{ whiteSpace: "nowrap", color: VIZ.ink2 }}>{r.created_at ? `${shortDay(r.created_at.slice(0, 10))}, ${timeOf(r.created_at)}` : "—"}</td>
+                {multi && <td className="op-td" style={{ whiteSpace: "nowrap" }}>{r.business_name}</td>}
+                <td className="op-td" style={{ whiteSpace: "nowrap", color: VIZ.ink2 }}>{r.courier || "—"}{r.awb ? <div style={{ fontSize: 11.5, color: VIZ.ink3 }}>{r.awb}</div> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {pages > 1 && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "flex-end", padding: "10px 14px", fontSize: 12.5, color: VIZ.ink2 }}>
+          {num(page * TABLE_PAGE + 1)}–{num(Math.min(sorted.length, (page + 1) * TABLE_PAGE))} of {num(sorted.length)}
+          <button className="op-btn" disabled={page === 0} onClick={() => setPage((p) => p - 1)} aria-label="Previous page">‹</button>
+          <button className="op-btn" disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)} aria-label="Next page">›</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── The page ──────────────────────────────────────────────────────────────────
+
 function MeeshoOrdersPanel() {
-  const [rootRef, layout] = useLayout();
+  const [rootRef, layout, width] = useLayout();
   const phone = layout === "phone";
+  const wide = layout === "wide";
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [tab, setTabState] = useState(() => store.get("orders_panel_tab", "pending"));
-  const [grouped, setGroupedState] = useState(() => store.get("orders_panel_grouped", "1") === "1");
-  const [pendingView, setPendingView] = useState("all");
-  const [day, setDay] = useState("all");          // Meesho's dispatch date: "all" | "overdue" | YYYY-MM-DD
+  const [view, setViewState] = useState(() => store.get("op_view", "open"));
+  const [due, setDue] = useState("any");
+  const [day, setDay] = useState(null);           // a dispatch date picked on the chart
   const [biz, setBiz] = useState("all");
   const [q, setQ] = useState("");
-  const [shown, setShown] = useState(PAGE);
-  const setTab = (t) => { setTabState(t); store.set("orders_panel_tab", t); };
-  const setGrouped = (g) => { setGroupedState(g); store.set("orders_panel_grouped", g ? "1" : "0"); };
+  const [grouped, setGroupedState] = useState(() => store.get("op_grouped", "0") === "1");
+  const [planAs, setPlanAs] = useState("chart");
+  const [intakeAs, setIntakeAs] = useState("chart");
+  const setView = (v) => { setViewState(v); store.set("op_view", v); };
+  const setGrouped = (g) => { setGroupedState(g); store.set("op_grouped", g ? "1" : "0"); };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -460,224 +679,317 @@ function MeeshoOrdersPanel() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
-  useEffect(() => { setShown(PAGE); }, [tab, day, biz, q, grouped, pendingView]);
 
-  const current = TABS.find((t) => t.key === tab) || TABS[0];
-  const statuses = tab === "pending" ? (PENDING_VIEWS.find((v) => v.key === pendingView) || PENDING_VIEWS[0]).statuses : current.statuses;
-  // A plan row can stand for several dates ("1 Dec & earlier", "15 Dec & later"): its filter takes them all.
-  const folds = useMemo(() => Object.fromEntries((d?.plan_days || []).filter((x) => x.and_earlier || x.and_later)
-    .map((x) => [x.date, x.and_earlier ? "earlier" : "later"])), [d]);
-  const base = useMemo(() => (d ? d.orders.filter((r) => {
-    const db = r.dispatch_by || "";
-    const onDay = day === "all" || (day === "overdue" ? r.due === "overdue"
-      : folds[day] === "earlier" ? db && db <= day : folds[day] === "later" ? db >= day : db === day);
-    return onDay && (biz === "all" || String(r.business_id) === biz);
-  }) : []), [d, day, biz, folds]);
-  const statusKey = statuses.join(",");
+  // Everything on the page follows the business picked at the top.
+  const all = useMemo(() => (d ? d.orders.filter((r) => biz === "all" || String(r.business_id) === biz) : []), [d, biz]);
+  const today = d?.today;
+
+  // Today's dispatch, the dispatch plan and the intake — worked out here so the business filter moves them all.
+  const stats = useMemo(() => {
+    if (!d) return null;
+    const first = addDays(today, -7);
+    const last = addDays(today, 7);
+    const days = {};
+    for (let x = first; x <= last; x = addDays(x, 1)) days[x] = { date: x, to_accept: 0, to_download: 0, downloaded: 0, shipped: 0, cancelled: 0, total: 0, overdue: 0, older: false };
+    const plan = { to_accept: 0, to_download: 0, downloaded: 0, shipped: 0, cancelled: 0, overdue: 0 };
+    const intake = {};
+    for (let x = addDays(today, -6); x <= today; x = addDays(x, 1)) intake[x] = { date: x, orders: 0, pieces: 0, cancelled: 0, open: 0 };
+    let overdue = 0;
+    const counts = { to_accept: 0, on_hold: 0, to_download: 0, downloaded: 0, shipped: 0, cancelled: 0 };
+    for (const r of all) {
+      counts[r.status] = (counts[r.status] || 0) + 1;
+      const st = r.status === "on_hold" ? "to_accept" : r.status;
+      const open = OPEN_ST.includes(r.status);
+      if (r.due === "overdue") overdue += 1;
+      const db = r.dispatch_by;
+      if (db && (open || db >= first)) {
+        const key = db < first ? first : db > last ? last : db;
+        const x = days[key];
+        if (db < first) x.older = true;
+        x[st] += 1; x.total += 1;
+        if (open && db < today) x.overdue += 1;
+        if (db === today || (open && db < today)) { plan[st] += 1; if (open && db < today) plan.overdue += 1; }
+      }
+      const c = (r.created_at || "").slice(0, 10);
+      if (intake[c]) {
+        intake[c].orders += 1; intake[c].pieces += r.quantity;
+        if (r.status === "cancelled") intake[c].cancelled += 1;
+        if (open) intake[c].open += 1;
+      }
+    }
+    // Couriers (accepted, open) and the products with most pieces still to ship — for the business on screen.
+    const couriers = {};
+    const skus = {};
+    for (const r of all) {
+      if (r.status === "to_download" || r.status === "downloaded") {
+        const name = r.courier || "Courier not assigned yet";
+        const x = couriers[name] || (couriers[name] = { key: name, label: name, to_download: 0, downloaded: 0 });
+        x[r.status] += 1;
+      }
+      if (OPEN_ST.includes(r.status)) {
+        const k = r.sku || "—";
+        const x = skus[k] || (skus[k] = { key: k, label: k, pieces: 0, orders: 0 });
+        x.pieces += r.quantity; x.orders += 1;
+      }
+    }
+    return { days: Object.values(days), plan, overdue, counts, intake: Object.values(intake),
+      couriers: Object.values(couriers).sort((x, y) => (y.to_download + y.downloaded) - (x.to_download + x.downloaded)),
+      skus: Object.values(skus).sort((x, y) => y.pieces - x.pieces).slice(0, 8) };
+  }, [d, all, today]);
+
   const rows = useMemo(() => {
+    const want = (VIEWS.find((v) => v.k === view) || VIEWS[0]).st;
     const needle = q.trim().toLowerCase();
-    const want = statusKey.split(",");
-    return base.filter((r) => want.includes(r.status)
-      && (!needle || [r.sku, r.parent, r.product_name, r.sub_order_num, r.awb, r.courier].some((v) => String(v || "").toLowerCase().includes(needle))));
-  }, [base, statusKey, q]);
+    return all.filter((r) => want.includes(r.status)
+      && (due === "any" || r.due === due)
+      && (!day || (day.older ? r.dispatch_by && r.dispatch_by <= day.date : r.dispatch_by === day.date))
+      && (!needle || [r.sku, r.parent, r.product_name, r.sub_order_num, r.awb, r.courier, r.order_num].some((v) => String(v || "").toLowerCase().includes(needle))));
+  }, [all, view, due, day, q]);
 
-  const shell = (children) => <div ref={rootRef} style={{ width: "100%", maxWidth: 1320, minWidth: 0 }}>{children}</div>;
-  if (!d) {
+  const shell = (children) => <div ref={rootRef} className="op-root" style={{ width: "100%", maxWidth: 1360, minWidth: 0 }}><style>{OP_CSS}</style>{children}</div>;
+  if (!d || !stats) {
     return shell(err
-      ? <div role="alert" style={{ ...S.card, color: C.red, fontWeight: 700, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>✕ {err} <button onClick={load} style={btn("ghost", "sm")}>Try again</button></div>
-      : <div style={{ display: "flex", justifyContent: "center", padding: 60 }}><CircularProgress style={{ color: C.orange }} /></div>);
+      ? <div role="alert" className="op-card" style={{ padding: 16, color: VIZ.critical, fontWeight: 700, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>⚠ {err} <button onClick={load} className="op-btn">Try again</button></div>
+      : <div style={{ display: "flex", justifyContent: "center", padding: 60 }}><CircularProgress style={{ color: VIZ.ink }} /></div>);
   }
 
-  const t = d.totals;
   const a = d.automation;
-  const today = d.today;
-  const p = d.plan || {};
-  const canLink = new Set(d.can_link || []);
-  const countOf = (k) => base.filter((r) => k.includes(r.status)).length;
-  const autoOn = a.enabled && a.accept_every_minutes;
-  const overdue = d.orders.filter((r) => r.due === "overdue").length;
+  const p = stats.plan;
+  const c = stats.counts;
+  const dueTotal = p.shipped + p.downloaded + p.to_download + p.to_accept;
+  const shippedPct = dueTotal ? Math.round((100 * p.shipped) / dueTotal) : 0;
   const stale = (d.fetched || []).filter((f) => f.stale);
-  const scrollToList = () => document.getElementById("orders-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  const goTab = (k, view, dayPick) => { setTab(k); if (view) setPendingView(view); if (dayPick !== undefined) setDay(dayPick); scrollToList(); };
-  const pickDay = (iso) => { setDay(iso); if (iso !== "all") { setTab("pending"); setPendingView("all"); } scrollToList(); };
+  const multi = d.businesses.length > 1 && biz === "all";
+  const canLink = new Set(d.can_link || []);
   const gap = phone ? 12 : 16;
-  const control = { ...S.inp, width: "auto", minHeight: 38, padding: "8px 10px", background: C.white };
-  const dayOptions = (d.plan_days || []).filter((x) => x.total);
-  const dayText = day === "all" ? "" : day === "overdue" ? " that are overdue"
-    : ` due ${folds[day] ? `${shortDay(day)} or ${folds[day]}` : dayName(day, today).toLowerCase()}`;
+  const listRef = () => document.getElementById("op-orders")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const go = (v, dueK = "any") => { setView(v); setDue(dueK); setDay(null); listRef(); };
+  const viewCount = (v) => all.filter((r) => v.st.includes(r.status) && (due === "any" || r.due === due)
+    && (!day || (day.older ? r.dispatch_by && r.dispatch_by <= day.date : r.dispatch_by === day.date))).length;
+  const chartW = (frac) => Math.floor((width - (wide ? gap : 0)) * frac) - 34;
+  const dayLabelOf = (x, isToday, tight) => (isToday ? "Today" : tight ? `${x.older ? "≤" : ""}${Number(x.date.slice(8))}`
+    : x.older ? `≤${shortDay(x.date)}` : shortDay(x.date).replace(" ", "\u00a0"));
+  const planSeries = STACK.map((s) => ({ ...s, color: VIZ[s.k] }));
+  const byCourier = stats.couriers;
+  const bizRows = d.by_business.map((b) => ({ key: b.business, ...b, open: b.to_accept + b.on_hold + b.to_download + b.downloaded }));
+  const skuRows = stats.skus;
+  const intakeTotal = stats.intake.reduce((n, x) => n + x.orders, 0);
+  const intakeCxl = stats.intake.reduce((n, x) => n + x.cancelled, 0);
+
+  const tiles = [
+    { k: "accept", label: "Not accepted", value: c.to_accept + c.on_hold, color: VIZ.to_accept,
+      sub: a.enabled && a.accept_every_minutes ? `Auto-accept · next ${timeOf(a.next_accept_at)}` : "Auto-accept is off" },
+    { k: "label", label: "Label to generate", value: c.to_download, color: VIZ.to_download, sub: a.next_labels_at ? `Next labels ${at(a.next_labels_at)}` : "Accepted, no label yet" },
+    { k: "ready", label: "Ready to ship", value: c.downloaded, color: VIZ.downloaded, sub: "Label made · awaiting pickup" },
+  ];
 
   return shell(
     <div style={{ display: "flex", flexDirection: "column", gap }}>
-      {/* Header */}
-      <div style={{ display: "flex", gap: 12, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }}>
-        <div style={{ minWidth: 0, flex: "1 1 260px" }}>
-          <h1 style={{ fontSize: phone ? 20 : 24, fontWeight: 900, color: C.gray900, margin: 0, letterSpacing: "-0.01em" }}>Orders Panel</h1>
-          <p style={{ fontSize: 13, color: C.gray500, margin: "4px 0 0", lineHeight: 1.5 }}>
-            {d.businesses.length === 1 ? d.businesses[0].name : `${d.businesses.length} businesses`} · planned by Meesho's dispatch-by date
-          </p>
+      {/* ── Header ── */}
+      <header style={{ display: "flex", gap: 12, alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap" }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="op-eyebrow">Meesho · {dayLabel(today)}</div>
+          <h1 style={{ fontSize: phone ? 22 : 26, fontWeight: 900, margin: "2px 0 0", letterSpacing: "-.02em" }}>Orders</h1>
         </div>
-        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-          {(d.fetched || []).map((f) => (
-            <span key={f.business} title={f.read_at ? `Orders read ${at(f.read_at)}` : ""} style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12, fontWeight: 700,
-              color: f.stale ? "#92400E" : C.gray600, background: f.stale ? C.amberLight : C.gray100, borderRadius: 999, padding: "5px 10px" }}>
-              <span aria-hidden style={{ width: 7, height: 7, borderRadius: 4, background: f.stale ? C.amber : C.green }} />
-              {(d.fetched || []).length > 1 ? `${f.business} · ` : "Read "}{ago(f.read_at)}
-            </span>
-          ))}
-          <button onClick={load} disabled={loading} style={{ ...btn("ghost", "sm"), minHeight: 34 }}>
-            {loading ? <CircularProgress size={13} style={{ color: C.orange }} /> : "↻ Refresh"}</button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          {d.businesses.length > 1 && (
+            <div className="op-seg" role="tablist" aria-label="Business">
+              {[{ id: "all", name: "All businesses" }, ...d.businesses].map((b) => (
+                <button key={b.id} role="tab" aria-selected={biz === String(b.id)} className="op-pill" onClick={() => { setBiz(String(b.id)); setDay(null); }}>{b.name}</button>
+              ))}
+            </div>
+          )}
+          <button onClick={load} disabled={loading} className="op-btn" aria-label="Refresh">{loading ? <CircularProgress size={12} style={{ color: VIZ.ink }} /> : "↻"}&nbsp;Refresh</button>
         </div>
+      </header>
+      <div style={{ display: "flex", gap: "4px 14px", flexWrap: "wrap", fontSize: 12, color: VIZ.ink2, marginTop: -6 }}>
+        {(d.fetched || []).map((f) => (
+          <span key={f.business} title={f.read_at ? `Orders read ${at(f.read_at)}` : ""} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+            <span aria-hidden style={{ width: 7, height: 7, borderRadius: 4, background: f.stale ? "#fab219" : "#0ca30c" }} />
+            {f.business} · read {ago(f.read_at)}{f.stale ? " (old)" : ""}
+          </span>
+        ))}
       </div>
-
-      {err && <div role="alert" style={{ color: C.red, fontWeight: 700, fontSize: 13.5 }}>✕ {err}</div>}
+      {err && <div role="alert" style={{ color: VIZ.critical, fontWeight: 700, fontSize: 13 }}>⚠ {err}</div>}
       {stale.length > 0 && (
-        <div role="status" style={{ padding: "10px 14px", borderRadius: 12, background: C.amberLight, border: `1px solid ${C.amberBorder}`, color: "#92400E", fontSize: 13, fontWeight: 600 }}>
-          ⚠ {stale.map((f) => `${f.business} (read ${ago(f.read_at)})`).join(", ")} — these orders may be behind. Check the sync under Business Settings → Meesho setup.
+        <div role="status" className="op-card" style={{ padding: "10px 14px", borderLeft: "4px solid #fab219", fontSize: 13, color: VIZ.ink2 }}>
+          ⚠ <b style={{ color: VIZ.ink }}>{stale.map((f) => f.business).join(", ")}</b> — orders last read {ago(stale[0].read_at)}; these numbers may be behind. Check the sync under Business Settings → Meesho setup.
         </div>
       )}
 
-      <TodayDispatch p={p} automation={a} phone={phone} onPick={(x) => pickDay(x)} />
-
-      {/* What needs doing — each opens its list */}
-      <div style={{ display: "grid", gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))", gap: phone ? 8 : 12 }}>
-        <Step label="Not accepted yet" value={num(t.to_accept + t.on_hold)} color="#2563EB" active={tab === "pending" && pendingView === "accept"}
-          onClick={() => goTab("pending", "accept", "all")}
-          sub={autoOn ? `Auto-accept every ${a.accept_every_minutes} min · next ${timeOf(a.next_accept_at)}` : "Auto-accept is off"} />
-        <Step label="Label to generate" value={num(t.to_download)} color="#F59E0B" active={tab === "pending" && pendingView === "label"}
-          onClick={() => goTab("pending", "label", "all")} sub={a.next_labels_at ? `Next labels ${at(a.next_labels_at)}` : "Accepted, no label yet"} />
-        <Step label="Ready to ship" value={num(t.downloaded)} color="#6D28D9" active={tab === "ready" && day === "all"} onClick={() => goTab("ready", null, "all")}
-          sub="Label made · awaiting pickup" />
-        <Step label="Overdue" value={num(overdue)} color={C.red} alert={overdue > 0} active={day === "overdue"}
-          onClick={() => goTab("pending", "all", "overdue")} sub={overdue ? "Dispatch date passed, not shipped" : "Nothing past its dispatch date"} />
+      {/* ── Today + what needs doing ── */}
+      <div style={{ display: "grid", gap: phone ? 8 : 12, gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : layout === "medium" ? "repeat(4, minmax(0, 1fr))" : "minmax(0, 1.7fr) repeat(4, minmax(0, 1fr))" }}>
+        <section className="op-card" aria-label="Today's dispatch"
+          style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 10, gridColumn: phone || layout === "medium" ? "1 / -1" : "auto", background: VIZ.ink, color: "#fff", borderColor: VIZ.ink }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" }}>
+            <div>
+              <div className="op-eyebrow" style={{ color: "#bdbcb6" }}>Must ship today</div>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                <span className="op-big" style={{ fontSize: 36 }}>{num(dueTotal)}</span>
+                <span style={{ fontSize: 13, color: "#d8d7d1", fontWeight: 600 }}>orders</span>
+              </div>
+            </div>
+            <div style={{ textAlign: "right" }}>
+              <div className="op-big" style={{ fontSize: 26 }}>{dueTotal ? `${shippedPct}%` : "—"}</div>
+              <div style={{ fontSize: 11.5, color: "#bdbcb6", fontWeight: 700 }}>shipped</div>
+            </div>
+          </div>
+          <Segments parts={STACK.map((s) => ({ label: s.label, value: p[s.k], color: s.k === "shipped" ? "#8f8e88" : VIZ[s.k] }))} />
+          <div style={{ display: "flex", gap: "4px 12px", flexWrap: "wrap", fontSize: 12, color: "#d8d7d1" }}>
+            {STACK.map((s) => <span key={s.k} style={{ display: "inline-flex", gap: 5, alignItems: "center" }}>
+              <i aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: s.k === "shipped" ? "#8f8e88" : VIZ[s.k] }} />{s.label} <b style={{ color: "#fff" }}>{num(p[s.k])}</b></span>)}
+          </div>
+          {p.overdue > 0 && (
+            <button onClick={() => go("open", "overdue")} style={{ alignSelf: "flex-start", border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 800,
+              background: "#3a1414", color: "#ffb4b4", borderRadius: 6, padding: "4px 10px" }}>⚠ {num(p.overdue)} of these are overdue →</button>
+          )}
+        </section>
+        {tiles.map((t) => (
+          <button key={t.k} className="op-tile" aria-pressed={view === t.k} onClick={() => go(t.k)}>
+            <span style={{ display: "flex", gap: 7, alignItems: "center" }}><i aria-hidden style={{ width: 10, height: 10, borderRadius: 2, background: t.color }} />
+              <span className="op-eyebrow" style={{ color: VIZ.ink2 }}>{t.label}</span></span>
+            <span className="op-big">{num(t.value)}</span>
+            <span style={{ fontSize: 11.5, color: VIZ.ink3, lineHeight: 1.35 }}>{t.sub}</span>
+          </button>
+        ))}
+        <button className="op-tile" aria-pressed={due === "overdue"} onClick={() => go("open", "overdue")}
+          style={stats.overdue ? { borderColor: "#f3c2c2", background: "#fff8f8" } : undefined}>
+          <span className="op-eyebrow" style={{ color: stats.overdue ? VIZ.critical : VIZ.ink2 }}>⚠ Overdue</span>
+          <span className="op-big" style={{ color: stats.overdue ? VIZ.critical : VIZ.ink }}>{num(stats.overdue)}</span>
+          <span style={{ fontSize: 11.5, color: VIZ.ink3, lineHeight: 1.35 }}>{stats.overdue ? "Dispatch date passed, not shipped" : "Nothing past its dispatch date"}</span>
+        </button>
       </div>
 
-      {/* The orders, in the Meesho panel's tabs */}
-      <section id="orders-tabs" style={{ ...S.card, padding: 0, minWidth: 0, scrollMarginTop: 12 }}>
-        <div role="tablist" aria-label="Order status"
-          style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", borderBottom: `1px solid ${C.gray200}` }}>
-          {TABS.map((x) => {
-            const on = x.key === tab;
-            const n = countOf(x.statuses);
-            return (
-              <button key={x.key} role="tab" aria-selected={on} onClick={() => setTab(x.key)}
-                style={{ padding: phone ? "10px 4px" : "14px 12px", background: on ? C.orangeLight : "none", border: "none", cursor: "pointer", fontFamily: "inherit",
-                  borderBottom: `3px solid ${on ? C.orange : "transparent"}`, color: on ? C.orange : C.gray600, minWidth: 0,
-                  display: "flex", flexDirection: phone ? "column" : "row", alignItems: "center", justifyContent: "center", gap: phone ? 2 : 8,
-                  borderTopLeftRadius: x.key === "pending" ? 14 : 0, borderTopRightRadius: x.key === "cancelled" ? 14 : 0 }}>
-                <span style={{ fontWeight: on ? 900 : 700, fontSize: phone ? 12.5 : 14, ...ellipsis, maxWidth: "100%" }}>{phone ? x.short : x.label}</span>
-                <span style={{ padding: "1px 8px", borderRadius: 999, fontSize: 12, fontWeight: 800, fontVariantNumeric: "tabular-nums",
-                  background: on ? C.orange : C.gray100, color: on ? C.white : C.gray600 }}>{num(n)}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div style={{ padding: phone ? 10 : 16, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-          {tab === "pending" && (
-            <div role="radiogroup" aria-label="Which pending orders"
-              style={{ display: "flex", gap: 4, padding: 4, background: C.gray100, borderRadius: 12, overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-              {PENDING_VIEWS.map((v) => {
-                const on = pendingView === v.key;
-                return (
-                  <button key={v.key} role="radio" aria-checked={on} onClick={() => setPendingView(v.key)}
-                    style={{ flex: "1 0 auto", padding: "8px 12px", borderRadius: 9, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, whiteSpace: "nowrap",
-                      fontWeight: on ? 900 : 700, background: on ? C.white : "transparent", color: on ? C.gray900 : C.gray600,
-                      boxShadow: on ? "0 1px 3px rgba(15,23,42,.12)" : "none" }}>
-                    {v.key === "accept" && autoOn ? "Will be auto-accepted" : v.label} · {num(countOf(v.statuses))}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Filters */}
-          <div style={{ display: "grid", gap: 8, gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : layout === "medium" ? "auto minmax(0, 1fr) minmax(0, 1fr)" : "auto minmax(0, 220px) minmax(0, 180px) minmax(160px, 1fr) auto", alignItems: "center" }}>
-            <div style={{ gridColumn: phone ? "1 / -1" : "auto" }}><Switch on={grouped} onChange={setGrouped} label="Group by parent SKU" /></div>
-            <select value={day} onChange={(e) => setDay(e.target.value)} aria-label="Dispatch date" style={{ ...control, width: "100%", minWidth: 0, textOverflow: "ellipsis" }}>
-              <option value="all">Any dispatch date</option>
-              {overdue > 0 && <option value="overdue">Overdue ({overdue})</option>}
-              {[...dayOptions].reverse().map((x) => <option key={x.date} value={x.date}>
-                Due {x.and_earlier ? `${shortDay(x.date)} & earlier` : x.and_later ? `${shortDay(x.date)} & later` : dayName(x.date, today)}
-                {!x.and_earlier && !x.and_later && ["Today", "Tomorrow", "Yesterday"].includes(dayName(x.date, today)) ? ` · ${shortDay(x.date)}` : ""} ({x.total})</option>)}
-            </select>
-            {d.businesses.length > 1 ? (
-              <select value={biz} onChange={(e) => setBiz(e.target.value)} aria-label="Business" style={{ ...control, width: "100%", minWidth: 0, textOverflow: "ellipsis" }}>
-                <option value="all">Every business</option>
-                {d.businesses.map((b) => <option key={b.id} value={String(b.id)}>{b.name}</option>)}
-              </select>
-            ) : <span />}
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, parent, product, sub-order, AWB…" aria-label="Search orders"
-              style={{ ...control, width: "100%", gridColumn: layout === "wide" ? "auto" : "1 / -1" }} />
-            {(day !== "all" || biz !== "all" || q) ? (
-              <button onClick={() => { setDay("all"); setBiz("all"); setQ(""); }} style={{ ...btn("ghost", "sm"), minHeight: 38, gridColumn: layout === "wide" ? "auto" : "1 / -1" }}>Clear filters</button>
-            ) : (layout === "wide" && <span />)}
-          </div>
-
-          {!rows.length ? (
-            <div style={{ padding: "36px 12px", textAlign: "center", color: C.gray500, fontSize: 13.5, border: `1px dashed ${C.gray200}`, borderRadius: 12 }}>
-              <div style={{ fontSize: 26, marginBottom: 6 }} aria-hidden>📭</div>
-              No {tab === "pending" ? "pending" : current.label.toLowerCase()} orders{dayText}{q ? ` matching “${q}”` : ""}.
-            </div>
-          ) : grouped ? (
-            <ParentGroups rows={rows} today={today} layout={layout} canLink={canLink} businesses={d.businesses} onLinked={load} automation={a} />
+      {/* ── Charts ── */}
+      <div style={{ display: "grid", gap, gridTemplateColumns: wide ? "minmax(0, 1.6fr) minmax(0, 1fr)" : "minmax(0, 1fr)" }}>
+        <section className="op-card" style={{ padding: phone ? 12 : 16, display: "flex", flexDirection: "column", gap: 12 }}>
+          <Head eyebrow="Dispatch plan" title="Orders by Meesho's dispatch-by date" sub="7 days back to 7 ahead · tap a day to list its orders"
+            right={<ViewToggle v={planAs} set={setPlanAs} />} />
+          <Legend items={[...planSeries].reverse().map((s) => ({ label: s.label, color: s.color }))} />
+          {planAs === "chart" ? (
+            <ColumnChart width={chartW(wide ? 0.615 : 1)} data={stats.days} series={planSeries} today={today} picked={day?.date}
+              ariaLabel="Orders by dispatch date, stacked by state"
+              labelOf={dayLabelOf}
+              onPick={(x) => { if (!x.total) return; setDay(day?.date === x.date ? null : x); setDue("any"); if (!["shipped", "cancelled"].includes(view)) setView("open"); listRef(); }}
+              tipRows={(x, total) => (
+                <>
+                  <div><b>{x.older ? `${shortDay(x.date)} & earlier` : dayLabel(x.date)}</b>{x.date === today ? " · today" : ""}</div>
+                  {[...planSeries].reverse().map((s) => <div key={s.k}><span className="op-key" style={{ background: s.color }} /><b>{num(x[s.k])}</b> {s.label.toLowerCase()}</div>)}
+                  {x.cancelled > 0 && <div style={{ color: "#bdbcb6" }}>{num(x.cancelled)} cancelled</div>}
+                  {x.overdue > 0 && <div style={{ color: "#ffb4b4" }}>⚠ {num(x.overdue)} overdue</div>}
+                  <div style={{ color: "#bdbcb6", marginTop: 2 }}>{num(total)} in all · tap to list</div>
+                </>
+              )} />
           ) : (
-            <>
-              <div style={{ fontSize: 12.5, color: C.gray500 }}><b style={{ color: C.gray800 }}>{num(rows.length)}</b> orders · {num(rows.reduce((n, r) => n + r.quantity, 0))} pieces</div>
-              <OrderList rows={rows.slice(0, shown)} today={today} layout={layout} automation={a} />
-              {rows.length > shown && (
-                <button onClick={() => setShown((n) => n + PAGE * 3)} style={{ ...btn("ghost", "sm"), alignSelf: "center", minHeight: 36 }}>
-                  Show more ({num(rows.length - shown)} left)</button>
-              )}
-            </>
+            <MiniTable onRow={(r) => { setDay(r); setDue("any"); setView("open"); listRef(); }}
+              rows={[...stats.days].reverse().filter((x) => x.total).map((x) => ({ ...x, key: x.date }))}
+              cols={[
+                { k: "date", label: "Dispatch by", render: (x) => <b>{x.older ? `${shortDay(x.date)} & earlier` : dayName(x.date, today)}{x.overdue ? <div style={{ color: VIZ.critical, fontSize: 11.5, whiteSpace: "nowrap" }}>⚠ {x.overdue} overdue</div> : null}</b> },
+                { k: "to_accept", label: "Not acc.", num: true }, { k: "to_download", label: "Label", num: true }, { k: "downloaded", label: "Ready", num: true },
+                { k: "shipped", label: "Shipped", num: true }, { k: "cancelled", label: "Cxl", num: true }, { k: "total", label: "Total", num: true, render: (x) => <b>{num(x.total)}</b> },
+              ]} />
           )}
+        </section>
+
+        <section className="op-card" style={{ padding: phone ? 12 : 16, display: "flex", flexDirection: "column", gap: 12 }}>
+          <Head eyebrow="Order intake" title="Orders placed, last 7 days"
+            sub={`${num(intakeTotal)} orders · ${intakeTotal ? Math.round((100 * intakeCxl) / intakeTotal) : 0}% cancelled since`}
+            right={<ViewToggle v={intakeAs} set={setIntakeAs} />} />
+          {intakeAs === "chart" ? (
+            <ColumnChart width={chartW(wide ? 0.385 : 1)} data={stats.intake} series={[{ k: "orders", label: "Orders", color: VIZ.neutralBar }]} today={today}
+              ariaLabel="Orders placed per day" height={phone ? 200 : 248}
+              labelOf={(x, isToday) => (isToday ? "Today" : new Date(`${x.date}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short" }))}
+              tipRows={(x) => (
+                <>
+                  <div><b>{dayLabel(x.date)}</b></div>
+                  <div><b>{num(x.orders)}</b> orders · {num(x.pieces)} pieces</div>
+                  <div style={{ color: "#bdbcb6" }}>{num(x.open)} still open · {num(x.cancelled)} cancelled</div>
+                </>
+              )} />
+          ) : (
+            <MiniTable rows={[...stats.intake].reverse().map((x) => ({ ...x, key: x.date }))}
+              cols={[{ k: "date", label: "Placed", render: (x) => dayName(x.date, today) }, { k: "orders", label: "Orders", num: true },
+                { k: "pieces", label: "Pieces", num: true }, { k: "open", label: "Open", num: true }, { k: "cancelled", label: "Cxl", num: true }]} />
+          )}
+        </section>
+      </div>
+
+      {/* ── The orders ── */}
+      <section id="op-orders" className="op-card" style={{ scrollMarginTop: 12, overflow: "hidden" }}>
+        <div style={{ padding: phone ? 12 : 16, display: "flex", flexDirection: "column", gap: 12 }}>
+          <Head eyebrow="Orders" title={`${num(rows.length)} order${rows.length === 1 ? "" : "s"} · ${num(rows.reduce((n, r) => n + r.quantity, 0))} pieces`}
+            right={<Switch on={grouped} onChange={setGrouped} label="Group by parent SKU" />} />
+          <div className="op-seg" role="tablist" aria-label="Order state">
+            {VIEWS.map((v) => (
+              <button key={v.k} role="tab" aria-selected={view === v.k} className="op-pill" onClick={() => setView(v.k)}>
+                {v.st[0] !== "shipped" && v.st[0] !== "cancelled" && v.k !== "open" && <i aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: STATUS_DOT[v.st[0]] }} />}
+                {v.label}<span className="op-n">{num(viewCount(v))}</span>
+              </button>
+            ))}
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <div className="op-seg" role="tablist" aria-label="Dispatch by">
+              {DUES.map((x) => <button key={x.k} role="tab" aria-selected={due === x.k} className="op-pill" onClick={() => { setDue(x.k); setDay(null); }}>
+                {x.k === "overdue" && "⚠ "}{x.label}</button>)}
+            </div>
+            {day && (
+              <button className="op-btn" onClick={() => setDay(null)} style={{ background: VIZ.ink, color: "#fff", borderColor: VIZ.ink }}>
+                Due {day.older ? `${shortDay(day.date)} & earlier` : dayName(day.date, today).toLowerCase()} ✕</button>
+            )}
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, product, sub-order, AWB, courier…" aria-label="Search orders"
+              style={{ flex: "1 1 220px", minWidth: 0, minHeight: 36, border: `1px solid ${VIZ.line}`, borderRadius: 8, padding: "7px 12px", fontFamily: "inherit", fontSize: 13 }} />
+          </div>
         </div>
+        {!rows.length ? (
+          <div style={{ padding: "40px 16px", textAlign: "center", color: VIZ.ink2, fontSize: 13.5, borderTop: `1px solid ${VIZ.line}` }}>
+            Nothing here{q ? ` for “${q}”` : ""}. {(due !== "any" || day || q) && <button className="op-btn" onClick={() => { setDue("any"); setDay(null); setQ(""); }}>Clear filters</button>}
+          </div>
+        ) : grouped ? (
+          <div style={{ padding: phone ? "0 12px 12px" : "0 16px 16px" }}>
+            <ParentGroups rows={rows} today={today} layout={layout} canLink={canLink} businesses={d.businesses} onLinked={load} automation={a} />
+          </div>
+        ) : phone ? (
+          <div style={{ padding: "0 12px 12px" }}><OrderList rows={rows.slice(0, 120)} layout={layout} automation={a} />
+            {rows.length > 120 && <div style={{ textAlign: "center", fontSize: 12.5, color: VIZ.ink3, paddingTop: 10 }}>Showing 120 of {num(rows.length)} — search or filter to narrow</div>}</div>
+        ) : (
+          <OrdersTable rows={rows} multi={multi} automation={a} />
+        )}
       </section>
 
-      {/* Analysis */}
-      <Panel title="Dispatch plan" subtitle="Orders by Meesho's dispatch-by date · tap a day to list its orders">
-        {(d.plan_days || []).length
-          ? <DispatchPlan days={d.plan_days} today={today} phone={phone} picked={day} onPick={pickDay} />
-          : <div style={{ fontSize: 13, color: C.gray500 }}>No orders with a dispatch date yet.</div>}
-      </Panel>
+      {/* ── Breakdowns ── */}
+      <div style={{ display: "grid", gap, gridTemplateColumns: wide ? "repeat(3, minmax(0, 1fr))" : layout === "medium" ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", alignItems: "start" }}>
+        <section className="op-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+          <Head eyebrow="Businesses" title="Open orders by business" />
+          <MiniTable onRow={d.businesses.length > 1 ? (r) => { const b = d.businesses.find((x) => x.name === r.business); if (b) setBiz(String(b.id)); } : undefined}
+            rows={bizRows} cols={[
+              { k: "business", label: "Business", render: (b) => (
+                <div style={{ minWidth: 110 }}><b>{b.business}</b>
+                  <div style={{ marginTop: 5 }}><Segments height={6} parts={[
+                    { label: "Not accepted", value: b.to_accept + b.on_hold, color: VIZ.to_accept },
+                    { label: "Label to generate", value: b.to_download, color: VIZ.to_download },
+                    { label: "Ready to ship", value: b.downloaded, color: VIZ.downloaded }]} /></div></div>) },
+              { k: "open", label: "Open", num: true, render: (b) => <b>{num(b.open)}</b> },
+              { k: "overdue", label: "⚠ Late", num: true, style: (b) => ({ color: b.overdue ? VIZ.critical : VIZ.ink3, fontWeight: 800 }) },
+              { k: "shipped", label: "Shipped", num: true },
+            ]} />
+        </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: layout === "wide" ? "repeat(3, minmax(0, 1fr))" : layout === "medium" ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap, alignItems: "start" }}>
-        <Panel title="By business" subtitle="Open orders now">
-          <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontVariantNumeric: "tabular-nums" }}>
-            <thead><tr>
-              <th style={{ ...S.th, padding: "8px 6px" }}>Business</th>
-              {[["accept", "Accept"], ["to_download", "Label"], ["downloaded", "Ready"], ["overdue", "Overdue"]].map(([k, l]) =>
-                <th key={k} style={{ ...S.th, padding: "8px 4px", textAlign: "right", width: 58 }}>{l}</th>)}
-            </tr></thead>
-            <tbody>{d.by_business.map((b) => (
-              <tr key={b.business}>
-                <td style={{ ...S.td, padding: "8px 6px", fontWeight: 700, ...ellipsis }} title={b.business}>{b.business}</td>
-                {[b.to_accept + b.on_hold, b.to_download, b.downloaded, b.overdue].map((n, i) =>
-                  <td key={i} style={{ ...S.td, padding: "8px 4px", textAlign: "right", fontWeight: n ? 800 : 400, color: i === 3 && n ? C.red : n ? C.gray900 : C.gray300 }}>{n ? num(n) : "·"}</td>)}
-              </tr>
-            ))}</tbody>
-          </table>
-        </Panel>
+        <section className="op-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+          <Head eyebrow="Couriers" title="Accepted orders by courier" />
+          <Legend items={[{ label: "Label to generate", color: VIZ.to_download }, { label: "Ready to ship", color: VIZ.downloaded }]} />
+          {byCourier.length
+            ? <BarRows rows={byCourier} parts={[{ k: "downloaded", label: "Ready to ship", color: VIZ.downloaded }, { k: "to_download", label: "Label to generate", color: VIZ.to_download }]}
+              onRow={(r) => { setQ(r.label === "Courier not assigned yet" ? "" : r.label); setView("open"); setDue("any"); setDay(null); listRef(); }} />
+            : <div style={{ fontSize: 13, color: VIZ.ink2 }}>Nothing accepted waiting to ship.</div>}
+        </section>
 
-        <Panel title="By courier" subtitle="Accepted orders: label to make vs ready">
-          {d.by_courier.length ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontVariantNumeric: "tabular-nums" }}>
-              <thead><tr><th style={{ ...S.th, padding: "8px 6px" }}>Courier</th><th style={{ ...S.th, padding: "8px 4px", textAlign: "right", width: 58 }}>Label</th>
-                <th style={{ ...S.th, padding: "8px 4px", textAlign: "right", width: 58 }}>Ready</th></tr></thead>
-              <tbody>{d.by_courier.map((c) => (
-                <tr key={c.courier}><td style={{ ...S.td, padding: "8px 6px", ...ellipsis }} title={c.courier}>{c.courier}</td>
-                  <td style={{ ...S.td, padding: "8px 4px", textAlign: "right", fontWeight: c.to_download ? 800 : 400, color: c.to_download ? C.gray900 : C.gray300 }}>{c.to_download ? num(c.to_download) : "·"}</td>
-                  <td style={{ ...S.td, padding: "8px 4px", textAlign: "right" }}>{num(c.downloaded)}</td></tr>
-              ))}</tbody>
-            </table>
-          ) : <div style={{ fontSize: 13, color: C.gray500 }}>Nothing accepted waiting to ship.</div>}
-        </Panel>
-
-        <Panel title="Top SKUs open" subtitle="Pieces still to ship, most first">
-          {(d.skus || []).length ? (
-            <BarList rows={d.skus.slice(0, 8).map((k) => ({ label: k.sku, value: k.quantity, color: C.orange, tooltip: `${k.sku}: ${k.quantity} pieces in ${k.orders} orders — tap to list them` }))}
-              onRow={(r) => { setQ(r.label); setDay("all"); setTab(countOf(["downloaded"]) && !countOf(["to_accept", "on_hold", "to_download"]) ? "ready" : "pending"); scrollToList(); }} />
-          ) : <div style={{ fontSize: 13, color: C.gray500 }}>Nothing open.</div>}
-        </Panel>
+        <section className="op-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+          <Head eyebrow="Products" title="Most pieces still to ship" />
+          {skuRows.length
+            ? <BarRows rows={skuRows} parts={[{ k: "pieces", label: "Pieces", color: VIZ.neutralBar }]}
+              onRow={(r) => { setQ(r.label); setView("open"); setDue("any"); setDay(null); listRef(); }} />
+            : <div style={{ fontSize: 13, color: VIZ.ink2 }}>Nothing open.</div>}
+        </section>
       </div>
     </div>
   );
