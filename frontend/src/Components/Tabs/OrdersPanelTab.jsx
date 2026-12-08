@@ -316,7 +316,10 @@ const STATUS_TEXT = { to_accept: "Not accepted", on_hold: "On hold", to_download
 const STATUS_DOT = { to_accept: VIZ.to_accept, on_hold: VIZ.to_accept, to_download: VIZ.to_download, downloaded: VIZ.downloaded,
   shipped: VIZ.shipped, cancelled: VIZ.ink3 };
 const OPEN_ST = ["to_accept", "on_hold", "to_download", "downloaded"];
+// Pending: still needs something from us before it can ship — not accepted yet, or accepted with no label.
+const PENDING_ST = ["to_accept", "on_hold", "to_download"];
 const VIEWS = [
+  { k: "pending", label: "Pending", st: PENDING_ST },
   { k: "open", label: "All open", st: OPEN_ST },
   { k: "accept", label: "Not accepted", st: ["to_accept", "on_hold"] },
   { k: "label", label: "Label to generate", st: ["to_download"] },
@@ -657,7 +660,7 @@ function MeeshoOrdersPanel() {
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [view, setViewState] = useState(() => store.get("op_view", "open"));
+  const [view, setViewState] = useState(() => store.get("op_list", "pending"));
   const [due, setDue] = useState("any");
   const [day, setDay] = useState(null);           // a dispatch date picked on the chart
   const [biz, setBiz] = useState("all");
@@ -665,7 +668,7 @@ function MeeshoOrdersPanel() {
   const [grouped, setGroupedState] = useState(() => store.get("op_grouped", "0") === "1");
   const [planAs, setPlanAs] = useState("chart");
   const [intakeAs, setIntakeAs] = useState("chart");
-  const setView = (v) => { setViewState(v); store.set("op_view", v); };
+  const setView = (v) => { setViewState(v); store.set("op_list", v); };
   const setGrouped = (g) => { setGroupedState(g); store.set("op_grouped", g ? "1" : "0"); };
 
   const load = useCallback(async () => {
@@ -763,7 +766,8 @@ function MeeshoOrdersPanel() {
   const canLink = new Set(d.can_link || []);
   const gap = phone ? 12 : 16;
   const listRef = () => document.getElementById("op-orders")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  const go = (v, dueK = "any") => { setView(v); setDue(dueK); setDay(null); listRef(); };
+  // A tile lists exactly the orders it counts: any search or day left on is cleared.
+  const go = (v, dueK = "any") => { setView(v); setDue(dueK); setDay(null); setQ(""); listRef(); };
   const viewCount = (v) => all.filter((r) => v.st.includes(r.status) && (due === "any" || r.due === due)
     && (!day || (day.older ? r.dispatch_by && r.dispatch_by <= day.date : r.dispatch_by === day.date))).length;
   const chartW = (frac) => Math.floor((width - (wide ? gap : 0)) * frac) - 34;
@@ -771,12 +775,16 @@ function MeeshoOrdersPanel() {
     : x.older ? `≤${shortDay(x.date)}` : shortDay(x.date).replace(" ", "\u00a0"));
   const planSeries = STACK.map((s) => ({ ...s, color: VIZ[s.k] }));
   const byCourier = stats.couriers;
-  const bizRows = d.by_business.map((b) => ({ key: b.business, ...b, open: b.to_accept + b.on_hold + b.to_download + b.downloaded }));
+  const bizRows = d.by_business.map((b) => ({ key: b.business, ...b, pending: b.to_accept + b.on_hold + b.to_download,
+    open: b.to_accept + b.on_hold + b.to_download + b.downloaded }));
   const skuRows = stats.skus;
   const intakeTotal = stats.intake.reduce((n, x) => n + x.orders, 0);
   const intakeCxl = stats.intake.reduce((n, x) => n + x.cancelled, 0);
 
+  const pending = PENDING_ST.reduce((n, k) => n + c[k], 0);
   const tiles = [
+    { k: "pending", label: "Pending", value: pending, colors: [VIZ.to_accept, VIZ.to_download],
+      sub: pending ? `${num(c.to_accept + c.on_hold)} not accepted · ${num(c.to_download)} without a label` : "All accepted, all labels made" },
     { k: "accept", label: "Not accepted", value: c.to_accept + c.on_hold, color: VIZ.to_accept,
       sub: a.enabled && a.accept_every_minutes ? `Auto-accept · next ${timeOf(a.next_accept_at)}` : "Auto-accept is off" },
     { k: "label", label: "Label to generate", value: c.to_download, color: VIZ.to_download, sub: a.next_labels_at ? `Next labels ${at(a.next_labels_at)}` : "Accepted, no label yet" },
@@ -818,7 +826,7 @@ function MeeshoOrdersPanel() {
       )}
 
       {/* ── Today + what needs doing ── */}
-      <div style={{ display: "grid", gap: phone ? 8 : 12, gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : layout === "medium" ? "repeat(4, minmax(0, 1fr))" : "minmax(0, 1.7fr) repeat(4, minmax(0, 1fr))" }}>
+      <div style={{ display: "grid", gap: phone ? 8 : 12, gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : layout === "medium" ? "repeat(4, minmax(0, 1fr))" : "minmax(0, 1.7fr) repeat(5, minmax(0, 1fr))" }}>
         <section className="op-card" aria-label="Today's dispatch"
           style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 10, gridColumn: phone || layout === "medium" ? "1 / -1" : "auto", background: VIZ.ink, color: "#fff", borderColor: VIZ.ink }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" }}>
@@ -845,8 +853,9 @@ function MeeshoOrdersPanel() {
           )}
         </section>
         {tiles.map((t) => (
-          <button key={t.k} className="op-tile" aria-pressed={view === t.k} onClick={() => go(t.k)}>
-            <span style={{ display: "flex", gap: 7, alignItems: "center" }}><i aria-hidden style={{ width: 10, height: 10, borderRadius: 2, background: t.color }} />
+          <button key={t.k} className="op-tile" aria-pressed={view === t.k} onClick={() => go(t.k)}
+            style={t.k === "pending" && !wide ? { gridColumn: "1 / -1" } : undefined}>
+            <span style={{ display: "flex", gap: 7, alignItems: "center" }}>{(t.colors || [t.color]).map((x) => <i key={x} aria-hidden style={{ width: 10, height: 10, borderRadius: 2, background: x }} />)}
               <span className="op-eyebrow" style={{ color: VIZ.ink2 }}>{t.label}</span></span>
             <span className="op-big">{num(t.value)}</span>
             <span style={{ fontSize: 11.5, color: VIZ.ink3, lineHeight: 1.35 }}>{t.sub}</span>
@@ -922,7 +931,7 @@ function MeeshoOrdersPanel() {
           <div className="op-seg" role="tablist" aria-label="Order state">
             {VIEWS.map((v) => (
               <button key={v.k} role="tab" aria-selected={view === v.k} className="op-pill" onClick={() => setView(v.k)}>
-                {v.st[0] !== "shipped" && v.st[0] !== "cancelled" && v.k !== "open" && <i aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: STATUS_DOT[v.st[0]] }} />}
+                {v.st[0] !== "shipped" && v.st[0] !== "cancelled" && v.k !== "open" && v.k !== "pending" && <i aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: STATUS_DOT[v.st[0]] }} />}
                 {v.label}<span className="op-n">{num(viewCount(v))}</span>
               </button>
             ))}
@@ -942,7 +951,7 @@ function MeeshoOrdersPanel() {
         </div>
         {!rows.length ? (
           <div style={{ padding: "40px 16px", textAlign: "center", color: VIZ.ink2, fontSize: 13.5, borderTop: `1px solid ${VIZ.line}` }}>
-            Nothing here{q ? ` for “${q}”` : ""}. {(due !== "any" || day || q) && <button className="op-btn" onClick={() => { setDue("any"); setDay(null); setQ(""); }}>Clear filters</button>}
+            {view === "pending" && !q && !day && due === "any" ? "No pending orders — every order is accepted and has its label" : "Nothing here"}{q ? ` for “${q}”` : ""}. {(due !== "any" || day || q) && <button className="op-btn" onClick={() => { setDue("any"); setDay(null); setQ(""); }}>Clear filters</button>}
           </div>
         ) : grouped ? (
           <div style={{ padding: phone ? "0 12px 12px" : "0 16px 16px" }}>
@@ -968,9 +977,9 @@ function MeeshoOrdersPanel() {
                     { label: "Not accepted", value: b.to_accept + b.on_hold, color: VIZ.to_accept },
                     { label: "Label to generate", value: b.to_download, color: VIZ.to_download },
                     { label: "Ready to ship", value: b.downloaded, color: VIZ.downloaded }]} /></div></div>) },
+              { k: "pending", label: "Pending", num: true, render: (b) => <b>{num(b.pending)}</b> },
               { k: "open", label: "Open", num: true, render: (b) => <b>{num(b.open)}</b> },
               { k: "overdue", label: "⚠ Late", num: true, style: (b) => ({ color: b.overdue ? VIZ.critical : VIZ.ink3, fontWeight: 800 }) },
-              { k: "shipped", label: "Shipped", num: true },
             ]} />
         </section>
 
