@@ -673,6 +673,18 @@ def bulk_listing_generate(request, business_id):
                 own = overrides.get(meesho_price_field["key"])
                 if str(own or "").strip() and not str(overrides.get(wdrp_field["key"]) or "").strip():
                     overrides[wdrp_field["key"]] = bl.resolve_wrong_defective_price(own, None)
+        # Meesho refuses a Wrong/Defective price that isn't below the Meesho Price — checked on every row.
+        if meesho_price_field:
+            wdrp_adjusted, wdrp_errors = bl.check_wrong_defective_prices(
+                shared, row_overrides or [{}], meesho_price_field["key"], wdrp_field["key"])
+            if wdrp_errors:
+                listed = ", ".join(f"row {n} (₹{w} vs ₹{p})" for n, w, p in wdrp_errors[:6])
+                return Response(
+                    {"error": f"{wdrp_field['label']} must be less than the {meesho_price_field['label']} — not on {listed}"
+                              f"{'…' if len(wdrp_errors) > 6 else ''}.",
+                     "wdrp_rows": [n for n, _w, _p in wdrp_errors]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
     country_field = bl.find_field(spec, role="country_of_origin")
     imp_name_f = bl.find_field(spec, role="importer_name")

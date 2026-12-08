@@ -1193,6 +1193,8 @@ export function BulkListingTab() {
   const [priceMin, setPriceMin] = useState("");
   const [priceMax, setPriceMax] = useState("");
   const [priceRange, setPriceRange] = useState(null);
+  // Randomise the Meesho Price per listing, or one price for every listing.
+  const [randomise, setRandomise] = useState(false);
   const [listingType, setListingType] = useState("unique");
   const [groupIdBase, setGroupIdBase] = useState("Group");
   const [rows, setRows] = useState([]);
@@ -1714,6 +1716,30 @@ export function BulkListingTab() {
     return Number.isFinite(p) && p > 20 ? String(p - 20) : "";
   }, [shared, meeshoPriceField]);
 
+  // The Wrong/Defective price must be below every listing's own Meesho Price — Meesho refuses it otherwise.
+  // The same rule the server applies: one typed for every listing that isn't below a listing's own (random)
+  // price is replaced there by that price − 20 (`adjusted`); one given on the row itself (`rowErrors`), or
+  // with one Meesho Price for all (`sharedRows`), has to be fixed.
+  const wdrpCheck = useMemo(() => {
+    const out = { adjusted: [], rowErrors: [], sharedRows: [], price: null, wdrp: null };
+    if (!wdrpField || !meeshoPriceField) return out;
+    const pk = meeshoPriceField.key, wk = wdrpField.key;
+    const money = (v) => { const t = String(v ?? "").trim(); const n = Number(t); return t && Number.isFinite(n) ? n : null; };
+    out.price = money(shared[pk]);
+    out.wdrp = money(shared[wk]);
+    const check = (i, op, ow) => {
+      const price = op ?? out.price, w = ow ?? out.wdrp;
+      if (price == null || w == null || w < price) return;
+      if (op != null && ow == null) out.adjusted.push(i);
+      else if (ow != null) out.rowErrors.push(i);
+      else out.sharedRows.push(i);
+    };
+    if (rows.length) rows.forEach((r, i) => check(i, money(r.overrides?.[pk]), money(r.overrides?.[wk])));
+    else check(0, null, null);
+    return out;
+  }, [rows, shared, wdrpField, meeshoPriceField]);
+  const rowList = (ix) => `${ix.slice(0, 8).map((i) => i + 1).join(", ")}${ix.length > 8 ? "…" : ""}`;
+
   // Ordinary fields shown in the main grid: not per-row, not importer (its
   // own conditional block below), and not tucked away by a loaded preset.
   const excludedFromGrid = useMemo(() => new Set(importerFields.map((f) => f.key)), [importerFields]);
@@ -1765,7 +1791,9 @@ export function BulkListingTab() {
       else if (f.options?.length && !f.options.includes(value)) errs.push(`${f.label} (invalid value)`);
     });
     return errs;
-  }), [rows, sharedFields]);
+  }).map((errs, i) => (wdrpCheck.rowErrors.includes(i) && wdrpField && meeshoPriceField
+    ? [...errs, `${wdrpField.label} must be less than this listing's ${meeshoPriceField.label}`] : errs)),
+  [rows, sharedFields, wdrpCheck, wdrpField, meeshoPriceField]);
 
   // ── Step readiness ──────────────────────────────────────────────────────
   // Shown on each step header and in the sticky bar, so a folded step still
@@ -1889,6 +1917,10 @@ export function BulkListingTab() {
     }
     if (descMissingRows.length) {
       setMsg({ type: "error", text: `Every listing needs its own ${descField.label} — missing on row${descMissingRows.length === 1 ? "" : "s"} ${descMissingRows.slice(0, 8).map((i) => i + 1).join(", ")}${descMissingRows.length > 8 ? "…" : ""}.` });
+      return;
+    }
+    if (wdrpCheck.sharedRows.length) {
+      setMsg({ type: "error", text: `${wdrpField.label} (₹${wdrpCheck.wdrp}) must be less than the ${meeshoPriceField.label} (₹${wdrpCheck.price}) — lower it, or leave it blank to use the price − 20.` });
       return;
     }
     if (rowOverrideErrors.some((e) => e.length)) {
@@ -2205,6 +2237,17 @@ export function BulkListingTab() {
                     <Field key={f.key} def={f} value={shared[f.key]} onChange={setField(f.key)} />
                   ))}
                 </FieldGrid>
+                {wdrpCheck.sharedRows.length > 0 && (
+                  <div role="alert" style={{ fontSize: 11.5, color: C.red, marginTop: 8, fontWeight: 700 }}>
+                    {wdrpField.label} ₹{wdrpCheck.wdrp} must be less than the {meeshoPriceField.label} ₹{wdrpCheck.price} — Meesho refuses it otherwise.
+                  </div>
+                )}
+                {wdrpCheck.adjusted.length > 0 && (
+                  <div role="status" style={{ fontSize: 11.5, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "6px 10px", marginTop: 8 }}>
+                    Row{wdrpCheck.adjusted.length === 1 ? "" : "s"} {rowList(wdrpCheck.adjusted)}: the random {meeshoPriceField.label} is ₹{wdrpCheck.wdrp} or less,
+                    so {wdrpCheck.adjusted.length === 1 ? "it gets its" : "each gets its"} own price − 20 as the {wdrpField.label} instead of ₹{wdrpCheck.wdrp}.
+                  </div>
+                )}
                 {wdrpField && !shared[wdrpField.key] && (priceRange ? (
                   <div style={{ fontSize: 11, color: C.gray400, marginTop: 8 }}>
                     Leave "{wdrpField.label}" blank to use each listing's own Meesho Price − 20.
@@ -2216,7 +2259,15 @@ export function BulkListingTab() {
                 ))}
                 {meeshoPriceField && (
                   <div style={{ marginTop: 14, padding: 12, borderRadius: 10, background: C.gray50, border: `1px solid ${C.border}` }}>
-                    <label style={S.label}>Random {meeshoPriceField.label} per listing — each listing gets its own price between these</label>
+                    <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 13, fontWeight: 700, color: C.gray800 }}>
+                      <input type="checkbox" checked={randomise || !!priceRange}
+                        onChange={(e) => { setRandomise(e.target.checked); if (!e.target.checked) clearPriceRange(); }} />
+                      Randomise {meeshoPriceField.label} per listing
+                    </label>
+                    {!(randomise || priceRange) ? (
+                      <div style={{ fontSize: 11, color: C.gray500, marginTop: 4 }}>Off — every listing uses the one {meeshoPriceField.label} above.</div>
+                    ) : (<>
+                    <div style={{ fontSize: 11, color: C.gray500, margin: "4px 0 8px" }}>Each listing gets its own price between these.</div>
                     <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
                       <div style={{ width: 120 }}>
                         <label style={{ ...S.label, fontSize: 11 }}>Min ₹</label>
@@ -2230,7 +2281,6 @@ export function BulkListingTab() {
                         style={btn("secondary", "sm")}>
                         <AutoAwesomeIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;{priceRange ? "Shuffle prices again" : `Set random prices for all ${rows.length}`}
                       </button>
-                      {priceRange && <button onClick={clearPriceRange} style={btn("ghost", "sm")}>Use one price for all</button>}
                     </div>
                     {priceRangeError ? <div style={{ fontSize: 11, color: C.red, marginTop: 6, fontWeight: 600 }}>{priceRangeError}</div>
                       : priceRange ? <div style={{ fontSize: 11, color: C.gray500, marginTop: 6 }}>
@@ -2238,6 +2288,13 @@ export function BulkListingTab() {
                         {" "}Listings added later get one too. The {meeshoPriceField.label} above is used only for a row without its own.
                       </div>
                       : <div style={{ fontSize: 11, color: C.gray400, marginTop: 6 }}>Whole rupees; all different while the range allows.</div>}
+                    {wdrpCheck.wdrp != null && String(priceMin).trim() && Number(priceMin) <= wdrpCheck.wdrp && (
+                      <div style={{ fontSize: 11, color: "#92400E", marginTop: 6, fontWeight: 600 }}>
+                        Min ₹{priceMin} isn't above the {wdrpField?.label || "Wrong/Defective price"} ₹{wdrpCheck.wdrp} — a listing priced at or below it gets its own price − 20 instead.
+                        Keep Min above ₹{wdrpCheck.wdrp} to use ₹{wdrpCheck.wdrp} on every listing.
+                      </div>
+                    )}
+                    </>)}
                   </div>
                 )}
               </Section>

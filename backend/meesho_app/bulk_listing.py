@@ -478,13 +478,47 @@ def plan_group_ids(row_count, listing_type, base="Group"):
 
 
 def resolve_wrong_defective_price(meesho_price, override):
+    """The Wrong/Defective Returns Price: the one given, else the Meesho Price − 20 — always below the Meesho
+    Price (Meesho refuses one that isn't): under ₹21 it's half the price, whole rupees."""
     if override not in (None, ""):
         return override
-    try:
-        price = Decimal(str(meesho_price))
-    except Exception:
+    price = _money(meesho_price)
+    if price is None or price <= 0:
         return ""
-    return max(price - 20, Decimal("0"))
+    return price - 20 if price > 20 else max((price / 2).quantize(Decimal("1"), rounding="ROUND_FLOOR"), Decimal("0"))
+
+
+def _money(v):
+    try:
+        d = Decimal(str(v).strip())
+    except Exception:
+        return None
+    return d if d.is_finite() else None
+
+
+def check_wrong_defective_prices(shared, row_overrides, price_key, wdrp_key):
+    """
+    Every row's Wrong/Defective Returns Price must be below its own Meesho Price.
+
+    A price typed once for every listing that isn't below a row's own (random) Meesho Price is replaced on that
+    row by the row's price − 20 — the seller's figure can't apply there. A price that isn't below and was given
+    for the row itself, or with one Meesho Price for all, is an error.
+    Returns (adjusted row numbers, [(row number, wdrp, price)] errors) — rows numbered from 1.
+    """
+    adjusted, errors = [], []
+    for i, o in enumerate(row_overrides):
+        own_price = str(o.get(price_key) or "").strip()
+        own_wdrp = str(o.get(wdrp_key) or "").strip()
+        price = _money(own_price or shared.get(price_key))
+        wdrp = _money(own_wdrp or shared.get(wdrp_key))
+        if price is None or wdrp is None or wdrp < price:
+            continue
+        if own_price and not own_wdrp:
+            o[wdrp_key] = resolve_wrong_defective_price(own_price, None)
+            adjusted.append(i + 1)
+        else:
+            errors.append((i + 1, wdrp, price))
+    return adjusted, errors
 
 
 def resolve_importer_fields(country, name, address, pincode):
