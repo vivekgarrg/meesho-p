@@ -26,6 +26,12 @@ class OrderLinkingTests(TestCase):
         self.submit_patch = mock.patch.object(meesho_linking, "_meesho_submit", return_value=("SUCCESS", "req-1"))
         self.submit = self.submit_patch.start()
         self.addCleanup(self.submit_patch.stop)
+        # Parcels Meesho already shows linked are adopted on every read (AdoptLinkedOnMeeshoTests);
+        # off here, so these tests see only what the desk scanned.
+        if getattr(self, "adopt", False) is False:
+            p = mock.patch.object(meesho_linking, "adopt_meesho_links", return_value=0)
+            p.start()
+            self.addCleanup(p.stop)
         self.biz = Business.objects.create(name="Cosmify")
         self.user = User.objects.create_user(username="desk", password="pw", role=User.ROLE_BUSINESS_USER)
         Membership.objects.create(user=self.user, business=self.biz)
@@ -468,7 +474,9 @@ class WithUsTests(TestCase):
         snap.save()
         b = self.board()
         t = b["totals"]
-        self.assertEqual((t["with_us"], t["packed"], t["to_pack"], t["no_label"], t["meesho_only"], t["overdue"]), (5, 0, 2, 1, 2, 1))
+        # Linked on Meesho already (VL1001, VL1002): packed. No label yet (41_1): not listed at all.
+        self.assertEqual((t["with_us"], t["packed"], t["to_pack"], t["no_label"], t["meesho_only"], t["overdue"]), (4, 2, 2, 0, 0, 1))
+        self.assertNotIn("41_1", json.dumps(b["orders"], default=str))
         self.assertEqual({o["sub_order_no"] for o in b["orders"]["to_pack"]}, {"13_1", "40_1"})
         self.assertTrue(next(o for o in b["orders"]["to_pack"] if o["sub_order_no"] == "40_1")["overdue"])
 
@@ -476,17 +484,17 @@ class WithUsTests(TestCase):
         r = self.link("DL2001", "KP9ZZZZ12345678")
         self.assertEqual(r.status_code, 201, r.data)
         w = r.data["counts"]["with_us"]
-        self.assertEqual((w["totals"]["packed"], w["totals"]["to_pack"]), (1, 0))
+        self.assertEqual((w["totals"]["packed"], w["totals"]["to_pack"]), (3, 0))       # + the two linked on Meesho
         today = str(views._current_business_date())
         self.assertEqual(w["packed_by_day"], [{"day": today, "count": 1}])
         # Packed an earlier day, still not picked up: still here, under that day.
         r = self.link("VL1001", "KP4AUSE32034836")
         MeeshoPacketLink.objects.filter(awb_number="VL1001").update(pack_day=views._current_business_date() - timedelta(days=2))
         b = self.board()
-        self.assertEqual(b["totals"]["packed"], 2)
+        self.assertEqual(b["totals"]["packed"], 3)
         self.assertEqual([d["count"] for d in b["packed_by_day"]], [1, 1])
         valmo = next(c for c in b["by_courier"] if c["courier"] == "Valmo")
-        self.assertEqual((valmo["packed"], valmo["meesho_only"], len(valmo["packed_by_day"])), (1, 1, 1))
+        self.assertEqual((valmo["packed"], valmo["meesho_only"], len(valmo["packed_by_day"])), (2, 0, 1))
 
     def test_once_every_parcel_is_scanned_nothing_is_left(self):
         for awb, packet in (("VL1001", "KP4AUSE32034836"), ("VL1002", "KP2SECT43976500"), ("DL2001", "KP9ZZZZ12345678")):
@@ -500,7 +508,7 @@ class WithUsTests(TestCase):
                                            if r["sub_order_num"] != "13_1"])
         self.snap("orders_shipped", [{"sub_order_num": "13_1", "awb": "DL2001", "packet_id": "KP9ZZZZ12345678", "carrier_id": 4}])
         t = self.board()["totals"]
-        self.assertEqual((t["packed"], t["with_us"]), (0, 2))
+        self.assertEqual((t["packed"], t["with_us"]), (2, 2))               # the two left are linked on Meesho
 
     def test_cancelled_before_the_scan_is_gone_cancelled_after_is_kept_aside(self):
         self.link("DL2001", "KP9ZZZZ12345678")
@@ -509,8 +517,63 @@ class WithUsTests(TestCase):
         self.snap("orders_cancelled", [{"sub_order_num": "13_1"}, {"sub_order_num": "12_1"}])       # 13_1 packed first; 12_1 never scanned
         b = self.board()
         t = b["totals"]
-        self.assertEqual((t["cancelled_after"], t["packed"], t["with_us"]), (1, 0, 1))
+        self.assertEqual((t["cancelled_after"], t["packed"], t["with_us"]), (1, 1, 1))     # VL1001: linked on Meesho
         self.assertEqual([o["awb"] for o in b["orders"]["cancelled_after"]], ["DL2001"])
         self.assertNotIn("12_1", json.dumps(b["orders"], default=str))
         # The day's packed count leaves it out too.
         self.assertEqual(self.c.get(f"{self.base}counts/").data["count"], 0)
+
+
+@mock.patch.dict(os.environ, {"MEESHO_SYNC_KEY": KEY})
+class AdoptLinkedOnMeeshoTests(TestCase):
+    """A parcel Meesho already shows linked to a packet is packed: it leaves "To pack" without a scan here."""
+    adopt = True
+    setUp = OrderLinkingTests.setUp
+    link = OrderLinkingTests.link
+
+    def test_linked_on_meesho_is_recorded_packed_without_sending_anything(self):
+        d = self.c.get(self.base).data
+        scans = {s.sub_order_no: s for s in ScannedOrder.objects.filter(business=self.biz)}
+        self.assertEqual(set(scans), {"11_1", "12_1"})                              # 13_1 has no packet on Meesho
+        self.assertTrue(all(s.status == ScannedOrder.STATUS_PACKED for s in scans.values()))
+        self.assertIn("KP4AUSE32034836", scans["11_1"].notes)
+        links = {l.awb_number: l for l in MeeshoPacketLink.objects.all()}
+        self.assertEqual({a: (l.packet_id, l.meesho_status, l.meesho_check) for a, l in links.items()}, {
+            "VL1001": ("KP4AUSE32034836", meesho_linking.ON_MEESHO, "MATCH"),
+            "VL1002": ("KP2SECT43976500", meesho_linking.ON_MEESHO, "MATCH")})
+        self.submit.assert_not_called()                                               # nothing sent to Meesho
+        self.assertEqual((d["count"], d["plan"]["linked"], d["plan"]["left"]), (2, 2, 1))
+        self.assertEqual((d["with_us"]["totals"]["packed"], d["with_us"]["totals"]["to_pack"]), (2, 1))
+        self.c.get(self.base)                                                         # a second read adds nothing
+        self.assertEqual((MeeshoPacketLink.objects.count(), ScannedOrder.objects.get(sub_order_no="11_1").scan_count), (2, 1))
+
+    def test_order_scan_moves_them_out_of_to_pack(self):
+        r = self.c.get(f"/api/business/{self.biz.id}/order-scan/queue/?platform=meesho")
+        self.assertEqual(r.status_code, 200, r.data)
+        states = {i["order_id"]: i["state"] for i in r.data["items"]}
+        self.assertEqual(states, {"11_1": "PACKED", "12_1": "PACKED", "13_1": "PENDING"})
+        self.assertEqual((r.data["summary"]["packed"], r.data["summary"]["remaining"]), (2, 1))
+
+    def test_cancelled_on_meesho_is_not_adopted(self):
+        acct = MeeshoAccount.objects.get(business=self.biz)
+        MeeshoSyncSnapshot.objects.create(account=acct, endpoint="orders_cancelled", http_status=200,
+                                          fetched_at=timezone.now(), payload=[{"sub_order_num": "12_1"}])
+        self.c.get(self.base)
+        self.assertEqual(list(MeeshoPacketLink.objects.values_list("awb_number", flat=True)), ["VL1001"])
+
+    def test_an_earlier_days_parcel_is_filed_under_its_own_day_not_todays_count(self):
+        earlier = views._current_business_date() - timedelta(days=3)
+        LabelOrder.objects.filter(order_id="11_1").update(uploaded_date=earlier)
+        d = self.c.get(self.base).data
+        self.assertEqual(MeeshoPacketLink.objects.get(awb_number="VL1001").pack_day, earlier)
+        self.assertEqual(ScannedOrder.objects.get(sub_order_no="11_1").scan_day, earlier)
+        self.assertEqual(d["count"], 1)                                               # only VL1002 is today's
+
+    def test_a_parcel_scanned_but_not_packed_is_marked_packed(self):
+        self.c.post(f"/api/business/{self.biz.id}/order-scan/", {"code": "VL1001", "platform": "meesho"}, format="json")
+        so = ScannedOrder.objects.get(sub_order_no="11_1")
+        self.assertEqual(so.status, ScannedOrder.STATUS_SCANNED)
+        self.c.get(self.base)
+        so.refresh_from_db()
+        self.assertEqual((so.status, so.scan_count), (ScannedOrder.STATUS_PACKED, 1))
+        self.assertEqual(MeeshoPacketLink.objects.get(awb_number="VL1001").scanned_order_id, so.pk)

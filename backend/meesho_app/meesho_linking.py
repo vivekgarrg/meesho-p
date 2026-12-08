@@ -504,6 +504,87 @@ def _link(request, business, awb, packet, override=False, scan=None, relink=Fals
     return link, before, res.data, meesho_code
 
 
+ON_MEESHO = "LINKED_ON_MEESHO"        # meesho_status of a link Meesho already had: adopted, not sent from here
+ADOPT_MAX = 300
+
+
+def adopt_meesho_links(request, desk, accounts=None):
+    """
+    Parcels Meesho already shows linked to a packet (the packet QR) — linked on
+    Meesho's app, or elsewhere — while still in its Ready to ship list: they are
+    packed, so they leave "To pack". Each is recorded PACKED in Order Scan (as a
+    scan would, filed under its label's packing day) and its link stored here,
+    marked ON_MEESHO. Only orders with a label on our list, not cancelled, and
+    not linked here yet. Nothing is sent to Meesho. Returns how many were adopted.
+    """
+    v = _views()
+    accounts = accounts if accounts is not None else list(MeeshoAccount.objects.filter(business__in=desk))
+    if not accounts:
+        return 0
+    ids = {b.pk for b in desk}
+    rows = [r for r in _rts(accounts)["rows"] if r["business_id"] in ids and r["packet_id"]]
+    if not rows:
+        return 0
+    cancelled = _cancelled_subs(accounts)
+    rows = [r for r in rows if (r["business_id"], r["sub"]) not in cancelled]
+    subs = [r["sub"] for r in rows]
+    labels = {}
+    for i in range(0, len(subs), 500):
+        for l in (v._with_pack_day(LabelOrder.objects.filter(business_id__in=ids, order_id__in=subs[i:i + 500]))
+                  .exclude(platform="flipkart").exclude(awb_number="").order_by("uploaded_date")):
+            labels[(l.business_id, l.order_id)] = l
+    rows = [r for r in rows if (r["business_id"], r["sub"]) in labels]
+    if not rows:
+        return 0
+    awb_of = {(r["business_id"], r["sub"]): r["awb"] or _clean(labels[(r["business_id"], r["sub"])].awb_number) for r in rows}
+    have_awb, have_sub = set(), set()
+    for i in range(0, len(rows), 500):
+        chunk = rows[i:i + 500]
+        for b, a, sub in MeeshoPacketLink.objects.filter(business_id__in=ids).filter(
+                Q(awb_number__in=[awb_of[(r["business_id"], r["sub"])] for r in chunk])
+                | Q(sub_order_no__in=[r["sub"] for r in chunk])).values_list("business_id", "awb_number", "sub_order_no"):
+            have_awb.add((b, a))
+            have_sub.add((b, sub))
+    todo = [r for r in rows if (r["business_id"], awb_of[(r["business_id"], r["sub"])]) not in have_awb
+            and (r["business_id"], r["sub"]) not in have_sub][:ADOPT_MAX]
+    if not todo:
+        return 0
+    by_pk = {b.pk: b for b in desk}
+    couriers = _courier_names()
+    current = v._current_business_date()
+    scans = {(s.business_id, s.sub_order_no): s for s in ScannedOrder.objects.filter(
+        business_id__in=ids, sub_order_no__in=[r["sub"] for r in todo])}
+    adopted = 0
+    for r in todo:
+        key = (r["business_id"], r["sub"])
+        lab, awb, owner = labels[key], awb_of[key], by_pk[r["business_id"]]
+        day = min(lab.eff_day or current, current)
+        so = scans.get(key)
+        try:
+            if so is None:
+                res = v._record_scan(request, owner, desk, {"code": awb, "status": ScannedOrder.STATUS_PACKED,
+                                                            "platform": "meesho", "day": day.isoformat(),
+                                                            "notes": f"Linked on Meesho to packet {r['packet_id']}"})
+                if res.status_code >= 400:
+                    continue
+                so = ScannedOrder.objects.filter(pk=(res.data.get("row") or {}).get("id")).first()
+            elif so.status == ScannedOrder.STATUS_SCANNED:
+                so.status, so.status_updated_at = ScannedOrder.STATUS_PACKED, timezone.now()
+                so.save(update_fields=["status", "status_updated_at", "updated_at"])
+            with transaction.atomic():
+                _, created = MeeshoPacketLink.objects.get_or_create(
+                    business=owner, awb_number=awb,
+                    defaults={"packet_id": r["packet_id"], "sub_order_no": r["sub"], "sku": r["sku"] or lab.sku,
+                              "carrier_id": r["carrier_id"], "courier_name": couriers.get(r["carrier_id"], "") or lab.courier_name,
+                              "meesho_check": MeeshoPacketLink.CHECK_MATCH, "meesho_status": ON_MEESHO,
+                              "scanned_order": so, "pack_day": so.scan_day if so else day,
+                              "linked_at": timezone.now()})
+            adopted += created
+        except Exception:                                   # one bad row never stops the desk's page
+            continue
+    return adopted
+
+
 def _day_window(request, desk, day_param=None):
     """The packing day on screen (?day=, else the one the Order Scan desk is on — it turns
     at 1 pm, once the new day has work) and the window its links are counted in."""
@@ -520,8 +601,10 @@ def _day_window(request, desk, day_param=None):
 
 
 def _day_links(desk, day, start, end):
+    # A link adopted from Meesho (ON_MEESHO) counts under its label's packing day only — adopting
+    # an older parcel today must not add it to today's packed count.
     return (MeeshoPacketLink.objects.filter(business__in=desk)
-            .filter(Q(pack_day=day) | Q(linked_at__gte=start, linked_at__lt=end)))
+            .filter(Q(pack_day=day) | (Q(linked_at__gte=start, linked_at__lt=end) & ~Q(meesho_status=ON_MEESHO))))
 
 
 def _live(desk, day, start, end, accounts, ships=None):
@@ -592,6 +675,7 @@ def linking(request, business_id):
                         MeeshoLinkLog.ACTION_RELINK if relink else MeeshoLinkLog.ACTION_LINK, scan=_scan_info(d), relink=relink)
 
     desk, _ = _desk(request, business)
+    adopt_meesho_links(request, desk, _)
     day, start, end = _day_window(request, desk, request.GET.get("day"))
     qs = _day_links(desk, day, start, end).select_related("business", "linked_by", "scanned_order").order_by("-linked_at")
     q = _clean(request.GET.get("q"))
@@ -804,10 +888,10 @@ def _plan(request, desk, day, ships, live=None, details=True):
 # Meesho's Ready to ship list is the truth for "with us": an order leaves it only
 # when the courier picks it up (Shipped) or it is cancelled. Each order on it is
 #   packed      scanned and linked here (counted the moment Meesho took the scan),
-#               by the day it was packed;
+#               by the day it was packed — or linked to a packet on Meesho already
+#               (adopt_meesho_links);
 #   to_pack     label made (an AWB), not scanned here;
-#   no_label    no label downloaded yet;
-#   meesho_only Meesho shows a packet for it, but it wasn't scanned here.
+# An order with no label made yet isn't listed: nothing to pack until it has one.
 # A link made since the list was last read counts as packed too (the parcel can't
 # have moved on yet). An order cancelled after it was packed here is listed apart —
 # the parcel is still here, keep it aside; one cancelled before it was scanned
@@ -896,11 +980,11 @@ def with_us(desk, accounts, details=True, today=None):
             else:
                 out["packed"].append({**e, "packet_id": link.packet_id, "packed_on": link.pack_day, "linked_at": link.linked_at})
         elif r["packet_id"]:
-            out["meesho_only"].append({**e, "packet_id": r["packet_id"]})
+            # Meesho already has it linked to a packet: packed (adopt_meesho_links stores it).
+            out["packed"].append({**e, "packet_id": r["packet_id"], "packed_on": None, "linked_at": None, "on_meesho": True})
         elif awb:
             out["to_pack"].append(e)
-        else:
-            out["no_label"].append(e)
+        # No label made yet: not listed — nothing to pack until a label exists.
 
     # Links not on the list as read: packed since it was read, or packed and cancelled since.
     for l in links:
@@ -923,14 +1007,16 @@ def with_us(desk, accounts, details=True, today=None):
         for e in out[k]:
             x = c(e["courier"])
             x[k] += 1
-            if k == "packed":
-                d = str(e["packed_on"] or "")
+            if k == "packed" and e["packed_on"]:            # linked on Meesho, not stored yet: no day to file it under
+                d = str(e["packed_on"])
                 x["packed_by_day"][d] = x["packed_by_day"].get(d, 0) + 1
             if k in ("to_pack", "no_label") and e["overdue"]:
                 x["overdue"] += 1
     by_day = {}
     for e in out["packed"]:
-        d = str(e["packed_on"] or "")
+        if not e["packed_on"]:
+            continue
+        d = str(e["packed_on"])
         by_day[d] = by_day.get(d, 0) + 1
     by_courier = []
     for x in per.values():

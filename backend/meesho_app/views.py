@@ -14404,6 +14404,11 @@ def scan_queue(request, business_id):
     if not day:
         day, carried_over = _following_day(request, desk_ids)
 
+    # Parcels Meesho already shows linked to a packet are packed: recorded so
+    # before the list is read, so they leave "To pack".
+    if _label_view_platform(request) != "flipkart":
+        from .meesho_linking import adopt_meesho_links
+        adopt_meesho_links(request, desk)
     labels = list(
         _labels_on_day(_scope_labels(request, LabelOrder.objects.filter(business_id__in=desk_ids)), day)
         .order_by("courier_name", "sku", "order_id")[:4000]

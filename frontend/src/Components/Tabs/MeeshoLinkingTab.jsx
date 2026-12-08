@@ -249,9 +249,7 @@ const named = (c) => !UNNAMED.has(String(c || "").trim().toLowerCase());
 // The board's kinds of parcel, in the order a desk deals with them.
 const KINDS = [
   { k: "to_pack", label: "To pack", hint: "Label made, not scanned here yet", color: C.orange },
-  { k: "no_label", label: "No label yet", hint: "On Meesho's Ready to ship, label not downloaded", color: "#64748B" },
-  { k: "meesho_only", label: "Linked on Meesho only", hint: "Meesho has a packet for it, but it wasn't scanned here — scan it to count it", color: "#B45309" },
-  { k: "packed", label: "Packed · waiting pickup", hint: "Scanned here; the courier hasn't picked it up yet", color: "#15803D" },
+  { k: "packed", label: "Packed · waiting pickup", hint: "Scanned here, or already linked to a packet on Meesho; the courier hasn't picked it up yet", color: "#15803D" },
   { k: "cancelled_after", label: "Packed, then cancelled", hint: "Cancelled after packing — the parcel is here: keep it aside", color: C.red },
 ];
 
@@ -512,8 +510,6 @@ function ScanLists({ w, courier, setCourier, isMobile }) {
   // Overdue first, then by courier; packed newest first.
   const leftAll = [...w.orders.to_pack, ...w.orders.meesho_only, ...w.orders.no_label]
     .sort((a, b) => (b.overdue ? 1 : 0) - (a.overdue ? 1 : 0) || String(a.courier).localeCompare(String(b.courier)));
-  const kindOf = new Map();
-  KINDS.forEach((x) => (w.orders[x.k] || []).forEach((o) => kindOf.set(o, x)));
   const left = leftAll.filter(match);
   const packed = [...w.orders.packed].sort((a, b) => String(b.linked_at || "").localeCompare(String(a.linked_at || ""))).filter(match);
   const nLeft = w.totals.to_pack + w.totals.no_label + w.totals.meesho_only;
@@ -544,7 +540,6 @@ function ScanLists({ w, courier, setCourier, isMobile }) {
           display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", alignContent: "start" }}>
           {rows.map((o) => {
             const t = courierTone(o.courier || "");
-            const ko = show === "left" ? kindOf.get(o) : null;
             return (
               <div key={`${o.business_id}-${o.sub_order_no}-${o.awb}`}
                 style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 12px", borderBottom: `1px solid ${C.gray100}`,
@@ -565,7 +560,7 @@ function ScanLists({ w, courier, setCourier, isMobile }) {
                   <div style={{ fontSize: 11.5, color: C.gray400, display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {show === "packed" && o.linked_at && <span style={{ color: "#15803D", fontWeight: 700 }}>packed {when(o.linked_at)}</span>}
                     {show === "left" && o.dispatch_by && <span style={{ color: o.overdue ? C.red : C.gray500, fontWeight: o.overdue ? 800 : 600 }}>dispatch by {dayName(o.dispatch_by)}</span>}
-                    {ko && ko.k === "meesho_only" && <span style={{ color: ko.color, fontWeight: 800 }}>linked on Meesho — scan it here</span>}
+                    {show === "packed" && o.on_meesho && <span style={{ color: "#15803D", fontWeight: 700 }}>linked on Meesho</span>}
                   </div>
                 </div>
               </div>
