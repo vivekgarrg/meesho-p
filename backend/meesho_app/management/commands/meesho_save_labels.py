@@ -32,10 +32,12 @@ class Command(BaseCommand):
         parser.add_argument("--batch", required=True)
         parser.add_argument("--summary", default="")
         parser.add_argument("--send", action="store_true", help="Also send the PDF to Telegram/email.")
+        parser.add_argument("--quiet-empty", action="store_true",
+                            help="Send nothing when no labels were made (a retry that found nothing new).")
         parser.add_argument("--trigger", choices=[MeeshoLabelFile.TRIGGER_AUTO, MeeshoLabelFile.TRIGGER_MANUAL],
                             default=MeeshoLabelFile.TRIGGER_AUTO)
 
-    def handle(self, *args, batch, summary, send, trigger, **opts):
+    def handle(self, *args, batch, summary, send, trigger, quiet_empty=False, **opts):
         # An automatic run sends when Meesho → Settings says so.
         if trigger == MeeshoLabelFile.TRIGGER_AUTO and not send:
             from meesho_app.models import MeeshoAutoSetting
@@ -45,7 +47,7 @@ class Command(BaseCommand):
                 .select_related("account__business").order_by("queued_at") if (r.result or {}).get("label_url")]
         out = {"batch": batch, "labels": sum(int((r.result or {}).get("success") or r.records or 0) for r in runs)}
         if not runs:
-            if send:
+            if send and not quiet_empty:
                 out["sent"] = notify.send(f"Meesho labels — {when}", f"No new labels this time.\n\n{summary}".strip())
             self.stdout.write(json.dumps(out))
             return

@@ -3660,6 +3660,9 @@ class FlipkartAutoSetting(models.Model):
     last_accept_at = models.DateTimeField(null=True, blank=True)
     last_labels_at = models.DateTimeField(null=True, blank=True)
     last_result = models.JSONField(default=dict, blank=True)         # what the last run did, for the page
+    # Labels that failed: {"at": when the next try is due, "attempt": n, "businesses": [ids]} — tried again
+    # every 5 minutes (flipkart_auto.RETRY_EVERY), RETRY_MAX times. Empty when nothing is waiting.
+    label_retry = models.JSONField(default=dict, blank=True)
     # Set while a run is going (claimed in the database, so the schedule's and an admin's runs never overlap).
     busy_until = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)

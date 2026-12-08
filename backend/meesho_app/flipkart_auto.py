@@ -22,7 +22,7 @@ RTD only groups of at most n shipments.
 
 import io
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 from django.db.models import Q
@@ -44,6 +44,10 @@ LABEL_WAIT_STEP = 15             # seconds between looks for the labels of what 
 LABEL_WAIT_MAX = 180             # and how long to keep looking: Seller Hub takes a while to make them
 LABEL_SLOT_GRACE = timedelta(hours=2)    # a label time missed by more than this (the worker was down) isn't caught up
 LOCK_TTL = 15 * 60
+# Labels Flipkart still didn't make (its "All batches failed during document generation" is common): tried
+# again every RETRY_EVERY, RETRY_MAX times, for just those businesses — no accepting, only printing what waits.
+RETRY_EVERY = timedelta(minutes=5)
+RETRY_MAX = 12
 
 
 class AutoError(Exception):
@@ -241,7 +245,7 @@ def send_file(account, f, out, when=None):
         out["pick_list_error"] = str(exc)[:200]
 
 
-def send_batch(batch, when=None):
+def send_batch(batch, when=None, retry=None, retrying=False):
     """
     Every business's labels together: sent only once EVERY business has finished making its labels (the runs
     go one after another, each waiting for Seller Hub to make them), so the team gets them all at one time —
@@ -252,6 +256,10 @@ def send_batch(batch, when=None):
         return
     when = when or timezone.localtime().strftime("%-I:%M %p, %-d %b")
     lines = []
+    if retry:
+        attempt, last, still = retry
+        lines.append(f"⟳ Retry {attempt} of {RETRY_MAX} — labels that failed earlier"
+                     + (f"; still not made after {RETRY_MAX} tries — print them in Seller Hub" if last and still else ""))
     for x in batch:
         name = x["account"].business.name
         if x.get("error"):
@@ -260,6 +268,8 @@ def send_batch(batch, when=None):
             n = x["out"].get("printed") or 0
             lines.append(f"✓ {name} — {n} label{'' if n == 1 else 's'}")
     ready = [x for x in batch if not x.get("error") and x["out"].get("file_id")]
+    if retrying:
+        lines.append(f"⟳ Labels not made are tried again every {int(RETRY_EVERY.total_seconds() // 60)} minutes.")
     notify.send(f"Flipkart labels — {when}",
                 f"{len(ready)} of {len(batch)} business{'' if len(batch) == 1 else 'es'} ready.\n" + "\n".join(lines))
     from .models import MeeshoLabelFile
@@ -469,8 +479,27 @@ def _accounts(business_id=None):
     return list(qs)
 
 
-def run(kind, business_id=None, trigger="AUTO", limit=None, send=None, rtd=None):
-    """One run of `kind` ("accept" | "labels" | "reprint") for every connected account (or one business). {business: result}."""
+def _needs_retry(r):
+    """A labels run whose labels weren't all made: it failed, or Flipkart left some unprinted."""
+    return bool(r.get("error") or r.get("not_printed"))
+
+
+def _schedule_retry(setting, failed_ids, attempt, now=None):
+    """What's left after a labels run (or a retry): try again in RETRY_EVERY, until RETRY_MAX — or stop."""
+    from .models import FlipkartAutoSetting
+    now = now or timezone.now()
+    state = ({"at": (now + RETRY_EVERY).isoformat(), "attempt": attempt + 1, "businesses": sorted(failed_ids)}
+             if failed_ids and attempt < RETRY_MAX else {})
+    FlipkartAutoSetting.objects.filter(pk=setting.pk).update(label_retry=state)
+    return state
+
+
+def run(kind, business_id=None, trigger="AUTO", limit=None, send=None, rtd=None, only=None, attempt=0):
+    """One run of `kind` ("accept" | "labels" | "labels_retry" | "reprint") for every connected account (or one
+    business, or `only` these business ids). {business: result}.
+
+    A labels run (or retry) whose labels weren't all made schedules a retry in RETRY_EVERY for the businesses left.
+    A retry sends what it prints; one still failing is told on Telegram only at the last try."""
     from .models import FlipkartAutoSetting
     setting = FlipkartAutoSetting.get()
     send = setting.send_labels if send is None else send       # rtd None: as each business is set (rtd_mode)
@@ -480,12 +509,24 @@ def run(kind, business_id=None, trigger="AUTO", limit=None, send=None, rtd=None)
     if not FlipkartAutoSetting.objects.filter(Q(busy_until__isnull=True) | Q(busy_until__lt=now), pk=setting.pk) \
             .update(busy_until=now + timedelta(seconds=LOCK_TTL)):
         return {"*": {"error": "Another Flipkart run is still going — try again in a minute."}}
+    labelling = kind in ("labels", "labels_retry")
+    failed_ids = []
     try:
         batch = []                                       # labels runs: held until every business is done
         for a in _accounts(business_id):
-            results[a.business.name] = _run_one(a, kind, trigger, limit, send, rtd, batch)
-        if kind == "labels" and send:
-            send_batch(batch)
+            if only is not None and a.business_id not in only:
+                continue
+            results[a.business.name] = r = _run_one(a, kind, trigger, limit, send, rtd, batch)
+            if labelling and _needs_retry(r):
+                failed_ids.append(a.business_id)
+        if labelling and not limit:                      # the one-order test never starts retries
+            _schedule_retry(setting, failed_ids, attempt)
+        if labelling and send:
+            last = kind == "labels_retry" and attempt >= RETRY_MAX
+            if kind == "labels_retry" and not last:
+                batch = [x for x in batch if not x.get("error")]          # still failing: quiet until the last try
+            send_batch(batch, retry=(attempt, last, bool(failed_ids)) if kind == "labels_retry" else None,
+                       retrying=bool(failed_ids) and not (kind == "labels_retry" and last))
     finally:
         FlipkartAutoSetting.objects.filter(pk=setting.pk).update(busy_until=None)
     return results
@@ -497,9 +538,13 @@ def _run_one(a, kind, trigger, limit, send, rtd, batch=None):
         if kind == "accept":
             r = accept(a, limit=limit)
             return {"accepted": r["shipments"], "failed": r["failed"], "errors": r["errors"], "skipped": len(r.get("skipped") or [])}
-        hold = kind == "labels" and send and batch is not None      # sent together with the other businesses'
-        out = reprint(a, trigger=trigger) if kind == "reprint" else labels(a, trigger=trigger, send=send and not hold, rtd=rtd, limit=limit)
-        _record(a, kind, trigger, started, out)
+        retrying = kind == "labels_retry"
+        hold = kind in ("labels", "labels_retry") and send and batch is not None      # sent together with the other businesses'
+        if retrying:
+            trigger = "RETRY"
+        out = (reprint(a, trigger=trigger) if kind == "reprint"
+               else labels(a, trigger=trigger, send=send and not hold, rtd=rtd, limit=limit, accept_first=not retrying))
+        _record(a, "labels" if retrying else kind, trigger, started, out)
         if hold and out.get("file_id"):
             batch.append({"account": a, "out": out})
         return out
@@ -507,8 +552,8 @@ def _run_one(a, kind, trigger, limit, send, rtd, batch=None):
         if getattr(e, "expired", False):
             fa._expired(a, e)
         if kind != "accept":
-            _record(a, kind, trigger, started, error=e)
-        if kind == "labels" and send:
+            _record(a, "labels" if kind == "labels_retry" else kind, "RETRY" if kind == "labels_retry" else trigger, started, error=e)
+        if kind in ("labels", "labels_retry") and send:
             if batch is not None:
                 batch.append({"account": a, "error": str(e)})
             else:
@@ -536,6 +581,14 @@ def due(setting, now=None):
             continue
         if slot <= now < slot + LABEL_SLOT_GRACE and (not setting.last_labels_at or setting.last_labels_at < slot):
             return "labels", slot
+    retry = setting.label_retry or {}
+    if retry.get("at"):
+        try:
+            at = datetime.fromisoformat(retry["at"])
+        except (TypeError, ValueError):
+            at = None
+        if at and at <= now:
+            return "labels_retry", None
     if setting.accept_every and (not setting.last_accept_at or now - setting.last_accept_at >= timedelta(minutes=setting.accept_every)):
         return "accept", None
     return None, None
@@ -549,6 +602,14 @@ def run_due(now=None):
     if not kind:
         return {"due": None, "rtd": _rtd_pass_locked(setting, now)}
     now = now or timezone.now()
+    if kind == "labels_retry":
+        retry = setting.label_retry or {}
+        results = run("labels_retry", only=set(retry.get("businesses") or []), attempt=int(retry.get("attempt") or 1))
+        if "*" in results:                              # another run is going: this retry waits for the next minute
+            return {"due": kind, "claimed": False}
+        FlipkartAutoSetting.objects.filter(pk=setting.pk).update(
+            last_result={"kind": kind, "at": now.isoformat(), "results": results})
+        return {"due": kind, "results": results, "rtd": _rtd_pass_locked(setting, now)}
     # A labels run accepts first, so it counts as the accept too.
     claim = {"last_labels_at": now, "last_accept_at": now} if kind == "labels" else {"last_accept_at": now}
     field = "last_labels_at" if kind == "labels" else "last_accept_at"
@@ -583,6 +644,9 @@ def _setting_json(s, business_ids):
     return {"enabled": s.enabled, "accept_every": s.accept_every, "label_times": s.label_times, "send_labels": s.send_labels,
             "mark_rtd": s.mark_rtd, "last_accept_at": s.last_accept_at, "last_labels_at": s.last_labels_at,
             "last_result": s.last_result, "due_now": kind,
+            # Labels Flipkart didn't make, being tried again: when next, which try, for which businesses.
+            "label_retry": ({**s.label_retry, "of": RETRY_MAX, "every_minutes": int(RETRY_EVERY.total_seconds() // 60)}
+                            if (s.label_retry or {}).get("at") else None),
             "files": [{"id": f.pk, "created_at": f.created_at, "labels": f.labels, "pages": f.pages, "trigger": f.trigger,
                        "businesses": f.business_names, "summary": f.summary} for f in files]}
 

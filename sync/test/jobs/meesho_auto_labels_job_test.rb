@@ -57,7 +57,7 @@ class MeeshoAutoLabelsJobTest < ActiveSupport::TestCase
         calls[:labels] << [groups, MeeshoSyncRun.find(run_id).result["batch"]]
         calls[:label_accounts] << id
         n = groups.sum { |g| g["sub_order_ids"].size }
-        if short.delete(id)                             # Meesho made none of them this time
+        if (i = short.index(id)) && short.delete_at(i)  # Meesho made none of them this time (once per entry)
           MeeshoSyncRun.find(run_id).finish!(false, "Meesho couldn't make the labels", records: 0)
         else
           MeeshoSyncRun.find(run_id).finish!(true, "ok", records: n)
@@ -151,6 +151,46 @@ class MeeshoAutoLabelsJobTest < ActiveSupport::TestCase
       summary = MeeshoAutoLabelsJob.new.perform("labels")
       assert_equal 2, calls[:labels].size                                        # tried, then again
       assert_equal ["Cosmify: 0 of 0 pending accepted, labels for 1 of 1 ready to ship"], summary
+    end
+  end
+
+  test "labels still not made are tried again every 5 minutes; a retry with labels sends them, one with none stays quiet" do
+    Business.create!(id: account.business_id, name: "Cosmify")
+    snapshot("orders_pending", [])
+    snapshot("orders_ready_to_ship", [row(5), row(6)])
+    with_fake_jobs(short_once: [account.id, account.id, account.id]) do |calls|
+      MeeshoAutoSetting.create!(enabled: true, label_times: ["17:00"])
+      summary = MeeshoAutoLabelsJob.new.perform("labels")                    # first go and its quick second try: none made
+      assert_match(/labels for 0 of 2 ready to ship ⚠ 2 labels not made/, summary.first)
+      assert_match(/tried again every 5 minutes \(1 of 12 next\)/, summary.last)
+      retry_job = MeeshoAutoLabelsJob.jobs.last
+      assert_equal ["labels_retry", false, 1], retry_job["args"]
+      assert_in_delta Time.now.to_f + 300, retry_job["at"], 5
+      refute_includes calls[:django].last, "--quiet-empty"                     # the first run always says how it went
+
+      MeeshoAutoLabelsJob.jobs.clear
+      summary = MeeshoAutoLabelsJob.new.perform("labels_retry", false, 1)      # Meesho fails once more
+      assert_equal "Cosmify: retry 1 of 12 — labels for 0 of 2", summary[1]
+      assert_equal ["labels_retry", false, 2], MeeshoAutoLabelsJob.jobs.last["args"]
+      assert_includes calls[:django].last, "--quiet-empty"                     # nothing made: nothing sent
+
+      MeeshoAutoLabelsJob.jobs.clear
+      summary = MeeshoAutoLabelsJob.new.perform("labels_retry", false, 2)      # made this time
+      assert_equal "Cosmify: retry 2 of 12 — labels for 2 of 2 ✓", summary[1]
+      assert_empty MeeshoAutoLabelsJob.jobs                                     # done: no more retries
+      assert_equal calls[:labels].last.last, calls[:django].last[calls[:django].last.index("--batch") + 1]   # its own PDF
+    end
+  end
+
+  test "the last retry that still can't make them says so" do
+    Business.create!(id: account.business_id, name: "Cosmify")
+    snapshot("orders_ready_to_ship", [row(7)])
+    with_fake_jobs(short_once: [account.id]) do |calls|
+      MeeshoAutoSetting.create!(enabled: true, label_times: ["17:00"])
+      summary = MeeshoAutoLabelsJob.new.perform("labels_retry", false, MeeshoAutoLabelsJob::RETRY_MAX)
+      assert_match(/Still not made after 12 tries \(60 minutes\)/, summary.last)
+      assert_empty MeeshoAutoLabelsJob.jobs
+      refute_includes calls[:django].last, "--quiet-empty"
     end
   end
 

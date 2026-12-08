@@ -640,11 +640,26 @@ function FlipkartAutoStatus() {
         {a.enabled && a.mark_rtd ? " · marks RTD once printed" : ""}{a.enabled && a.send_labels ? " · sends to Telegram" : ""}</span>
       {last && (
         <span style={{ fontSize: 12, color: C.gray500, flexBasis: "100%" }}>
-          Last {a.last_result.kind === "labels" ? "labels run" : "accept"} {fmtAt(a.last_result.at)}:{" "}
+          Last {RUN_KIND[a.last_result.kind] || "accept"} {fmtAt(a.last_result.at)}:{" "}
           {Object.entries(last).map(([n, r]) => `${n} — ${r.error ? `✕ ${r.error}` : (r.steps || []).join(" · ") || `accepted ${r.accepted ?? 0}`}`).join("  |  ")}
         </span>
       )}
+      <LabelRetry r={a.label_retry} />
       <a href="/business-profile?section=flipkart&part=automation" style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 800, color: "#2874F0" }}>Change →</a>
+    </div>
+  );
+}
+
+const RUN_KIND = { labels: "labels run", labels_retry: "labels retry", accept: "accept", reprint: "reprint" };
+
+/** Labels Flipkart didn't make, being tried again every few minutes: which try is next, and when. */
+function LabelRetry({ r }) {
+  if (!r?.at) return null;
+  return (
+    <div role="status" style={{ flexBasis: "100%", fontSize: 12.5, fontWeight: 700, color: "#92400E", background: "#FFFBEB", border: "1px solid #FCD34D",
+      borderRadius: 10, padding: "6px 10px" }}>
+      ⟳ Some labels weren't made — trying again every {r.every_minutes} min: try {r.attempt} of {r.of} at {fmtAt(r.at)}.
+      Printed ones are sent to Telegram as they come.
     </div>
   );
 }
@@ -897,9 +912,10 @@ export function FlipkartAutomation({ accounts, isAdmin }) {
         </div>
       </div>
 
+      <LabelRetry r={d.label_retry} />
       {last && (
         <div style={{ background: C.gray50, borderRadius: 10, padding: "8px 12px", display: "flex", flexDirection: "column", gap: 3 }}>
-          <span style={{ fontSize: 12, fontWeight: 800, color: C.gray600 }}>Last {d.last_result.kind === "labels" ? "labels run" : "accept"} · {fmtAt(d.last_result.at)}</span>
+          <span style={{ fontSize: 12, fontWeight: 800, color: C.gray600 }}>Last {RUN_KIND[d.last_result.kind] || "accept"} · {fmtAt(d.last_result.at)}</span>
           {Object.entries(last).map(([n, r]) => <RunLine key={n} name={n} r={r} />)}
         </div>
       )}

@@ -1,14 +1,14 @@
 """Flipkart's automation: accept, print every label waiting, keep the PDF, send it, mark RTD — and when. Flipkart is faked."""
 
 import io
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest import mock
 
 from django.utils import timezone
 from pypdf import PdfWriter
 
 from . import flipkart_auto, notify
-from .models import FlipkartAutoSetting, FlipkartSellerAccount, MeeshoLabelFile
+from .models import FlipkartAutoSetting, FlipkartLabelRun, FlipkartSellerAccount, MeeshoLabelFile
 from . import test_flipkart_actions as base
 from .test_flipkart_actions import DBD, Hub
 from .test_flipkart_seller import FakeFlipkart, _resp
@@ -297,6 +297,47 @@ class FlipkartAutoTests(base.FlipkartActionTests):
         self.assertEqual(again["due"], None)                                 # the slot was taken; nothing else due yet
         s.refresh_from_db()
         self.assertEqual(s.last_result["kind"], "labels")
+
+    def test_labels_flipkart_didnt_make_are_tried_again_every_5_minutes(self):
+        s = FlipkartAutoSetting.get()
+        s.enabled, s.accept_every = True, 0
+        s.save()
+        self.hub.print_status = 500
+        out = flipkart_auto.run("labels")["Rudam"]
+        self.assertIn("didn't make the labels", out["error"])
+        s.refresh_from_db()
+        self.assertEqual((s.label_retry["attempt"], s.label_retry["businesses"]), (1, [self.account.business_id]))
+        at = timezone.localtime(datetime.fromisoformat(s.label_retry["at"]))
+        self.assertEqual(flipkart_auto.due(s, at - timedelta(minutes=1)), (None, None))
+        self.assertEqual(flipkart_auto.due(s, at)[0], "labels_retry")
+        self.assertIn("tried again every 5 minutes", self.sent[-1][0][1])          # said with the first failure
+
+        # The retry still fails: nothing more on Telegram, next try set.
+        self.sent.clear()
+        self.hub.sent.clear()
+        r = flipkart_auto.run_due(at)
+        self.assertEqual(r["due"], "labels_retry")
+        self.assertNotIn("AcceptOrders", self.ops())                               # a retry only prints
+        self.assertEqual(self.sent, [])
+        s.refresh_from_db()
+        self.assertEqual(s.label_retry["attempt"], 2)
+
+        # Seller Hub makes them now: printed, sent, and the retries stop.
+        self.hub.print_status = 200
+        r = flipkart_auto.run_due(timezone.localtime(datetime.fromisoformat(s.label_retry["at"])))
+        self.assertEqual(r["results"]["Rudam"]["printed"], 5)
+        self.assertIn("Retry 2 of 12", self.sent[0][0][1])
+        s.refresh_from_db()
+        self.assertEqual(s.label_retry, {})
+        self.assertEqual(FlipkartLabelRun.objects.order_by("-pk").first().trigger, "RETRY")
+
+    def test_the_last_retry_says_it_gave_up(self):
+        flipkart_auto.run("accept")                                               # labels waiting to print
+        self.hub.print_status = 500
+        flipkart_auto.run("labels_retry", only={self.account.business_id}, attempt=flipkart_auto.RETRY_MAX)
+        s = FlipkartAutoSetting.get()
+        self.assertEqual(s.label_retry, {})
+        self.assertIn("still not made after 12 tries", self.sent[-1][0][1])
 
     def test_two_runs_never_overlap(self):
         FlipkartAutoSetting.objects.filter(pk=FlipkartAutoSetting.get().pk).update(busy_until=timezone.now() + timedelta(minutes=5))
