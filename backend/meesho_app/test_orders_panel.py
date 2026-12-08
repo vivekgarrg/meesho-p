@@ -69,6 +69,19 @@ class OrdersPanelTests(TestCase):
         self.assertEqual(x1["status"], "downloaded")                                  # furthest along wins
         self.assertEqual({b["business"]: b["to_accept"] for b in d["by_business"]}, {"Rudam": 2, "Cosmify Mart": 1})
 
+    def test_todays_dispatch_is_by_meeshos_dispatch_date_overdue_included(self):
+        d = self.get(local(2026, 11, 5, 15)).data
+        p = d["plan"]
+        # Due today (P1, P3 to accept · X1, R2 ready · C1 cancelled) and R1, overdue since the 4th, still to label.
+        self.assertEqual((p["due"], p["overdue"], p["left"]), (6, 1, 5))
+        self.assertEqual((p["to_accept"], p["to_download"], p["downloaded"], p["shipped"], p["cancelled"]), (2, 1, 2, 0, 1))
+        self.assertEqual([(x["date"], x["total"], x["overdue"]) for x in d["plan_days"]],
+                         [("2026-11-04", 2, 1), ("2026-11-05", 5, 0), ("2026-11-06", 1, 0)])
+        due = {r["sub_order_num"]: r["due"] for r in d["orders"]}
+        self.assertEqual((due["R1"], due["P1"], due["P2"], due["S1"]), ("overdue", "today", "tomorrow", None))
+        self.assertEqual({b["business"]: b["overdue"] for b in d["by_business"]}, {"Rudam": 1, "Cosmify Mart": 0})
+        self.assertTrue(all(f["stale"] is False for f in d["fetched"]))
+
     def test_the_cutoff_decides_the_day(self):
         d = self.get(local(2026, 11, 5, 15)).data                                    # past 1 pm
         self.assertEqual((d["today"], d["incoming_day"], d["cutoff_hour"]), ("2026-11-05", "2026-11-06", 13))

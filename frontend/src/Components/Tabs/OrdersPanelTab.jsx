@@ -21,8 +21,10 @@ import { ParentLinkButton } from "./ParentLink";
  * Each tab lists orders one by one, or grouped by parent SKU (SKU Pricing) —
  * a SKU with no parent stands on its own, with a button to link it.
  *
- * Days turn at the packing-day cutoff (the server's PACKING_DAY_STARTS): an
- * order placed before it ships that day, one after it ships the next day.
+ * Everything is planned by Meesho's own dispatch-by date: "Today's dispatch"
+ * is every order due today plus every overdue one still with us, and how far
+ * along it is; the dispatch plan lists each day behind and ahead. Meesho's own
+ * SLA flags aren't shown — it marks nearly every open order "breaching soon".
  *
  * Layout follows the page's own width, not the screen's — the sidebar takes a
  * different share on a phone, an iPad and a MacBook: "phone" (cards), "medium"
@@ -38,7 +40,6 @@ const META = {
   cancelled: { tone: "bad", color: "#E11D48", label: "Cancelled" },
 };
 const ORDER = ["to_accept", "on_hold", "to_download", "downloaded", "shipped", "cancelled"];
-const OPEN = ["to_accept", "on_hold", "to_download", "downloaded"];
 const TABS = [
   { key: "pending", label: "Pending", short: "Pending", statuses: ["to_accept", "on_hold", "to_download"] },
   { key: "ready", label: "Ready to Ship", short: "Ready", statuses: ["downloaded"] },
@@ -53,7 +54,6 @@ const PENDING_VIEWS = [
 ];
 const PAGE = 60;
 
-const hourText = (h) => (h === 12 ? "12 pm" : h === 0 ? "12 am" : h > 12 ? `${h - 12} pm` : `${h} am`);
 const shortDay = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const timeOf = (iso) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "");
 const addDays = (iso, n) => {
@@ -101,12 +101,13 @@ function State({ r, automation }) {
   return <StatusDot tone={META[r.status].tone}>{META[r.status].label}</StatusDot>;
 }
 
-function Sla({ r, today }) {
-  if (!OPEN.includes(r.status)) return null;
-  const s = String(r.sla_status || "");
-  if (r.dispatch_by && r.dispatch_by < today) return <Tag variant="red">Overdue</Tag>;
-  if (s.includes("breach") && !s.includes("soon")) return <Tag variant="red">SLA breached</Tag>;
-  if (s === "breaching_soon") return <Tag variant="amber">Breaching soon</Tag>;
+/** An open order against Meesho's dispatch-by date: overdue, due today, tomorrow, or the date. */
+function DueTag({ r }) {
+  if (!r.due) return null;
+  if (r.due === "overdue") return <Tag variant="red">Overdue · was due {r.dispatch_by ? shortDay(r.dispatch_by) : ""}</Tag>;
+  if (r.due === "today") return <Tag variant="amber">Due today</Tag>;
+  if (r.due === "tomorrow") return <Tag variant="blue">Due tomorrow</Tag>;
+  if (r.due === "later") return <Tag variant="gray">Due {shortDay(r.dispatch_by)}</Tag>;
   return null;
 }
 
@@ -147,7 +148,7 @@ function Step({ label, value, sub, color, active, onClick, alert, wide }) {
 }
 
 /** The orders one by one — a card each on a phone, a table otherwise (compact when space is tight). */
-function OrderList({ rows, today, layout, automation }) {
+function OrderList({ rows, layout, automation }) {
   if (layout === "phone") {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -162,10 +163,11 @@ function OrderList({ rows, today, layout, automation }) {
               </div>
               {r.product_name && <div style={{ fontSize: 12, color: C.gray500, ...ellipsis }}>{r.product_name}</div>}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                <State r={r} automation={automation} /><Sla r={r} today={today} />
+                <State r={r} automation={automation} /><DueTag r={r} />
               </div>
               <div style={{ fontSize: 12, color: C.gray600 }}>
-                Ships <b>{r.ship_day ? dayName(r.ship_day, today) : "—"}</b>{r.dispatch_by ? ` · Meesho due ${shortDay(r.dispatch_by)}` : ""}
+                {r.due ? null : r.dispatch_by ? <>Dispatch date <b>{shortDay(r.dispatch_by)}</b> · </> : null}
+                Ordered {r.created_at ? `${shortDay(r.created_at.slice(0, 10))}, ${timeOf(r.created_at)}` : "—"}
               </div>
               <div style={{ fontSize: 11.5, color: C.gray400, wordBreak: "break-all" }}>
                 {[r.business_name, r.courier, r.awb ? `AWB ${r.awb}` : "", r.sub_order_num].filter(Boolean).join(" · ")}
@@ -179,7 +181,7 @@ function OrderList({ rows, today, layout, automation }) {
   const wide = layout === "wide";
   const th = { ...S.th, padding: "10px 12px", position: "sticky", top: 0, zIndex: 1 };
   const td = { ...S.td, padding: "10px 12px", verticalAlign: "top" };
-  const cols = wide ? ["Product", "Order", "Business", "Ordered", "Dispatch", "Courier / AWB"] : ["Product", "Order", "Dispatch"];
+  const cols = wide ? ["Product", "Status", "Business", "Ordered", "Dispatch by", "Courier / AWB"] : ["Product", "Status", "Dispatch by"];
   return (
     <div style={{ overflowX: "auto", border: `1px solid ${C.gray200}`, borderRadius: 12 }}>
       <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: wide ? "auto" : "fixed" }}>
@@ -210,9 +212,9 @@ function OrderList({ rows, today, layout, automation }) {
               {wide && <td style={{ ...td, whiteSpace: "nowrap" }}>{r.created_at ? shortDay(r.created_at.slice(0, 10)) : "—"}
                 <div style={{ fontSize: 11.5, color: C.gray400 }}>{timeOf(r.created_at)}</div></td>}
               <td style={td}>
-                <div style={{ fontWeight: 800, color: C.gray800, whiteSpace: "nowrap" }}>Ships {r.ship_day ? dayName(r.ship_day, today) : "—"}</div>
-                {r.dispatch_by && <div style={{ fontSize: 11.5, color: C.gray500, whiteSpace: "nowrap" }}>Meesho due {shortDay(r.dispatch_by)}</div>}
-                <div style={{ marginTop: 4 }}><Sla r={r} today={today} /></div>
+                {r.due ? <DueTag r={r} />
+                  : <div style={{ fontWeight: 700, color: C.gray700, whiteSpace: "nowrap" }}>{r.dispatch_by ? shortDay(r.dispatch_by) : "—"}</div>}
+                {r.dispatch_by && r.due && r.due !== "later" && <div style={{ fontSize: 11.5, color: C.gray500, whiteSpace: "nowrap", marginTop: 3 }}>{dayLabel(r.dispatch_by)}</div>}
               </td>
               {wide && <td style={{ ...td, whiteSpace: "nowrap" }}>{r.courier || "—"}<div style={{ fontSize: 11.5, color: C.gray400 }}>{r.awb || ""}</div></td>}
             </tr>
@@ -325,15 +327,108 @@ function ParentGroups({ rows, today, layout, canLink, businesses, onLinked, auto
   );
 }
 
-function StackBar({ day, max }) {
-  const parts = ORDER.filter((k) => day[k] > 0);
+// Today's dispatch, in the order an order moves: shipped → ready (waiting pickup) → label to make → not accepted.
+const PROGRESS = [
+  { k: "shipped", label: "Shipped", color: "#059669" },
+  { k: "downloaded", label: "Ready · awaiting pickup", color: "#6D28D9" },
+  { k: "to_download", label: "Label to generate", color: "#F59E0B" },
+  { k: "accept", label: "Not accepted yet", color: "#2563EB" },
+];
+
+/** What must leave today (overdue ones included), and how far along it is — one bar, labelled. */
+function TodayDispatch({ p, automation, phone, onPick }) {
+  const parts = { shipped: p.shipped, downloaded: p.downloaded, to_download: p.to_download, accept: p.to_accept + p.on_hold };
+  const total = PROGRESS.reduce((n, x) => n + parts[x.k], 0);
+  const pct = total ? Math.round((100 * parts.shipped) / total) : 0;
+  const a = automation;
   return (
-    <div style={{ display: "flex", gap: 2, height: 12, width: `${Math.max(day.total ? 4 : 0, (100 * day.total) / max)}%`, minWidth: day.total ? 6 : 0 }}>
-      {parts.map((k, i) => (
-        <span key={k} title={`${META[k].label}: ${day[k]}`}
-          style={{ flex: day[k], background: META[k].color,
-            borderRadius: `${i === 0 ? 4 : 0}px ${i === parts.length - 1 ? 4 : 0}px ${i === parts.length - 1 ? 4 : 0}px ${i === 0 ? 4 : 0}px` }} />
-      ))}
+    <section aria-label="Today's dispatch" style={{ ...S.card, padding: phone ? 14 : 18, display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: C.gray500 }}>Today's dispatch</div>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+            <span style={{ fontSize: phone ? 30 : 36, fontWeight: 900, color: C.gray900, fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>{num(total)}</span>
+            <span style={{ fontSize: 14, fontWeight: 700, color: C.gray600 }}>order{total === 1 ? "" : "s"} must ship today</span>
+            {p.overdue > 0 && <button onClick={() => onPick("overdue")} style={{ border: "none", cursor: "pointer", fontFamily: "inherit", background: C.redLight, color: C.red,
+              fontWeight: 800, fontSize: 12.5, borderRadius: 999, padding: "3px 10px" }}>incl. {num(p.overdue)} overdue →</button>}
+          </div>
+        </div>
+        <div style={{ textAlign: phone ? "left" : "right" }}>
+          <div style={{ fontSize: phone ? 22 : 26, fontWeight: 900, color: pct === 100 ? "#059669" : C.gray900, fontVariantNumeric: "tabular-nums" }}>{total ? `${pct}%` : "—"}</div>
+          <div style={{ fontSize: 12, color: C.gray500, fontWeight: 700 }}>{total ? (p.left ? `${num(p.left)} still with us` : "✓ all shipped") : "Nothing due today"}</div>
+        </div>
+      </div>
+      {total > 0 && (
+        <div role="img" aria-label={PROGRESS.map((x) => `${x.label} ${parts[x.k]}`).join(", ")}
+          style={{ display: "flex", gap: 2, height: 14, borderRadius: 7, overflow: "hidden", background: C.gray100 }}>
+          {PROGRESS.filter((x) => parts[x.k]).map((x) => <span key={x.k} title={`${x.label}: ${parts[x.k]}`} style={{ flex: parts[x.k], background: x.color }} />)}
+        </div>
+      )}
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))" }}>
+        {PROGRESS.map((x) => (
+          <div key={x.k} style={{ display: "flex", gap: 7, alignItems: "center", minWidth: 0 }}>
+            <span aria-hidden style={{ width: 10, height: 10, borderRadius: 3, background: x.color, flexShrink: 0 }} />
+            <b style={{ fontSize: 14, color: C.gray900, fontVariantNumeric: "tabular-nums" }}>{num(parts[x.k])}</b>
+            <span style={{ fontSize: 12.5, color: C.gray600, fontWeight: 600, ...ellipsis }}>{x.label}</span>
+          </div>
+        ))}
+      </div>
+      {(p.cancelled > 0 || a.enabled) && (
+        <div style={{ fontSize: 12, color: C.gray500, display: "flex", gap: "4px 14px", flexWrap: "wrap", borderTop: `1px solid ${C.gray100}`, paddingTop: 10 }}>
+          {p.cancelled > 0 && <span>{num(p.cancelled)} due today got cancelled</span>}
+          {a.enabled && a.accept_every_minutes ? <span>Auto-accept every {a.accept_every_minutes} min · next {timeOf(a.next_accept_at)}</span> : null}
+          {a.enabled && a.next_labels_at ? <span>Next labels {at(a.next_labels_at)}</span> : null}
+          {!a.enabled && <span>Automation is off — accept and make labels on Meesho Orders</span>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Meesho's dispatch dates, one row each: what's due that day and where it stands. Tap a row to list those orders. */
+function DispatchPlan({ days, today, phone, picked, onPick }) {
+  const cols = [
+    { k: "to_accept", label: phone ? "Accept" : "Not accepted", color: "#2563EB" },
+    { k: "to_download", label: phone ? "Label" : "To label", color: "#F59E0B" },
+    { k: "downloaded", label: "Ready", color: "#6D28D9" },
+    { k: "shipped", label: "Shipped", color: "#059669" },
+    { k: "cancelled", label: "Cancelled", color: "#E11D48" },
+  ].filter((c) => !phone || c.k !== "cancelled");
+  const th = { ...S.th, padding: phone ? "8px 3px" : "8px 10px", textAlign: "right", whiteSpace: "nowrap", ...(phone ? { fontSize: 10, letterSpacing: 0 } : {}) };
+  const rows = [...days].reverse();
+  return (
+    <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontVariantNumeric: "tabular-nums", minWidth: phone ? 0 : 560 }}>
+        <thead><tr>
+          <th style={{ ...th, textAlign: "left" }}>{phone ? "Due" : "Dispatch by"}</th>
+          {cols.map((c) => <th key={c.k} style={{ ...th, ...(phone ? { borderBottom: `3px solid ${c.color}` } : {}) }}>
+            {!phone && <span aria-hidden style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: c.color, marginRight: 5 }} />}{c.label}</th>)}
+          <th style={th}>Total</th>
+        </tr></thead>
+        <tbody>
+          {rows.map((x) => {
+            const past = x.date < today;
+            const on = picked === x.date;
+            const left = x.to_accept + x.on_hold + x.to_download + x.downloaded;
+            const td = { ...S.td, padding: phone ? "9px 3px" : "9px 10px", textAlign: "right", fontSize: 13 };
+            return (
+              <tr key={x.date} onClick={() => onPick(on ? "all" : x.date)} style={{ cursor: "pointer", background: on ? C.orangeLight : past && left ? "#FEF2F2" : x.date === today ? "#FFFBEB" : undefined }}>
+                <td style={{ ...td, textAlign: "left", fontWeight: 800, color: C.gray800, whiteSpace: "nowrap" }}>
+                  {x.and_earlier ? `${shortDay(x.date)} & earlier` : x.and_later ? `${shortDay(x.date)} & later` : dayName(x.date, today)}
+                  {!x.and_earlier && !x.and_later && ["Today", "Tomorrow", "Yesterday"].includes(dayName(x.date, today)) && <span style={{ color: C.gray400, fontWeight: 600 }}> · {shortDay(x.date)}</span>}
+                  {past && left > 0 && <div style={{ fontSize: 11, color: C.red, fontWeight: 800 }}>{num(left)} overdue</div>}
+                </td>
+                {cols.map((c) => {
+                  const n = c.k === "to_accept" ? x.to_accept + x.on_hold : x[c.k];
+                  if (phone && c.k === "shipped" && x.cancelled) return <td key={c.k} style={{ ...td, color: n ? C.gray900 : C.gray300 }}>{n ? num(n) : "·"}<div style={{ fontSize: 10.5, color: "#E11D48" }}>{num(x.cancelled)} cxl</div></td>;
+                  return <td key={c.k} style={{ ...td, color: n ? C.gray900 : C.gray300, fontWeight: n && past && c.k !== "shipped" && c.k !== "cancelled" ? 900 : 600 }}>{n ? num(n) : "·"}</td>;
+                })}
+                <td style={{ ...td, fontWeight: 900 }}>{num(x.total)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -347,7 +442,7 @@ function MeeshoOrdersPanel() {
   const [tab, setTabState] = useState(() => store.get("orders_panel_tab", "pending"));
   const [grouped, setGroupedState] = useState(() => store.get("orders_panel_grouped", "1") === "1");
   const [pendingView, setPendingView] = useState("all");
-  const [day, setDay] = useState("all");
+  const [day, setDay] = useState("all");          // Meesho's dispatch date: "all" | "overdue" | YYYY-MM-DD
   const [biz, setBiz] = useState("all");
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(PAGE);
@@ -369,7 +464,15 @@ function MeeshoOrdersPanel() {
 
   const current = TABS.find((t) => t.key === tab) || TABS[0];
   const statuses = tab === "pending" ? (PENDING_VIEWS.find((v) => v.key === pendingView) || PENDING_VIEWS[0]).statuses : current.statuses;
-  const base = useMemo(() => (d ? d.orders.filter((r) => (day === "all" || r.ship_day === day) && (biz === "all" || String(r.business_id) === biz)) : []), [d, day, biz]);
+  // A plan row can stand for several dates ("1 Dec & earlier", "15 Dec & later"): its filter takes them all.
+  const folds = useMemo(() => Object.fromEntries((d?.plan_days || []).filter((x) => x.and_earlier || x.and_later)
+    .map((x) => [x.date, x.and_earlier ? "earlier" : "later"])), [d]);
+  const base = useMemo(() => (d ? d.orders.filter((r) => {
+    const db = r.dispatch_by || "";
+    const onDay = day === "all" || (day === "overdue" ? r.due === "overdue"
+      : folds[day] === "earlier" ? db && db <= day : folds[day] === "later" ? db >= day : db === day);
+    return onDay && (biz === "all" || String(r.business_id) === biz);
+  }) : []), [d, day, biz, folds]);
   const statusKey = statuses.join(",");
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -387,48 +490,21 @@ function MeeshoOrdersPanel() {
 
   const t = d.totals;
   const a = d.automation;
-  const cut = hourText(d.cutoff_hour);
   const today = d.today;
-  const tomorrow = addDays(today, 1);
-  const byDate = Object.fromEntries(d.days.map((x) => [x.date, x]));
-  const stale = d.updated_at && Date.now() - new Date(d.updated_at) > 45 * 60000;
-  const maxDay = Math.max(1, ...d.days.map((x) => x.total));
+  const p = d.plan || {};
   const canLink = new Set(d.can_link || []);
   const countOf = (k) => base.filter((r) => k.includes(r.status)).length;
   const autoOn = a.enabled && a.accept_every_minutes;
-  const goTab = (k, view) => { setTab(k); if (view) setPendingView(view); document.getElementById("orders-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
-  const pickDay = (iso) => { setDay(iso); document.getElementById("orders-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
-  const windowText = (x) => `orders ${shortDay(addDays(x.date, -1))} ${cut} → ${shortDay(x.date)} ${cut}`;
+  const overdue = d.orders.filter((r) => r.due === "overdue").length;
+  const stale = (d.fetched || []).filter((f) => f.stale);
+  const scrollToList = () => document.getElementById("orders-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const goTab = (k, view, dayPick) => { setTab(k); if (view) setPendingView(view); if (dayPick !== undefined) setDay(dayPick); scrollToList(); };
+  const pickDay = (iso) => { setDay(iso); if (iso !== "all") { setTab("pending"); setPendingView("all"); } scrollToList(); };
   const gap = phone ? 12 : 16;
   const control = { ...S.inp, width: "auto", minHeight: 38, padding: "8px 10px", background: C.white };
-
-  const DayCard = ({ iso, title }) => {
-    const x = byDate[iso] || { date: iso, total: 0, quantity: 0 };
-    const on = day === iso;
-    return (
-      <button onClick={() => pickDay(on ? "all" : iso)} aria-pressed={on}
-        style={{ ...S.card, padding: phone ? "12px 14px" : "14px 16px", textAlign: "left", fontFamily: "inherit", cursor: "pointer", minWidth: 0,
-          border: `${on ? 2 : 1}px solid ${on ? C.orange : C.gray200}`, display: "flex", flexDirection: "column", gap: 8 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 900, fontSize: 15, color: C.gray900 }}>{title}</div>
-            <div style={{ fontSize: 12, color: C.gray500, marginTop: 2 }}>Ships {dayLabel(iso)} · {windowText(x)}</div>
-          </div>
-          <span style={{ fontSize: 30, fontWeight: 900, fontVariantNumeric: "tabular-nums", color: C.gray900, lineHeight: 1 }}>{num(x.total)}</span>
-        </div>
-        {x.total > 0 && (
-          <div style={{ display: "flex", gap: 2, height: 8, borderRadius: 4, overflow: "hidden", background: C.gray100 }}>
-            {ORDER.filter((k) => x[k]).map((k) => <span key={k} title={`${META[k].label}: ${x[k]}`} style={{ flex: x[k], background: META[k].color }} />)}
-          </div>
-        )}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px" }}>
-          {ORDER.filter((k) => x[k]).map((k) => <StatusDot key={k} tone={META[k].tone}>{num(x[k])} {META[k].label.toLowerCase()}</StatusDot>)}
-          {!x.total && <span style={{ fontSize: 12.5, color: C.gray400 }}>No orders yet</span>}
-        </div>
-        {(x.by_business || []).length > 1 && <div style={{ fontSize: 12, color: C.gray500 }}>{x.by_business.map((b) => `${b.business} ${b.count}`).join(" · ")}</div>}
-      </button>
-    );
-  };
+  const dayOptions = (d.plan_days || []).filter((x) => x.total);
+  const dayText = day === "all" ? "" : day === "overdue" ? " that are overdue"
+    : ` due ${folds[day] ? `${shortDay(day)} or ${folds[day]}` : dayName(day, today).toLowerCase()}`;
 
   return shell(
     <div style={{ display: "flex", flexDirection: "column", gap }}>
@@ -437,43 +513,42 @@ function MeeshoOrdersPanel() {
         <div style={{ minWidth: 0, flex: "1 1 260px" }}>
           <h1 style={{ fontSize: phone ? 20 : 24, fontWeight: 900, color: C.gray900, margin: 0, letterSpacing: "-0.01em" }}>Orders Panel</h1>
           <p style={{ fontSize: 13, color: C.gray500, margin: "4px 0 0", lineHeight: 1.5 }}>
-            {d.businesses.length === 1 ? d.businesses[0].name : `${d.businesses.length} businesses`} · ordered before {cut} ships that day, after {cut} the next
+            {d.businesses.length === 1 ? d.businesses[0].name : `${d.businesses.length} businesses`} · planned by Meesho's dispatch-by date
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <span title={d.updated_at ? at(d.updated_at) : ""} style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12, fontWeight: 700,
-            color: stale ? "#92400E" : C.gray600, background: stale ? C.amberLight : C.gray100, borderRadius: 999, padding: "5px 10px" }}>
-            <span aria-hidden style={{ width: 7, height: 7, borderRadius: 4, background: stale ? C.amber : C.green }} />
-            Read from Meesho {ago(d.updated_at)}
-          </span>
+        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          {(d.fetched || []).map((f) => (
+            <span key={f.business} title={f.read_at ? `Orders read ${at(f.read_at)}` : ""} style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12, fontWeight: 700,
+              color: f.stale ? "#92400E" : C.gray600, background: f.stale ? C.amberLight : C.gray100, borderRadius: 999, padding: "5px 10px" }}>
+              <span aria-hidden style={{ width: 7, height: 7, borderRadius: 4, background: f.stale ? C.amber : C.green }} />
+              {(d.fetched || []).length > 1 ? `${f.business} · ` : "Read "}{ago(f.read_at)}
+            </span>
+          ))}
           <button onClick={load} disabled={loading} style={{ ...btn("ghost", "sm"), minHeight: 34 }}>
             {loading ? <CircularProgress size={13} style={{ color: C.orange }} /> : "↻ Refresh"}</button>
         </div>
       </div>
 
       {err && <div role="alert" style={{ color: C.red, fontWeight: 700, fontSize: 13.5 }}>✕ {err}</div>}
-      {stale && (
+      {stale.length > 0 && (
         <div role="status" style={{ padding: "10px 14px", borderRadius: 12, background: C.amberLight, border: `1px solid ${C.amberBorder}`, color: "#92400E", fontSize: 13, fontWeight: 600 }}>
-          ⚠ Orders were last read from Meesho {ago(d.updated_at)} — counts may be behind. Check the sync on Meesho Settings.
+          ⚠ {stale.map((f) => `${f.business} (read ${ago(f.read_at)})`).join(", ")} — these orders may be behind. Check the sync under Business Settings → Meesho setup.
         </div>
       )}
 
-      {/* The flow: not accepted → label to generate → ready to ship → shipped */}
-      <div style={{ display: "grid", gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : layout === "medium" ? "repeat(3, minmax(0, 1fr))" : "repeat(5, minmax(0, 1fr))", gap: phone ? 8 : 12 }}>
+      <TodayDispatch p={p} automation={a} phone={phone} onPick={(x) => pickDay(x)} />
+
+      {/* What needs doing — each opens its list */}
+      <div style={{ display: "grid", gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))", gap: phone ? 8 : 12 }}>
         <Step label="Not accepted yet" value={num(t.to_accept + t.on_hold)} color="#2563EB" active={tab === "pending" && pendingView === "accept"}
-          onClick={() => goTab("pending", "accept")}
+          onClick={() => goTab("pending", "accept", "all")}
           sub={autoOn ? `Auto-accept every ${a.accept_every_minutes} min · next ${timeOf(a.next_accept_at)}` : "Auto-accept is off"} />
         <Step label="Label to generate" value={num(t.to_download)} color="#F59E0B" active={tab === "pending" && pendingView === "label"}
-          onClick={() => goTab("pending", "label")} sub={a.next_labels_at ? `Next labels ${at(a.next_labels_at)}` : "Accepted, no label yet"} />
-        <Step label="Ready to ship" value={num(t.downloaded)} color="#6D28D9" active={tab === "ready"} onClick={() => goTab("ready")} sub="Downloaded · awaiting pickup" />
-        <Step label="Shipped today" value={num(t.shipped)} color="#059669" active={tab === "shipped"} onClick={() => goTab("shipped")} sub={`${num(t.cancelled)} cancelled today`} />
-        <Step wide={phone} label="SLA" value={num(t.breached)} color={C.red} alert={t.breached > 0} active={false} onClick={() => goTab("pending", "all")}
-          sub={`breached · ${num(t.breaching_soon)} breaching soon`} />
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: phone ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: phone ? 8 : 12 }}>
-        <DayCard iso={today} title="Today" />
-        <DayCard iso={tomorrow} title="Tomorrow" />
+          onClick={() => goTab("pending", "label", "all")} sub={a.next_labels_at ? `Next labels ${at(a.next_labels_at)}` : "Accepted, no label yet"} />
+        <Step label="Ready to ship" value={num(t.downloaded)} color="#6D28D9" active={tab === "ready" && day === "all"} onClick={() => goTab("ready", null, "all")}
+          sub="Label made · awaiting pickup" />
+        <Step label="Overdue" value={num(overdue)} color={C.red} alert={overdue > 0} active={day === "overdue"}
+          onClick={() => goTab("pending", "all", "overdue")} sub={overdue ? "Dispatch date passed, not shipped" : "Nothing past its dispatch date"} />
       </div>
 
       {/* The orders, in the Meesho panel's tabs */}
@@ -514,20 +589,16 @@ function MeeshoOrdersPanel() {
               })}
             </div>
           )}
-          {tab === "pending" && pendingView !== "label" && countOf(["to_accept"]) > 0 && (
-            <div style={{ fontSize: 12.5, color: "#1E3A8A", background: "#EFF6FF", borderRadius: 10, padding: "8px 12px" }}>
-              {autoOn
-                ? <>ℹ {num(countOf(["to_accept"]))} not accepted yet — auto-accept takes them every {a.accept_every_minutes} min (next {timeOf(a.next_accept_at)}), then they need a label.</>
-                : <>ℹ {num(countOf(["to_accept"]))} not accepted yet, and auto-accept is off — accept them on Meesho Orders or turn it on in Meesho Settings.</>}
-            </div>
-          )}
 
           {/* Filters */}
-          <div style={{ display: "grid", gap: 8, gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : layout === "medium" ? "auto minmax(0, 1fr) minmax(0, 1fr)" : "auto minmax(0, 200px) minmax(0, 180px) minmax(160px, 1fr) auto", alignItems: "center" }}>
+          <div style={{ display: "grid", gap: 8, gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : layout === "medium" ? "auto minmax(0, 1fr) minmax(0, 1fr)" : "auto minmax(0, 220px) minmax(0, 180px) minmax(160px, 1fr) auto", alignItems: "center" }}>
             <div style={{ gridColumn: phone ? "1 / -1" : "auto" }}><Switch on={grouped} onChange={setGrouped} label="Group by parent SKU" /></div>
-            <select value={day} onChange={(e) => setDay(e.target.value)} aria-label="Dispatch day" style={{ ...control, width: "100%", minWidth: 0, textOverflow: "ellipsis" }}>
-              <option value="all">Every day</option>
-              {d.days.map((x) => <option key={x.date} value={x.date}>Ships {dayName(x.date, today)} · {shortDay(x.date)} ({x.total})</option>)}
+            <select value={day} onChange={(e) => setDay(e.target.value)} aria-label="Dispatch date" style={{ ...control, width: "100%", minWidth: 0, textOverflow: "ellipsis" }}>
+              <option value="all">Any dispatch date</option>
+              {overdue > 0 && <option value="overdue">Overdue ({overdue})</option>}
+              {[...dayOptions].reverse().map((x) => <option key={x.date} value={x.date}>
+                Due {x.and_earlier ? `${shortDay(x.date)} & earlier` : x.and_later ? `${shortDay(x.date)} & later` : dayName(x.date, today)}
+                {!x.and_earlier && !x.and_later && ["Today", "Tomorrow", "Yesterday"].includes(dayName(x.date, today)) ? ` · ${shortDay(x.date)}` : ""} ({x.total})</option>)}
             </select>
             {d.businesses.length > 1 ? (
               <select value={biz} onChange={(e) => setBiz(e.target.value)} aria-label="Business" style={{ ...control, width: "100%", minWidth: 0, textOverflow: "ellipsis" }}>
@@ -545,7 +616,7 @@ function MeeshoOrdersPanel() {
           {!rows.length ? (
             <div style={{ padding: "36px 12px", textAlign: "center", color: C.gray500, fontSize: 13.5, border: `1px dashed ${C.gray200}`, borderRadius: 12 }}>
               <div style={{ fontSize: 26, marginBottom: 6 }} aria-hidden>📭</div>
-              No {tab === "pending" ? "pending" : current.label.toLowerCase()} orders{day !== "all" ? ` shipping ${dayName(day, today).toLowerCase()}` : ""}{q ? ` matching “${q}”` : ""}.
+              No {tab === "pending" ? "pending" : current.label.toLowerCase()} orders{dayText}{q ? ` matching “${q}”` : ""}.
             </div>
           ) : grouped ? (
             <ParentGroups rows={rows} today={today} layout={layout} canLink={canLink} businesses={d.businesses} onLinked={load} automation={a} />
@@ -562,78 +633,52 @@ function MeeshoOrdersPanel() {
         </div>
       </section>
 
-      {/* Analytics */}
-      <div style={{ display: "grid", gridTemplateColumns: layout === "wide" ? "minmax(0, 3fr) minmax(0, 2fr)" : "minmax(0, 1fr)", gap }}>
-        <Panel title="Orders by dispatch day" subtitle={`Each day is ${cut} to ${cut} · tap one to filter the tabs`}>
-          <div style={{ display: "flex", gap: "6px 14px", flexWrap: "wrap", marginBottom: 10 }}>
-            {ORDER.map((k) => (
-              <span key={k} style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12, color: C.gray600, fontWeight: 600 }}>
-                <span aria-hidden style={{ width: 10, height: 10, borderRadius: 3, background: META[k].color }} />{META[k].label}
-              </span>
-            ))}
-          </div>
-          <div role="table">
-            {d.days.map((x) => (
-              <button key={x.date} role="row" onClick={() => pickDay(day === x.date ? "all" : x.date)} title={windowText(x)}
-                style={{ display: "grid", gridTemplateColumns: phone ? "78px minmax(0,1fr) 36px" : "130px minmax(0,1fr) 48px", gap: 10, alignItems: "center", width: "100%",
-                  padding: "8px 6px", border: "none", borderBottom: `1px solid ${C.gray100}`, background: day === x.date ? C.orangeLight : "transparent",
-                  cursor: "pointer", fontFamily: "inherit", textAlign: "left", borderRadius: 6 }}>
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: C.gray700, ...ellipsis }}>
-                  {dayName(x.date, today)}{!phone && [today, tomorrow, addDays(today, -1)].includes(x.date) ? <span style={{ color: C.gray400, fontWeight: 600 }}> · {shortDay(x.date)}</span> : null}
-                </span>
-                <StackBar day={x} max={maxDay} />
-                <span style={{ fontSize: 13, fontWeight: 800, color: C.gray900, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{num(x.total)}</span>
-              </button>
-            ))}
-          </div>
-        </Panel>
+      {/* Analysis */}
+      <Panel title="Dispatch plan" subtitle="Orders by Meesho's dispatch-by date · tap a day to list its orders">
+        {(d.plan_days || []).length
+          ? <DispatchPlan days={d.plan_days} today={today} phone={phone} picked={day} onPick={pickDay} />
+          : <div style={{ fontSize: 13, color: C.gray500 }}>No orders with a dispatch date yet.</div>}
+      </Panel>
 
-        <div style={{ display: "grid", gridTemplateColumns: layout === "medium" ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap, alignContent: "start" }}>
-          <Panel title="Meesho dispatch deadline" subtitle="Open orders by Meesho's dispatch-by date">
-            <BarList rows={[
-              { label: "Overdue", value: d.due.overdue, color: C.red },
-              { label: "Due today", value: d.due.today, color: "#F59E0B" },
-              { label: "Due tomorrow", value: d.due.tomorrow, color: "#2563EB" },
-              { label: "Later", value: d.due.later, color: C.gray400 },
-            ]} />
-          </Panel>
-          <Panel title="Labels by courier" subtitle="Label to generate vs ready to ship">
-            {d.by_courier.length ? (
-              <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
-                <thead><tr><th style={{ ...S.th, padding: "8px 6px" }}>Courier</th><th style={{ ...S.th, padding: "8px 6px", textAlign: "right", width: 70 }}>To label</th>
-                  <th style={{ ...S.th, padding: "8px 6px", textAlign: "right", width: 60 }}>Ready</th></tr></thead>
-                <tbody>{d.by_courier.map((c) => (
-                  <tr key={c.courier}><td style={{ ...S.td, padding: "8px 6px", ...ellipsis }} title={c.courier}>{c.courier}</td>
-                    <td style={{ ...S.td, padding: "8px 6px", textAlign: "right", fontWeight: c.to_download ? 800 : 400 }}>{num(c.to_download)}</td>
-                    <td style={{ ...S.td, padding: "8px 6px", textAlign: "right" }}>{num(c.downloaded)}</td></tr>
-                ))}</tbody>
-              </table>
-            ) : <div style={{ fontSize: 13, color: C.gray500 }}>Nothing accepted waiting to ship.</div>}
-          </Panel>
-        </div>
-      </div>
-
-      <Panel title="By business" subtitle="Open now; shipped and cancelled as far back as Meesho's tabs go">
-        <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 520 }}>
+      <div style={{ display: "grid", gridTemplateColumns: layout === "wide" ? "repeat(3, minmax(0, 1fr))" : layout === "medium" ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap, alignItems: "start" }}>
+        <Panel title="By business" subtitle="Open orders now">
+          <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontVariantNumeric: "tabular-nums" }}>
             <thead><tr>
               <th style={{ ...S.th, padding: "8px 6px" }}>Business</th>
-              {[["to_accept", "Not accepted"], ["to_download", "To label"], ["downloaded", "Ready"], ["shipped", "Shipped"], ["cancelled", "Cancelled"]].map(([k, l]) =>
-                <th key={k} style={{ ...S.th, padding: "8px 6px", textAlign: "right" }}>{l}</th>)}
+              {[["accept", "Accept"], ["to_download", "Label"], ["downloaded", "Ready"], ["overdue", "Overdue"]].map(([k, l]) =>
+                <th key={k} style={{ ...S.th, padding: "8px 4px", textAlign: "right", width: 58 }}>{l}</th>)}
             </tr></thead>
-            <tbody>{d.by_business.map((b) => {
-              const f = d.fetched.find((x) => x.business === b.business);
-              const seen = f ? Object.values(f.tabs).sort()[0] : null;
-              return (
-                <tr key={b.business}>
-                  <td style={{ ...S.td, padding: "8px 6px", fontWeight: 700 }}>{b.business}<div style={{ fontSize: 11.5, color: C.gray400, fontWeight: 500 }}>read {ago(seen)}</div></td>
-                  {["to_accept", "to_download", "downloaded", "shipped", "cancelled"].map((k) => <td key={k} style={{ ...S.td, padding: "8px 6px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{num(b[k])}</td>)}
-                </tr>
-              );
-            })}</tbody>
+            <tbody>{d.by_business.map((b) => (
+              <tr key={b.business}>
+                <td style={{ ...S.td, padding: "8px 6px", fontWeight: 700, ...ellipsis }} title={b.business}>{b.business}</td>
+                {[b.to_accept + b.on_hold, b.to_download, b.downloaded, b.overdue].map((n, i) =>
+                  <td key={i} style={{ ...S.td, padding: "8px 4px", textAlign: "right", fontWeight: n ? 800 : 400, color: i === 3 && n ? C.red : n ? C.gray900 : C.gray300 }}>{n ? num(n) : "·"}</td>)}
+              </tr>
+            ))}</tbody>
           </table>
-        </div>
-      </Panel>
+        </Panel>
+
+        <Panel title="By courier" subtitle="Accepted orders: label to make vs ready">
+          {d.by_courier.length ? (
+            <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontVariantNumeric: "tabular-nums" }}>
+              <thead><tr><th style={{ ...S.th, padding: "8px 6px" }}>Courier</th><th style={{ ...S.th, padding: "8px 4px", textAlign: "right", width: 58 }}>Label</th>
+                <th style={{ ...S.th, padding: "8px 4px", textAlign: "right", width: 58 }}>Ready</th></tr></thead>
+              <tbody>{d.by_courier.map((c) => (
+                <tr key={c.courier}><td style={{ ...S.td, padding: "8px 6px", ...ellipsis }} title={c.courier}>{c.courier}</td>
+                  <td style={{ ...S.td, padding: "8px 4px", textAlign: "right", fontWeight: c.to_download ? 800 : 400, color: c.to_download ? C.gray900 : C.gray300 }}>{c.to_download ? num(c.to_download) : "·"}</td>
+                  <td style={{ ...S.td, padding: "8px 4px", textAlign: "right" }}>{num(c.downloaded)}</td></tr>
+              ))}</tbody>
+            </table>
+          ) : <div style={{ fontSize: 13, color: C.gray500 }}>Nothing accepted waiting to ship.</div>}
+        </Panel>
+
+        <Panel title="Top SKUs open" subtitle="Pieces still to ship, most first">
+          {(d.skus || []).length ? (
+            <BarList rows={d.skus.slice(0, 8).map((k) => ({ label: k.sku, value: k.quantity, color: C.orange, tooltip: `${k.sku}: ${k.quantity} pieces in ${k.orders} orders — tap to list them` }))}
+              onRow={(r) => { setQ(r.label); setDay("all"); setTab(countOf(["downloaded"]) && !countOf(["to_accept", "on_hold", "to_download"]) ? "ready" : "pending"); scrollToList(); }} />
+          ) : <div style={{ fontSize: 13, color: C.gray500 }}>Nothing open.</div>}
+        </Panel>
+      </div>
     </div>
   );
 }

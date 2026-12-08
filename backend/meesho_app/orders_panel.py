@@ -9,6 +9,12 @@ Days follow the packing-day cutoff the rest of the app uses
 day, one placed after it ships the next day. So "Today" is the orders from
 yesterday's cutoff to today's, and "Tomorrow" is everything since today's.
 
+The plan is by Meesho's own dispatch-by date (`dispatch`): what must ship
+today — overdue ones included — and how far along it is (shipped, ready and
+waiting for pickup, label still to make, not accepted yet); then each dispatch
+day ahead and behind. Meesho's own SLA flags aren't used for this: it marks
+nearly every open order "breaching soon" and every shipped one "breached".
+
 Read only from the sync's snapshots (MeeshoSyncSnapshot) — no Meesho calls.
 """
 
@@ -39,6 +45,8 @@ STATUSES = [
 _RANK = {S_HOLD: 0, S_ACCEPT: 1, S_DOWNLOAD: 2, S_DOWNLOADED: 3, S_SHIPPED: 4, S_CANCELLED: 5}
 OPEN = (S_HOLD, S_ACCEPT, S_DOWNLOAD, S_DOWNLOADED)   # still with us
 TABS = ("hold", "pending", "ready_to_ship", "shipped", "cancelled")
+STALE_AFTER = timedelta(minutes=45)   # a business whose orders were read longer ago than this is flagged
+PLAN_AHEAD = 7                        # dispatch days after today listed on the plan
 
 
 def _views():
@@ -79,6 +87,59 @@ def _created(iso):
 def ship_day(at, cutoff):
     """The day an order placed at `at` (local) ships: that day before the cutoff, else the next."""
     return at.date() if at.hour < cutoff else at.date() + timedelta(days=1)
+
+
+def _due(dispatch_by, today):
+    """Where an open order stands against Meesho's dispatch-by date."""
+    if not dispatch_by:
+        return "unknown"
+    t = today.isoformat()
+    if dispatch_by < t:
+        return "overdue"
+    if dispatch_by == t:
+        return "today"
+    return "tomorrow" if dispatch_by == (today + timedelta(days=1)).isoformat() else "later"
+
+
+def _plan(rows, today):
+    """
+    Meesho's dispatch-by date, day by day: every order due that day and where it stands — from DAYS_BACK
+    before today to PLAN_AHEAD after (open orders further out are folded into the last day listed).
+    Plus `today`: what must ship today, overdue ones included.
+    """
+    first, last = today - timedelta(days=DAYS_BACK), today + timedelta(days=PLAN_AHEAD)
+    t_iso = today.isoformat()
+    blank = lambda d: {"date": d, "total": 0, "pieces": 0, "overdue": 0, **{k: 0 for k, _ in STATUSES}}
+    days = {}
+    plan = {"due": 0, "pieces": 0, "overdue": 0, **{k: 0 for k, _ in STATUSES}}
+    for r in rows:
+        db = (r.get("dispatch_by") or "")[:10]
+        st = r["status"]
+        is_open = st in OPEN
+        if not db:
+            continue
+        if db < first.isoformat() and not is_open:
+            continue
+        key = min(max(db, first.isoformat()), last.isoformat())
+        d = days.setdefault(key, blank(key))
+        if db < first.isoformat():
+            d["and_earlier"] = True                  # older ones are folded into the first day listed
+        elif db > last.isoformat():
+            d["and_later"] = True
+        d["total"] += 1
+        d["pieces"] += r["quantity"]
+        d[st] += 1
+        if is_open and db < t_iso:
+            d["overdue"] += 1
+        # Today's dispatch: what's due today and everything overdue still with us.
+        if (db == t_iso) or (is_open and db < t_iso):
+            plan["due"] += 1
+            plan["pieces"] += r["quantity"]
+            plan[st] += 1
+            if is_open and db < t_iso:
+                plan["overdue"] += 1
+    plan["left"] = sum(plan[k] for k in OPEN)
+    return plan, sorted(days.values(), key=lambda d: d["date"])
 
 
 def _blank_day(day, cutoff):
@@ -130,12 +191,14 @@ def orders_panel(request, business_id):
                 "image": r.get("image"), "quantity": qty,
                 "created_at": at.isoformat() if at else None,
                 "ship_day": ship_day(at, cutoff).isoformat() if at else None,
-                "dispatch_by": r.get("dispatch_by"), "sla_status": r.get("sla_status"),
+                "dispatch_by": (r.get("dispatch_by") or "")[:10] or None, "sla_status": r.get("sla_status"),
                 "awb": r.get("awb"), "courier": couriers.get(r.get("carrier_id"), "") if r.get("carrier_id") else "",
                 "express": bool(r.get("is_express")),
             }
 
     rows = list(orders.values())
+    for r in rows:
+        r["due"] = _due(r["dispatch_by"], today) if r["status"] in OPEN else None
     # Each order's parent SKU (SKU Pricing), for grouping by parent.
     from . import sku_parents
     for r in rows:
@@ -194,8 +257,22 @@ def orders_panel(request, business_id):
 
     # The open ones first (furthest from done first, oldest first), then what's done, newest first.
     open_rows = sorted((r for r in rows if r["status"] in OPEN), key=lambda r: (_RANK[r["status"]], r["created_at"] or ""))
-    done_rows = sorted((r for r in rows if r["status"] not in OPEN and r["ship_day"] and r["ship_day"] >= first.isoformat()),
+    recent = (today - timedelta(days=DAYS_BACK)).isoformat()
+    done_rows = sorted((r for r in rows if r["status"] not in OPEN
+                        and ((r["ship_day"] and r["ship_day"] >= first.isoformat()) or (r["dispatch_by"] or "") >= recent)),
                        key=lambda r: r["created_at"] or "", reverse=True)
+    plan_today, plan_days = _plan(rows, today)
+    # Each business: how fresh its orders are, and what it has open / overdue.
+    for b in by_business.values():
+        b["overdue"] = 0
+    for r in rows:
+        if r.get("due") == "overdue":
+            by_business[r["business_name"]]["overdue"] += 1
+    stale_before = timezone.now() - STALE_AFTER
+    for f in fetched.values():
+        oldest = min(f["tabs"].values()) if f["tabs"] else None
+        f["read_at"] = oldest
+        f["stale"] = bool(oldest and oldest < stale_before)
 
     setting = MeeshoAutoSetting.get()
     nxt_accept, nxt_labels = meesho_sync._next_times(setting)
@@ -209,6 +286,8 @@ def orders_panel(request, business_id):
         "statuses": [{"key": k, "label": l} for k, l in STATUSES],
         "totals": {**totals, "open": sum(totals[k] for k in OPEN), "quantity_open": qty_open, **sla},
         "due": due,
+        "plan": plan_today,
+        "plan_days": plan_days,
         "days": [{**d, "by_business": [{"business": k, "count": n} for k, n in sorted(d["by_business"].items())]}
                  for d in sorted(days.values(), key=lambda d: d["date"], reverse=True)],
         "by_business": sorted(by_business.values(), key=lambda b: b["business"]),
