@@ -836,8 +836,10 @@ def _sorted_labels_response(request, business, runs, file_name, batch):
     table, as an upload does — so Order Scan has them). The sorted PDF is kept
     (MeeshoLabelFile), ready to print again after Meesho's link has expired."""
     import base64
+    from . import label_keep
     try:
-        pdf = _merge_pdfs([_fetch_label_pdf(r.result["label_url"]) for r in runs])
+        blobs = {r.pk: _fetch_label_pdf(r.result["label_url"]) for r in runs}
+        pdf = _merge_pdfs([blobs[r.pk] for r in runs])
     except Exception as exc:
         return Response({"error": f"Couldn't download the labels from Meesho: {exc}"}, status=status.HTTP_502_BAD_GATEWAY)
     # Stamped with the noon-to-noon packing day, as the Labels tab uploads are.
@@ -851,6 +853,7 @@ def _sorted_labels_response(request, business, runs, file_name, batch):
             _save_label_file(batch, MeeshoLabelFile.TRIGGER_MANUAL, runs, base64.b64decode(response.data["sorted_pdf_b64"]),
                              sorted_ok=True, pages=response.data.get("total_pages") or 0,
                              order_ids=label_order_ids(response.data))
+        label_keep.mark_kept(runs, batch, blobs)            # in Labels now: not carried into the next run's PDF
     return response
 
 
@@ -864,9 +867,10 @@ def label_order_ids(parsed):
     return out
 
 
-def _save_label_file(batch, trigger, runs, pdf, sorted_ok, pages=0, summary="", order_ids=None):
+def _save_label_file(batch, trigger, runs, pdf, sorted_ok, pages=0, summary="", order_ids=None, labels=None):
     """Keep a labels PDF ready to print (the newest MeeshoLabelFile.KEEP of them)."""
-    labels = sum(int((r.result or {}).get("success") or r.records or 0) for r in runs)
+    if labels is None:
+        labels = sum(int((r.result or {}).get("success") or r.records or 0) for r in runs)
     f, _ = MeeshoLabelFile.objects.update_or_create(batch=batch, defaults={
         "trigger": trigger, "labels": labels, "pages": pages or 0, "sorted": sorted_ok, "summary": summary, "pdf": pdf,
         "order_ids": order_ids or [],

@@ -143,4 +143,31 @@ class MeeshoLabelJobTest < ActiveSupport::TestCase
     assert_match(/HTTP 423/, label_run.message)
     assert_requested(:post, LABEL_URL, times: 1 + MeeshoLabelJob::LOCK_WAITS.size)
   end
+
+  test "a request Meesho finishes after the wait is kept, and its labels picked up by the next run" do
+    stub_request(:post, LABEL_URL).to_return(status: 200, body: { request_id: "late1" }.to_json, headers: { "Content-Type" => "application/json" })
+    stub_request(:post, HISTORY_URL).to_return(history, history(entry("late1", 60)))
+    MeeshoLabelJob.new.perform(account.id, label_run.id, GROUPS)
+    label_run.reload
+    assert_equal ["FAILED", "late1"], [label_run.status, label_run.result["request_id"]]
+    assert_equal [label_run.id], MeeshoLabelJob.late_runs(account).map(&:id)
+    assert_not_requested(:post, DOWNLOADED_URL)
+
+    stub_request(:post, HISTORY_URL).to_return(history(entry("late1", 100, url: PDF)))
+    assert_equal 1, MeeshoLabelJob.new.recover(account)
+    label_run.reload
+    assert_equal ["OK", 2, PDF, true, "b1"], [label_run.status, label_run.records, label_run.result["label_url"],
+                                              label_run.result["recovered"], label_run.result["batch"]]
+    assert_requested(:post, DOWNLOADED_URL, times: 1) { |req| JSON.parse(req.body)["request_id"] == "late1" }
+    assert_empty MeeshoLabelJob.late_runs(account)                       # found once, never again
+  end
+
+  test "a late request Meesho says failed is not looked up again" do
+    label_run.update!(status: "FAILED", result: { "batch" => "b1", "request_id" => "late2" })
+    stub_request(:post, HISTORY_URL).to_return(history(entry("late2", 100, status: "FAILED")))
+    assert_equal 0, MeeshoLabelJob.new.recover(account)
+    assert_empty MeeshoLabelJob.late_runs(account)
+    assert_nil label_run.reload.result["label_url"]
+  end
+
 end

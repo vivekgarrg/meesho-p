@@ -971,7 +971,8 @@ class AutoLabelsSendTests(TestCase):
         pdf = make_labels_pdf([("lota-b", "2_1", "X"), ("lota-a", "1_1", "Y")])
         with mock.patch.object(meesho_sync, "_fetch_label_pdf", return_value=pdf) as fetch:
             out, notify_send = self.save()
-        fetch.assert_called_once_with("https://storage.googleapis.com/a.pdf")          # only this run's batch
+        # This batch's PDF first; the earlier run is only checked for labels not in Labels yet (none here).
+        self.assertEqual(fetch.call_args_list[0].args, ("https://storage.googleapis.com/a.pdf",))
         f = MeeshoLabelFile.objects.get()
         self.assertEqual((out["file_id"], f.trigger, f.labels, f.sorted, f.business_names), (f.pk, "AUTO", 2, True, ["Cosmify"]))
         self.assertTrue(bytes(f.pdf).startswith(b"%PDF"))

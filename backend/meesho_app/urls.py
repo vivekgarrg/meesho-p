@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from . import label_keep
 from . import flipkart_views
 from . import api_cache
 from . import upload_cleanup
@@ -251,6 +252,7 @@ urlpatterns = [
     path("meesho-orders/linking/couriers/<int:carrier_id>/", meesho_linking.courier_detail, name="meesho_courier_detail"),
     path("meesho-orders/automation/",       meesho_sync.meesho_automation,       name="meesho_automation"),
     path("meesho-orders/label-files/",      meesho_sync.meesho_label_files,      name="meesho_label_files"),
+    path("meesho-orders/label-log/",        label_keep.label_log,                name="meesho_label_log"),
     path("meesho-orders/label-files/<int:file_id>/pdf/", meesho_sync.meesho_label_file_pdf, name="meesho_label_file_pdf"),
     path("meesho-orders/label-files/<int:file_id>/send/", meesho_sync.meesho_label_file_send, name="meesho_label_file_send"),
     path("meesho-orders/label-files/<int:file_id>/items/", meesho_sync.meesho_label_file_items, name="meesho_label_file_items"),

@@ -21,7 +21,11 @@
 #   3. make every business's labels; one that comes back short is tried again;
 #   4. only then merge, sort and send — saying which business, if any, is
 #      missing and why (a business whose Meesho login has lapsed is named too).
-#   5. labels that still weren't made (Meesho often fails to make them at the
+#   5. every label made reaches Labels and a PDF: Django takes in, with this run's, the labels of earlier
+#      runs that never got there (a PDF that wouldn't download, a keep that failed, a request Meesho
+#      finished after the wait — looked up in its label history) and checks each against the labels table;
+#      while any is still waiting, a retry follows;
+#   6. labels that still weren't made (Meesho often fails to make them at the
 #      first go) are tried again every RETRY_EVERY — "labels_retry", up to
 #      RETRY_MAX times. A retry that makes labels sends them (its own PDF); one
 #      that makes none sends nothing, unless it's the last — then it says so.
@@ -70,15 +74,24 @@ class MeeshoAutoLabelsJob
                 else accounts.map { |a| line(a) { accept(a)[:line] } }
                 end
       unless step == "accept"
+        recovered = recover_late
+        summary += ["#{recovered} label request#{'s' unless recovered == 1} Meesho finished after the wait — included."] if recovered.positive?
         last = attempt >= RETRY_MAX
+        retrying = @short.any? && !last
         if @short.any? && !last
           self.class.perform_in(RETRY_EVERY, "labels_retry", force, attempt + 1)
           summary += ["⟳ Labels not made yet are tried again every #{RETRY_EVERY / 60} minutes (#{attempt + 1} of #{RETRY_MAX} next)."]
         elsif @short.any?
           summary += ["⚠ Still not made after #{RETRY_MAX} tries (#{RETRY_MAX * RETRY_EVERY / 60} minutes) — generate them on Meesho Orders."]
         end
-        # A retry that made nothing stays quiet — unless it's the last word.
-        keep(batch, summary, quiet: step == "labels_retry" && !(last && @short.any?))
+        # A retry that made nothing stays quiet — unless it's the last word, or it brings earlier labels.
+        kept = keep(batch, summary, quiet: step == "labels_retry" && !(last && @short.any?) && recovered.zero?)
+        # Labels made but not kept yet (a PDF that wouldn't download, the keep failing, a request Meesho
+        # hasn't finished): the next retry takes them in — every label made reaches Labels and the next PDF.
+        if !retrying && !last && (kept.nil? || kept["waiting"].to_i.positive? || accounts.any? { |a| MeeshoLabelJob.late_runs(a).any? })
+          self.class.perform_in(RETRY_EVERY, "labels_retry", force, attempt + 1)
+          Sidekiq.logger.info("MeeshoAutoLabelsJob #{batch}: labels made but not kept yet — tried again in #{RETRY_EVERY / 60} minutes")
+        end
       end
       Sidekiq.logger.info("MeeshoAutoLabelsJob #{step}#{" #{attempt}" if attempt.positive?} #{batch}: #{summary.join(' | ')}")
       summary
@@ -89,11 +102,23 @@ class MeeshoAutoLabelsJob
 
   private
 
-  # Merge, sort and keep the run's labels for "Latest labels" (Django).
+  # Merge, sort and keep the run's labels for "Latest labels" (Django) — with earlier labels that never
+  # reached Labels (label_keep). What it printed, or nil when it failed.
   def keep(batch, summary, quiet: false)
     DjangoCommand.run("meesho_save_labels", "--batch", batch, "--summary", summary.join("\n"), *(quiet ? ["--quiet-empty"] : []))
   rescue DjangoCommand::Failed => e
     Sidekiq.logger.error("MeeshoAutoLabelsJob #{batch}: keeping the labels PDF failed: #{e.message}")
+    nil
+  end
+
+  # Requests Meesho finished after we stopped waiting: their links, found in its label history. How many.
+  def recover_late
+    accounts.sum do |a|
+      MeeshoLabelJob.late_runs(a).any? ? MeeshoLabelJob.new.recover(a) : 0
+    rescue StandardError => e
+      Sidekiq.logger.error("MeeshoAutoLabelsJob #{a.id}: looking up late labels: #{e.class}: #{e.message}")
+      0
+    end
   end
 
   def lock

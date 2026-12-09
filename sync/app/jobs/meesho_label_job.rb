@@ -67,6 +67,47 @@ class MeeshoLabelJob
     Sidekiq.logger.error("MeeshoLabelJob: keeping labels #{batch}: #{e.message}")
   end
 
+  # Requests Meesho hadn't finished when we stopped waiting (the last day and a half): their labels may be
+  # made since. Not those since made again another way (superseded), or that Meesho said failed.
+  RECOVER_HOURS = 36
+
+  def self.late_runs(account)
+    MeeshoSyncRun.where(account_id: account.id, kind: "LABELS").where("queued_at > ?", RECOVER_HOURS.hours.ago)
+                 .where.not(status: %w[QUEUED RUNNING]).select do |r|
+      x = r.result || {}
+      x["request_id"].present? && x["label_url"].blank? && !x["superseded"] && !x["request_failed"]
+    end
+  end
+
+  # Look up the late requests in Meesho's label history: one finished since gets its link (and is marked
+  # downloaded, as the panel would), so Django takes its labels into the next PDF. Returns how many.
+  def recover(account)
+    runs = self.class.late_runs(account)
+    return 0 if runs.empty?
+    client = account.cookies.present? ? MeeshoClient.new(account) : MeeshoLoginJob.login!(account)
+    list = entries(history(client, account)).index_by { |e| e["request_id"] }
+    found = 0
+    runs.each do |run|
+      e = list[run.result["request_id"]]
+      next unless e
+      if e["status"].to_s.upcase.include?("FAIL")
+        run.update!(result: run.result.merge("request_failed" => true))
+        next
+      end
+      next unless e["label_url"].present? && e["progress_percent"].to_i >= 100
+      success, total = e["success_suborder_count"].to_i, e["total_suborder_count"].to_i
+      flagged = mark_downloaded(client, account, e["request_id"])
+      run.update!(status: success.positive? ? "OK" : "FAILED", records: success,
+                  message: "Labels ready — #{success} of #{total}, made by Meesho after the wait; they come with the next labels.",
+                  result: run.result.merge("label_url" => e["label_url"], "success" => success, "total" => total,
+                                           "flagged" => flagged, "recovered" => true))
+      found += 1
+    end
+    account.cookies = client.cookies
+    account.save!
+    found
+  end
+
   def self.body(account, groups)
     { supplier_details: { id: account.supplier_id.to_i, identifier: account.supplier_identifier, name: account.supplier_name },
       identifier: account.supplier_identifier, enable_hold: true, include_all: false,
@@ -143,7 +184,8 @@ class MeeshoLabelJob
       last = mine
       status = mine["status"].to_s.upcase
       if status.include?("FAIL")
-        return { ok: false, message: "Meesho couldn't make the labels: #{mine["status_message"].presence || status}." }
+        return { ok: false, message: "Meesho couldn't make the labels: #{mine["status_message"].presence || status}.",
+                 result: { "request_id" => mine["request_id"], "request_failed" => true } }
       end
       next unless mine["label_url"].present? && mine["progress_percent"].to_i >= 100
       success, total = mine["success_suborder_count"].to_i, mine["total_suborder_count"].to_i
@@ -156,6 +198,9 @@ class MeeshoLabelJob
       return { ok: success.positive?, message: msg, result: result }
     end
     pct = last ? last["progress_percent"].to_i : nil
-    { ok: false, message: "Meesho hasn't finished the labels#{pct ? " (#{pct}% when last checked)" : ""} — open Ready to ship on the Meesho panel to download them." }
+    # The request is kept: Meesho may finish it later, and the next run picks its labels up (recover).
+    id = last&.dig("request_id") || request_id
+    { ok: false, message: "Meesho hasn't finished the labels#{pct ? " (#{pct}% when last checked)" : ""} — they're picked up when it does.",
+      result: id ? { "request_id" => id } : nil }
   end
 end

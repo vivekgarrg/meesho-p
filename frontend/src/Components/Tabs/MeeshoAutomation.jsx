@@ -322,7 +322,85 @@ export function LatestLabels({ emptyHint = false, platform = "meesho" }) {
           {showAll && older.map((f) => <Row key={f.id} f={f} />)}
         </>
       )}
+      {platform === "meesho" && <LabelLog refreshKey={latest.id} />}
       {itemsOf && <LabelItems file={itemsOf} onClose={() => setItemsOf(null)} />}
+    </div>
+  );
+}
+
+// ── The labels log ──────────────────────────────────────────────────────────
+
+const LOG_STATE = {
+  in_labels: { label: "In Labels", variant: "green" },
+  waiting: { label: "Comes with the next labels", variant: "amber" },
+  missing: { label: "Some not in Labels", variant: "red" },
+  not_made: { label: "Not made", variant: "gray" },
+  running: { label: "Making…", variant: "blue" },
+  lost: { label: "Couldn't get them", variant: "red" },
+  superseded: { label: "Made again", variant: "gray" },
+};
+
+/**
+ * Every labels request of the last two days and where its labels are — so a label Meesho made is never
+ * silently missing from Labels: in Labels, waiting to come with the next labels (a PDF that wouldn't
+ * download, a request Meesho finished late), or not made. Also the orders Meesho shows with their label
+ * made that aren't in Labels.
+ */
+function LabelLog({ refreshKey }) {
+  const [d, setD] = useState(null);
+  const [open, setOpen] = useState(false);
+  const load = useCallback(async () => {
+    const res = await fetch(`${API}/meesho-orders/label-log/`).catch(() => null);
+    if (res?.ok) setD(await res.json());
+  }, []);
+  useEffect(() => { load(); }, [load, refreshKey]);
+  if (!d) return null;
+  const t = d.totals || {};
+  const gone = d.made_not_in_labels || [];
+  const problems = (t.waiting || 0) + (t.missing || 0) + (t.lost || 0) + gone.length;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: `1px solid ${C.gray100}`, paddingTop: 8 }}>
+      {(t.waiting > 0 || t.lost > 0 || t.missing > 0) && (
+        <span role="status" style={{ fontSize: 12.5, fontWeight: 700, color: t.lost || t.missing ? C.red : "#92400E" }}>
+          {t.waiting > 0 && `⟳ ${t.waiting} label${t.waiting === 1 ? "" : "s"} made on Meesho not in Labels yet — they come with the next labels. `}
+          {t.lost > 0 && `⚠ ${t.lost} label${t.lost === 1 ? "" : "s"} couldn't be downloaded from Meesho — download them on the Meesho panel. `}
+          {t.missing > 0 && `⚠ ${t.missing} label${t.missing === 1 ? "" : "s"} printed but not in Labels — see the log.`}
+        </span>
+      )}
+      {gone.length > 0 && (
+        <span role="status" style={{ fontSize: 12.5, fontWeight: 700, color: C.red }}>
+          ⚠ {gone.length} order{gone.length === 1 ? "" : "s"} Meesho shows with the label made {gone.length === 1 ? "isn't" : "aren't"} in Labels:{" "}
+          <span style={{ fontFamily: "monospace", fontWeight: 600 }}>{gone.slice(0, 6).map((g) => g.sub_order_no).join(", ")}{gone.length > 6 ? " …" : ""}</span>
+        </span>
+      )}
+      <button onClick={() => setOpen((v) => !v)} style={{ ...btn("ghost", "sm"), alignSelf: "flex-start" }}>
+        {open ? "Hide labels log" : `Labels log (${d.runs.length})`}{!open && problems === 0 && d.runs.length > 0 ? " · all in Labels ✓" : ""}
+      </button>
+      {open && (
+        <div style={{ maxHeight: 380, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+          {d.runs.map((r) => {
+            const st = LOG_STATE[r.state] || { label: r.state, variant: "gray" };
+            return (
+              <div key={r.id} style={{ borderTop: `1px solid ${C.gray100}`, padding: "7px 2px", display: "flex", flexDirection: "column", gap: 3, fontSize: 12.5 }}>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <b style={{ color: C.gray900 }}>{r.business}</b>
+                  <span style={{ color: C.gray500 }}>{when(r.at)}</span>
+                  <span style={{ marginLeft: "auto", fontWeight: 800, color: C.gray800, whiteSpace: "nowrap" }}>
+                    {r.made != null ? `${r.made} of ${r.asked ?? r.made}` : `${r.asked ?? 0}`} label{(r.made ?? r.asked) === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                  <Tag variant={st.variant}>{st.label}</Tag>
+                  {r.recovered && <span style={{ color: C.gray500 }}>Meesho finished it late</span>}
+                </div>
+                {r.state === "not_made" && r.message && <span style={{ color: C.gray500 }}>{r.message}</span>}
+                {r.keep_error && r.state !== "in_labels" && <span style={{ color: C.gray500 }}>{r.keep_error}</span>}
+                {r.missing.length > 0 && <span style={{ color: C.red, fontFamily: "monospace", wordBreak: "break-all" }}>{r.missing.join(", ")}</span>}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

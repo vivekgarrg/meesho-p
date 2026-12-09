@@ -267,4 +267,52 @@ class MeeshoAutoLabelsJobTest < ActiveSupport::TestCase
                    "flipkart_auto" => "FlipkartAutoJob" },
                  schedule.transform_values { |v| v["class"] })
   end
+
+  test "labels made but not kept yet (a PDF that wouldn't download) bring a retry, which takes them in" do
+    Business.create!(id: account.business_id, name: "Cosmify")
+    snapshot("orders_pending", [])
+    snapshot("orders_ready_to_ship", [row(8)])
+    with_fake_jobs do |calls|
+      MeeshoAutoSetting.create!(enabled: true, label_times: ["17:00"])
+      DjangoCommand.define_singleton_method(:run) { |*a, **| calls[:django] << a; { "labels" => 0, "waiting" => 1 } }
+      MeeshoAutoLabelsJob.new.perform("labels")
+      assert_equal ["labels_retry", false, 1], MeeshoAutoLabelsJob.jobs.last["args"]
+
+      MeeshoAutoLabelsJob.jobs.clear
+      DjangoCommand.define_singleton_method(:run) { |*a, **| calls[:django] << a; { "labels" => 1, "carried" => 1, "waiting" => 0 } }
+      MeeshoAutoLabelsJob.new.perform("labels_retry", false, 1)
+      assert_empty MeeshoAutoLabelsJob.jobs                                   # kept: no more retries
+    end
+  end
+
+  test "a keep that fails is tried again" do
+    Business.create!(id: account.business_id, name: "Cosmify")
+    snapshot("orders_pending", [])
+    snapshot("orders_ready_to_ship", [row(9)])
+    with_fake_jobs do |_calls|
+      MeeshoAutoSetting.create!(enabled: true, label_times: ["17:00"])
+      DjangoCommand.define_singleton_method(:run) { |*| raise DjangoCommand::Failed, "parser crashed" }
+      MeeshoAutoLabelsJob.new.perform("labels")
+      assert_equal ["labels_retry", false, 1], MeeshoAutoLabelsJob.jobs.last["args"]
+    end
+  end
+
+  test "a request Meesho finished after the wait is looked up before the labels are kept" do
+    Business.create!(id: account.business_id, name: "Cosmify")
+    snapshot("orders_ready_to_ship", [])
+    account.runs.create!(kind: "LABELS", trigger: "SCHEDULE", status: "FAILED", records: 3, result: { "batch" => "auto-x", "request_id" => "late9" })
+    found = []
+    original = MeeshoLabelJob.instance_method(:recover)
+    MeeshoLabelJob.define_method(:recover) { |a| found << a.id; 1 }
+    with_fake_jobs do |calls|
+      MeeshoAutoSetting.create!(enabled: true, label_times: ["17:00"])
+      summary = MeeshoAutoLabelsJob.new.perform("labels_retry", false, 3)
+      assert_equal [account.id], found
+      assert_match(/1 label request Meesho finished after the wait/, summary.last)
+      refute_includes calls[:django].last, "--quiet-empty"                     # it brings labels: said and sent
+    end
+  ensure
+    MeeshoLabelJob.define_method(:recover, original)
+  end
+
 end
