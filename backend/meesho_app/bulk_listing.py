@@ -172,7 +172,7 @@ def _field_key(label, seen):
 
 
 _NUMBER_HINT = re.compile(
-    r"price|mrp|weight|quantity|breadth|height|length|inventory|gst|%", re.I
+    r"price|mrp|discount|weight|quantity|breadth|height|length|inventory|gst|%", re.I
 )
 _TEXTAREA_HINT = re.compile(r"description|address", re.I)
 
@@ -230,7 +230,8 @@ def _detect_role(label):
     if m:
         return f"image_{int(m.group(1))}"
     if "wrong" in l and "defective" in l:
-        return "wrong_defective_price"
+        # Meesho's templates now take a discount; an older one's price column is upgraded to it on load.
+        return "wrong_defective_discount" if "discount" in l else "wrong_defective_price"
     if l.startswith("country of origin"):
         return "country_of_origin"
     if l.startswith("importer name"):
@@ -317,6 +318,9 @@ def parse_template(source):
     (no per-column data validation found on the detected sheet at all).
     """
     wb = source
+    # An older template asks for a Wrong/Defective Returns *Price*; Meesho now takes a discount. Every
+    # template — uploaded, built in, or a past batch's — is read (and written) in the new form.
+    upgrade_wrong_defective(wb)
     sheet_name = _detect_fill_sheet(wb)
     ws = wb[sheet_name]
     category_label = _first_nonempty(ws, row=1) or sheet_name
@@ -477,15 +481,19 @@ def plan_group_ids(row_count, listing_type, base="Group"):
     return [f"{base} {i + 1}" for i in range(row_count)]
 
 
-def resolve_wrong_defective_price(meesho_price, override):
-    """The Wrong/Defective Returns Price: the one given, else the Meesho Price − 20 — always below the Meesho
-    Price (Meesho refuses one that isn't): under ₹21 it's half the price, whole rupees."""
-    if override not in (None, ""):
-        return override
-    price = _money(meesho_price)
-    if price is None or price <= 0:
-        return ""
-    return price - 20 if price > 20 else max((price / 2).quantize(Decimal("1"), rounding="ROUND_FLOOR"), Decimal("0"))
+# ── Wrong/Defective Return Discount ─────────────────────────────────────────
+# Meesho replaced the "Wrong/Defective Returns Price" (a price below the Meesho Price) with a
+# "Wrong/Defective Return Discount(₹)" off the Meesho Price: more than ₹0 and at most 30% of it (the
+# template's own validation), by default 30% of the price but no more than ₹20 (its own formula).
+DISCOUNT_ROLE = "wrong_defective_discount"
+DISCOUNT_SHARE = Decimal("0.30")
+DISCOUNT_DEFAULT_CAP = Decimal("20")
+DISCOUNT_LABEL = "Wrong/Defective Return Discount(₹)"
+DISCOUNT_HELP = ("Customers availing this discount can only return wrong/defective delivered items. Check all "
+                 "applicable return reasons in 'Return Reasons' sheet\n\nRecommend entering a discount of 22 rupees, "
+                 "based on reverse shipping & handling cost savings")
+DISCOUNT_ERROR = ("enter a small discount (like ₹10, ₹20) here to reduce returns.\n\nCustomers who use this discount "
+                  "can only return the product if it's wrong or defective.")
 
 
 def _money(v):
@@ -496,29 +504,141 @@ def _money(v):
     return d if d.is_finite() else None
 
 
-def check_wrong_defective_prices(shared, row_overrides, price_key, wdrp_key):
-    """
-    Every row's Wrong/Defective Returns Price must be below its own Meesho Price.
+def _whole(d):
+    return int(d) if d == d.to_integral_value() else float(d)
 
-    A price typed once for every listing that isn't below a row's own (random) Meesho Price is replaced on that
-    row by the row's price − 20 — the seller's figure can't apply there. A price that isn't below and was given
-    for the row itself, or with one Meesho Price for all, is an error.
-    Returns (adjusted row numbers, [(row number, wdrp, price)] errors) — rows numbered from 1.
+
+def default_discount(meesho_price):
+    """Meesho's own default: 30% of the Meesho Price, at most ₹20, whole rupees — "" when that comes to 0."""
+    price = _money(meesho_price)
+    if price is None or price <= 0:
+        return ""
+    d = min(price * DISCOUNT_SHARE, DISCOUNT_DEFAULT_CAP).to_integral_value(rounding="ROUND_FLOOR")
+    return int(d) if d > 0 else ""
+
+
+def discount_ok(discount, meesho_price):
+    """Meesho's rule: more than ₹0 and at most 30% of the Meesho Price."""
+    d, p = _money(discount), _money(meesho_price)
+    return d is not None and p is not None and 0 < d <= p * DISCOUNT_SHARE
+
+
+def resolve_wrong_defective_discount(meesho_price, override):
+    """The discount given, else Meesho's default for this price."""
+    return override if str(override or "").strip() else default_discount(meesho_price)
+
+
+def check_wrong_defective_discounts(shared, row_overrides, price_key, discount_key):
+    """
+    Every row's discount must fit its own Meesho Price (more than ₹0, at most 30% of it).
+
+    A discount typed once for every listing that doesn't fit a row's own (random) Meesho Price is replaced on
+    that row by Meesho's default for the price — the seller's figure can't apply there. One given for the row
+    itself, or with one Meesho Price for all, that doesn't fit is an error.
+    Returns (adjusted row numbers, [(row number, discount, price)] errors) — rows numbered from 1.
     """
     adjusted, errors = [], []
     for i, o in enumerate(row_overrides):
         own_price = str(o.get(price_key) or "").strip()
-        own_wdrp = str(o.get(wdrp_key) or "").strip()
-        price = _money(own_price or shared.get(price_key))
-        wdrp = _money(own_wdrp or shared.get(wdrp_key))
-        if price is None or wdrp is None or wdrp < price:
+        own = str(o.get(discount_key) or "").strip()
+        price = own_price or str(shared.get(price_key) or "").strip()
+        disc = own or str(shared.get(discount_key) or "").strip()
+        if not price or not disc or discount_ok(disc, price):
             continue
-        if own_price and not own_wdrp:
-            o[wdrp_key] = resolve_wrong_defective_price(own_price, None)
+        if own_price and not own:
+            o[discount_key] = default_discount(own_price)
             adjusted.append(i + 1)
         else:
-            errors.append((i + 1, wdrp, price))
+            errors.append((i + 1, disc, price))
     return adjusted, errors
+
+
+_CELL_REF = re.compile(r"\b([A-Z]{1,3})\d+\b")
+
+
+def _discount_formula(price_col, r):
+    return f'=IF(INT(MIN({price_col}{r}*30/100,20))=0,"",INT(MIN({price_col}{r}*30/100,20)))'
+
+
+def _old_wdrp_columns(ws):
+    """Columns on a fill-in sheet still headed "Wrong/Defective Returns Price" (row 3)."""
+    out = []
+    for c in ws[3] if ws.max_row >= 3 else []:
+        label = _parse_label(c.value).lower()
+        if "wrong" in label and "defective" in label and "discount" not in label:
+            out.append(c.column_letter)
+    return out
+
+
+def _price_column(ws, col, start):
+    """The Meesho Price column a Wrong/Defective column is worked out from: the one its formula reads, else
+    the column headed Meesho Price."""
+    for r in range(start, min(ws.max_row, start + 20) + 1):
+        v = ws[f"{col}{r}"].value
+        if isinstance(v, str) and v.startswith("="):
+            m = _CELL_REF.search(v)
+            if m and m.group(1) != col:
+                return m.group(1)
+    for c in ws[3]:
+        if _parse_label(c.value).lower().startswith("meesho price"):
+            return c.column_letter
+    return None
+
+
+def upgrade_wrong_defective(wb):
+    """
+    An older Meesho template — or a sheet generated from one — asks for a Wrong/Defective Returns Price.
+    Turned into the new Wrong/Defective Return Discount(₹) in place: the header and its help, Meesho's own
+    default formula, its validation (more than 0, at most 30% of the Meesho Price), and every value already
+    filled in (the old price → price − it, or Meesho's default where that doesn't fit). Returns True if
+    anything changed.
+    """
+    from openpyxl.worksheet.datavalidation import DataValidation
+    changed = False
+    for ws in wb.worksheets:
+        if ws.title.lower().startswith("validation"):
+            for c in ws[1] if ws.max_row >= 1 else []:
+                v = str(c.value or "").lower()
+                if "wrong" in v and "defective" in v and "discount" not in v:
+                    c.value = DISCOUNT_LABEL
+                    ws.cell(row=2, column=c.column).value = DISCOUNT_HELP
+                    changed = True
+            continue
+        if ws.title.lower().startswith("return reason"):
+            continue                       # its heading is renamed below, only when a column was upgraded
+        for col in _old_wdrp_columns(ws):
+            changed = True
+            ws[f"{col}3"] = f"\n\n{DISCOUNT_LABEL}\n\n{DISCOUNT_HELP}\n"
+            old_dvs = [dv for dv in ws.data_validations.dataValidation if _sqref_start(dv)[0] == col]
+            start = min((_sqref_start(dv)[1] for dv in old_dvs if _sqref_start(dv)[1]), default=5)
+            price_col = _price_column(ws, col, start)
+            for r in range(start, ws.max_row + 1):
+                cell = ws[f"{col}{r}"]
+                v = cell.value
+                if isinstance(v, str) and v.startswith("="):
+                    cell.value = _discount_formula(price_col, r) if price_col else None
+                elif v not in (None, "") and price_col:
+                    price, old = _money(ws[f"{price_col}{r}"].value), _money(v)
+                    disc = price - old if price is not None and old is not None else None
+                    cell.value = _whole(disc) if disc is not None and discount_ok(disc, price) else default_discount(price)
+            for dv in old_dvs:
+                ws.data_validations.dataValidation.remove(dv)
+            if price_col:
+                last = max((int(re.search(r"(\d+)$", str(dv.sqref).split()[0].split(":")[-1]).group(1)) for dv in old_dvs),
+                           default=max(ws.max_row, start + 299))
+                dv = DataValidation(type="custom", allow_blank=True, showErrorMessage=True,
+                                    formula1=f'OR({price_col}{start}="",AND(ISNUMBER({col}{start}),{col}{start}>0,'
+                                             f'{col}{start}<={price_col}{start}*30/100))',
+                                    error=DISCOUNT_ERROR)
+                dv.add(f"{col}{start}:{col}{last}")
+                ws.add_data_validation(dv)
+    if changed:
+        for ws in wb.worksheets:
+            if ws.title.lower().startswith("return reason"):
+                for c in ws[1] if ws.max_row >= 1 else []:
+                    if isinstance(c.value, str) and "Wrong/Defective Returns Price" in c.value:
+                        c.value = c.value.replace("Wrong/Defective Returns Price", "Wrong/Defective Return Discount")
+    return changed
 
 
 def resolve_importer_fields(country, name, address, pincode):

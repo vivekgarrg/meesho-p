@@ -124,6 +124,56 @@ function parseTitlesPaste(text) {
  * has room for that many (so no two listings look like copies), repeating only
  * when it hasn't. `taken` are prices other rows already have.
  */
+/** Meesho's default Wrong/Defective Return Discount: 30% of the Meesho Price, at most ₹20, whole rupees ("" at 0). */
+function defaultDiscount(price) {
+  const p = Number(String(price ?? "").trim());
+  if (!String(price ?? "").trim() || !Number.isFinite(p) || p <= 0) return "";
+  const d = Math.floor(Math.min(p * 0.3, 20));
+  return d > 0 ? d : "";
+}
+
+/** Meesho's rule: more than ₹0 and at most 30% of the Meesho Price. */
+function discountFits(discount, price) {
+  return discount > 0 && discount <= price * 0.3 + 1e-9;
+}
+
+/** A batch reloaded: randomised when its rows carry their own Meesho Price. */
+function snapshotPriceMode(snap) {
+  const rows = Array.isArray(snap?.rows) ? snap.rows : [];
+  return rows.some((r) => r?.overrides && String(r.overrides.meesho_price ?? "").trim()) ? "random" : "fixed";
+}
+
+/** Asked before any detail: a random Meesho Price per listing, or one price for every listing. */
+function PriceModeQuestion({ label, mode, onChange }) {
+  const opts = [
+    { k: "random", title: `Randomise ${label}`, sub: "Each listing gets its own price from a Min–Max range." },
+    { k: "fixed", title: `One ${label} for all`, sub: "Enter the price once; every listing uses it." },
+  ];
+  return (
+    <div role="radiogroup" aria-label={`How is the ${label} set?`}
+      style={{ marginBottom: 16, padding: 14, borderRadius: 10, background: mode ? C.gray50 : "#FFFBEB",
+        border: `1px solid ${mode ? C.border : "#FDE68A"}` }}>
+      <div style={{ fontSize: 13.5, fontWeight: 800, color: C.gray900, marginBottom: 2 }}>Randomise the {label}? *</div>
+      <div style={{ fontSize: 11.5, color: C.gray500, marginBottom: 10 }}>
+        {mode ? "Change it any time." : "Choose first — the product details follow."}
+      </div>
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+        {opts.map((o) => {
+          const on = mode === o.k;
+          return (
+            <button key={o.k} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.k)}
+              style={{ textAlign: "left", padding: "10px 12px", borderRadius: 10, cursor: "pointer", fontFamily: "inherit",
+                background: on ? "#fff" : "transparent", border: `2px solid ${on ? C.orange : C.border}` }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: on ? C.orange : C.gray800 }}>{on ? "● " : "○ "}{o.title}</div>
+              <div style={{ fontSize: 11.5, color: C.gray500, marginTop: 2 }}>{o.sub}</div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function randomPrices(n, min, max, taken = new Set()) {
   const lo = Math.ceil(min);
   const hi = Math.floor(max);
@@ -1193,8 +1243,9 @@ export function BulkListingTab() {
   const [priceMin, setPriceMin] = useState("");
   const [priceMax, setPriceMax] = useState("");
   const [priceRange, setPriceRange] = useState(null);
-  // Randomise the Meesho Price per listing, or one price for every listing.
-  const [randomise, setRandomise] = useState(false);
+  // Asked first in Product details: randomise the Meesho Price per listing ("random"), or one price for
+  // every listing ("fixed"). null until chosen — the rest of the step waits for it.
+  const [priceMode, setPriceMode] = useState(null);
   const [listingType, setListingType] = useState("unique");
   const [groupIdBase, setGroupIdBase] = useState("Group");
   const [rows, setRows] = useState([]);
@@ -1242,6 +1293,8 @@ export function BulkListingTab() {
     setSpec(null);
     setSource(null);
     setShared({});
+    setPriceMode(null);
+    setPriceMin(""); setPriceMax(""); setPriceRange(null);
     setPresetId("");
     setCoveredKeys(new Set());
     setImageText("");
@@ -1345,6 +1398,7 @@ export function BulkListingTab() {
     setShared(snap.shared || {});
     applySnapshotPhotos(snap, snapMode);
     setRows(snapshotRows(snap));
+    setPriceMode(snapshotPriceMode(snap));
     restoreParent(snap);
     setMsg({ type: "success", text: `Loaded "${batch.filename}" for editing.` });
   };
@@ -1451,6 +1505,7 @@ export function BulkListingTab() {
     setShared(snap.shared || {});
     applySnapshotPhotos(snap, snapMode);
     restoreParent(snap);
+    setPriceMode(snapshotPriceMode(snap));
 
     const loadedRows = snapshotRows(snap);
     // Suggest the next id per row, and make sure the suggestions don't
@@ -1626,7 +1681,7 @@ export function BulkListingTab() {
     [sharedFields]
   );
   const countryField = useMemo(() => sharedFields.find((f) => f.role === "country_of_origin"), [sharedFields]);
-  const wdrpField = useMemo(() => sharedFields.find((f) => f.role === "wrong_defective_price"), [sharedFields]);
+  const discField = useMemo(() => sharedFields.find((f) => f.role === "wrong_defective_discount"), [sharedFields]);
   const meeshoPriceField = useMemo(
     () => sharedFields.find((f) => /meesho price/i.test(f.label)),
     [sharedFields]
@@ -1710,34 +1765,34 @@ export function BulkListingTab() {
     .toLowerCase();
   const needsImporter = importerFields.length > 0 && country && country !== "india";
 
-  const wdrpPlaceholder = useMemo(() => {
+  // Meesho's Wrong/Defective Return Discount: more than ₹0 and at most 30% of the Meesho Price. Left blank,
+  // Meesho's own default — 30% of the price, at most ₹20.
+  const discPlaceholder = useMemo(() => {
     if (!meeshoPriceField) return "";
-    const p = Number(shared[meeshoPriceField.key]);
-    return Number.isFinite(p) && p > 20 ? String(p - 20) : "";
+    return String(defaultDiscount(shared[meeshoPriceField.key]));
   }, [shared, meeshoPriceField]);
 
-  // The Wrong/Defective price must be below every listing's own Meesho Price — Meesho refuses it otherwise.
-  // The same rule the server applies: one typed for every listing that isn't below a listing's own (random)
-  // price is replaced there by that price − 20 (`adjusted`); one given on the row itself (`rowErrors`), or
+  // The same rule the server applies: one typed for every listing that doesn't fit a listing's own (random)
+  // price is replaced there by Meesho's default (`adjusted`); one given on the row itself (`rowErrors`), or
   // with one Meesho Price for all (`sharedRows`), has to be fixed.
-  const wdrpCheck = useMemo(() => {
-    const out = { adjusted: [], rowErrors: [], sharedRows: [], price: null, wdrp: null };
-    if (!wdrpField || !meeshoPriceField) return out;
-    const pk = meeshoPriceField.key, wk = wdrpField.key;
+  const discCheck = useMemo(() => {
+    const out = { adjusted: [], rowErrors: [], sharedRows: [], price: null, disc: null };
+    if (!discField || !meeshoPriceField) return out;
+    const pk = meeshoPriceField.key, dk = discField.key;
     const money = (v) => { const t = String(v ?? "").trim(); const n = Number(t); return t && Number.isFinite(n) ? n : null; };
     out.price = money(shared[pk]);
-    out.wdrp = money(shared[wk]);
-    const check = (i, op, ow) => {
-      const price = op ?? out.price, w = ow ?? out.wdrp;
-      if (price == null || w == null || w < price) return;
-      if (op != null && ow == null) out.adjusted.push(i);
-      else if (ow != null) out.rowErrors.push(i);
+    out.disc = money(shared[dk]);
+    const check = (i, op, od) => {
+      const price = op ?? out.price, d = od ?? out.disc;
+      if (price == null || d == null || discountFits(d, price)) return;
+      if (op != null && od == null) out.adjusted.push(i);
+      else if (od != null) out.rowErrors.push(i);
       else out.sharedRows.push(i);
     };
-    if (rows.length) rows.forEach((r, i) => check(i, money(r.overrides?.[pk]), money(r.overrides?.[wk])));
+    if (rows.length) rows.forEach((r, i) => check(i, money(r.overrides?.[pk]), money(r.overrides?.[dk])));
     else check(0, null, null);
     return out;
-  }, [rows, shared, wdrpField, meeshoPriceField]);
+  }, [rows, shared, discField, meeshoPriceField]);
   const rowList = (ix) => `${ix.slice(0, 8).map((i) => i + 1).join(", ")}${ix.length > 8 ? "…" : ""}`;
 
   // Ordinary fields shown in the main grid: not per-row, not importer (its
@@ -1745,7 +1800,8 @@ export function BulkListingTab() {
   const excludedFromGrid = useMemo(() => new Set(importerFields.map((f) => f.key)), [importerFields]);
 
   const visibleFields = sharedFields.filter((f) => !excludedFromGrid.has(f.key) && !coveredKeys.has(f.key)
-    && !(descField && f.key === descField.key));
+    && !(descField && f.key === descField.key)
+    && !(priceMode === "random" && meeshoPriceField && f.key === meeshoPriceField.key));
   const hiddenByPreset = sharedFields.filter((f) => coveredKeys.has(f.key));
 
   // Caught here, before the network call, so a required field that's empty
@@ -1791,9 +1847,9 @@ export function BulkListingTab() {
       else if (f.options?.length && !f.options.includes(value)) errs.push(`${f.label} (invalid value)`);
     });
     return errs;
-  }).map((errs, i) => (wdrpCheck.rowErrors.includes(i) && wdrpField && meeshoPriceField
-    ? [...errs, `${wdrpField.label} must be less than this listing's ${meeshoPriceField.label}`] : errs)),
-  [rows, sharedFields, wdrpCheck, wdrpField, meeshoPriceField]);
+  }).map((errs, i) => (discCheck.rowErrors.includes(i) && discField && meeshoPriceField
+    ? [...errs, `${discField.label} must be more than ₹0 and at most 30% of this listing's ${meeshoPriceField.label}`] : errs)),
+  [rows, sharedFields, discCheck, discField, meeshoPriceField]);
 
   // ── Step readiness ──────────────────────────────────────────────────────
   // Shown on each step header and in the sticky bar, so a folded step still
@@ -1919,8 +1975,16 @@ export function BulkListingTab() {
       setMsg({ type: "error", text: `Every listing needs its own ${descField.label} — missing on row${descMissingRows.length === 1 ? "" : "s"} ${descMissingRows.slice(0, 8).map((i) => i + 1).join(", ")}${descMissingRows.length > 8 ? "…" : ""}.` });
       return;
     }
-    if (wdrpCheck.sharedRows.length) {
-      setMsg({ type: "error", text: `${wdrpField.label} (₹${wdrpCheck.wdrp}) must be less than the ${meeshoPriceField.label} (₹${wdrpCheck.price}) — lower it, or leave it blank to use the price − 20.` });
+    if (meeshoPriceField && !priceMode) {
+      setMsg({ type: "error", text: `Choose how the ${meeshoPriceField.label} is set — randomised per listing, or one price for all.` });
+      return;
+    }
+    if (priceMode === "random" && meeshoPriceField && !allRowsHave(meeshoPriceField.key)) {
+      setMsg({ type: "error", text: `Enter the Min and Max ${meeshoPriceField.label} and set the random prices.` });
+      return;
+    }
+    if (discCheck.sharedRows.length) {
+      setMsg({ type: "error", text: `${discField.label} (₹${discCheck.disc}) must be more than ₹0 and at most 30% of the ${meeshoPriceField.label} (₹${discCheck.price}) — lower it, or leave it blank for Meesho's default.` });
       return;
     }
     if (rowOverrideErrors.some((e) => e.length)) {
@@ -2151,13 +2215,19 @@ export function BulkListingTab() {
 
               <Step
                 n={3} title="Product details"
-                status={countableFields.length
+                status={meeshoPriceField && !priceMode ? `Choose: randomise the ${meeshoPriceField.label}?` : countableFields.length
                   ? `${fieldsFilled} of ${countableFields.length} filled`
                   + (missingRequired.length ? ` · ${missingRequired.length} required missing` : "")
                   : ""}
-                done={countableFields.length > 0 && missingRequired.length === 0 && invalidMoney.length === 0}
+                done={countableFields.length > 0 && missingRequired.length === 0 && invalidMoney.length === 0
+                  && (!meeshoPriceField || !!priceMode)}
                 open={openSteps.has(3)} onToggle={() => toggleStep(3)}
               >
+              {meeshoPriceField && (
+                <PriceModeQuestion label={meeshoPriceField.label} mode={priceMode}
+                  onChange={(m) => { if (m === "fixed") clearPriceRange(); setPriceMode(m); }} />
+              )}
+              {(priceMode || !meeshoPriceField) && (<>
               <Section flat title={`Saved fields for ${spec.category_label}`} right={
                 <button onClick={savePreset} disabled={savingPreset} style={btn("ghost", "sm")}>
                   <SaveIcon style={{ fontSize: 14, verticalAlign: "-3px" }} />&nbsp;Save current fields as preset
@@ -2237,36 +2307,27 @@ export function BulkListingTab() {
                     <Field key={f.key} def={f} value={shared[f.key]} onChange={setField(f.key)} />
                   ))}
                 </FieldGrid>
-                {wdrpCheck.sharedRows.length > 0 && (
+                {discCheck.sharedRows.length > 0 && (
                   <div role="alert" style={{ fontSize: 11.5, color: C.red, marginTop: 8, fontWeight: 700 }}>
-                    {wdrpField.label} ₹{wdrpCheck.wdrp} must be less than the {meeshoPriceField.label} ₹{wdrpCheck.price} — Meesho refuses it otherwise.
+                    {discField.label} ₹{discCheck.disc} is more than 30% of the {meeshoPriceField.label} ₹{discCheck.price} — Meesho allows at most ₹{Math.floor(discCheck.price * 0.3 * 100) / 100}.
                   </div>
                 )}
-                {wdrpCheck.adjusted.length > 0 && (
+                {discCheck.adjusted.length > 0 && (
                   <div role="status" style={{ fontSize: 11.5, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "6px 10px", marginTop: 8 }}>
-                    Row{wdrpCheck.adjusted.length === 1 ? "" : "s"} {rowList(wdrpCheck.adjusted)}: the random {meeshoPriceField.label} is ₹{wdrpCheck.wdrp} or less,
-                    so {wdrpCheck.adjusted.length === 1 ? "it gets its" : "each gets its"} own price − 20 as the {wdrpField.label} instead of ₹{wdrpCheck.wdrp}.
+                    Row{discCheck.adjusted.length === 1 ? "" : "s"} {rowList(discCheck.adjusted)}: ₹{discCheck.disc} is more than 30% of the random {meeshoPriceField.label},
+                    so {discCheck.adjusted.length === 1 ? "it gets" : "each gets"} Meesho's default discount for its price instead.
                   </div>
                 )}
-                {wdrpField && !shared[wdrpField.key] && (priceRange ? (
+                {discField && !shared[discField.key] && (
                   <div style={{ fontSize: 11, color: C.gray400, marginTop: 8 }}>
-                    Leave "{wdrpField.label}" blank to use each listing's own Meesho Price − 20.
+                    {priceMode === "random" || !discPlaceholder
+                      ? `Leave "${discField.label}" blank for Meesho's default — 30% of each listing's price, at most ₹20.`
+                      : `Leave "${discField.label}" blank for Meesho's default: ₹${discPlaceholder} (30% of the price, at most ₹20).`}
                   </div>
-                ) : wdrpPlaceholder && (
-                  <div style={{ fontSize: 11, color: C.gray400, marginTop: 8 }}>
-                    Leave "{wdrpField.label}" blank to use {wdrpPlaceholder} (Meesho Price − 20).
-                  </div>
-                ))}
-                {meeshoPriceField && (
+                )}
+                {meeshoPriceField && priceMode === "random" && (
                   <div style={{ marginTop: 14, padding: 12, borderRadius: 10, background: C.gray50, border: `1px solid ${C.border}` }}>
-                    <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 13, fontWeight: 700, color: C.gray800 }}>
-                      <input type="checkbox" checked={randomise || !!priceRange}
-                        onChange={(e) => { setRandomise(e.target.checked); if (!e.target.checked) clearPriceRange(); }} />
-                      Randomise {meeshoPriceField.label} per listing
-                    </label>
-                    {!(randomise || priceRange) ? (
-                      <div style={{ fontSize: 11, color: C.gray500, marginTop: 4 }}>Off — every listing uses the one {meeshoPriceField.label} above.</div>
-                    ) : (<>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: C.gray800 }}>Random {meeshoPriceField.label} per listing</div>
                     <div style={{ fontSize: 11, color: C.gray500, margin: "4px 0 8px" }}>Each listing gets its own price between these.</div>
                     <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
                       <div style={{ width: 120 }}>
@@ -2285,16 +2346,17 @@ export function BulkListingTab() {
                     {priceRangeError ? <div style={{ fontSize: 11, color: C.red, marginTop: 6, fontWeight: 600 }}>{priceRangeError}</div>
                       : priceRange ? <div style={{ fontSize: 11, color: C.gray500, marginTop: 6 }}>
                         Every listing has its own price from ₹{Math.ceil(priceRange.min)} to ₹{Math.floor(priceRange.max)} (shown on each row in step 4, where it can be changed).
-                        {" "}Listings added later get one too. The {meeshoPriceField.label} above is used only for a row without its own.
+                        {" "}Listings added later get one too.
                       </div>
-                      : <div style={{ fontSize: 11, color: C.gray400, marginTop: 6 }}>Whole rupees; all different while the range allows.</div>}
-                    {wdrpCheck.wdrp != null && String(priceMin).trim() && Number(priceMin) <= wdrpCheck.wdrp && (
+                      : <div style={{ fontSize: 11, color: C.gray400, marginTop: 6 }}>
+                        {rows.length ? "Whole rupees; all different while the range allows." : "Add the photos first — every listing then gets its own price."}
+                      </div>}
+                    {discCheck.disc != null && String(priceMin).trim() && !discountFits(discCheck.disc, Number(priceMin)) && (
                       <div style={{ fontSize: 11, color: "#92400E", marginTop: 6, fontWeight: 600 }}>
-                        Min ₹{priceMin} isn't above the {wdrpField?.label || "Wrong/Defective price"} ₹{wdrpCheck.wdrp} — a listing priced at or below it gets its own price − 20 instead.
-                        Keep Min above ₹{wdrpCheck.wdrp} to use ₹{wdrpCheck.wdrp} on every listing.
+                        ₹{discCheck.disc} is more than 30% of Min ₹{priceMin} — a listing priced that low gets Meesho's default discount instead.
+                        Keep Min at ₹{Math.ceil(discCheck.disc / 0.3)} or more to use ₹{discCheck.disc} on every listing.
                       </div>
                     )}
-                    </>)}
                   </div>
                 )}
               </Section>
@@ -2314,6 +2376,7 @@ export function BulkListingTab() {
                   )}
                 </Section>
               )}
+              </>)}
               </Step>
 
               <Step

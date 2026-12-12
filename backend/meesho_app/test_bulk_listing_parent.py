@@ -36,8 +36,8 @@ def valid_shared(spec):
         else:
             shared[f["key"]] = "Test value"
     for f in spec["fields"]:
-        if f.get("role") == "wrong_defective_price":
-            shared[f["key"]] = "279"
+        if f.get("role") == "wrong_defective_discount":
+            shared[f["key"]] = "20"
     return shared
 
 

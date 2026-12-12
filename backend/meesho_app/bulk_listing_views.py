@@ -659,30 +659,27 @@ def bulk_listing_generate(request, business_id):
     # Importer Name/Address/Pincode "Compulsory" even though the template's
     # own formula fills them with "Not Required" whenever the country is
     # India, so the user never has to type them in that case.
-    wdrp_field = bl.find_field(spec, role="wrong_defective_price")
-    if wdrp_field:
+    # The Wrong/Defective Return Discount: the one given, else Meesho's default for the price (30%, at most
+    # ₹20) — for a row with its own (random) Meesho Price, from that price. Checked on every row.
+    disc_field = bl.find_field(spec, role=bl.DISCOUNT_ROLE)
+    if disc_field:
         meesho_price_field = field_by_key.get("meesho_price")
         base_price = shared.get(meesho_price_field["key"]) if meesho_price_field else None
-        shared[wdrp_field["key"]] = bl.resolve_wrong_defective_price(
-            base_price, shared_in.get(wdrp_field["key"]),
-        )
-        # A row with its own Meesho Price (a random price per listing) gets its own
-        # Wrong/Defective price from it — unless the seller gave one, shared or for that row.
-        if meesho_price_field and not str(shared_in.get(wdrp_field["key"]) or "").strip():
+        shared[disc_field["key"]] = bl.resolve_wrong_defective_discount(base_price, shared_in.get(disc_field["key"]))
+        if meesho_price_field and not str(shared_in.get(disc_field["key"]) or "").strip():
             for overrides in row_overrides:
                 own = overrides.get(meesho_price_field["key"])
-                if str(own or "").strip() and not str(overrides.get(wdrp_field["key"]) or "").strip():
-                    overrides[wdrp_field["key"]] = bl.resolve_wrong_defective_price(own, None)
-        # Meesho refuses a Wrong/Defective price that isn't below the Meesho Price — checked on every row.
+                if str(own or "").strip() and not str(overrides.get(disc_field["key"]) or "").strip():
+                    overrides[disc_field["key"]] = bl.default_discount(own)
         if meesho_price_field:
-            wdrp_adjusted, wdrp_errors = bl.check_wrong_defective_prices(
-                shared, row_overrides or [{}], meesho_price_field["key"], wdrp_field["key"])
-            if wdrp_errors:
-                listed = ", ".join(f"row {n} (₹{w} vs ₹{p})" for n, w, p in wdrp_errors[:6])
+            _adjusted, disc_errors = bl.check_wrong_defective_discounts(
+                shared, row_overrides or [{}], meesho_price_field["key"], disc_field["key"])
+            if disc_errors:
+                listed = ", ".join(f"row {n} (₹{d} on ₹{p})" for n, d, p in disc_errors[:6])
                 return Response(
-                    {"error": f"{wdrp_field['label']} must be less than the {meesho_price_field['label']} — not on {listed}"
-                              f"{'…' if len(wdrp_errors) > 6 else ''}.",
-                     "wdrp_rows": [n for n, _w, _p in wdrp_errors]},
+                    {"error": f"{disc_field['label']} must be more than ₹0 and at most 30% of the "
+                              f"{meesho_price_field['label']} — not on {listed}{'…' if len(disc_errors) > 6 else ''}.",
+                     "discount_rows": [n for n, _d, _p in disc_errors]},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -1253,6 +1250,23 @@ def bulk_listing_batch_detail(request, business_id, pk):
     return Response(BulkListingBatchDetailSerializer(batch).data)
 
 
+def _upgraded_meesho_sheet(batch, data):
+    """A sheet generated before Meesho's Wrong/Defective Return Discount: downloaded in the new form (the
+    discount, not a price) — upgraded once and kept so. Unchanged if it can't be read."""
+    try:
+        wb = bl.load_workbook(BytesIO(data))
+        if not bl.upgrade_wrong_defective(wb):
+            return data
+        out = BytesIO()
+        wb.save(out)
+        data = out.getvalue()
+    except Exception:                                    # noqa: BLE001 — the original is still a valid sheet
+        return data
+    batch.file_data = data
+    batch.save(update_fields=["file_data"])
+    return data
+
+
 @api_view(["GET"])
 def bulk_listing_batch_download(request, business_id, pk):
     business = get_authorized_business(request, business_id)
@@ -1262,7 +1276,10 @@ def bulk_listing_batch_download(request, business_id, pk):
         return Response({"error": "Batch not found."}, status=status.HTTP_404_NOT_FOUND)
     content_type = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                     if batch.platform == BulkListingBatch.PLATFORM_MEESHO else "application/vnd.ms-excel")
-    resp = HttpResponse(bytes(batch.file_data), content_type=content_type)
+    data = bytes(batch.file_data)
+    if batch.platform == BulkListingBatch.PLATFORM_MEESHO:
+        data = _upgraded_meesho_sheet(batch, data)
+    resp = HttpResponse(data, content_type=content_type)
     resp["Content-Disposition"] = f'attachment; filename="{batch.filename}"'
     return resp
 
