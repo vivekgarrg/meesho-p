@@ -69,6 +69,7 @@ const BusinessSettingsPage = lazyPage(() => import('./Components/Tabs/MergedPage
 import BusinessSwitcher from './Components/BusinessSwitcher';
 import CombinedViewToggle from './Components/CombinedViewToggle';
 import CombinedViewBanner from './Components/CombinedViewBanner';
+import FlipkartLoginBanner from './Components/FlipkartLoginBanner';
 import SettlementModeSwitch from './Components/SettlementModeSwitch';
 import { useBusiness } from './contexts/BusinessContext';
 import { DateFilterProvider } from './contexts/DateFilterContext';
@@ -1248,6 +1249,7 @@ function AppShell() {
             WebkitOverflowScrolling: 'touch',
           }}
         >
+          <FlipkartLoginBanner />
           <CombinedViewBanner />
           <ErrorBoundary resetKey={loc.pathname} label={loc.pathname}>
             <RouteGuard>

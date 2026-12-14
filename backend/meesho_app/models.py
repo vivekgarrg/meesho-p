@@ -4081,6 +4081,10 @@ class FlipkartSellerAccount(models.Model):
     rtd_mode = models.CharField(max_length=10, default=RTD_SCAN)
     rtd_checked_at = models.DateTimeField(null=True, blank=True)    # the scan desk was last checked for groups to mark RTD
     otp_sent_at = models.DateTimeField(null=True, blank=True)
+    # Logged out: when Flipkart ended the session, and how many times the app has logged in again by itself since
+    # (each sends an OTP unless Flipkart lets it straight in) — flipkart_seller.relogin. Cleared on a login.
+    logged_out_at = models.DateTimeField(null=True, blank=True)
+    relogin_tries = models.PositiveIntegerField(default=0)
     last_login_at = models.DateTimeField(null=True, blank=True)
     last_check_at = models.DateTimeField(null=True, blank=True)
     # The last read of the Seller Hub dashboard: units / sales value today and yesterday, impressions, out of stock.

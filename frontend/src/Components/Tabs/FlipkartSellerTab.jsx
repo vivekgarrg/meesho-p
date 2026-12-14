@@ -9,7 +9,8 @@ import { CircularProgress } from "@mui/material";
  * (password, then the OTP Flipkart sends — it asks for one at every login), and
  * see its dashboard as last read. The session lives on the server, encrypted;
  * the sync reads it every 10 minutes, which keeps it alive. When Flipkart ends
- * it the page says so — log in again with a new OTP. Server: flipkart_seller.py.
+ * it the server logs in again by itself and the OTP is sent (again, while nobody
+ * enters it); a banner on every page asks for it (FlipkartLoginBanner). Server: flipkart_seller.py.
  * Orders and payments go into the Flipkart tables and are reconciled: flipkart_sync.py.
  */
 
@@ -88,7 +89,7 @@ function OtpForm({ d, onDone, setErr }) {
   };
   const resend = async () => {
     setBusy(true); setErr(null);
-    const r = await call("connect/", "POST", { business: d.business, username: d.username });
+    const r = await call("resend/", "POST", { business: d.business });
     setBusy(false);
     if (!r.ok) setErr(r.data.error || "Couldn't send a new OTP.");
     onDone(r.data);

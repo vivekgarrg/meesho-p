@@ -313,18 +313,123 @@ class FlipkartSellerTests(TestCase):
         call = next(c for c in FakeFlipkart.calls if (c["json"] or {}).get("operationName") == "sfs_getOTC")
         self.assertEqual(call["json"]["variables"], {"locationId": "LOC3695231456da41de87ae9704b810e002", "flow": "FORWARD"})
 
-    def test_a_logged_out_account_is_alerted_once_on_telegram(self):
+    def test_a_logout_is_checked_again_before_it_is_believed(self):
+        self.connected()
+        seen = []
+        def once(s, kw):                       # the first read finds the token lapsed; after the panel is opened, fine
+            seen.append(1)
+            return _resp(401, {"message": "Unauthorized"}) if len(seen) == 1 else _resp(200, {"data": {}})
+        FakeFlipkart.script["/napi/graphql"] = once
+        FakeFlipkart.calls = []
+        r = self.c.post(f"{self.base}refresh/")
+        self.assertEqual((r.status_code, self.me(r.data)["status"]), (200, "ACTIVE"))
+        paths = [c["path"] for c in FakeFlipkart.calls]
+        i = paths.index("/napi/graphql")
+        self.assertEqual(paths[i + 1:i + 3], ["/index.html", "/getFeaturesForSeller"])     # re-opened, then asked again
+
+    def test_a_logged_out_account_gets_a_new_otp_and_one_alert(self):
         self.connected()
         FakeFlipkart.script["/napi/graphql"] = lambda s, kw: _resp(401, {"message": "Unauthorized"})
-        with mock.patch("meesho_app.notify.send") as send:
+        with mock.patch("meesho_app.notify.channels", return_value=["telegram"]), mock.patch("meesho_app.notify.send") as send:
             self.c.post(f"{self.base}refresh/")
             a = A.objects.get()
+            self.assertEqual(a.status, "EXPIRED")
+            self.assertIsNotNone(a.logged_out_at)
             flipkart_seller.mark_expired(a, flipkart_seller.FlipkartError("again", expired=True))   # a second sighting
+            self.assertEqual(send.call_count, 0)                  # the alert comes with the OTP
+            call_command("flipkart_refresh", stdout=__import__("io").StringIO())
+            call_command("flipkart_refresh", stdout=__import__("io").StringIO())     # not again so soon
         self.assertEqual(send.call_count, 1)
-        self.assertIn("Flipkart logged out", send.call_args[0][0])
-        self.assertIsNotNone(A.objects.get().expired_alert_at)
+        self.assertIn("Flipkart OTP sent", send.call_args[0][0])
+        self.assertIn("enter it in the app", send.call_args[0][1])
+        a = A.objects.get()
+        self.assertEqual((a.status, a.relogin_tries), ("OTP_SENT", 1))
+        self.assertIsNotNone(a.expired_alert_at)
+        # The OTP finishes it as ever, and the lapse is forgotten.
+        FakeFlipkart.script = {}
+        self.assertEqual(self.me(self.c.post(f"{self.base}otp/", {"otp": "193575"}, format="json").data)["status"], "ACTIVE")
+        a = A.objects.get()
+        self.assertEqual((a.relogin_tries, a.logged_out_at), (0, None))
 
-    def test_the_session_is_renewed_daily_by_the_schedule(self):
+    def test_logging_in_again_keeps_the_device_and_may_go_straight_in(self):
+        self.connected()
+        a = A.objects.get()
+        jar = json.loads(meesho_sync.decrypt(a.cookies_enc))
+        jar["T"] = "device-123"
+        a.cookies_enc = meesho_sync.encrypt(json.dumps(jar))
+        a.save()
+        flipkart_seller.mark_expired(a, flipkart_seller.FlipkartError("gone", expired=True))
+        def straight_in(s, kw):
+            s.cookies.set("is_login", "true", domain="seller.flipkart.com")
+            s.cookies.set("sellerId", "41ad149fa06e4194", domain="seller.flipkart.com")
+            return _resp(200, {})
+        FakeFlipkart.script["/login"] = straight_in
+        FakeFlipkart.calls = []
+        with mock.patch("meesho_app.notify.channels", return_value=["telegram"]), mock.patch("meesho_app.notify.send") as send:
+            out = __import__("io").StringIO()
+            call_command("flipkart_refresh", stdout=out)
+        self.assertEqual(json.loads(out.getvalue()), {str(self.biz.id): "logged in again"})
+        login = next(c for c in FakeFlipkart.calls if c["path"] == "/login")
+        self.assertEqual(login["cookies"].get("T"), "device-123")            # the device Flipkart knows
+        self.assertNotIn("is_login", login["cookies"])                       # not the old login
+        self.assertNotIn("connect.sid", login["cookies"])
+        a = A.objects.get()
+        self.assertEqual((a.status, a.logged_out_at, a.relogin_tries), ("ACTIVE", None, 0))
+        send.assert_not_called()                                             # nobody needed to do anything
+
+    def test_an_otp_not_entered_is_sent_again_less_and_less_often(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        self.connected()
+        a = A.objects.get()
+        flipkart_seller.mark_expired(a, flipkart_seller.FlipkartError("gone", expired=True))
+        now = timezone.now()
+        self.assertLessEqual(flipkart_seller.next_relogin_at(A.objects.get()), now)          # at once
+        waits = []
+        for tries in (1, 2, 3, 4, 5, 6):
+            A.objects.filter(pk=a.pk).update(status="OTP_SENT", otp_sent_at=now, relogin_tries=tries)
+            waits.append(flipkart_seller.next_relogin_at(A.objects.get()) - now)
+        self.assertEqual([w / timedelta(minutes=1) for w in waits], [30, 60, 120, 240, 360, 360])
+        A.objects.filter(pk=a.pk).update(otp_sent_at=now - timedelta(hours=7))
+        FakeFlipkart.calls = []
+        call_command("flipkart_refresh", stdout=__import__("io").StringIO())
+        self.assertIn("/login", [c["path"] for c in FakeFlipkart.calls])
+        self.assertEqual(A.objects.get().relogin_tries, 7)
+
+    def test_a_refused_relogin_stays_logged_out_to_be_tried_again(self):
+        self.connected()
+        flipkart_seller.mark_expired(A.objects.get(), flipkart_seller.FlipkartError("gone", expired=True))
+        FakeFlipkart.script["/login"] = lambda s, kw: _resp(429, {"message": "Too many attempts"})
+        with mock.patch("meesho_app.notify.channels", return_value=["telegram"]), mock.patch("meesho_app.notify.send") as send:
+            call_command("flipkart_refresh", stdout=__import__("io").StringIO())
+        a = A.objects.get()
+        self.assertEqual((a.status, a.relogin_tries), ("EXPIRED", 1))
+        self.assertIn("Too many attempts", a.status_message)
+        self.assertIn("refused", send.call_args[0][1])
+        self.assertGreater(flipkart_seller.next_relogin_at(a), a.updated_at)
+
+    def test_the_banner_lists_logins_needing_an_otp_and_sends_a_new_one(self):
+        self.connected()
+        self.assertEqual(self.c.get(f"{self.base}login-state/").data["accounts"], [])
+        flipkart_seller.mark_expired(A.objects.get(), flipkart_seller.FlipkartError("gone", expired=True))
+        d = self.c.get(f"{self.base}login-state/").data
+        self.assertEqual([(x["business_name"], x["status"]) for x in d["accounts"]], [("Rudam", "EXPIRED")])
+        self.assertTrue(d["is_admin"])
+        self.assertNotIn("secret-pw", json.dumps(d, default=str))
+        with mock.patch("meesho_app.notify.channels", return_value=[]):
+            r = self.c.post(f"{self.base}resend/", {"business": self.biz.id}, format="json")
+        self.assertEqual((r.status_code, r.data["result"]), (200, "otp_sent"))
+        self.assertEqual(self.c.get(f"{self.base}login-state/").data["accounts"][0]["status"], "OTP_SENT")
+        member = User.objects.create_user(username="m", password="pw", role=User.ROLE_BUSINESS_USER)
+        Membership.objects.create(user=member, business=self.biz)
+        set_user_rule(member, ["/flipkart-seller"])
+        c = APIClient(); c.force_authenticate(member)
+        self.assertFalse(c.get(f"{self.base}login-state/").data["is_admin"])
+        self.assertEqual(c.post(f"{self.base}resend/", {"business": self.biz.id}, format="json").status_code, 403)
+        set_user_rule(member, ["/orders"])
+        self.assertEqual(c.get(f"{self.base}login-state/").status_code, 403)     # not their page: no banner
+
+    def test_the_session_is_renewed_hourly_by_the_schedule(self):
         import io
         self.connected()
         for _ in range(2):
@@ -332,7 +437,7 @@ class FlipkartSellerTests(TestCase):
         a = A.objects.get()
         self.assertIsNotNone(a.keepalive_at)
         first = a.keepalive_at
-        call_command("flipkart_refresh", stdout=io.StringIO())     # not again within the day
+        call_command("flipkart_refresh", stdout=io.StringIO())     # not again within the hour
         self.assertEqual(A.objects.get().keepalive_at, first)
 
     def test_a_graphql_error_on_one_read_keeps_the_others(self):
@@ -357,12 +462,12 @@ class FlipkartSellerTests(TestCase):
         FakeFlipkart.script["/napi/graphql"] = lambda s, kw: _resp(302, {}, {"location": "/login"})
         out = io.StringIO()
         call_command("flipkart_refresh", stdout=out)
-        self.assertEqual(json.loads(out.getvalue()), {str(self.biz.id): "expired"})
-        self.assertEqual(A.objects.get().status, "EXPIRED")
-        # Expired accounts are left alone until someone logs in again.
+        # Logged out: checked twice, then logged in again at once — Flipkart asks for the OTP.
+        self.assertEqual(json.loads(out.getvalue()), {str(self.biz.id): "OTP sent"})
+        self.assertEqual(A.objects.get().status, "OTP_SENT")
         out = io.StringIO()
         call_command("flipkart_refresh", stdout=out)
-        self.assertEqual(json.loads(out.getvalue()), {})
+        self.assertEqual(json.loads(out.getvalue()), {str(self.biz.id): "waiting for the OTP"})
 
     # ── Settings and access ──────────────────────────────────────────────
     def test_location_disconnect_and_who_may_do_what(self):

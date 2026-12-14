@@ -15,9 +15,13 @@ Connecting (Seller Hub asks for an OTP at every login, so a person does it):
 Every read after that goes to Seller Hub's graphql (/napi/graphql) with the
 session's cookies, its CSRF token (the XyZ7… cookie, sent back as
 fk-csrf-token) and the pickup location (x-location-id). Cookies Flipkart
-renews on a response are saved again, and a refresh every few minutes (the
-flipkart_refresh command, from the sync's schedule) keeps the session alive.
-When Flipkart ends it, the account says EXPIRED: log in again with a new OTP.
+renews on a response are saved again, and a refresh every 10 minutes (the
+flipkart_refresh command, from the sync's schedule) checks the session and
+keeps it alive (the panel opened hourly to renew its tokens). A logout is
+checked twice before it's believed. When Flipkart has ended it, the app logs
+in again by itself (relogin): straight in when Flipkart allows, else the OTP
+is sent — and sent again while nobody enters it — and a banner across the app
+asks for it.
 
 Nothing here changes anything on Flipkart: the login, and reads.
 """
@@ -184,11 +188,23 @@ def _logged_in(s):
 
 # ── Connecting ───────────────────────────────────────────────────────────────
 
-def start_login(account, password=None):
-    """Password step: Flipkart then sends an OTP. Returns the account."""
+# The login itself — dropped when logging in again; every other cookie (the device's) is kept, so Flipkart
+# sees the device it already knows and may let it in without an OTP.
+SESSION_COOKIES = {"connect.sid", "is_login", "sellerId", "at", "rt", CSRF_COOKIE}
+
+
+def start_login(account, password=None, keep_device=False):
+    """Password step: Flipkart then sends an OTP (or, for a device it knows, may let it straight in). Returns the account."""
     enc, dec = _crypto()
     password = password if password is not None else dec(account.password_enc)
     s = _http()
+    if keep_device and account.cookies_enc:
+        try:
+            for k, v in json.loads(dec(account.cookies_enc)).items():
+                if k not in SESSION_COOKIES:
+                    s.cookies.set(k, v, domain=".flipkart.com")
+        except Exception:                                     # noqa: BLE001 — unreadable: start clean
+            s = _http()
     try:
         s.get(f"{BASE}/getStateDetails", params={"username": account.username, "suppressForgotPassword": "true"}, timeout=TIMEOUT)
         r = s.post(f"{BASE}/login", json={"authName": "flipkart", "username": account.username, "password": password,
@@ -204,7 +220,8 @@ def start_login(account, password=None):
         _warm(s)
         account.status, account.status_message, account.last_login_at = A.STATUS_ACTIVE, "", timezone.now()
         account.seller_id = {c.name: c.value for c in s.cookies}.get("sellerId", account.seller_id) or ""
-        _save(account, s, ["status", "status_message", "last_login_at", "seller_id"])
+        account.logged_out_at, account.relogin_tries = None, 0
+        _save(account, s, ["status", "status_message", "last_login_at", "seller_id", "logged_out_at", "relogin_tries"])
         return account
     account.status, account.status_message, account.otp_sent_at = A.STATUS_OTP_SENT, "OTP sent to the phone — enter it.", timezone.now()
     _save(account, s, ["status", "status_message", "otp_sent_at"])
@@ -231,7 +248,8 @@ def verify_otp(account, otp):
     jar = {c.name: c.value for c in s.cookies}
     account.status, account.status_message, account.last_login_at = A.STATUS_ACTIVE, "", timezone.now()
     account.seller_id = jar.get("sellerId", "") or account.seller_id
-    _save(account, s, ["status", "status_message", "last_login_at", "seller_id"])
+    account.logged_out_at, account.relogin_tries = None, 0
+    _save(account, s, ["status", "status_message", "last_login_at", "seller_id", "logged_out_at", "relogin_tries"])
     return account
 
 
@@ -246,19 +264,27 @@ def graphql(account, op_name, variables, query, s=None, path="/napi/graphql", ex
     if CSRF_COOKIE not in {c.name for c in s.cookies} and not _warm(s):
         raise FlipkartError("Flipkart didn't hand out its security token (CSRF) — the reads can't be sent. "
                             "Log in again; if it keeps happening, copy the request that sets it from the Network tab.")
-    jar = {c.name: c.value for c in s.cookies}
-    headers = {"content-type": "application/json", "accept": "*/*", "operation": "query", "operation-name": op_name,
-               "x-internal-env-type": "WEB", "fk-csrf-token": jar.get(CSRF_COOKIE, ""), "Referer": f"{BASE}/index.html"}
-    if account.location_id:
-        headers["x-location-id"] = account.location_id
-    headers.update(extra_headers or {})
-    try:
-        r = s.post(f"{BASE}{path}", json={"operationName": op_name, "variables": variables, "query": query},
-                   headers=headers, timeout=TIMEOUT, allow_redirects=False)
-    except requests.RequestException as e:
-        raise FlipkartError(f"Couldn't reach Flipkart: {e.__class__.__name__}.")
     # Only a sign that the login itself is gone means "expired"; any other refusal is said as Flipkart said it.
-    if r.status_code in (301, 302, 401) or "login" in (r.headers.get("location") or "").lower():
+    # Seen once, it's checked again: the panel is opened as the browser does (Flipkart renews the access token and
+    # CSRF token there) and the read sent once more — a token that just lapsed isn't taken for a logout.
+    for attempt in (1, 2):
+        jar = {c.name: c.value for c in s.cookies}
+        headers = {"content-type": "application/json", "accept": "*/*", "operation": "query", "operation-name": op_name,
+                   "x-internal-env-type": "WEB", "fk-csrf-token": jar.get(CSRF_COOKIE, ""), "Referer": f"{BASE}/index.html"}
+        if account.location_id:
+            headers["x-location-id"] = account.location_id
+        headers.update(extra_headers or {})
+        try:
+            r = s.post(f"{BASE}{path}", json={"operationName": op_name, "variables": variables, "query": query},
+                       headers=headers, timeout=TIMEOUT, allow_redirects=False)
+        except requests.RequestException as e:
+            raise FlipkartError(f"Couldn't reach Flipkart: {e.__class__.__name__}.")
+        ended = r.status_code in (301, 302, 401) or "login" in (r.headers.get("location") or "").lower()
+        if not ended:
+            break
+        if attempt == 1:
+            _warm(s)
+            continue
         raise FlipkartError("Flipkart ended the session — log in again with a new OTP.", expired=True)
     if r.status_code >= 400:
         raise FlipkartError(f"Flipkart refused the read (HTTP {r.status_code}): {_message(r)}")
@@ -363,25 +389,90 @@ def read_otc(account, s=None, flow="FORWARD"):
 
 
 def mark_expired(account, e):
-    """Flipkart ended the session: mark it, and — the first time only — tell the people on Telegram."""
+    """Flipkart ended the session: mark it. The next refresh (within 10 minutes) logs in again by itself —
+    relogin — and the alert goes out with the OTP that sends."""
     now = timezone.now()
-    first = A.objects.filter(pk=account.pk, status=A.STATUS_ACTIVE).update(
-        status=A.STATUS_EXPIRED, status_message=str(e)[:500], last_check_at=now, expired_alert_at=now, updated_at=now)
+    A.objects.filter(pk=account.pk, status=A.STATUS_ACTIVE).update(
+        status=A.STATUS_EXPIRED, status_message=str(e)[:500], last_check_at=now, expired_alert_at=now,
+        logged_out_at=now, relogin_tries=0, updated_at=now)
     account.status, account.status_message, account.last_check_at = A.STATUS_EXPIRED, str(e)[:500], now
-    if not first:
-        return
+    account.logged_out_at = account.logged_out_at or now
+
+
+# ── Logging in again ─────────────────────────────────────────────────────────
+# A Flipkart login needs the OTP sent to the phone, so a logged-out account can't always be put back by itself.
+# What it can do: log in again with the saved password at once — Flipkart sometimes lets a device it knows straight
+# in, and the session is open again with nobody asked — and otherwise have the OTP sent, and tell everyone (the
+# banner across the app, Telegram / WhatsApp / email) to enter it. An OTP not entered is sent again, less and less
+# often: 30 minutes after, then 1 h, 2 h, 4 h, and every 6 h from then on.
+
+RELOGIN_FIRST = timedelta(minutes=30)
+RELOGIN_MAX_WAIT = timedelta(hours=6)
+
+
+def next_relogin_at(account):
+    """When the app logs this account in again by itself (sending a new OTP), or None (it's logged in)."""
+    if account.status not in (A.STATUS_EXPIRED, A.STATUS_OTP_SENT):
+        return None
+    if account.status == A.STATUS_EXPIRED and not account.relogin_tries:
+        return account.logged_out_at or timezone.now()                    # at once
+    last = account.otp_sent_at if account.status == A.STATUS_OTP_SENT else account.updated_at
+    wait = min(RELOGIN_FIRST * (2 ** max(account.relogin_tries - 1, 0)), RELOGIN_MAX_WAIT)
+    return (last or timezone.now()) + wait
+
+
+def relogin(account, manual=False, user=None):
+    """Log in again with the saved password: straight in (ACTIVE), or an OTP is sent (OTP_SENT).
+    By itself only when next_relogin_at has come; manual=True (Send OTP again) at once. Returns the status,
+    or None when it isn't time yet. A refused login leaves the account logged out, to be tried again later."""
+    now = timezone.now()
+    if not manual:
+        due = next_relogin_at(account)
+        if due is None or due > now:
+            return None
+    if not account.password_enc:
+        raise FlipkartError("No password is saved — log in under Business Settings → Flipkart setup.")
+    tries = 1 if manual else account.relogin_tries + 1
+    was = account.status
+    logged_out = account.logged_out_at or now
+    try:
+        start_login(account, keep_device=True)
+    except FlipkartError as e:
+        # start_login marks a refused login FAILED, which nothing retries: it stays logged out, tried again later.
+        A.objects.filter(pk=account.pk).update(status=A.STATUS_EXPIRED if was != A.STATUS_OTP_SENT else was,
+                                               status_message=f"Couldn't log in again: {e}"[:500], relogin_tries=tries,
+                                               logged_out_at=logged_out, updated_at=now)
+        account.refresh_from_db()
+        if manual:
+            raise
+        _tell(account, f"⚠ Flipkart logged out — {account.business.name}",
+              f"{account.business.name} ({account.username}) is logged out of Flipkart Seller Hub, and logging in again "
+              f"was refused: {e}. Trying again later — or log in under Business Settings → Flipkart setup.")
+        return account.status
+    if account.status == A.STATUS_ACTIVE:
+        return account.status                                   # straight in: the session is open again
+    A.objects.filter(pk=account.pk).update(relogin_tries=tries, logged_out_at=logged_out)
+    account.relogin_tries, account.logged_out_at = tries, logged_out
+    who = f" (sent by {user.get_username()})" if user else ""
+    _tell(account, f"🔑 Flipkart OTP sent — {account.business.name}",
+          f"{account.business.name} ({account.username}) was logged out of Flipkart Seller Hub. A new OTP was sent to "
+          f"the phone{who} — enter it in the app (the banner at the top of every page). Nothing is read, accepted "
+          f"or printed for it until then." + ("" if manual else " If it isn't entered, a new one is sent later."))
+    return account.status
+
+
+def _tell(account, subject, text):
     try:
         from . import notify
-        notify.send(f"⚠ Flipkart logged out — {account.business.name}",
-                    f"{account.business.name} ({account.username}) is logged out of Flipkart Seller Hub. Nothing is read, accepted "
-                    f"or printed for it until someone logs in again (password + a new OTP): Business Settings → Flipkart setup.")
-    except Exception:                                  # noqa: BLE001 — an alert never stops the refresh
+        if notify.channels():
+            notify.send(subject, text)
+    except Exception:                                  # noqa: BLE001 — an alert never stops anything
         pass
 
 
 def keepalive(account):
-    """Once a day: open Seller Hub as the browser does, so Flipkart renews the session's cookies and CSRF token,
-    and keep them. (A new password login needs an OTP, so a lapsed session can only be alerted, not re-made.)"""
+    """Every hour: open Seller Hub as the browser does, so Flipkart renews the session's cookies and CSRF token,
+    and keep them. (A lapsed session is logged in again by relogin — with an OTP unless Flipkart lets it in.)"""
     s = _load(account, _http())
     _warm(s)
     account.keepalive_at = timezone.now()
@@ -417,7 +508,7 @@ def _numbers(node, path=()):
     return out
 
 
-KEEPALIVE_EVERY = timedelta(hours=20)    # the session is renewed daily (keepalive)
+KEEPALIVE_EVERY = timedelta(hours=1)     # the panel is opened (tokens renewed) this often (keepalive)
 SYNC_EVERY = timedelta(minutes=30)     # the 10-minute refresh writes orders & payments into the tables this often
 
 
@@ -477,14 +568,25 @@ def refresh(account, sync=None):
 
 
 def refresh_all():
-    """Every connected account (the sync's schedule runs this). Returns {business_id: status}."""
+    """Every Flipkart login (the sync's schedule runs this every 10 minutes). A connected one: its session renewed
+    (hourly) and checked by reading the dashboard. One logged out — now, or waiting for its OTP — is logged in
+    again when it's due (relogin). Returns {business_id: status}."""
     out = {}
-    for a in A.objects.filter(status=A.STATUS_ACTIVE).select_related("business"):
+    for a in A.objects.filter(status__in=[A.STATUS_ACTIVE, A.STATUS_EXPIRED, A.STATUS_OTP_SENT]).select_related("business"):
         try:
-            if a.keepalive_at is None or timezone.now() - a.keepalive_at >= KEEPALIVE_EVERY:
-                keepalive(a)
-            refresh(a)
-            out[a.business_id] = "ok"
+            if a.status == A.STATUS_ACTIVE:
+                try:
+                    if a.keepalive_at is None or timezone.now() - a.keepalive_at >= KEEPALIVE_EVERY:
+                        keepalive(a)
+                    refresh(a)
+                    out[a.business_id] = "ok"
+                    continue
+                except FlipkartError as e:
+                    if not e.expired:
+                        raise
+            done = relogin(a)
+            out[a.business_id] = {None: "waiting for the OTP" if a.status == A.STATUS_OTP_SENT else "logged out",
+                                  A.STATUS_ACTIVE: "logged in again", A.STATUS_OTP_SENT: "OTP sent"}.get(done, "logged out")
         except FlipkartError as e:
             out[a.business_id] = "expired" if e.expired else f"error: {e}"
         except Exception as e:                                    # noqa: BLE001 — one account never stops the rest
@@ -524,7 +626,8 @@ def _account_json(business, account):
             "otp_sent_at": account.otp_sent_at, "last_login_at": account.last_login_at, "last_check_at": account.last_check_at,
             "summary": account.summary, "summary_at": account.summary_at, "orders": account.orders, "orders_at": account.orders_at,
             "sync": account.sync, "sync_at": account.sync_at, "rtd_mode": account.rtd_mode,
-            "otc": account.otc, "keepalive_at": account.keepalive_at}
+            "otc": account.otc, "keepalive_at": account.keepalive_at,
+            "logged_out_at": account.logged_out_at, "relogin_tries": account.relogin_tries, "next_otp_at": next_relogin_at(account)}
 
 
 def _state(request, business_id):
@@ -678,3 +781,48 @@ def refresh_view(request, business_id):
     if problems:
         return _fail(request, business_id, " · ".join(problems))
     return Response(_state(request, business_id))
+
+
+@api_view(["GET"])
+def login_state(request, business_id):
+    """
+    For the banner across the app: every Flipkart login on this person's businesses that is logged out, waiting
+    for its OTP, or refused — with when the next OTP goes out by itself. Empty when all are logged in (or none
+    is connected). Admins may enter the OTP or send a new one from the banner.
+    """
+    from accounts.access import api_access_denied
+    v = _views()
+    on_screen = v.get_authorized_business(request, business_id)
+    mine = [b for b in v.accessible_businesses(request, include=on_screen) if not api_access_denied(request.user, b, PATH)]
+    rows = A.objects.filter(business__in=mine, status__in=[A.STATUS_EXPIRED, A.STATUS_OTP_SENT, A.STATUS_FAILED]).select_related("business")
+    return Response({"is_admin": v._is_admin(request.user), "accounts": [{
+        "business": a.business_id, "business_name": a.business.name, "username": a.username, "status": a.status,
+        "message": a.status_message, "otp_sent_at": a.otp_sent_at, "logged_out_at": a.logged_out_at or a.expired_alert_at,
+        "relogin_tries": a.relogin_tries, "next_otp_at": next_relogin_at(a),
+    } for a in sorted(rows, key=lambda a: a.business.name.lower())]})
+
+
+@api_view(["POST"])
+def resend(request, business_id):
+    """{business} — log in again with the saved password now, so Flipkart sends a new OTP (or lets it straight in)."""
+    denied = _admin_only(request)
+    if denied:
+        return denied
+    biz, err = _target(request, business_id)
+    if err:
+        return err
+    account = A.objects.filter(business=biz).select_related("business").first()
+    if not account:
+        return _fail(request, business_id, f"Flipkart isn't connected for {biz.name}.", status.HTTP_404_NOT_FOUND)
+    if account.status == A.STATUS_ACTIVE:
+        return Response({**_state(request, business_id), "result": "logged_in"})
+    try:
+        done = relogin(account, manual=True, user=request.user)
+    except FlipkartError as e:
+        return _fail(request, business_id, f"{biz.name}: {e}")
+    if done == A.STATUS_ACTIVE:
+        try:
+            refresh(account)
+        except FlipkartError:
+            pass
+    return Response({**_state(request, business_id), "result": "logged_in" if done == A.STATUS_ACTIVE else "otp_sent"})
