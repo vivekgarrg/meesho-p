@@ -7225,6 +7225,14 @@ def _process_labels_upload(request, business, pdf_bytes, upload_date_str, crop_l
                 from . import api_cache
                 api_cache.note_change(owner.pk)
 
+        # Selling below cost? Each Meesho SKU just labelled is checked against its price on Meesho and its
+        # cost (sale_loss) — an alert, and a pause on Meesho if auto-pause is on. Never stops the labels.
+        from . import sale_loss
+        for owner, owner_rows in rows_by_owner.values():
+            meesho_rows = [{"order_id": oid, **r} for oid, r in owner_rows.items() if (r.get("platform") or "meesho") == "meesho"]
+            if meesho_rows:
+                sale_loss.check(owner, meesho_rows)
+
     # ── Resolve parent NAME (ParentItemPrice.item_id) for each child SKU ─────────
     # Use the human parent name (not the surrogate parent_id) so the upload
     # preview/analytics group and label by parent instead of the variant SKU.

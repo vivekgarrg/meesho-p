@@ -180,6 +180,23 @@ class FlipkartLabelTests(TestCase):
         self.assertEqual(sorted(d["platform"] for d in r.data["page_details"]), ["flipkart", "flipkart", "meesho"])
         self.assertEqual(r.data["page_details"][r.data["page_order"][0]]["sku"], "fk-sku")  # 2 labels beats 1
 
+    def test_meesho_labels_are_checked_for_selling_at_a_loss(self):
+        from pypdf import PdfReader, PdfWriter
+        from unittest import mock
+        w = PdfWriter()
+        for blob in (make_labels_pdf([("meesho-sku", "300_1", "A")]),
+                     make_flipkart_pdf([("fk-sku", "OD333333333333333333", 1)])):
+            for p in PdfReader(io.BytesIO(blob)).pages:
+                w.add_page(p)
+        buf = io.BytesIO()
+        w.write(buf)
+        with mock.patch("meesho_app.sale_loss.check") as check:
+            self.assertEqual(self.upload(buf.getvalue()).status_code, 200)
+        check.assert_called_once()
+        business, rows = check.call_args.args
+        self.assertEqual(business, self.business)
+        self.assertEqual([(r["order_id"], r["sku"], r["qty"]) for r in rows], [("300_1", "meesho-sku", 1)])
+
 
 class MixedLabelsBase(TestCase):
     """A business with one file holding 2 Meesho and 1 Flipkart label (no tests of its own)."""

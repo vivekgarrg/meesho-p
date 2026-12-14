@@ -13,6 +13,7 @@ import { MeeshoOtps } from "./MeeshoOtps";
 import { MeeshoReturnAnalysis } from "./MeeshoReturnAnalysis";
 import { SyncScheduleCard } from "./MeeshoSchedule";
 import { AutomationCard, LatestLabels } from "./MeeshoAutomation";
+import { LossAlerts } from "./LossAlerts";
 import { MeeshoOverview } from "./MeeshoOverview";
 import { SessionAlerts, ReconnectDialog, AccountsHealth } from "./MeeshoAccounts";
 import { Panel, ago } from "./MeeshoUI";
@@ -236,6 +237,7 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
         {tab === "orders" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <StatusTabs current={status.key} counts={summary?.orders.tabs} onPick={go} />
+            {status.key === "ready_to_ship" && <LossAlerts />}
             <MeeshoOrdersTab status={status.key} key={status.key} />
             {status.key === "ready_to_ship" && <LatestLabels />}
           </div>

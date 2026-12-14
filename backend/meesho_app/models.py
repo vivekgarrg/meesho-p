@@ -3535,6 +3535,9 @@ class MeeshoAutoSetting(models.Model):
     ads_auto_pause = models.BooleanField(default=False)
     ads_pause_spend = models.DecimalField(max_digits=8, decimal_places=2, default=35)
     ads_pause_orders = models.PositiveIntegerField(default=0)
+    # Sale-loss guard (sale_loss.py): a SKU whose labels are made while it sells below cost is paused on
+    # Meesho by itself. Off unless an admin turns it on — the alert is made either way.
+    loss_auto_pause = models.BooleanField(default=False)
     last_accept_at = models.DateTimeField(null=True, blank=True)
     last_labels_at = models.DateTimeField(null=True, blank=True)
     updated_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
@@ -4230,3 +4233,53 @@ class MeeshoAdPause(models.Model):
         db_table = "meesho_ad_pauses"
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["account", "campaign_id", "catalog_id", "date"], name="meesho_adpause_idx")]
+
+
+class SaleLossAlert(models.Model):
+    """
+    A SKU whose labels were just made while it sells below what it costs: its
+    price on Meesho, less what Meesho keeps (settlement ÷ price on recent
+    delivered orders), is under its cost on SKU Pricing. Made by sale_loss.check
+    when labels are saved; one open alert per SKU, its orders added as more
+    labels come. Pausing takes the losing listings off sale on Meesho
+    (MeeshoArchiveJob).
+    """
+    OPEN = "OPEN"                # selling at a loss — waiting for someone (or auto-pause)
+    PAUSING = "PAUSING"          # the pause is queued on Meesho
+    PAUSED = "PAUSED"            # every losing listing is paused on Meesho
+    FIXED = "FIXED"              # its price (or cost) changed — no listing sells at a loss now
+    DISMISSED = "DISMISSED"      # someone chose to keep selling it
+    ACTIVE = (OPEN, PAUSING)
+
+    business = models.ForeignKey("accounts.Business", on_delete=models.CASCADE, related_name="sale_loss_alerts")
+    sku = models.CharField(max_length=200)                    # as on SKU Pricing
+    parent_item_id = models.CharField(max_length=255, blank=True)
+    image = models.TextField(blank=True)
+    price = models.DecimalField(max_digits=12, decimal_places=2)          # lowest live price on Meesho, per unit
+    payout = models.DecimalField(max_digits=12, decimal_places=2)         # what Meesho pays for it, per unit (estimate)
+    payout_share = models.FloatField(default=0.97)                         # payout ÷ price used
+    cost = models.DecimalField(max_digits=12, decimal_places=2)           # SKU Pricing's final price, per unit
+    loss_per_unit = models.DecimalField(max_digits=12, decimal_places=2)
+    orders = models.PositiveIntegerField(default=0)            # labelled orders while it sold at a loss
+    units = models.PositiveIntegerField(default=0)
+    loss = models.DecimalField(max_digits=12, decimal_places=2, default=0)   # units × loss_per_unit, as they came
+    order_ids = models.JSONField(default=list, blank=True)     # the newest 200 sub-orders counted
+    # The losing listings: [{"id", "catalog_id", "product_id", "variation_id", "price"}]
+    listings = models.JSONField(default=list, blank=True)
+    state = models.CharField(max_length=10, default=OPEN, db_index=True)
+    note = models.CharField(max_length=300, blank=True)
+    auto = models.BooleanField(default=False)                  # paused by auto-pause, not a person
+    pause_run = models.ForeignKey(MeeshoSyncRun, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    acted_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    acted_at = models.DateTimeField(null=True, blank=True)
+    seen = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "sale_loss_alerts"
+        ordering = ["-updated_at", "-id"]
+        indexes = [models.Index(fields=["business", "sku", "state"], name="sale_loss_biz_sku_idx")]
+
+    def __str__(self):
+        return f"{self.sku}: {self.state} (−₹{self.loss_per_unit}/unit)"

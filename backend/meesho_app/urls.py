@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 from . import label_keep
+from . import sale_loss
 from . import flipkart_views
 from . import api_cache
 from . import upload_cleanup
@@ -253,6 +254,11 @@ urlpatterns = [
     path("meesho-orders/automation/",       meesho_sync.meesho_automation,       name="meesho_automation"),
     path("meesho-orders/label-files/",      meesho_sync.meesho_label_files,      name="meesho_label_files"),
     path("meesho-orders/label-log/",        label_keep.label_log,                name="meesho_label_log"),
+    path("meesho-orders/loss-alerts/",            sale_loss.alerts_view,  name="sale_loss_alerts"),
+    path("meesho-orders/loss-alerts/auto/",       sale_loss.auto_view,    name="sale_loss_auto"),
+    path("meesho-orders/loss-alerts/check/",      sale_loss.check_view,   name="sale_loss_check"),
+    path("meesho-orders/loss-alerts/<int:alert_id>/pause/",   sale_loss.pause_view,   name="sale_loss_pause"),
+    path("meesho-orders/loss-alerts/<int:alert_id>/dismiss/", sale_loss.dismiss_view, name="sale_loss_dismiss"),
     path("meesho-orders/label-files/<int:file_id>/pdf/", meesho_sync.meesho_label_file_pdf, name="meesho_label_file_pdf"),
     path("meesho-orders/label-files/<int:file_id>/send/", meesho_sync.meesho_label_file_send, name="meesho_label_file_send"),
     path("meesho-orders/label-files/<int:file_id>/items/", meesho_sync.meesho_label_file_items, name="meesho_label_file_items"),

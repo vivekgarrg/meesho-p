@@ -3,6 +3,7 @@ import { C, btn, useIsMobile } from "../../App";
 import { Panel, Kpi, Stat, BarList, StatusDot, inr, inrShort, num, ago, at, dayLabel } from "./MeeshoUI";
 import { AccountsHealth } from "./MeeshoAccounts";
 import { LatestLabels } from "./MeeshoAutomation";
+import { LossAlerts } from "./LossAlerts";
 
 /*
  * Meesho → Overview: what needs doing now (the KPI strip — each tile opens the
@@ -47,6 +48,9 @@ export function MeeshoOverview({ summary, overview, go, onReconnect }) {
         <Kpi icon="⌛" label="Outstanding" value={inrShort(m.outstanding_total)} tone="neutral"
           sub={`${num(m.outstanding_orders)} orders still to be paid`} onClick={() => go("payments")} />
       </div>
+
+      {/* ── SKUs the labels show selling below cost ──────────────────────── */}
+      <LossAlerts emptyHint />
 
       {/* ── Orders & money ───────────────────────────────────────────────── */}
       <div style={grid(360)}>
