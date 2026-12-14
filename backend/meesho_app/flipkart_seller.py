@@ -117,9 +117,10 @@ LIST_QUERY = (
 
 
 class FlipkartError(Exception):
-    def __init__(self, message, expired=False):
+    def __init__(self, message, expired=False, busy=False):
         super().__init__(message)
         self.expired = expired
+        self.busy = busy          # another login is under way — nothing was sent
 
 
 def _crypto():
@@ -188,16 +189,72 @@ def _logged_in(s):
 
 # ── Connecting ───────────────────────────────────────────────────────────────
 
-# The login itself — dropped when logging in again; every other cookie (the device's) is kept, so Flipkart
-# sees the device it already knows and may let it in without an OTP.
+# The login itself — dropped when logging in again; every other cookie (the device's: T, SN, S, DID, K-ACTION…)
+# is kept, so Flipkart sees the device it already knows — the browser always sends them, and a login without
+# them is what Flipkart sometimes answers without sending an OTP.
 SESSION_COOKIES = {"connect.sid", "is_login", "sellerId", "at", "rt", CSRF_COOKIE}
+LOGIN_GAP = timedelta(seconds=60)      # one login (one OTP) at a time: a second within this cancels the first's OTP
+LOGIN_LOG = 20
+LOGIN_HEADERS = {"Referer": f"{BASE}/", "Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Site": "same-origin"}
+# A reply that says no OTP went out, though HTTP 200.
+REFUSED = re.compile(r"too many|limit|exceed|blocked|locked|try again|not allowed|invalid|incorrect|wrong|unable|fail|captcha|suspicious", re.I)
 
 
-def start_login(account, password=None, keep_device=False):
-    """Password step: Flipkart then sends an OTP (or, for a device it knows, may let it straight in). Returns the account."""
+def _device(s):
+    """Open Seller Hub's front page as the browser does before logging in — Flipkart hands out the device's cookies there."""
+    for path in ("/", "/index.html"):
+        try:
+            s.get(f"{BASE}{path}", timeout=TIMEOUT, headers={"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"})
+        except requests.RequestException:
+            pass
+
+
+def _refused(r):
+    """Flipkart's /login answer, read: (refused?, what it said). A 4xx/5xx, or a 200 whose body says it failed."""
+    msg = _message(r)
+    if r.status_code >= 400:
+        return True, msg
+    try:
+        j = r.json()
+    except ValueError:
+        return False, ""
+    if not isinstance(j, dict):
+        return False, ""
+    flag = next((j[k] for k in ("success", "status", "ok") if k in j), None)
+    if flag is False or (isinstance(flag, str) and flag.strip().upper() in ("FAILURE", "FAILED", "ERROR", "FALSE")):
+        return True, msg
+    if any(j.get(k) for k in ("error", "errorCode", "error_code", "errorMessage", "error_message")):
+        return True, msg
+    said = msg if msg and not msg.startswith("HTTP ") else ""
+    return bool(said and REFUSED.search(said)), said
+
+
+def _log(account, by, http, outcome, message=""):
+    entry = {"at": timezone.now().isoformat(), "by": by or "", "http": http, "outcome": outcome, "message": (message or "")[:200]}
+    account.login_log = [entry, *(account.login_log or [])][:LOGIN_LOG]
+
+
+def _claim_login(account):
+    """Claim the one login allowed at a time, or say when the next may start."""
+    now = timezone.now()
+    if not account.pk:
+        return
+    if A.objects.filter(pk=account.pk).exclude(login_started_at__gt=now - LOGIN_GAP).update(login_started_at=now):
+        account.login_started_at = now
+        return
+    started = A.objects.filter(pk=account.pk).values_list("login_started_at", flat=True).first() or now
+    wait = max(1, int((started + LOGIN_GAP - now).total_seconds()))
+    raise FlipkartError(f"A login was just started — wait for its OTP. A new one can be asked in {wait} s.", busy=True)
+
+
+def start_login(account, password=None, keep_device=True, by=""):
+    """Password step: Flipkart then sends an OTP (or, for a device it knows, may let it straight in). Returns the account.
+    One at a time per account (LOGIN_GAP); what Flipkart answered goes into account.login_log."""
     enc, dec = _crypto()
     password = password if password is not None else dec(account.password_enc)
+    _claim_login(account)
     s = _http()
+    s.headers.update(LOGIN_HEADERS)
     if keep_device and account.cookies_enc:
         try:
             for k, v in json.loads(dec(account.cookies_enc)).items():
@@ -205,26 +262,37 @@ def start_login(account, password=None, keep_device=False):
                     s.cookies.set(k, v, domain=".flipkart.com")
         except Exception:                                     # noqa: BLE001 — unreadable: start clean
             s = _http()
+            s.headers.update(LOGIN_HEADERS)
+    _device(s)
     try:
         s.get(f"{BASE}/getStateDetails", params={"username": account.username, "suppressForgotPassword": "true"}, timeout=TIMEOUT)
         r = s.post(f"{BASE}/login", json={"authName": "flipkart", "username": account.username, "password": password,
                                           "userNameType": "email" if "@" in account.username else "mobileNumber"},
                    timeout=TIMEOUT)
     except requests.RequestException as e:
-        raise FlipkartError(f"Couldn't reach Flipkart: {e.__class__.__name__}.")
-    if r.status_code >= 400:
-        account.status, account.status_message = A.STATUS_FAILED, f"Flipkart refused the login: {_message(r)}"
-        account.save(update_fields=["status", "status_message", "updated_at"])
+        _log(account, by, None, "unreachable", e.__class__.__name__)
+        account.save(update_fields=["login_log", "updated_at"])
+        raise FlipkartError(f"Couldn't reach Flipkart: {e.__class__.__name__}. No OTP was sent — try again.")
+    refused, said = _refused(r)
+    if refused:
+        _log(account, by, r.status_code, "refused", said)
+        account.status, account.status_message = A.STATUS_FAILED, f"Flipkart refused the login (no OTP sent): {said}"
+        # A refusal frees the next try at once — nothing is on its way.
+        account.login_started_at = None
+        account.save(update_fields=["status", "status_message", "login_log", "login_started_at", "updated_at"])
         raise FlipkartError(account.status_message)
     if _logged_in(s):                                             # no OTP asked this time
         _warm(s)
+        _log(account, by, r.status_code, "logged_in", said)
         account.status, account.status_message, account.last_login_at = A.STATUS_ACTIVE, "", timezone.now()
         account.seller_id = {c.name: c.value for c in s.cookies}.get("sellerId", account.seller_id) or ""
         account.logged_out_at, account.relogin_tries = None, 0
-        _save(account, s, ["status", "status_message", "last_login_at", "seller_id", "logged_out_at", "relogin_tries"])
+        _save(account, s, ["status", "status_message", "last_login_at", "seller_id", "logged_out_at", "relogin_tries", "login_log"])
         return account
-    account.status, account.status_message, account.otp_sent_at = A.STATUS_OTP_SENT, "OTP sent to the phone — enter it.", timezone.now()
-    _save(account, s, ["status", "status_message", "otp_sent_at"])
+    _log(account, by, r.status_code, "otp_sent", said)
+    account.status, account.status_message, account.otp_sent_at = (
+        A.STATUS_OTP_SENT, "OTP sent to the phone — enter it." + (f" Flipkart said: {said}" if said else ""), timezone.now())
+    _save(account, s, ["status", "status_message", "otp_sent_at", "login_log"])
     return account
 
 
@@ -242,14 +310,17 @@ def verify_otp(account, otp):
         raise FlipkartError(f"Couldn't reach Flipkart: {e.__class__.__name__}.")
     if r.status_code >= 400 or not _logged_in(s):
         account.status_message = f"OTP not accepted: {_message(r)}"
-        account.save(update_fields=["status_message", "updated_at"])
+        _log(account, "", r.status_code, "otp_refused", _message(r))
+        account.save(update_fields=["status_message", "login_log", "updated_at"])
         raise FlipkartError(account.status_message)
     _warm(s)
     jar = {c.name: c.value for c in s.cookies}
     account.status, account.status_message, account.last_login_at = A.STATUS_ACTIVE, "", timezone.now()
     account.seller_id = jar.get("sellerId", "") or account.seller_id
-    account.logged_out_at, account.relogin_tries = None, 0
-    _save(account, s, ["status", "status_message", "last_login_at", "seller_id", "logged_out_at", "relogin_tries"])
+    account.logged_out_at, account.relogin_tries, account.login_started_at = None, 0, None
+    _log(account, "", r.status_code, "otp_accepted")
+    _save(account, s, ["status", "status_message", "last_login_at", "seller_id", "logged_out_at", "relogin_tries",
+                       "login_started_at", "login_log"])
     return account
 
 
@@ -436,8 +507,12 @@ def relogin(account, manual=False, user=None):
     was = account.status
     logged_out = account.logged_out_at or now
     try:
-        start_login(account, keep_device=True)
+        start_login(account, by=user.get_username() if user else ("you" if manual else "auto"))
     except FlipkartError as e:
+        if e.busy:                                        # another login is sending its OTP right now
+            if manual:
+                raise
+            return None
         # start_login marks a refused login FAILED, which nothing retries: it stays logged out, tried again later.
         A.objects.filter(pk=account.pk).update(status=A.STATUS_EXPIRED if was != A.STATUS_OTP_SENT else was,
                                                status_message=f"Couldn't log in again: {e}"[:500], relogin_tries=tries,
@@ -627,7 +702,8 @@ def _account_json(business, account):
             "summary": account.summary, "summary_at": account.summary_at, "orders": account.orders, "orders_at": account.orders_at,
             "sync": account.sync, "sync_at": account.sync_at, "rtd_mode": account.rtd_mode,
             "otc": account.otc, "keepalive_at": account.keepalive_at,
-            "logged_out_at": account.logged_out_at, "relogin_tries": account.relogin_tries, "next_otp_at": next_relogin_at(account)}
+            "logged_out_at": account.logged_out_at, "relogin_tries": account.relogin_tries, "next_otp_at": next_relogin_at(account),
+            "login_log": account.login_log or []}
 
 
 def _state(request, business_id):
@@ -716,10 +792,10 @@ def connect(request, business_id):
         loc = str(request.data.get("location_id") or "").strip()
         if loc:
             account.location_id = loc
-        account.cookies_enc = ""
+        # The old session's own cookies are dropped by start_login; the device's are kept (Flipkart knows it).
         account.status, account.status_message = A.STATUS_NEW, ""
         account.save()
-        start_login(account, password or None)
+        start_login(account, password or None, by=request.user.get_username())
     except FlipkartError as e:
         return _fail(request, business_id, f"{biz.name}: {e}")
     except Exception as e:                                        # noqa: BLE001 — e.g. the server's key isn't set

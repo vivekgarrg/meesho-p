@@ -4085,6 +4085,11 @@ class FlipkartSellerAccount(models.Model):
     # (each sends an OTP unless Flipkart lets it straight in) — flipkart_seller.relogin. Cleared on a login.
     logged_out_at = models.DateTimeField(null=True, blank=True)
     relogin_tries = models.PositiveIntegerField(default=0)
+    # One login at a time: a second one started while Flipkart is sending the first OTP cancels that OTP (or
+    # Flipkart drops it) — start_login claims this first. And the last logins, with what Flipkart answered:
+    # [{"at", "by", "http", "outcome", "message"}], newest first (no passwords, cookies or OTPs).
+    login_started_at = models.DateTimeField(null=True, blank=True)
+    login_log = models.JSONField(default=list, blank=True)
     last_login_at = models.DateTimeField(null=True, blank=True)
     last_check_at = models.DateTimeField(null=True, blank=True)
     # The last read of the Seller Hub dashboard: units / sales value today and yesterday, impressions, out of stock.

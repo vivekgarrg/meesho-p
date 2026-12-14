@@ -106,6 +106,31 @@ function OtpForm({ d, onDone, setErr }) {
   );
 }
 
+const LOGIN_OUTCOME = {
+  otp_sent: ["OTP sent", "#B45309"], logged_in: ["In — no OTP needed", "#15803D"], otp_accepted: ["OTP accepted", "#15803D"],
+  otp_refused: ["OTP not accepted", C.red], refused: ["Refused — no OTP sent", C.red], unreachable: ["Flipkart not reached", C.red],
+};
+
+/** The last logins and what Flipkart answered each — so an OTP that never came shows why. */
+function LoginLog({ log }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 12.5 }}>
+      <div style={{ fontWeight: 800, color: C.gray700 }}>Logins</div>
+      {log.slice(0, 10).map((e, i) => {
+        const [label, color] = LOGIN_OUTCOME[e.outcome] || [e.outcome, C.gray600];
+        return (
+          <div key={i} style={{ display: "flex", gap: 8, flexWrap: "wrap", borderTop: `1px solid ${C.gray100}`, padding: "4px 0" }}>
+            <span style={{ color: C.gray500, minWidth: 110 }}>{when(e.at)}</span>
+            <b style={{ color }}>{label}</b>
+            {e.by && <span style={{ color: C.gray500 }}>{e.by === "auto" ? "by itself" : `by ${e.by}`}</span>}
+            {e.message && <span style={{ color: C.gray600, wordBreak: "break-word" }}>Flipkart: “{e.message}”</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // Seller Hub's Forward Orders tabs. "To accept" and "Upcoming" are one list there (pendingToAccept):
 // an order is upcoming until its dispatch-after time, then it's to accept.
 const ORDER_TABS = [
@@ -561,6 +586,7 @@ function AccountCard({ d, isAdmin, mobile, onState }) {
           <span>Last read: {when(d.last_check_at)}</span>
         </div>
       )}
+      {open && (d.login_log || []).length > 0 && <LoginLog log={d.login_log} />}
       {!isAdmin && !d.connected && <div style={{ fontSize: 13, color: C.gray500 }}>Not connected — an admin connects Flipkart here.</div>}
       {isAdmin && d.status === "OTP_SENT" && !relogin && <OtpForm d={d} onDone={got} setErr={setErr} />}
       {showLogin && (open || !d.status) && <ConnectForm d={d} onDone={got} setErr={setErr} />}

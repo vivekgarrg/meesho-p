@@ -145,7 +145,8 @@ class FlipkartSellerTests(TestCase):
         login = next(c for c in FakeFlipkart.calls if c["path"] == "/login")
         self.assertEqual(login["json"], {"authName": "flipkart", "username": "8273343222", "password": "secret-pw",
                                          "userNameType": "mobileNumber"})
-        self.assertEqual(FakeFlipkart.calls[0]["path"], "/getStateDetails")
+        # As the browser: Seller Hub's front page first (the device's cookies), then the account's state, then the login.
+        self.assertEqual([c["path"] for c in FakeFlipkart.calls[:4]], ["/", "/index.html", "/getStateDetails", "/login"])
         r = self.c.post(f"{self.base}otp/", {"otp": " 193 575 "}, format="json")
         self.assertEqual((r.status_code, self.me(r.data)["connected"], self.me(r.data)["seller_id"]), (200, True, "41ad149fa06e4194"), r.data)
         # The OTP went with the half-made session from the password step.
@@ -167,6 +168,68 @@ class FlipkartSellerTests(TestCase):
         self.assertEqual((r.status_code, self.me(r.data)["status"]), (409, "OTP_SENT"))
         self.assertIn("Invalid OTP", r.data["error"])
         self.assertEqual(self.me(self.c.post(f"{self.base}otp/", {"otp": "193575"}, format="json").data)["status"], "ACTIVE")
+
+    # ── The OTP: sent, or said plainly why not ─────────────────────────────
+    def test_a_200_that_says_no_otp_went_out_is_not_called_sent(self):
+        for body in ({"success": False, "message": "Too many OTP requests, try after some time"},
+                     {"status": "FAILURE", "message": "Something went wrong"},
+                     {"message": "Maximum OTP limit exceeded for today"}):
+            A.objects.filter(business=self.biz).update(login_started_at=None)
+            FakeFlipkart.script["/login"] = lambda s, kw, body=body: _resp(200, body)
+            r = self.connect()
+            self.assertEqual((r.status_code, self.me(r.data)["status"]), (409, "FAILED"), body)
+            self.assertIn("no OTP sent", r.data["error"])
+            self.assertIn(body["message"], r.data["error"])
+        log = A.objects.get().login_log
+        self.assertEqual([e["outcome"] for e in log], ["refused"] * 3)
+        self.assertEqual(log[0]["by"], "a")
+
+    def test_the_otp_sent_answer_is_logged_and_shown(self):
+        FakeFlipkart.script["/login"] = lambda s, kw: (s.cookies.set("connect.sid", "pre-otp", domain="seller.flipkart.com"),
+                                                       _resp(200, {"message": "OTP sent to ******3222"}))[1]
+        r = self.connect()
+        me = self.me(r.data)
+        self.assertEqual(me["status"], "OTP_SENT")
+        self.assertIn("OTP sent to ******3222", me["status_message"])
+        self.assertEqual((me["login_log"][0]["outcome"], me["login_log"][0]["http"]), ("otp_sent", 200))
+        self.assertNotIn("secret-pw", json.dumps(me, default=str))
+        self.c.post(f"{self.base}otp/", {"otp": "000000"}, format="json")
+        self.c.post(f"{self.base}otp/", {"otp": "193575"}, format="json")
+        self.assertEqual([e["outcome"] for e in A.objects.get().login_log], ["otp_accepted", "otp_refused", "otp_sent"])
+
+    def test_the_login_carries_the_devices_cookies(self):
+        def front(s, kw):
+            s.cookies.set("T", "device-from-front-page", domain=".flipkart.com")
+            return _resp(200, {})
+        FakeFlipkart.script["/"] = front
+        self.connect()
+        login = next(c for c in FakeFlipkart.calls if c["path"] == "/login")
+        self.assertEqual(login["cookies"].get("T"), "device-from-front-page")
+        # Logging in again (here: by hand, a new password) keeps the device Flipkart knows; the old login doesn't go.
+        self.c.post(f"{self.base}otp/", {"otp": "193575"}, format="json")
+        FakeFlipkart.script = {}
+        FakeFlipkart.calls = []
+        self.connect()
+        login = next(c for c in FakeFlipkart.calls if c["path"] == "/login")
+        self.assertEqual(login["cookies"].get("T"), "device-from-front-page")
+        self.assertNotIn("is_login", login["cookies"])
+
+    def test_one_login_at_a_time_so_an_otp_isnt_cancelled_by_the_next(self):
+        self.connected()
+        flipkart_seller.mark_expired(A.objects.get(), flipkart_seller.FlipkartError("gone", expired=True))
+        with mock.patch("meesho_app.notify.channels", return_value=[]):
+            first = self.c.post(f"{self.base}resend/", {"business": self.biz.id}, format="json")
+            second = self.c.post(f"{self.base}resend/", {"business": self.biz.id}, format="json")
+            self.assertEqual(flipkart_seller.relogin(A.objects.get(), manual=False), None)   # the schedule waits too
+        self.assertEqual((first.status_code, first.data["result"]), (200, "otp_sent"))
+        self.assertEqual(second.status_code, 409)
+        self.assertIn("wait for its OTP", second.data["error"])
+        self.assertEqual(sum(1 for c in FakeFlipkart.calls if c["path"] == "/login"), 2)      # connected() + the first
+        # After the gap, a new one may be asked.
+        from datetime import timedelta
+        A.objects.filter(business=self.biz).update(login_started_at=__import__("django.utils.timezone", fromlist=["now"]).now() - timedelta(seconds=61))
+        with mock.patch("meesho_app.notify.channels", return_value=[]):
+            self.assertEqual(self.c.post(f"{self.base}resend/", {"business": self.biz.id}, format="json").status_code, 200)
 
     def test_a_refused_password_is_said_plainly(self):
         FakeFlipkart.script["/login"] = lambda s, kw: _resp(401, {"message": "Invalid username or password"})

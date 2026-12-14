@@ -64,7 +64,7 @@ function Row({ a, admin, reload }) {
   const text = waiting
     ? <>An OTP was sent to the phone ({a.username}) {since(a.otp_sent_at)}. Enter it to log in again.</>
     : refused
-      ? <>Flipkart refused the login{a.message ? `: ${a.message.replace(/^Flipkart refused the login:\s*/, "")}` : ""}.</>
+      ? <>Flipkart refused the login — no OTP was sent{a.message ? `: ${a.message.replace(/^Flipkart refused the login( \(no OTP sent\))?:\s*/, "")}` : ""}.</>
       : <>Flipkart ended the session {since(a.logged_out_at)}{a.message && /Couldn't log in again/.test(a.message) ? ` — ${a.message}` : " — sending a new OTP to the phone…"}</>;
 
   return (
@@ -91,11 +91,10 @@ function Row({ a, admin, reload }) {
               <button type="submit" disabled={!!busy || otp.length < 4} style={btn("primary", "sm")}>{busy === "otp" ? "Checking…" : "Log in"}</button>
             </form>
           )}
-          {refused
-            ? <Link to="/flipkart-seller" style={{ ...btn("ghost", "sm"), textDecoration: "none" }}>Log in on Flipkart Seller Hub</Link>
-            : <button type="button" onClick={() => post("resend", "resend/")} disabled={!!busy} style={btn("ghost", "sm")}>
-                {busy === "resend" ? "Sending…" : waiting ? "Send OTP again" : "Send OTP now"}
-              </button>}
+          <button type="button" onClick={() => post("resend", "resend/")} disabled={!!busy} style={btn("ghost", "sm")}>
+            {busy === "resend" ? "Sending…" : waiting || refused ? "Send OTP again" : "Send OTP now"}
+          </button>
+          {refused && <Link to="/flipkart-seller" style={{ fontSize: 12.5, color: C.gray600 }}>Logins</Link>}
         </div>
       ) : (
         <span style={{ fontSize: 12.5, color: C.gray600 }}>Ask an admin to enter the OTP.</span>
