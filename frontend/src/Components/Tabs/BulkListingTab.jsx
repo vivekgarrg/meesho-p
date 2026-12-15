@@ -11,6 +11,8 @@ import TipsAndUpdatesIcon from "@mui/icons-material/TipsAndUpdates";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { CircularProgress } from "@mui/material";
 import { BulkListingBatchesPanel } from "./BulkListingBatchesPanel";
+import { useSearchParams } from "react-router-dom";
+import { SubmitToMeesho } from "../shared/MeeshoCatalog";
 import {
   ParentPicker, emptyParentChoice, parentChoiceLabel, parentChoicePayload, parentChoiceReady, suggestParentId,
 } from "../shared/ParentPicker";
@@ -1252,6 +1254,48 @@ export function BulkListingTab() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
 
+  // Photos from the Quadrant Cropper put through Meesho's bulk catalog upload (?meesho_catalog=id): Meesho's
+  // prefilled sheet for the chosen category opens here as "Sheet with photos in it" once Meesho has made it.
+  // After generating, the sheet can be submitted to every business ticked.
+  const [searchParams] = useSearchParams();
+  const catalogId = searchParams.get("meesho_catalog");
+  const [catalog, setCatalog] = useState(null);
+  const catalogOpened = useRef(null);
+  const [generatedBatch, setGeneratedBatch] = useState(null);
+
+  useEffect(() => {
+    if (!catalogId) return undefined;
+    let stop = false;
+    let timer = null;
+    const look = () => fetch(`${API}/meesho-catalog/${catalogId}/`).then((r) => r.json()).then((d) => {
+      if (stop || !d?.id) return;
+      setCatalog(d);
+      if (d.status === "PREFILLING") timer = setTimeout(look, 4000);
+    }).catch(() => { if (!stop) timer = setTimeout(look, 8000); });
+    setPlatform("meesho");
+    setMode("prefilled");
+    look();
+    return () => { stop = true; clearTimeout(timer); };
+  }, [catalogId]);
+
+  useEffect(() => {
+    if (catalog?.status !== "READY" || mode !== "prefilled" || catalogOpened.current === catalog.id) return;
+    catalogOpened.current = catalog.id;
+    (async () => {
+      try {
+        const r = await fetch(`${API}/meesho-catalog/${catalog.id}/sheet/`);
+        if (!r.ok) throw new Error();
+        const blob = await r.blob();
+        const name = (r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || "meesho-sheet.xlsx";
+        await parseSource({ type: "file", file: new File([blob], name, { type: blob.type }) });
+        if (catalog.parent) setParentChoice({ ...emptyParentChoice(), picked: catalog.parent });
+      } catch {
+        catalogOpened.current = null;
+        setMsg({ type: "error", text: "Couldn't open Meesho's sheet — reload the page to try again." });
+      }
+    })();
+  }, [catalog, mode]);
+
   useEffect(() => {
     fetch(`${API}/bulk-listing/built-ins/`).then((r) => r.json())
       .then((d) => setBuiltIns(d.results || [])).catch(() => {});
@@ -2040,6 +2084,13 @@ export function BulkListingTab() {
       a.remove();
       URL.revokeObjectURL(url);
       setBatchesRefreshKey((k) => k + 1);
+      const batchId = res.headers.get("X-Batch-Id");
+      if (batchId && catalog?.id) {
+        fetch(`${API}/meesho-catalog/${catalog.id}/batch/`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batch_id: batchId }),
+        }).catch(() => {});
+        setGeneratedBatch({ id: Number(batchId), listings: rows.length });
+      }
       const parentId = res.headers.get("X-Parent-Id");
       const parentNew = res.headers.get("X-Parent-Created") === "1";
       setMsg({
@@ -2072,6 +2123,23 @@ export function BulkListingTab() {
           ready-to-upload sheet with one unique listing per photo.
         </p>
       </div>
+      {catalog && (
+        <div style={{ ...S.card, padding: 14, borderLeft: `4px solid ${catalog.status === "FAILED" ? C.red : catalog.status === "READY" ? C.green : C.amber}` }}>
+          <div style={{ fontSize: 13.5, fontWeight: 800, color: C.gray800 }}>
+            Meesho catalog upload — {catalog.category_label || `category ${catalog.sscat_id}`}
+          </div>
+          <div style={{ fontSize: 12.5, color: catalog.status === "FAILED" ? C.red : C.gray600, marginTop: 3, display: "flex", gap: 8, alignItems: "center" }}>
+            {catalog.status === "PREFILLING" && <CircularProgress size={13} />}
+            {catalog.status === "READY"
+              ? `✓ Meesho's sheet with your ${catalog.photos} photo${catalog.photos === 1 ? "" : "s"} is open below (on ${catalog.account}'s account) — fill in the details and generate.`
+              : catalog.message || "Working…"}
+          </div>
+        </div>
+      )}
+      {generatedBatch && catalog && (
+        <SubmitToMeesho batchId={generatedBatch.id} sscatId={catalog.sscat_id}
+          categoryLabel={catalog.category_label} listings={generatedBatch.listings} />
+      )}
 
       {/* Platform only. Where the photos come from is Meesho's own choice and
           now lives inside its Template step, not alongside this. */}

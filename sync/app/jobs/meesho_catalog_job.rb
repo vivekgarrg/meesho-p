@@ -1,0 +1,288 @@
+require "net/http"
+
+# Meesho's bulk catalog upload, done the way the panel's Catalog Uploads → Bulk upload page does it.
+# Queued by Django (Bulk Listing / Quadrant Cropper):
+#
+#   categories   the category tree, and the categories the account lists in, kept as snapshots for the
+#                category picker.
+#   prefill      on the catalog account (Rudam): every cropped photo uploaded to Meesho
+#                (uploadSingleCatalogImages), then Meesho's prefilled sheet for the category asked for —
+#                initiatePrefillRequest (one row per photo, the photo as its front image),
+#                generatePrefillTemplate, fetchPrefillPollingData until the sheet is made, the sheet
+#                downloaded, acknowledgeDownloadRequest. Kept on the MeeshoCatalogUpload; Bulk Listing opens it.
+#   upload       a finished Bulk Listing sheet sent to one business's Meesho (UploadBulkTemplate), then
+#   status       Meesho's list of uploaded sheets read until its check of the sheet is done.
+class MeeshoCatalogJob
+  include Sidekiq::Job
+  sidekiq_options queue: "critical", retry: false
+
+  BASE = "/api/cataloging"
+  PREFETCH = "/api/container/supplier/prefetch-supply-data"
+  TREE = "#{BASE}/bulkCatalogUpload/fetchCategoryTreeOld/v2"
+  YOURS = "#{BASE}/catalog-upload/fetch-your-categories-list/v2"
+  IMAGE = "#{BASE}/singleCatalogUpload/uploadSingleCatalogImages"
+  PREFILL = "#{BASE}/bulkCatalogUpload/initiatePrefillRequest"
+  GENERATE = "#{BASE}/bulkCatalogUpload/generatePrefillTemplate"
+  POLL = "#{BASE}/bulkCatalogUpload/fetchPrefillPollingData"
+  ACK = "#{BASE}/bulkCatalogUpload/acknowledgeDownloadRequest"
+  UPLOAD = "#{BASE}/bulkCatalogUpload/UploadBulkTemplate"
+  LIST = "#{BASE}/bulkCatalogUpload/fetchBulkCatalogsListV2"
+  VERSION = "1.0.5"                        # the cataloging panel's, as it sends it
+
+  GAP = 0.4                                # between photo uploads — never a burst
+  POLL_SECONDS = 10
+  POLL_TIMES = 36                          # up to six minutes for Meesho to make the sheet
+  STATUS_EVERY = 180                       # Meesho's check of an uploaded sheet, read every 3 minutes…
+  STATUS_TIMES = 20                        # …for an hour
+  MAX_PHOTO = 10 * 1024 * 1024
+  # Meesho's check of an uploaded sheet is still going while its status reads like this.
+  IN_PROGRESS = /progress|pending|process|queue|upload|validat|running|initiat/i
+  EMAIL = /\A[^@\s"]+@[^@\s"]+\.[a-z]{2,}\z/i
+
+  STEPS = %w[categories prefill upload status].freeze
+
+  class Problem < StandardError; end
+
+  def perform(account_id, run_id, step, record_id = nil, attempt = 0)
+    return unless STEPS.include?(step)
+    @account = MeeshoAccount.find_by(id: account_id)
+    @run = MeeshoSyncRun.find_by(id: run_id) if run_id
+    return unless @account
+    @run&.start!
+    @client = @account.cookies.present? ? MeeshoClient.new(@account) : MeeshoLoginJob.login!(@account)
+    message = send("do_#{step}", record_id, attempt.to_i)
+    @run&.finish!(true, message)
+  rescue Problem, MeeshoClient::AuthError, MeeshoClient::RequestError, SecretBox::NotConfigured => e
+    failed(step, record_id, e.message)
+  rescue StandardError => e
+    Sidekiq.logger.error("MeeshoCatalogJob #{account_id} #{step}: #{e.class}: #{e.message}")
+    failed(step, record_id, "Unexpected error (#{e.class.name.demodulize}) — check Catalog Uploads on the Meesho panel.")
+  ensure
+    if @client && @account
+      @account.cookies = @client.cookies
+      @account.save!
+    end
+  end
+
+  private
+
+  # ── categories ──────────────────────────────────────────────────────────────────────────────────
+  def do_categories(_id, _attempt)
+    sid = @account.supplier_id
+    tree = call(:get, TREE, params: { supplier_enabled: true, bulk_upload_enabled: true, supplier_id: sid })
+    keep_snapshot("catalog_category_tree", tree.body)
+    begin
+      keep_snapshot("catalog_your_categories", call(:get, YOURS, params: { supplier_id: sid, file_type: "CATALOG_UPLOAD" }).body)
+    rescue MeeshoClient::RequestError => e
+      Sidekiq.logger.warn("MeeshoCatalogJob #{@account.id}: your categories: #{e.message}")
+    end
+    "Meesho's categories read."
+  end
+
+  # ── prefill ─────────────────────────────────────────────────────────────────────────────────────
+  def do_prefill(upload_id, _attempt)
+    up = MeeshoCatalogUpload.find(upload_id)
+    sid = @account.supplier_id.to_i
+    email = login_email
+    links = Array(up.meesho_images).dup
+    Array(up.image_urls).each_with_index do |url, i|
+      next if links[i].present?                 # uploaded already (a run asked again)
+      sleep GAP if i.positive?
+      links[i] = upload_photo(url, i)
+      up.update!(meesho_images: links, message: "Photos uploaded to Meesho: #{i + 1} of #{up.image_urls.size}…")
+    end
+
+    rows = links.each_with_index.map { |link, i| { front_image_url: link, group_id: 1, row_number: i + 2 } }
+    call(:post, PREFILL, body: { user_id: email, supplier_id: sid, sscat_id: up.sscat_id, scale_id: 1,
+                                 prefill_requests: rows, is_npp_variant: true })
+    request_id = "#{(Time.current.to_f * 1000).to_i}-ui-#{up.sscat_id}-1-#{sid}-EXTERNAL"
+    call(:post, GENERATE, body: { supplier_id: sid, sub_sub_category_id: up.sscat_id, scale_id: 1,
+                                  request_id: request_id, source: "EXTERNAL", wdrp_enabled: true })
+    up.update!(message: "Meesho is making the sheet…")
+
+    url = nil
+    POLL_TIMES.times do |n|
+      sleep POLL_SECONDS if n.positive?
+      body = call(:post, POLL, body: { supplier_id: sid, sscat_id: up.sscat_id }).body
+      url = sheet_url(body)
+      break if url
+      raise Problem, "Meesho couldn't make the sheet — #{said(body) || 'it reported a failure'}" if failed_body?(body)
+    end
+    raise Problem, "Meesho hadn't made the sheet after #{POLL_TIMES * POLL_SECONDS / 60} minutes — try again." unless url
+
+    data = fetch(url, limit: 30 * 1024 * 1024)
+    begin
+      call(:post, ACK, body: { supplier_id: sid, sscat_id: up.sscat_id })
+    rescue MeeshoClient::RequestError => e
+      Sidekiq.logger.warn("MeeshoCatalogJob #{@account.id}: acknowledging the sheet: #{e.message}")
+    end
+    up.update!(status: "READY", template_url: url, template_file: data,
+               message: "Meesho's sheet is ready — #{links.size} photo#{'s' unless links.size == 1}.")
+    up.message
+  end
+
+  # One photo of ours to Meesho, as the panel uploads it: its link on Meesho.
+  def upload_photo(url, i)
+    data = fetch(url, limit: MAX_PHOTO)
+    name = File.basename(URI(url).path).presence || "photo-#{i + 1}.jpg"
+    type = { ".png" => "image/png", ".webp" => "image/webp" }.fetch(File.extname(name).downcase, "image/jpeg")
+    body = with_retry do
+      call(:form, IMAGE, fields: [["file", { filename: name, content_type: type, data: data }], ["data", "undefined"]]).body
+    end
+    strings(body).find { |s| s.match?(%r{\Ahttps?://\S+\z}) } ||
+      raise(Problem, "Meesho took photo #{i + 1} but gave no link for it — #{said(body) || 'no answer'}")
+  end
+
+  # ── upload / status ────────────────────────────────────────────────────────────────────────────
+  def do_upload(submission_id, _attempt)
+    sub = MeeshoCatalogSubmission.find(submission_id)
+    filename, data = sub.sheet
+    raise Problem, "the sheet is no longer there" if data.blank?
+    sub.update!(status: "UPLOADING", message: "Sending the sheet to Meesho…")
+    body = call(:form, UPLOAD, fields: [
+      ["file", { filename: filename.presence || "catalog.xlsx", data: data,
+                 content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }],
+      ["supplier_id", @account.supplier_id.to_s], ["sub_sub_category_id", sub.sscat_id.to_s],
+      ["uploaded_by", login_email], ["uploaded_by_supplier", "true"], ["parent_file_ref_id", "null"],
+    ]).body
+    raise Problem, "Meesho refused the sheet — #{said(body)}" if failed_body?(body)
+    ref = value_of(body, /file_?ref_?id|ref_?id/i).to_s
+    sub.update!(status: "UPLOADED", file_ref_id: ref, meesho_result: body.is_a?(Hash) ? body : nil,
+                message: "Uploaded to Meesho — waiting for its check of the sheet.")
+    self.class.perform_in(60, @account.id, nil, "status", sub.id, 0)
+    "Sheet uploaded to Meesho#{" (file #{ref})" if ref.present?}."
+  end
+
+  def do_status(submission_id, attempt)
+    sub = MeeshoCatalogSubmission.find(submission_id)
+    body = call(:post, LIST, body: { offset: 0, limit: 20, supplier_id: @account.supplier_id.to_i, file_status: "ALL",
+                                     file_ref_id: nil, category_ids: [] }).body
+    entries = hashes(body).select { |h| value_of(h, /file_?ref_?id/i).present? }
+    entry = entries.find { |h| sub.file_ref_id.present? && value_of(h, /file_?ref_?id/i).to_s == sub.file_ref_id } ||
+            (entries.first if sub.file_ref_id.blank?)
+    if entry
+      state = value_of(entry, /\A(file_)?status\z/i).to_s
+      sub.update!(meesho_status: state.truncate(100), meesho_result: entry,
+                  file_ref_id: sub.file_ref_id.presence || value_of(entry, /file_?ref_?id/i).to_s,
+                  message: "Meesho: #{state.presence || 'uploaded'}")
+    end
+    still = entry.nil? || sub.meesho_status.match?(IN_PROGRESS)
+    self.class.perform_in(STATUS_EVERY, @account.id, nil, "status", sub.id, attempt + 1) if still && attempt + 1 < STATUS_TIMES
+    sub.message
+  end
+
+  # ── Meesho ─────────────────────────────────────────────────────────────────────────────────────
+  def headers
+    { "identifier" => @account.supplier_identifier, "supplier-id" => @account.supplier_id.to_s,
+      "client-package-version" => VERSION,
+      "referer" => "#{MeeshoClient::BASE}/panel/v3/new/cataloging/#{@account.supplier_identifier}/catalogs/bulk/add" }
+  end
+
+  def call(kind, path, params: {}, body: {}, fields: [])
+    attempt = lambda do
+      case kind
+      when :get then @client.get(path, params: params, headers: headers)
+      when :form then @client.post_form(path, fields, headers: headers)
+      else @client.post(path, body: body, headers: headers)
+      end
+    end
+    attempt.call
+  rescue MeeshoClient::AuthError
+    @client = MeeshoLoginJob.login!(@account)
+    attempt.call
+  end
+
+  def with_retry
+    yield
+  rescue MeeshoClient::RequestError => e
+    raise unless e.message.match?(MeeshoLabelJob::TEMPORARY)
+    sleep 5
+    yield
+  end
+
+  # The address the account logs in to Meesho with — the panel sends it as the uploader. Read from the
+  # panel's own supplier data; MEESHO_CATALOG_EMAIL when Meesho doesn't give one.
+  def login_email
+    @login_email ||= begin
+      body = call(:post, PREFETCH, body: { identifier: @account.supplier_identifier }).body
+      strings(body).find { |s| s.match?(EMAIL) }
+    rescue MeeshoClient::RequestError
+      nil
+    end || ENV["MEESHO_CATALOG_EMAIL"].presence ||
+      raise(Problem, "Meesho didn't say which email this account logs in with — set MEESHO_CATALOG_EMAIL on the server")
+  end
+
+  def keep_snapshot(endpoint, payload)
+    MeeshoSyncSnapshot.find_or_initialize_by(account_id: @account.id, endpoint: endpoint)
+                      .update!(http_status: 200, payload: payload, fetched_at: Time.current)
+  end
+
+  # The made sheet's link in Meesho's polling answer: a link that isn't one of the photos.
+  def sheet_url(body)
+    links = strings(body).select { |s| s.match?(%r{\Ahttps?://\S+\z}) }
+    links.find { |s| s.match?(/\.xlsx?(\?|\z)/i) } || links.find { |s| s.match?(/template|prefill|download|excel|sheet/i) }
+  end
+
+  def failed_body?(body)
+    return false unless body.is_a?(Hash)
+    body["success"] == false || hashes(body).any? { |h| value_of(h, /\A(status|state|file_status)\z/i).to_s.match?(/fail|error|reject/i) }
+  end
+
+  def said(body)
+    return body.to_s.truncate(200).presence unless body.is_a?(Hash)
+    (value_of(body, /\A(message|msg|error|errorMessage|status_message)\z/i) || "").to_s.truncate(200).presence
+  end
+
+  # ── reading answers of unknown shape ──────────────────────────────────────────────────────────
+  def strings(x, out = [])
+    case x
+    when String then out << x
+    when Hash then x.each_value { |v| strings(v, out) }
+    when Array then x.each { |v| strings(v, out) }
+    end
+    out
+  end
+
+  def hashes(x, out = [])
+    case x
+    when Hash then out << x
+                   x.each_value { |v| hashes(v, out) }
+    when Array then x.each { |v| hashes(v, out) }
+    end
+    out
+  end
+
+  # The first value (not a Hash/Array) under a key matching `key`, searching depth-first.
+  def value_of(x, key)
+    hashes(x).each do |h|
+      h.each { |k, v| return v if k.to_s.match?(key) && !v.is_a?(Hash) && !v.is_a?(Array) && v.present? }
+    end
+    nil
+  end
+
+  # A file at a link of ours or Meesho's (redirects followed) — never sending Meesho's cookies elsewhere.
+  def fetch(url, limit:, hops: 3)
+    uri = URI(url)
+    res = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 20, read_timeout: 60) do |http|
+      http.request(Net::HTTP::Get.new(uri, "user-agent" => MeeshoClient::USER_AGENT))
+    end
+    return fetch(URI.join(url, res["location"]).to_s, limit: limit, hops: hops - 1) if res.is_a?(Net::HTTPRedirection) && hops.positive?
+    raise Problem, "couldn't download #{uri.host}#{uri.path.truncate(60)} (HTTP #{res.code})" unless res.is_a?(Net::HTTPSuccess)
+    raise Problem, "#{File.basename(uri.path)} is too big (#{res.body.bytesize / 1024 / 1024} MB)" if res.body.bytesize > limit
+    res.body
+  rescue Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNREFUSED, OpenSSL::SSL::SSLError => e
+    raise Problem, "couldn't download #{URI(url).host} (#{e.class.name.demodulize})"
+  end
+
+  def failed(step, record_id, message)
+    case step
+    when "prefill"
+      MeeshoCatalogUpload.where(id: record_id).update_all(status: "FAILED", message: "Not done — #{message}".truncate(2000),
+                                                           updated_at: Time.current)
+    when "upload"
+      MeeshoCatalogSubmission.where(id: record_id).update_all(status: "FAILED", message: "Not uploaded — #{message}".truncate(2000),
+                                                               updated_at: Time.current)
+    end
+    @run&.finish!(false, message)
+  end
+end

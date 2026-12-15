@@ -184,6 +184,7 @@ API_OWNERSHIP = {
     # Cropped listing photos: uploaded from the Quadrant Cropper, shown on a
     # parent's card in SKU Pricing.
     "listing-images/":       ["/quadrant-cropper", "/pricing"],
+    "meesho-catalog/":       ["/bulk-listing", "/quadrant-cropper"],
     # Read-only parent search used by the cropper's and Bulk Listing's parent
     # pickers.
     "parent-lookup/":        ["/quadrant-cropper", "/pricing", "/bulk-listing"],

@@ -4292,3 +4292,65 @@ class SaleLossAlert(models.Model):
 
     def __str__(self):
         return f"{self.sku}: {self.state} (−₹{self.loss_per_unit}/unit)"
+
+
+class MeeshoCatalogUpload(models.Model):
+    """
+    Photos cropped in the Quadrant Cropper, put through Meesho's own bulk catalog upload on the catalog
+    account (Rudam): each photo uploaded to Meesho, then Meesho's prefilled sheet for the chosen category
+    (initiatePrefillRequest → generatePrefillTemplate) downloaded — Meesho's photo links and what it read
+    from them already in it. Bulk Listing opens that sheet to fill in; MeeshoCatalogJob (worker) does the
+    Meesho part and writes the result here.
+    """
+    STATUS_PREFILLING = "PREFILLING"
+    STATUS_READY = "READY"
+    STATUS_FAILED = "FAILED"
+
+    business = models.ForeignKey("accounts.Business", on_delete=models.CASCADE, related_name="meesho_catalog_uploads")
+    account = models.ForeignKey(MeeshoAccount, on_delete=models.CASCADE, related_name="catalog_uploads")
+    parent = models.ForeignKey(ParentItemPrice, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="meesho_catalog_uploads")
+    sscat_id = models.PositiveIntegerField()
+    category_label = models.CharField(max_length=500, blank=True)
+    image_urls = models.JSONField(default=list, blank=True)          # ours (R2), in order
+    meesho_images = models.JSONField(default=list, blank=True)       # Meesho's link for each, same order
+    status = models.CharField(max_length=12, default=STATUS_PREFILLING)
+    message = models.TextField(blank=True)
+    template_url = models.TextField(blank=True)
+    template_file = models.BinaryField(null=True, blank=True)
+    batch = models.ForeignKey("BulkListingBatch", on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="meesho_catalog_uploads")
+    created_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="meesho_catalog_uploads")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "meesho_catalog_uploads"
+        ordering = ["-created_at"]
+
+
+class MeeshoCatalogSubmission(models.Model):
+    """One finished Bulk Listing sheet sent to one business's Meesho (UploadBulkTemplate), and what Meesho
+    says of it after (fetchBulkCatalogsListV2) — MeeshoCatalogJob writes the status."""
+    STATUS_QUEUED = "QUEUED"
+    STATUS_UPLOADING = "UPLOADING"
+    STATUS_UPLOADED = "UPLOADED"      # Meesho took the file; meesho_status says how its QC is going
+    STATUS_FAILED = "FAILED"
+
+    batch = models.ForeignKey("BulkListingBatch", on_delete=models.CASCADE, related_name="meesho_submissions")
+    account = models.ForeignKey(MeeshoAccount, on_delete=models.CASCADE, related_name="catalog_submissions")
+    sscat_id = models.PositiveIntegerField()
+    status = models.CharField(max_length=12, default=STATUS_QUEUED)
+    message = models.TextField(blank=True)
+    file_ref_id = models.CharField(max_length=100, blank=True)
+    meesho_status = models.CharField(max_length=100, blank=True)
+    meesho_result = models.JSONField(null=True, blank=True)
+    created_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="meesho_catalog_submissions")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "meesho_catalog_submissions"
+        ordering = ["-created_at"]

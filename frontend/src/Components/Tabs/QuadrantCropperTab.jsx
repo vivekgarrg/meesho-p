@@ -1,5 +1,7 @@
 import React, { useRef, useState, useCallback, useEffect } from "react";
 import JSZip from "jszip";
+import { useNavigate } from "react-router-dom";
+import { MeeshoCategoryDialog } from "../shared/MeeshoCatalog";
 import { API, C, S, btn, useIsMobile } from "../../App";
 import {
   ParentPicker, emptyParentChoice, parentChoicePayload, parentChoiceReady, suggestParentId,
@@ -305,6 +307,12 @@ let jobSeq = 0;
 
 export function QuadrantCropperTab() {
   const isMobile = useIsMobile();
+  const navigate = useNavigate();
+  // Once a batch's crops are uploaded: { ids, parent } — the Meesho category is asked, then the photos go
+  // to Meesho's bulk catalog upload and Bulk Listing opens Meesho's sheet with them in it.
+  const [catalogFor, setCatalogFor] = useState(null);
+  const [catalogBusy, setCatalogBusy] = useState(false);
+  const [catalogError, setCatalogError] = useState("");
   const [jobs, setJobs] = useState([]);
   // One name for every photo in the batch — see the note at the top of the file.
   const [productName, setProductName] = useState("");
@@ -597,10 +605,36 @@ export function QuadrantCropperTab() {
     const topReason = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
     setTray((t) => ({ ...t, done: doneCrops.length, failed: failedCrops.length, active: false,
       reason: failedCrops.length ? topReason : "" }));
+    // The uploaded photos, in crop order, each once — what goes to Meesho for its catalog sheet.
+    const uploadedIds = [...new Set(crops.map((_c, i) => results[i].id).filter((id) => confirmed.has(id)))];
+    if (uploadedIds.length) {
+      setCatalogError("");
+      setCatalogFor((prev) => ({ ids: [...new Set([...(prev?.ids || []), ...uploadedIds])], parent: parentName }));
+    }
     return { ok: true };
   };
 
   const [pickerError, setPickerError] = useState("");
+
+  const startCatalog = async (category) => {
+    setCatalogBusy(true);
+    setCatalogError("");
+    try {
+      const r = await fetch(`${API}/meesho-catalog/start/`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image_ids: catalogFor.ids, parent_id: catalogFor.parent,
+          sscat_id: category.id, category_label: category.path }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+      setCatalogFor(null);
+      navigate(`/bulk-listing?meesho_catalog=${d.id}`);
+    } catch (e) {
+      setCatalogError(e.message);
+    } finally {
+      setCatalogBusy(false);
+    }
+  };
 
   const confirmParent = async (choice) => {
     setPreparing(true);
@@ -931,6 +965,15 @@ export function QuadrantCropperTab() {
           onCancel={() => { setPickerOpen(false); setPickerError(""); }}
           onDownloadOnly={downloadOnly}
           onConfirm={confirmParent}
+        />
+      )}
+      {catalogFor && !tray?.active && !pickerOpen && (
+        <MeeshoCategoryDialog
+          photos={catalogFor.ids.length}
+          busy={catalogBusy}
+          error={catalogError}
+          onCancel={() => { setCatalogFor(null); setCatalogError(""); }}
+          onConfirm={startCatalog}
         />
       )}
     </div>

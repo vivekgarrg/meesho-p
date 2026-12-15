@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 from . import label_keep
 from . import sale_loss
+from . import meesho_catalog
 from . import flipkart_views
 from . import api_cache
 from . import upload_cleanup
@@ -359,6 +360,15 @@ urlpatterns = [
     # page needs the whole parent-prices/ family (which reprices and deletes).
     path("parent-lookup/",          listing_images_views.listing_images_parents, name="parent_lookup"),
     # Quadrant Cropper -> R2 -> parent SKU. See listing_images_views.py.
+    # Meesho catalog upload: cropped photos → Meesho's prefilled sheet (catalog account) → every business
+    path("meesho-catalog/categories/", meesho_catalog.catalog_categories, name="meesho_catalog_categories"),
+    path("meesho-catalog/targets/", meesho_catalog.catalog_targets, name="meesho_catalog_targets"),
+    path("meesho-catalog/submit/", meesho_catalog.catalog_submit, name="meesho_catalog_submit"),
+    path("meesho-catalog/<int:pk>/sheet/", meesho_catalog.catalog_sheet, name="meesho_catalog_sheet"),
+    path("meesho-catalog/<int:pk>/batch/", meesho_catalog.catalog_link_batch, name="meesho_catalog_link_batch"),
+    path("meesho-catalog/<int:pk>/", meesho_catalog.catalog_detail, name="meesho_catalog_detail"),
+    path("meesho-catalog/start/", meesho_catalog.catalog_start, name="meesho_catalog_start"),
+    path("meesho-catalog/", meesho_catalog.catalog_list, name="meesho_catalog_list"),
     path("listing-images/config/",  listing_images_views.listing_images_config,  name="listing_images_config"),
     path("listing-images/check/",   listing_images_views.listing_images_check,   name="listing_images_check"),
     path("listing-images/presign/", listing_images_views.listing_images_presign, name="listing_images_presign"),

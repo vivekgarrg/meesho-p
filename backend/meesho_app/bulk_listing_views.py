@@ -809,7 +809,8 @@ def bulk_listing_generate(request, business_id):
     resp["X-Filename"] = filename
     resp["X-Parent-Id"] = batch.linked_parent.item_id
     resp["X-Parent-Created"] = "1" if "create" in parent_plan else "0"
-    resp["Access-Control-Expose-Headers"] = "X-Filename, X-Parent-Id, X-Parent-Created"
+    resp["X-Batch-Id"] = str(batch.pk)
+    resp["Access-Control-Expose-Headers"] = "X-Filename, X-Parent-Id, X-Parent-Created, X-Batch-Id"
     return resp
 
 

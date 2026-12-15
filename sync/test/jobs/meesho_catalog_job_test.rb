@@ -1,0 +1,158 @@
+require "test_helper"
+
+class MeeshoCatalogJobTest < ActiveSupport::TestCase
+  M = "https://supplier.meesho.com/api/cataloging"
+  PREFETCH = "https://supplier.meesho.com/api/container/supplier/prefetch-supply-data"
+  PHOTO = "https://img.example.com/rudam/Bottle-1.jpg"
+  PHOTO2 = "https://img.example.com/rudam/Bottle-2.png"
+  SHEET = "https://storage.googleapis.com/meesho/prefill/Prefilled-Template_4313711_12714.xlsx?sig=1"
+
+  def account
+    @account ||= begin
+      a = make_account(status: "ACTIVE", supplier_id: "4313711", supplier_identifier: "xzvey", supplier_name: "Rudam")
+      a.cookies = { "connect.sid" => "sess" }
+      a.save!
+      a
+    end
+  end
+
+  def job
+    j = MeeshoCatalogJob.new
+    j.define_singleton_method(:sleep) { |*| nil }
+    j
+  end
+
+  def json(body) = { status: 200, headers: { "Content-Type" => "application/json" }, body: body.to_json }
+
+  def upload_row(**attrs)
+    MeeshoCatalogUpload.create!({ business_id: 1, account_id: account.id, sscat_id: 12714, category_label: "Bottles",
+                                  image_urls: [PHOTO, PHOTO2], meesho_images: [], status: "PREFILLING", message: "",
+                                  template_url: "" }.merge(attrs))
+  end
+
+  setup do
+    stub_request(:post, PREFETCH).to_return(json(data: { supplier: { name: "Rudam", email: "seller@example.com" } }))
+  end
+
+  test "photos go to Meesho one by one, Meesho's prefilled sheet for the category is made and kept" do
+    stub_request(:get, PHOTO).to_return(status: 200, body: "jpgbytes")
+    stub_request(:get, PHOTO2).to_return(status: 200, body: "pngbytes")
+    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages")
+      .to_return(json(data: { url: "https://upload.meeshosupplyassets.com/cataloging/1/Bottle-1.jpg" }),
+                 json(data: { url: "https://upload.meeshosupplyassets.com/cataloging/2/Bottle-2.png" }))
+    stub_request(:post, "#{M}/bulkCatalogUpload/initiatePrefillRequest").to_return(json(success: true))
+    stub_request(:post, "#{M}/bulkCatalogUpload/generatePrefillTemplate").to_return(json(success: true))
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData")
+      .to_return(json(data: { status: "IN_PROGRESS" }), json(data: { status: "COMPLETED", file_url: SHEET }))
+    stub_request(:get, SHEET).to_return(status: 200, body: "xlsxbytes")
+    ack = stub_request(:post, "#{M}/bulkCatalogUpload/acknowledgeDownloadRequest").to_return(json(success: true))
+    up = upload_row
+    run = account.runs.create!(kind: "CATALOG", trigger: "MANUAL")
+
+    job.perform(account.id, run.id, "prefill", up.id)
+
+    up.reload
+    assert_equal "READY", up.status, up.message
+    assert_equal %w[https://upload.meeshosupplyassets.com/cataloging/1/Bottle-1.jpg
+                    https://upload.meeshosupplyassets.com/cataloging/2/Bottle-2.png], up.meesho_images
+    assert_equal "xlsxbytes", up.template_file
+    assert_equal "OK", run.reload.status
+    assert_requested(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages", times: 2) do |req|
+      req.headers["Content-Type"].start_with?("multipart/form-data; boundary=") && req.body.include?('name="data"') &&
+        req.headers["Identifier"] == "xzvey" && req.headers["Client-Package-Version"] == "1.0.5"
+    end
+    assert_requested(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages") { |req| req.body.include?('filename="Bottle-2.png"') && req.body.include?("Content-Type: image/png") }
+    assert_requested(:post, "#{M}/bulkCatalogUpload/initiatePrefillRequest") do |req|
+      b = JSON.parse(req.body)
+      b.values_at("user_id", "supplier_id", "sscat_id", "scale_id", "is_npp_variant") == ["seller@example.com", 4313711, 12714, 1, true] &&
+        b["prefill_requests"] == [{ "front_image_url" => up.meesho_images[0], "group_id" => 1, "row_number" => 2 },
+                                  { "front_image_url" => up.meesho_images[1], "group_id" => 1, "row_number" => 3 }]
+    end
+    assert_requested(:post, "#{M}/bulkCatalogUpload/generatePrefillTemplate") do |req|
+      b = JSON.parse(req.body)
+      b["sub_sub_category_id"] == 12714 && b["request_id"].match?(/\A\d+-ui-12714-1-4313711-EXTERNAL\z/) && b["wdrp_enabled"] == true
+    end
+    assert_requested(ack)
+    # Meesho's cookies never go to the photo or sheet hosts.
+    assert_requested(:get, PHOTO) { |req| req.headers["Cookie"].nil? }
+  end
+
+  test "a run asked again doesn't upload photos Meesho already has" do
+    stub_request(:get, PHOTO2).to_return(status: 200, body: "pngbytes")
+    img = stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/2.png" }))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate|acknowledgeDownloadRequest)}).to_return(json({}))
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json(data: { url: SHEET }))
+    stub_request(:get, SHEET).to_return(status: 200, body: "x")
+    up = upload_row(meesho_images: ["https://u/1.jpg"])
+    job.perform(account.id, nil, "prefill", up.id)
+    assert_requested(img, times: 1)
+    assert_equal ["https://u/1.jpg", "https://u/2.png"], up.reload.meesho_images
+  end
+
+  test "Meesho failing to make the sheet says so" do
+    stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
+    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/1.jpg" }))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate)}).to_return(json({}))
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json(data: { status: "FAILED", message: "Images not clear" }))
+    up = upload_row
+    job.perform(account.id, nil, "prefill", up.id)
+    up.reload
+    assert_equal "FAILED", up.status
+    assert_match(/couldn't make the sheet — Images not clear/, up.message)
+  end
+
+  test "a photo that can't be downloaded fails the run, naming it" do
+    stub_request(:get, PHOTO).to_return(status: 404)
+    up = upload_row
+    job.perform(account.id, nil, "prefill", up.id)
+    assert_equal "FAILED", up.reload.status
+    assert_match(/couldn't download img.example.com.*404/, up.message)
+  end
+
+  test "the finished sheet goes to the business's Meesho, and Meesho's check of it is followed" do
+    id = ActiveRecord::Base.connection.insert("INSERT INTO bulk_listing_batches (filename, file_data) VALUES ('SKU-1.xlsx', 'sheetbytes')")
+    sub = MeeshoCatalogSubmission.create!(batch_id: id, account_id: account.id, sscat_id: 12714, status: "QUEUED",
+                                          message: "", file_ref_id: "", meesho_status: "")
+    stub_request(:post, "#{M}/bulkCatalogUpload/UploadBulkTemplate").to_return(json(data: { file_ref_id: "F77" }))
+    job.perform(account.id, nil, "upload", sub.id)
+    sub.reload
+    assert_equal ["UPLOADED", "F77"], [sub.status, sub.file_ref_id]
+    assert_requested(:post, "#{M}/bulkCatalogUpload/UploadBulkTemplate") do |req|
+      b = req.body
+      b.include?('filename="SKU-1.xlsx"') && b.include?("sheetbytes") && b.include?(%(name="sub_sub_category_id"\r\n\r\n12714)) &&
+        b.include?(%(name="supplier_id"\r\n\r\n4313711)) && b.include?(%(name="uploaded_by"\r\n\r\nseller@example.com)) &&
+        b.include?(%(name="uploaded_by_supplier"\r\n\r\ntrue))
+    end
+    assert_equal [account.id, nil, "status", sub.id, 0], MeeshoCatalogJob.jobs.last["args"]
+
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchBulkCatalogsListV2")
+      .to_return(json(data: { files: [{ file_ref_id: "F12", file_status: "QC_PASSED" }, { file_ref_id: "F77", file_status: "QC_IN_PROGRESS" }] }),
+                 json(data: { files: [{ file_ref_id: "F77", file_status: "QC_PASSED", success_count: 2 }] }))
+    MeeshoCatalogJob.jobs.clear
+    job.perform(account.id, nil, "status", sub.id, 0)
+    assert_equal "QC_IN_PROGRESS", sub.reload.meesho_status
+    assert_equal 1, MeeshoCatalogJob.jobs.size                       # still going: read again later
+    MeeshoCatalogJob.jobs.clear
+    job.perform(account.id, nil, "status", sub.id, 1)
+    assert_equal "QC_PASSED", sub.reload.meesho_status
+    assert_empty MeeshoCatalogJob.jobs
+  end
+
+  test "a sheet Meesho refuses is marked failed with its reason" do
+    id = ActiveRecord::Base.connection.insert("INSERT INTO bulk_listing_batches (filename, file_data) VALUES ('a.xlsx', 'x')")
+    sub = MeeshoCatalogSubmission.create!(batch_id: id, account_id: account.id, sscat_id: 1, status: "QUEUED",
+                                          message: "", file_ref_id: "", meesho_status: "")
+    stub_request(:post, "#{M}/bulkCatalogUpload/UploadBulkTemplate").to_return(json(success: false, message: "Wrong template"))
+    job.perform(account.id, nil, "upload", sub.id)
+    assert_equal "FAILED", sub.reload.status
+    assert_match(/Wrong template/, sub.message)
+  end
+
+  test "categories are kept for the picker" do
+    stub_request(:get, %r{#{M}/bulkCatalogUpload/fetchCategoryTreeOld/v2}).to_return(json(data: [{ id: 1, name: "Home" }]))
+    stub_request(:get, %r{#{M}/catalog-upload/fetch-your-categories-list/v2}).to_return(json(data: [{ id: 12714 }]))
+    job.perform(account.id, nil, "categories")
+    assert_equal({ "data" => [{ "id" => 1, "name" => "Home" }] },
+                 MeeshoSyncSnapshot.find_by(account_id: account.id, endpoint: "catalog_category_tree").payload)
+  end
+end

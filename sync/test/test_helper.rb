@@ -70,6 +70,40 @@ ActiveRecord::Schema.define do
     t.datetime :updated_at, null: false
     t.integer :business_id, null: false
   end
+  create_table :meesho_catalog_uploads do |t|
+    t.integer :business_id, null: false
+    t.integer :account_id, null: false
+    t.integer :parent_id
+    t.integer :sscat_id, null: false
+    t.string :category_label, null: false, default: ""
+    t.text :image_urls, null: false
+    t.text :meesho_images, null: false
+    t.string :status, null: false
+    t.text :message, null: false
+    t.text :template_url, null: false
+    t.binary :template_file
+    t.integer :batch_id
+    t.integer :created_by_id
+    t.datetime :created_at, null: false
+    t.datetime :updated_at, null: false
+  end
+  create_table :meesho_catalog_submissions do |t|
+    t.integer :batch_id, null: false
+    t.integer :account_id, null: false
+    t.integer :sscat_id, null: false
+    t.string :status, null: false
+    t.text :message, null: false
+    t.string :file_ref_id, null: false
+    t.string :meesho_status, null: false
+    t.text :meesho_result
+    t.integer :created_by_id
+    t.datetime :created_at, null: false
+    t.datetime :updated_at, null: false
+  end
+  create_table :bulk_listing_batches do |t|
+    t.string :filename, null: false
+    t.binary :file_data, null: false
+  end
   create_table :meesho_sync_snapshots do |t|
     t.integer :account_id, null: false
     t.string :endpoint, null: false

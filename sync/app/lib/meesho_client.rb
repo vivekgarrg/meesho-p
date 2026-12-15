@@ -66,6 +66,30 @@ class MeeshoClient
     authed(:post, path, body: body, extra: headers)
   end
 
+  # A multipart/form-data POST, as the panel sends files: `fields` is [[name, value], …] where a value
+  # is a String, or { filename:, content_type:, data: } for a file.
+  def post_form(path, fields, headers: {})
+    boundary = "----WebKitFormBoundary#{SecureRandom.alphanumeric(16)}"
+    authed(:post, path, form: [boundary, self.class.multipart(fields, boundary)],
+                        extra: headers.merge("content-type" => "multipart/form-data; boundary=#{boundary}"))
+  end
+
+  def self.multipart(fields, boundary)
+    body = +"".b
+    fields.each do |name, value|
+      body << "--#{boundary}\r\n".b
+      if value.is_a?(Hash)
+        body << %(Content-Disposition: form-data; name="#{name}"; filename="#{value[:filename]}"\r\n).b
+        body << "Content-Type: #{value[:content_type] || 'application/octet-stream'}\r\n\r\n".b
+        body << value[:data].to_s.b
+      else
+        body << %(Content-Disposition: form-data; name="#{name}"\r\n\r\n).b << value.to_s.b
+      end
+      body << "\r\n".b
+    end
+    body << "--#{boundary}--\r\n".b
+  end
+
   private
 
   def authed(method, path, **opts)
@@ -75,13 +99,14 @@ class MeeshoClient
     res
   end
 
-  def request(method, path, params: {}, body: nil, extra: {})
+  def request(method, path, params: {}, body: nil, form: nil, extra: {})
     uri = URI.join(BASE, path)
     uri.query = URI.encode_www_form(params) if params.present?
     req = (method == :post ? Net::HTTP::Post : Net::HTTP::Get).new(uri)
     headers(extra).each { |k, v| req[k] = v }
     req["cookie"] = @cookies.map { |k, v| "#{k}=#{v}" }.join("; ") if @cookies.present?
     req.body = body.to_json if body
+    req.body = form.last if form
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = uri.scheme == "https"
     http.open_timeout = TIMEOUT
