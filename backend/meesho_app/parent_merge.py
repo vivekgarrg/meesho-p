@@ -33,14 +33,15 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from . import api_cache, pricing_sync
-from .models import (FinalPrice, InventoryAdjustment, InventoryLog, ListingHubLink, ListingHubPause, ListingImage,
+from .models import (MeeshoCatalogUpload, FinalPrice, InventoryAdjustment, InventoryLog, ListingHubLink, ListingHubPause, ListingImage,
                      ListingPrice, MasterItemComponent, PackedStockEvent, ParentItemPrice, ParentPriceHistory, Product,
                      PurchaseItem, ReturnGuardAlert, WorkerTask)
 
 PRICE_FIELDS = ("item_price", "tax_percent", "packaging_cost", "final_price", "buffer_amount")
 # Relations simply moved to the target.
 MOVED = ((PurchaseItem, "parent_sku"), (InventoryAdjustment, "parent_sku"), (PackedStockEvent, "parent_sku"),
-         (WorkerTask, "parent_sku"), (ListingImage, "parent"), (ListingHubLink, "parent"), (ReturnGuardAlert, "parent"))
+         (WorkerTask, "parent_sku"), (ListingImage, "parent"), (ListingHubLink, "parent"), (ReturnGuardAlert, "parent"),
+         (MeeshoCatalogUpload, "parent"))
 # Every relation to a parent this module knows how to carry over. A new one added to the models
 # stops merges (with a clear error) until it's handled here — never silently cascaded away.
 HANDLED = {(m, f) for m, f in MOVED} | {(FinalPrice, "parent"), (MasterItemComponent, "parent"),

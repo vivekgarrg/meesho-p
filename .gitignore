@@ -89,3 +89,4 @@ backend/claim_uploads/
 flipkart-api.py
 # Meesho ads requests copied from the panel (live session cookies) — never committed.
 meesho-api.py
+meesho-catalog-upload.py
