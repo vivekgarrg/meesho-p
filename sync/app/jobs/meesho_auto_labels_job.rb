@@ -327,9 +327,10 @@ class MeeshoAutoLabelsJob
       run = account.runs.create!(kind: "LABELS", trigger: MeeshoSyncRun::TRIGGER_SCHEDULE, status: "QUEUED",
                                  records: chunk.sum { |g| g["sub_order_ids"].size }, result: { "batch" => batch },
                                  message: "Generating labels (automatic run)…")
-      MeeshoLabelJob.new.perform(account.id, run.id, chunk)
+      # What it made, with its own retries of the orders Meesho didn't label (their runs share the batch).
+      got = MeeshoLabelJob.new.perform(account.id, run.id, chunk)
       run.reload
-      made += run.records if run.status == "OK"
+      made += got.is_a?(Integer) ? got : (run.status == "OK" ? run.records : 0)
     end
     [made, todo.sum { |g| g["sub_order_ids"].size }]
   end
