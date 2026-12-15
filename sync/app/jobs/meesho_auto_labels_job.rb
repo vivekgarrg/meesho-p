@@ -30,6 +30,16 @@
 #      RETRY_MAX times. A retry that makes labels sends them (its own PDF); one
 #      that makes none sends nothing, unless it's the last — then it says so.
 #
+# On time: a label time's run starts MeeshoAutoSetting::LEAD (15 minutes) before
+# it (8:00 → 7:45) and has until a minute before it to get every label:
+#   · a request Meesho fails for the moment (5xx, timeout, "try again") is asked
+#     again (MeeshoLabelJob); labels still not made are asked for again, and
+#     after two whole tries in smaller and smaller batches of orders
+#     (SPLITS) — one batch Meesho can't make doesn't hold back the others;
+#   · TOPUP (5 minutes) before the time a second round accepts and labels the
+#     orders that came in since;
+#   · at the label time itself ("send") the batch is merged and sent.
+#
 # The automation starts switched off: a development copy of the worker, logged
 # in to the same Meesho accounts but with its own database, does nothing until
 # someone switches it on there.
@@ -40,10 +50,15 @@ class MeeshoAutoLabelsJob
   CHUNK = 500                                          # orders per accept / label request
   NOT_DOWNLOADED = [false, "Not Downloaded"].freeze
 
-  STEPS = %w[accept labels labels_retry].freeze
+  STEPS = %w[accept labels labels_retry send].freeze
   WAIT_STEP = 20                                       # seconds between looks for the just-accepted orders,
   WAIT_MAX = 180                                       # and how long to keep looking
-  RETRY_WAIT = 60                                      # before a second try at a business's labels
+  RETRY_WAIT = 45                                      # between tries at a business's labels within a run
+  SPLITS = [50, 10, 1].freeze                          # after two whole tries: batches of this many orders
+  TRIES = 2 + SPLITS.size                              # tries at a business's labels in one round, at most
+  SEND_MARGIN = 60                                     # seconds before the label time the work stops
+  MIN_WORK = 4 * 60                                    # a run already late still gets this long to make the labels
+  TOPUP = 5 * 60                                       # seconds before the label time: orders since, labelled too
   RETRY_EVERY = 5 * 60                                 # then, labels still not made: tried again this often,
   RETRY_MAX = 12                                       # this many times (an hour)
   LOCK_KEY = "meesho_auto:lock".freeze
@@ -53,45 +68,46 @@ class MeeshoAutoLabelsJob
     MeeshoAutoSetting.current&.enabled || false
   end
 
-  # step: "accept" (accept only), "labels" (accept, then make the labels) or
-  # "labels_retry" (labels not made earlier, tried again — `attempt` of RETRY_MAX).
-  # force: run even with the automation off (by hand, from a console).
+  # step: "accept" (accept only), "labels" (accept, then make the labels — a label time's run; opts:
+  # "send_at" (when they're sent, ISO), and for its second round "batch", "round", "summary", "short"),
+  # "send" (merge and send the batch made — at the label time) or "labels_retry" (labels not made earlier,
+  # tried again — `attempt` of RETRY_MAX). force: run even with the automation off (by hand, from a console).
   # Returns one line per account saying what happened.
-  def perform(step = "labels", force = false, attempt = 0)
+  def perform(step = "labels", force = false, attempt = 0, opts = {})
     raise ArgumentError, "unknown step #{step.inspect}" unless STEPS.include?(step)
     return unless force || self.class.enabled?
+    opts = (opts || {}).stringify_keys
+    return send_run(force, attempt, opts) if step == "send"       # needs no lock: Meesho isn't asked anything new
     unless lock
       # One run at a time: labels wait for the accept to finish; an accept just skips.
-      self.class.perform_in(60, step, force, attempt) unless step == "accept"
+      self.class.perform_in(60, step, force, attempt, opts) unless step == "accept"
       return
     end
-    @short = []
+    @short = Array(opts["short"]).dup
     begin
-      batch = "auto-#{Time.current.in_time_zone('Asia/Kolkata').strftime('%Y%m%d-%H%M')}-#{SecureRandom.hex(3)}"
-      summary = case step
-                when "labels" then labels_run(batch)
-                when "labels_retry" then retry_run(batch, attempt)
-                else accounts.map { |a| line(a) { accept(a)[:line] } }
-                end
-      unless step == "accept"
-        recovered = recover_late
-        summary += ["#{recovered} label request#{'s' unless recovered == 1} Meesho finished after the wait — included."] if recovered.positive?
-        last = attempt >= RETRY_MAX
-        retrying = @short.any? && !last
-        if @short.any? && !last
-          self.class.perform_in(RETRY_EVERY, "labels_retry", force, attempt + 1)
-          summary += ["⟳ Labels not made yet are tried again every #{RETRY_EVERY / 60} minutes (#{attempt + 1} of #{RETRY_MAX} next)."]
-        elsif @short.any?
-          summary += ["⚠ Still not made after #{RETRY_MAX} tries (#{RETRY_MAX * RETRY_EVERY / 60} minutes) — generate them on Meesho Orders."]
+      batch = opts["batch"].presence ||
+              "auto-#{Time.current.in_time_zone('Asia/Kolkata').strftime('%Y%m%d-%H%M')}-#{SecureRandom.hex(3)}"
+      case step
+      when "accept"
+        summary = accounts.map { |a| line(a) { accept(a)[:line] } }
+      when "labels"
+        send_at = opts["send_at"].present? ? Time.zone.parse(opts["send_at"]) : Time.current
+        @deadline = [send_at - SEND_MARGIN, Time.current + MIN_WORK].max
+        round = opts["round"].to_i.clamp(1, 2)
+        lines = labels_run(batch, topup: round == 2)
+        summary = round == 2 ? Array(opts["summary"]) + topup_lines(lines) : lines
+        args = { "batch" => batch, "send_at" => send_at.iso8601, "summary" => summary, "short" => @short.uniq }
+        if round == 1 && Time.current < send_at - TOPUP
+          self.class.perform_at(send_at - TOPUP, "labels", force, 0, args.merge("round" => 2))
+        elsif Time.current < send_at
+          self.class.perform_at(send_at, "send", force, attempt, args)
+        else
+          unlock
+          return send_run(force, attempt, args)
         end
-        # A retry that made nothing stays quiet — unless it's the last word, or it brings earlier labels.
-        kept = keep(batch, summary, quiet: step == "labels_retry" && !(last && @short.any?) && recovered.zero?)
-        # Labels made but not kept yet (a PDF that wouldn't download, the keep failing, a request Meesho
-        # hasn't finished): the next retry takes them in — every label made reaches Labels and the next PDF.
-        if !retrying && !last && (kept.nil? || kept["waiting"].to_i.positive? || accounts.any? { |a| MeeshoLabelJob.late_runs(a).any? })
-          self.class.perform_in(RETRY_EVERY, "labels_retry", force, attempt + 1)
-          Sidekiq.logger.info("MeeshoAutoLabelsJob #{batch}: labels made but not kept yet — tried again in #{RETRY_EVERY / 60} minutes")
-        end
+      else
+        summary = retry_run(batch, attempt)
+        summary = finish(batch, summary, force, attempt, retry_step: true)
       end
       Sidekiq.logger.info("MeeshoAutoLabelsJob #{step}#{" #{attempt}" if attempt.positive?} #{batch}: #{summary.join(' | ')}")
       summary
@@ -101,6 +117,44 @@ class MeeshoAutoLabelsJob
   end
 
   private
+
+  # The label time: what was made since LEAD before it, merged and sent.
+  def send_run(force, attempt, opts)
+    @short = Array(opts["short"]).dup
+    batch = opts["batch"]
+    summary = finish(batch, Array(opts["summary"]), force, attempt, retry_step: false)
+    Sidekiq.logger.info("MeeshoAutoLabelsJob send #{batch}: #{summary.join(' | ')}")
+    summary
+  end
+
+  # Labels late requests brought in, merged, kept and sent; retries planned for what's still not made.
+  def finish(batch, summary, force, attempt, retry_step:)
+    recovered = recover_late
+    summary += ["#{recovered} label request#{'s' unless recovered == 1} Meesho finished after the wait — included."] if recovered.positive?
+    last = attempt >= RETRY_MAX
+    retrying = @short.any? && !last
+    if retrying
+      self.class.perform_in(RETRY_EVERY, "labels_retry", force, attempt + 1)
+      summary += ["⟳ Labels not made yet are tried again every #{RETRY_EVERY / 60} minutes (#{attempt + 1} of #{RETRY_MAX} next)."]
+    elsif @short.any?
+      summary += ["⚠ Still not made after #{RETRY_MAX} tries (#{RETRY_MAX * RETRY_EVERY / 60} minutes) — generate them on Meesho Orders."]
+    end
+    # A retry that made nothing stays quiet — unless it's the last word, or it brings earlier labels.
+    kept = keep(batch, summary, quiet: retry_step && !(last && @short.any?) && recovered.zero?)
+    # Labels made but not kept yet (a PDF that wouldn't download, the keep failing, a request Meesho
+    # hasn't finished): the next retry takes them in — every label made reaches Labels and the next PDF.
+    if !retrying && !last && (kept.nil? || kept["waiting"].to_i.positive? || accounts.any? { |a| MeeshoLabelJob.late_runs(a).any? })
+      self.class.perform_in(RETRY_EVERY, "labels_retry", force, attempt + 1)
+      Sidekiq.logger.info("MeeshoAutoLabelsJob #{batch}: labels made but not kept yet — tried again in #{RETRY_EVERY / 60} minutes")
+    end
+    summary
+  end
+
+  # The second round's lines: only businesses it accepted or labelled anything for.
+  def topup_lines(lines)
+    busy = lines.reject { |l| l.match?(/0 of 0 pending accepted, labels for 0 of 0/) }
+    busy.empty? ? [] : ["Orders since, #{TOPUP / 60} minutes before sending:"] + busy
+  end
 
   # Merge, sort and keep the run's labels for "Latest labels" (Django) — with earlier labels that never
   # reached Labels (label_keep). What it printed, or nil when it failed.
@@ -146,7 +200,7 @@ class MeeshoAutoLabelsJob
   end
 
   # The labels run, step by step across every business (see the top of the file).
-  def labels_run(batch)
+  def labels_run(batch, topup: false)
     accs = accounts
     # 1. Accept, every business.
     accepted = {}
@@ -167,17 +221,13 @@ class MeeshoAutoLabelsJob
         next "#{account_name(a)}: #{failed[a.id]}"
       end
       line(a) do
-        made, todo = labels(a, batch)
-        if made < todo
-          sleep(RETRY_WAIT) unless MeeshoLabelJob.no_wait?
-          pull(a)
-          again, _rest = labels(a, batch)
-          made += again
-        end
+        made, todo, tries, split = labels_until(a, batch)
+        @short.delete(a.id)
         @short << a.id if made < todo
         note = late[a.id].to_i.positive? ? " (#{late[a.id]} accepted but not in Ready to ship yet — the next run labels them)" : ""
         short = made < todo ? " ⚠ #{todo - made} label#{'s' unless todo - made == 1} not made — see Meesho Orders" : ""
-        "#{accepted[a.id][:line]}, labels for #{made} of #{todo} ready to ship#{short}#{note}"
+        how = tries > 1 ? " (Meesho failed at first — #{tries} tries#{", the last in batches of #{split} order#{'s' unless split == 1}" if split})" : ""
+        "#{accepted[a.id][:line]}, labels for #{made} of #{todo} ready to ship#{short}#{how}#{note}"
       end.tap { |l| @short << a.id if l.include?("stopped —") }
     end
     lines + not_connected.map { |n| "#{n}: not connected — nothing accepted or labelled; log in again under Business Settings → Meesho setup" }
@@ -196,9 +246,10 @@ class MeeshoAutoLabelsJob
       end
       next if todo_now.zero?
       line(a) do
-        made, todo = labels(a, batch)
+        made, todo, _tries, split = labels_until(a, batch)
         @short << a.id if made < todo
-        "retry #{attempt} of #{RETRY_MAX} — labels for #{made} of #{todo}#{' ✓' if made >= todo}"
+        "retry #{attempt} of #{RETRY_MAX} — labels for #{made} of #{todo}#{' ✓' if made >= todo}" \
+          "#{" (in batches of #{split})" if split && made.positive?}"
       end.tap { |l| @short << a.id if l.include?("stopped —") }
     end
     ["Labels that failed earlier, tried again:"] + (lines.empty? ? ["nothing left to label ✓"] : lines)
@@ -244,11 +295,35 @@ class MeeshoAutoLabelsJob
     {}
   end
 
-  # Make one business's labels for every Ready-to-ship order not downloaded yet. [made, asked]
-  def labels(account, batch)
+  # One business's labels, tried until all are made, TRIES are used, or the run's time is up (@deadline,
+  # a minute before the label time): two whole tries, then smaller and smaller batches of orders (SPLITS) —
+  # a batch Meesho can't make doesn't hold back the rest. [made, asked, tries, last batch size or nil]
+  def labels_until(account, batch)
+    made, asked, tries, split = 0, nil, 0, nil
+    TRIES.times do |i|
+      if i.positive?
+        break if @deadline && Time.current + RETRY_WAIT > @deadline
+        sleep(RETRY_WAIT) unless MeeshoLabelJob.no_wait?
+        pull(account)
+      end
+      size = i < 2 ? CHUNK : SPLITS[i - 2]
+      got, todo = labels(account, batch, size)
+      asked ||= todo
+      made += got
+      tries += 1
+      split = size if i >= 2
+      break if got >= todo
+    end
+    [made, asked || 0, tries, split]
+  end
+
+  # Make one business's labels for every Ready-to-ship order not downloaded yet, `size` orders' groups
+  # to a request. [made, asked]
+  def labels(account, batch, size = CHUNK)
     todo = self.class.label_todo(account)
     made = 0
-    todo.each_slice(CHUNK) do |chunk|
+    todo.each_slice(size) do |chunk|
+      break if @deadline && Time.current > @deadline         # the label time has come: the retries take the rest
       run = account.runs.create!(kind: "LABELS", trigger: MeeshoSyncRun::TRIGGER_SCHEDULE, status: "QUEUED",
                                  records: chunk.sum { |g| g["sub_order_ids"].size }, result: { "batch" => batch },
                                  message: "Generating labels (automatic run)…")

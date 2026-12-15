@@ -35,9 +35,10 @@ class MeeshoScheduleJob
   def queue_automation(now)
     setting = MeeshoAutoSetting.current
     return unless setting&.enabled
-    if setting.due_label_slot(now)
+    if (slot = setting.due_label_slot(now))
       setting.update!(last_labels_at: now, last_accept_at: now)
-      MeeshoAutoLabelsJob.perform_async("labels")
+      # Made from LEAD before the label time, sent at it.
+      MeeshoAutoLabelsJob.perform_async("labels", false, 0, { "send_at" => slot.iso8601 })
     elsif setting.accept_due?(now)
       setting.update!(last_accept_at: now)
       MeeshoAutoLabelsJob.perform_async("accept")

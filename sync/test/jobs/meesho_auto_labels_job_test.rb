@@ -150,7 +150,7 @@ class MeeshoAutoLabelsJobTest < ActiveSupport::TestCase
       MeeshoAutoSetting.create!(enabled: true, label_times: ["17:00"])
       summary = MeeshoAutoLabelsJob.new.perform("labels")
       assert_equal 2, calls[:labels].size                                        # tried, then again
-      assert_equal ["Cosmify: 0 of 0 pending accepted, labels for 1 of 1 ready to ship"], summary
+      assert_equal ["Cosmify: 0 of 0 pending accepted, labels for 1 of 1 ready to ship (Meesho failed at first — 2 tries)"], summary
     end
   end
 
@@ -158,9 +158,10 @@ class MeeshoAutoLabelsJobTest < ActiveSupport::TestCase
     Business.create!(id: account.business_id, name: "Cosmify")
     snapshot("orders_pending", [])
     snapshot("orders_ready_to_ship", [row(5), row(6)])
-    with_fake_jobs(short_once: [account.id, account.id, account.id]) do |calls|
+    fails = MeeshoAutoLabelsJob::TRIES + 1
+    with_fake_jobs(short_once: [account.id] * fails) do |calls|
       MeeshoAutoSetting.create!(enabled: true, label_times: ["17:00"])
-      summary = MeeshoAutoLabelsJob.new.perform("labels")                    # first go and its quick second try: none made
+      summary = MeeshoAutoLabelsJob.new.perform("labels")                    # every try of the run: none made
       assert_match(/labels for 0 of 2 ready to ship ⚠ 2 labels not made/, summary.first)
       assert_match(/tried again every 5 minutes \(1 of 12 next\)/, summary.last)
       retry_job = MeeshoAutoLabelsJob.jobs.last
@@ -169,7 +170,19 @@ class MeeshoAutoLabelsJobTest < ActiveSupport::TestCase
       refute_includes calls[:django].last, "--quiet-empty"                     # the first run always says how it went
 
       MeeshoAutoLabelsJob.jobs.clear
-      summary = MeeshoAutoLabelsJob.new.perform("labels_retry", false, 1)      # Meesho fails once more
+      summary = MeeshoAutoLabelsJob.new.perform("labels_retry", false, 1)      # Meesho fails once more, then makes them
+      assert_equal "Cosmify: retry 1 of 12 — labels for 2 of 2 ✓", summary[1]
+      assert_empty MeeshoAutoLabelsJob.jobs
+    end
+  end
+
+  test "a retry that still can't make any stays quiet, and the next one sends what it makes" do
+    Business.create!(id: account.business_id, name: "Cosmify")
+    snapshot("orders_pending", [])
+    snapshot("orders_ready_to_ship", [row(5), row(6)])
+    with_fake_jobs(short_once: [account.id] * (MeeshoAutoLabelsJob::TRIES + 1)) do |calls|    # the batches of 1 are 2 requests
+      MeeshoAutoSetting.create!(enabled: true, label_times: ["17:00"])
+      summary = MeeshoAutoLabelsJob.new.perform("labels_retry", false, 1)
       assert_equal "Cosmify: retry 1 of 12 — labels for 0 of 2", summary[1]
       assert_equal ["labels_retry", false, 2], MeeshoAutoLabelsJob.jobs.last["args"]
       assert_includes calls[:django].last, "--quiet-empty"                     # nothing made: nothing sent
@@ -185,7 +198,7 @@ class MeeshoAutoLabelsJobTest < ActiveSupport::TestCase
   test "the last retry that still can't make them says so" do
     Business.create!(id: account.business_id, name: "Cosmify")
     snapshot("orders_ready_to_ship", [row(7)])
-    with_fake_jobs(short_once: [account.id]) do |calls|
+    with_fake_jobs(short_once: [account.id] * MeeshoAutoLabelsJob::TRIES) do |calls|
       MeeshoAutoSetting.create!(enabled: true, label_times: ["17:00"])
       summary = MeeshoAutoLabelsJob.new.perform("labels_retry", false, MeeshoAutoLabelsJob::RETRY_MAX)
       assert_match(/Still not made after 12 tries \(60 minutes\)/, summary.last)
@@ -227,16 +240,22 @@ class MeeshoAutoLabelsJobTest < ActiveSupport::TestCase
     tick.("2026-11-02 10:00")                 # first tick: accept
     tick.("2026-11-02 10:15")                 # 15 min later: not yet
     tick.("2026-11-02 10:30")                 # 30 min: accept
-    tick.("2026-11-02 11:00")                 # a label time: labels (which accept too) — no separate accept
-    tick.("2026-11-02 11:01")                 # that slot is done
-    tick.("2026-11-02 11:30")                 # accepting carries on, counted from the labels run
+    tick.("2026-11-02 10:45")                 # 15 min before a label time: labels (which accept too) — no separate accept
+    tick.("2026-11-02 11:00")                 # that slot is under way: nothing new
+    tick.("2026-11-02 11:15")                 # accepting carries on, counted from the labels run
     assert_equal %w[accept accept labels accept], steps.()
+    assert_equal({ "send_at" => ist.parse("2026-11-02 11:00").iso8601 }, MeeshoAutoLabelsJob.jobs[2]["args"].last)   # sent at 11:00
 
     MeeshoAutoLabelsJob.jobs.clear
     setting.update!(accept_every_minutes: 0, last_labels_at: nil)
     tick.("2026-11-02 18:30")                 # 5 PM was missed by over an hour (worker down): skipped, not run late
-    tick.("2026-11-02 17:40")                 # within the hour: run late
+    tick.("2026-11-02 17:40")                 # within the hour: run late (and sent as soon as it's made)
     assert_equal %w[labels], steps.()
+
+    MeeshoAutoLabelsJob.jobs.clear
+    setting.update!(label_times: ["00:05"], last_labels_at: nil)
+    tick.("2026-11-02 23:50")                 # 00:05 starts at 23:50 the evening before
+    assert_equal [ist.parse("2026-11-03 00:05").iso8601], MeeshoAutoLabelsJob.jobs.map { |j| j["args"].last["send_at"] }
 
     MeeshoAutoLabelsJob.jobs.clear
     setting.update!(enabled: false)
@@ -250,12 +269,90 @@ class MeeshoAutoLabelsJobTest < ActiveSupport::TestCase
     tick = ->(at) { travel_to(ist.parse(at)) { MeeshoScheduleJob.new.send(:queue_automation, Time.current) } }
     steps = -> { MeeshoAutoLabelsJob.jobs.map { |j| j["args"].first } }
 
-    %w[09:00 09:30 10:30 10:59].each { |t| tick.("2026-11-02 #{t}") }        # all morning: nothing
+    %w[09:00 09:30 10:30 10:44].each { |t| tick.("2026-11-02 #{t}") }        # all morning: nothing
     assert_empty steps.()
-    tick.("2026-11-02 11:00")                                                 # 11:00: one run — accept, then labels
-    %w[11:01 13:00 16:59].each { |t| tick.("2026-11-02 #{t}") }
-    tick.("2026-11-02 17:00")
+    tick.("2026-11-02 10:45")                                                 # for 11:00: one run — accept, then labels
+    %w[11:00 13:00 16:44].each { |t| tick.("2026-11-02 #{t}") }
+    tick.("2026-11-02 16:45")
     assert_equal %w[labels labels], steps.()
+  end
+
+  test "Meesho failing again and again: two whole tries, then smaller and smaller batches of orders" do
+    Business.create!(id: account.business_id, name: "Cosmify")
+    snapshot("orders_pending", [])
+    snapshot("orders_ready_to_ship", (1..12).map { |n| row(n) })
+    with_fake_jobs(short_once: [account.id] * 3) do |calls|
+      MeeshoAutoSetting.create!(enabled: true, label_times: ["17:00"])
+      summary = MeeshoAutoLabelsJob.new.perform("labels")
+      # 12 orders whole, whole again, in one batch of 50 — all failed — then in batches of 10: made.
+      assert_equal [12, 12, 12, 10, 2], calls[:labels].map { |g, _| g.sum { |x| x["sub_order_ids"].size } }
+      assert_equal 1, calls[:labels].map(&:last).uniq.size                     # still one batch, one PDF
+      assert_equal ["Cosmify: 0 of 0 pending accepted, labels for 12 of 12 ready to ship " \
+                    "(Meesho failed at first — 4 tries, the last in batches of 10 orders)"], summary
+      assert_empty MeeshoAutoLabelsJob.jobs                                    # nothing left for later retries
+    end
+  end
+
+  test "a label time: made from 15 minutes before, orders since picked up 5 minutes before, sent merged at the time" do
+    ist = ActiveSupport::TimeZone["Asia/Kolkata"]
+    Business.create!(id: account.business_id, name: "Cosmify")
+    snapshot("orders_pending", [row(1)])
+    snapshot("orders_ready_to_ship", [row(5)])
+    with_fake_jobs do |calls|
+      MeeshoAutoSetting.create!(enabled: true, label_times: ["08:00"])
+      send_at = ist.parse("2026-11-02 08:00")
+      travel_to(ist.parse("2026-11-02 07:45")) do
+        MeeshoAutoLabelsJob.new.perform("labels", false, 0, { "send_at" => send_at.iso8601 })
+      end
+      assert_empty calls[:django]                                              # made, not sent yet
+      top = MeeshoAutoLabelsJob.jobs.last
+      assert_equal "labels", top["args"].first
+      assert_in_delta (send_at - 5.minutes).to_f, top["at"], 1
+      batch = calls[:labels].first.last
+      assert_equal batch, top["args"].last["batch"]
+
+      # 7:55 — an order came in since: accepted and labelled into the same batch.
+      snapshot("orders_pending", [row(30)])
+      MeeshoAutoLabelsJob.jobs.clear
+      travel_to(ist.parse("2026-11-02 07:55")) { MeeshoAutoLabelsJob.new.perform(*top["args"]) }
+      assert_empty calls[:django]
+      send = MeeshoAutoLabelsJob.jobs.last
+      assert_equal "send", send["args"].first
+      assert_in_delta send_at.to_f, send["at"], 1
+      assert_equal [batch], calls[:labels].map(&:last).uniq
+
+      # 8:00 — one merged PDF, saying both rounds.
+      MeeshoAutoLabelsJob.jobs.clear
+      travel_to(send_at) { MeeshoAutoLabelsJob.new.perform(*send["args"]) }
+      assert_equal 1, calls[:django].size
+      args = calls[:django].first
+      assert_equal batch, args[args.index("--batch") + 1]
+      text = args[args.index("--summary") + 1]
+      assert_match(/labels for 2 of 2 ready to ship/, text)
+      assert_match(/Orders since, 5 minutes before sending:\nCosmify: 1 of 1 pending accepted, labels for 1 of 1/, text)
+      assert_empty MeeshoAutoLabelsJob.jobs
+    end
+  end
+
+  test "labels not made by the label time are sent as they are and tried again after" do
+    ist = ActiveSupport::TimeZone["Asia/Kolkata"]
+    Business.create!(id: account.business_id, name: "Cosmify")
+    snapshot("orders_pending", [])
+    snapshot("orders_ready_to_ship", [row(5)])
+    with_fake_jobs(short_once: [account.id] * 20) do |calls|
+      MeeshoAutoSetting.create!(enabled: true, label_times: ["08:00"])
+      send_at = ist.parse("2026-11-02 08:00")
+      travel_to(ist.parse("2026-11-02 07:58")) do                               # started late: no top-up round
+        MeeshoAutoLabelsJob.new.perform("labels", false, 0, { "send_at" => send_at.iso8601 })
+      end
+      send = MeeshoAutoLabelsJob.jobs.last
+      assert_equal "send", send["args"].first
+      assert_equal [account.id], send["args"].last["short"]
+      MeeshoAutoLabelsJob.jobs.clear
+      travel_to(send_at) { MeeshoAutoLabelsJob.new.perform(*send["args"]) }
+      assert_equal 1, calls[:django].size                                       # sent on time
+      assert_equal ["labels_retry", false, 1], MeeshoAutoLabelsJob.jobs.last["args"]   # and tried again after
+    end
   end
 
   test "only the minute scheduler is in the cron schedule — times come from the setting" do

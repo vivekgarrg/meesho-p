@@ -20,6 +20,10 @@ class MeeshoLabelJob
   # of the supplier's is still going — the accept a labels run starts with,
   # usually. Wait and ask again rather than give up on the business.
   LOCK_WAITS = [30, 60, 120, 180].freeze               # seconds; about six minutes in all
+  # A temporary problem on Meesho's side — a 5xx, "too many requests", a timeout, "try again" — is asked
+  # again after a moment rather than failing the business's labels.
+  TEMP_WAITS = [10, 30, 60].freeze
+  TEMPORARY = /HTTP (5\d\d|429|408)|Could not reach Meesho|timeout|temporar|try again|something went wrong/i
 
   def perform(account_id, run_id, groups)
     account = MeeshoAccount.find_by(id: account_id)
@@ -129,15 +133,23 @@ class MeeshoLabelJob
     error.message.include?("HTTP 423") || error.message.include?("LOCK_BUSY")
   end
 
+  def self.temporary?(error)
+    error.message.match?(TEMPORARY)
+  end
+
   private
 
   def request_labels(client, account, groups)
     waits = LOCK_WAITS.dup
+    temp = TEMP_WAITS.dup
     begin
       client.post(PATH, body: self.class.body(account, groups), headers: self.class.headers(account))
     rescue MeeshoClient::RequestError => e
-      raise unless self.class.lock_busy?(e) && (wait = waits.shift)
-      Sidekiq.logger.info("MeeshoLabelJob #{account.id}: Meesho is busy with another request — asking again in #{wait}s")
+      wait = if self.class.lock_busy?(e) then waits.shift
+             elsif self.class.temporary?(e) then temp.shift
+             end
+      raise unless wait
+      Sidekiq.logger.info("MeeshoLabelJob #{account.id}: #{e.message.truncate(120)} — asking again in #{wait}s")
       sleep(wait) unless self.class.no_wait?
       retry
     end

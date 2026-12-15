@@ -8,7 +8,7 @@ import { ParentLinkButton } from "./ParentLink";
  * The Meesho automation and its labels, for the Meesho Orders page:
  *
  *  AutomationCard — admins set how often pending orders are accepted and at
- *    what times of day labels are made (IST). The sync worker's every-minute
+ *    what times of day labels are ready (IST) — made from 15 minutes before, sent at the time. The sync worker's every-minute
  *    scheduler follows it (MeeshoAutoSetting).
  *  LatestLabels — the newest labels PDFs (automatic runs and Generate), merged
  *    and sorted by parent SKU, kept in the app so they can be printed or
@@ -20,6 +20,9 @@ const timeLabel = (t) => {
   const [h, m] = t.split(":").map(Number);
   return new Date(2000, 0, 1, h, m).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 };
+
+const minus15 = (t) => { const [h, m] = t.split(":").map(Number); const x = (h * 60 + m + 1440 - 15) % 1440;
+  return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
 
 const CHANNEL = { whatsapp: "WhatsApp", telegram: "Telegram", email: "Email" };
 
@@ -152,7 +155,7 @@ export function AutomationCard() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={{ fontSize: 12.5, fontWeight: 700, color: C.gray600 }}>
-            {draft.accept_every_minutes ? "Make labels at (India time)" : "Accept & make labels at (India time)"}</span>
+            {draft.accept_every_minutes ? "Labels ready at (India time)" : "Accept & labels ready at (India time)"}</span>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
             {draft.label_times.length === 0 && <span style={{ fontSize: 12.5, color: C.gray400 }}>No label times — labels by hand only.</span>}
             {draft.label_times.map((t) => (
@@ -170,8 +173,12 @@ export function AutomationCard() {
               <button onClick={addTime} style={btn("ghost", "sm")}>+ Add time</button>
             </div>
           )}
+          {draft.label_times.length > 0 && <span style={{ fontSize: 12, color: C.gray500 }}>
+            Each is made from 15 minutes before — for {timeLabel(draft.label_times[0])} from {timeLabel(minus15(draft.label_times[0]))} — with
+            Meesho asked again (and in smaller batches of orders) when it fails, and sent merged at {timeLabel(draft.label_times[0])}.
+          </span>}
           {s.enabled && <span style={{ fontSize: 12, color: C.gray500 }}>
-            Last: {when(s.last_labels_at)}{s.next_labels_at ? ` · next: ${when(s.next_labels_at)}` : ""}
+            Last run started: {when(s.last_labels_at)}{s.next_labels_at ? ` · next sent: ${when(s.next_labels_at)}` : ""}
           </span>}
         </div>
       </div>

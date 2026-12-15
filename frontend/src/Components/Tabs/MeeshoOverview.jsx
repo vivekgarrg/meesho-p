@@ -107,7 +107,7 @@ export function MeeshoOverview({ summary, overview, go, onReconnect }) {
             <StatusDot tone={auto.enabled ? "good" : "neutral"}>{auto.enabled ? "On" : "Off — nothing is accepted or labelled by itself"}</StatusDot>
             <div><span style={{ color: C.gray500 }}>Accept pending: </span><b>{every(auto.accept_every_minutes)}</b>
               {auto.enabled && auto.next_accept_at ? <span style={{ color: C.gray500 }}> · next {at(auto.next_accept_at)}</span> : null}</div>
-            <div><span style={{ color: C.gray500 }}>Make labels: </span><b>{auto.label_times.length ? auto.label_times.map(clock).join(", ") : "by hand only"}</b>
+            <div><span style={{ color: C.gray500 }}>Labels ready: </span><b>{auto.label_times.length ? auto.label_times.map(clock).join(", ") : "by hand only"}</b>
               {auto.enabled && auto.next_labels_at ? <span style={{ color: C.gray500 }}> · next {at(auto.next_labels_at)}</span> : null}</div>
           </div>
         </Panel>

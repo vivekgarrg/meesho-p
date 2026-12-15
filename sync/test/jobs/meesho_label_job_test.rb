@@ -134,6 +134,24 @@ class MeeshoLabelJobTest < ActiveSupport::TestCase
     assert_requested(:post, LABEL_URL, times: 3)
   end
 
+  test "a temporary problem at Meesho (5xx, timeout) is asked again, not a failure" do
+    down = { status: 502, headers: { "Content-Type" => "application/json" }, body: { message: "Bad gateway" }.to_json }
+    stub_request(:post, LABEL_URL).to_return(down, { status: 503, body: "" }).then.to_timeout.then.to_return(status: 200, body: "{}")
+    stub_request(:post, HISTORY_URL).to_return(history, history(entry("new", 100, url: PDF)))
+    MeeshoLabelJob.new.perform(account.id, label_run.id, GROUPS)
+    assert_equal "OK", label_run.reload.status, label_run.message
+    assert_requested(:post, LABEL_URL, times: 4)
+  end
+
+  test "a refusal that isn't temporary fails at once" do
+    stub_request(:post, LABEL_URL).to_return(status: 400, headers: { "Content-Type" => "application/json" },
+                                             body: { message: "Invalid sub order ids" }.to_json)
+    stub_request(:post, HISTORY_URL).to_return(history)
+    MeeshoLabelJob.new.perform(account.id, label_run.id, GROUPS)
+    assert_equal "FAILED", label_run.reload.status
+    assert_requested(:post, LABEL_URL, times: 1)
+  end
+
   test "still busy after every wait, it fails saying so" do
     stub_request(:post, LABEL_URL).to_return(status: 423, headers: { "Content-Type" => "application/json" },
                                              body: { error: "SUPPLIER_REQUEST_LOCK_BUSY | busy" }.to_json)
