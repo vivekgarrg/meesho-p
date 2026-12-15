@@ -366,6 +366,7 @@ urlpatterns = [
     path("meesho-catalog/submit/", meesho_catalog.catalog_submit, name="meesho_catalog_submit"),
     path("meesho-catalog/<int:pk>/sheet/", meesho_catalog.catalog_sheet, name="meesho_catalog_sheet"),
     path("meesho-catalog/<int:pk>/batch/", meesho_catalog.catalog_link_batch, name="meesho_catalog_link_batch"),
+    path("meesho-catalog/<int:pk>/retry/", meesho_catalog.catalog_retry, name="meesho_catalog_retry"),
     path("meesho-catalog/<int:pk>/", meesho_catalog.catalog_detail, name="meesho_catalog_detail"),
     path("meesho-catalog/start/", meesho_catalog.catalog_start, name="meesho_catalog_start"),
     path("meesho-catalog/", meesho_catalog.catalog_list, name="meesho_catalog_list"),

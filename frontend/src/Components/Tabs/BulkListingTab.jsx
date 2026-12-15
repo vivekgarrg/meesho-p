@@ -1262,6 +1262,8 @@ export function BulkListingTab() {
   const [catalog, setCatalog] = useState(null);
   const catalogOpened = useRef(null);
   const [generatedBatch, setGeneratedBatch] = useState(null);
+  const [catalogLook, setCatalogLook] = useState(0);      // bumped to start following it again (Try again)
+  const [catalogRetrying, setCatalogRetrying] = useState(false);
 
   useEffect(() => {
     if (!catalogId) return undefined;
@@ -1270,13 +1272,28 @@ export function BulkListingTab() {
     const look = () => fetch(`${API}/meesho-catalog/${catalogId}/`).then((r) => r.json()).then((d) => {
       if (stop || !d?.id) return;
       setCatalog(d);
-      if (d.status === "PREFILLING") timer = setTimeout(look, 4000);
+      if (d.status === "PREFILLING") timer = setTimeout(look, 3000);
     }).catch(() => { if (!stop) timer = setTimeout(look, 8000); });
     setPlatform("meesho");
     setMode("prefilled");
     look();
     return () => { stop = true; clearTimeout(timer); };
-  }, [catalogId]);
+  }, [catalogId, catalogLook]);
+
+  const retryCatalog = async () => {
+    setCatalogRetrying(true);
+    try {
+      const r = await fetch(`${API}/meesho-catalog/${catalog.id}/retry/`, { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+      setCatalog(d);
+      setCatalogLook((n) => n + 1);
+    } catch (e) {
+      setMsg({ type: "error", text: `Couldn't try again — ${e.message}` });
+    } finally {
+      setCatalogRetrying(false);
+    }
+  };
 
   useEffect(() => {
     if (catalog?.status !== "READY" || mode !== "prefilled" || catalogOpened.current === catalog.id) return;
@@ -2133,6 +2150,14 @@ export function BulkListingTab() {
             {catalog.status === "READY"
               ? `✓ Meesho's sheet with your ${catalog.photos} photo${catalog.photos === 1 ? "" : "s"} is open below (on ${catalog.account}'s account) — fill in the details and generate.`
               : catalog.message || "Working…"}
+            {catalog.status === "PREFILLING" && catalog.photos > 0 && catalog.uploaded < catalog.photos && (
+              <span style={{ color: C.gray500 }}>({Math.round((100 * catalog.uploaded) / catalog.photos)}%)</span>
+            )}
+            {catalog.status === "FAILED" && (
+              <button onClick={retryCatalog} disabled={catalogRetrying} style={{ ...btn("secondary", "sm"), marginLeft: "auto" }}>
+                {catalogRetrying ? "Asking…" : "Try again"}
+              </button>
+            )}
           </div>
         </div>
       )}

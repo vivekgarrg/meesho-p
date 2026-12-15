@@ -29,6 +29,8 @@ JOB = "MeeshoCatalogJob"
 KIND = "CATALOG"
 TREE, YOURS = "catalog_category_tree", "catalog_your_categories"
 CATEGORIES_FRESH = timedelta(days=1)
+CATEGORIES_FAILED_WAIT = timedelta(minutes=10)   # a failed read isn't asked again by itself sooner
+STUCK = timedelta(minutes=10)                    # a sheet that hasn't moved this long stopped (worker restarted)
 MAX_PHOTOS = 300
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -45,7 +47,9 @@ def catalog_account():
     """The Meesho account every catalog upload's photos and sheet go through — Rudam's, unless
     MEESHO_CATALOG_SUPPLIER names another (its supplier name, business name, or supplier id)."""
     want = (os.environ.get("MEESHO_CATALOG_SUPPLIER") or "Rudam").strip()
-    accounts = list(MeeshoAccount.objects.select_related("business").order_by("pk"))
+    # A connected account first, should two match.
+    accounts = sorted(MeeshoAccount.objects.select_related("business"),
+                      key=lambda a: (a.status == MeeshoAccount.STATUS_DISABLED, a.status != MeeshoAccount.STATUS_ACTIVE, a.pk))
     for a in accounts:
         if want.lower() in {a.supplier_name.strip().lower(), str(a.supplier_id), a.business.name.strip().lower()}:
             return a
@@ -59,7 +63,8 @@ def _no_account():
 
 
 def _queue(account, step, record_id=None, message=""):
-    run = MeeshoSyncRun.objects.create(account=account, kind=KIND, trigger=MeeshoSyncRun.TRIGGER_MANUAL, message=message)
+    run = MeeshoSyncRun.objects.create(account=account, kind=KIND, trigger=MeeshoSyncRun.TRIGGER_MANUAL, message=message,
+                                       result={"step": step, "record_id": record_id})
     try:
         _ms().enqueue(JOB, [account.pk, run.pk, step, record_id], queue="critical", retry=0)
     except Exception as exc:
@@ -113,6 +118,19 @@ def flatten_categories(payload):
     return out
 
 
+_flat_cache = {}
+
+
+def _categories(snapshot):
+    """flatten_categories of a snapshot, kept until the snapshot is read again — the tree is big and the
+    picker asks for it often."""
+    key = (snapshot.pk, snapshot.fetched_at)
+    if key not in _flat_cache:
+        _flat_cache.clear()
+        _flat_cache[key] = flatten_categories(snapshot.payload)
+    return _flat_cache[key]
+
+
 def _your_ids(payload):
     ids = []
 
@@ -144,10 +162,17 @@ def catalog_categories(request, business_id):
         return _no_account()
     snaps = {s.endpoint: s for s in MeeshoSyncSnapshot.objects.filter(account=account, endpoint__in=[TREE, YOURS])}
     tree = snaps.get(TREE)
-    busy = account.runs.filter(kind=KIND, status__in=[MeeshoSyncRun.STATUS_QUEUED, MeeshoSyncRun.STATUS_RUNNING],
-                               message="categories", queued_at__gte=timezone.now() - timedelta(minutes=5)).exists()
+    # The worker's recent category reads (the step is kept on the run; its message is overwritten).
+    recent = [r for r in account.runs.filter(kind=KIND, queued_at__gte=timezone.now() - CATEGORIES_FAILED_WAIT)
+              .order_by("-pk")[:50] if (r.result or {}).get("step") == "categories"]
+    busy = any(r.status in (MeeshoSyncRun.STATUS_QUEUED, MeeshoSyncRun.STATUS_RUNNING)
+               and r.queued_at >= timezone.now() - timedelta(minutes=5) for r in recent)
     refreshing = busy
-    if not busy and (request.method == "POST" or tree is None or tree.fetched_at < timezone.now() - CATEGORIES_FRESH):
+    # The last read failing (Meesho logged out, say) isn't asked again by itself for a while — the picker
+    # polls, and each ask would be another call to Meesho. "Read again" (POST) always asks.
+    failed = None if busy or not recent or recent[0].status != MeeshoSyncRun.STATUS_FAILED else (recent[0].message or "failed")
+    stale = tree is None or tree.fetched_at < timezone.now() - CATEGORIES_FRESH
+    if not busy and (request.method == "POST" or (stale and not failed)):
         try:
             _queue(account, "categories", message="categories")
             refreshing = True
@@ -155,11 +180,12 @@ def catalog_categories(request, business_id):
             if tree is None:
                 return Response({"error": "The job queue (Redis) isn't reachable — is the worker running?"},
                                 status=status.HTTP_503_SERVICE_UNAVAILABLE)
-    cats = flatten_categories(tree.payload) if tree else []
+    cats = _categories(tree) if tree else []
     by_id = {c["id"]: c for c in cats}
     yours = [by_id[i] for i in _your_ids(snaps[YOURS].payload) if i in by_id] if YOURS in snaps else []
     return Response({"account": account.supplier_name or account.business.name, "categories": cats, "yours": yours,
-                     "fetched_at": tree.fetched_at if tree else None, "refreshing": refreshing})
+                     "fetched_at": tree.fetched_at if tree else None, "refreshing": refreshing,
+                     "error": None if refreshing else failed})
 
 
 # ── photos → Meesho's prefilled sheet ───────────────────────────────────────────────────────────
@@ -237,8 +263,15 @@ def catalog_list(request, business_id):
 
 def _own_upload(request, business_id, pk):
     business = get_authorized_business(request, business_id)
-    return MeeshoCatalogUpload.objects.select_related("account__business", "parent").filter(
+    up = MeeshoCatalogUpload.objects.select_related("account__business", "parent").filter(
         business=business, pk=pk).first()
+    # Every step of the worker moves the upload along within seconds; one that hasn't moved in STUCK was
+    # stopped (the worker restarted mid-way) — said so, and Try again carries on from where it was.
+    if up and up.status == MeeshoCatalogUpload.STATUS_PREFILLING and up.updated_at < timezone.now() - STUCK:
+        up.status = MeeshoCatalogUpload.STATUS_FAILED
+        up.message = f"Stopped part-way ({up.message.rstrip('…. ') or 'no answer from the worker'}) — Try again carries on."
+        up.save(update_fields=["status", "message", "updated_at"])
+    return up
 
 
 @api_view(["GET"])
@@ -246,6 +279,28 @@ def catalog_detail(request, business_id, pk):
     up = _own_upload(request, business_id, pk)
     if not up:
         return Response({"error": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+    return Response(_upload_json(up))
+
+
+@api_view(["POST"])
+def catalog_retry(request, business_id, pk):
+    """A failed upload asked again: the photos Meesho already has aren't sent again."""
+    up = _own_upload(request, business_id, pk)
+    if not up:
+        return Response({"error": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+    if up.status != MeeshoCatalogUpload.STATUS_FAILED:
+        return Response({"error": f"It's {up.status.lower()} — nothing to try again."}, status=status.HTTP_409_CONFLICT)
+    account = catalog_account() or up.account
+    done = len([x for x in (up.meesho_images or []) if x])
+    up.account, up.status = account, MeeshoCatalogUpload.STATUS_PREFILLING
+    up.message = f"Trying again — {done} of {len(up.image_urls or [])} photos already on Meesho…"
+    up.save(update_fields=["account", "status", "message", "updated_at"])
+    try:
+        _queue(account, "prefill", up.pk, message=f"Catalog upload {up.pk}: asked again")
+    except Exception:
+        up.status, up.message = MeeshoCatalogUpload.STATUS_FAILED, "The job queue (Redis) isn't reachable — try again in a minute."
+        up.save(update_fields=["status", "message", "updated_at"])
+        return Response({"error": up.message}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     return Response(_upload_json(up))
 
 

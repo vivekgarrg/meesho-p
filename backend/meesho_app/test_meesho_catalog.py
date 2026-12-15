@@ -162,3 +162,41 @@ class SubmitTests(Base):
         r = self.api().post(self.url("submit/"), {"batch_id": self.batch.pk, "account_ids": [self.acct.pk], "sscat_id": 3001},
                             format="json")
         self.assertEqual(MeeshoCatalogSubmission.objects.get().sscat_id, 3001)
+
+
+class StabilityTests(Base):
+    def test_a_failed_category_read_isnt_asked_again_by_itself_but_read_again_does(self):
+        self.api().get(self.url("categories/"))
+        self.assertEqual(len(self.queued), 1)
+        self.acct.runs.update(status="FAILED", message="Meesho logged out")
+        for _ in range(3):                                  # the picker polling: no new call to Meesho each time
+            r = self.api().get(self.url("categories/"))
+        self.assertEqual(len(self.queued), 1)
+        self.assertEqual((r.data["refreshing"], r.data["error"]), (False, "Meesho logged out"))
+        r = self.api().post(self.url("categories/"))
+        self.assertEqual(len(self.queued), 2)
+        self.assertTrue(r.data["refreshing"])
+
+    def _upload(self, **kw):
+        return MeeshoCatalogUpload.objects.create(business=self.other, account=self.acct, sscat_id=12714,
+                                                  image_urls=["https://i/1.jpg", "https://i/2.jpg"], **kw)
+
+    def test_a_sheet_that_stopped_moving_is_said_to_have_stopped_and_can_be_tried_again(self):
+        up = self._upload(meesho_images=["https://m/1.jpg"], message="Photos uploaded to Meesho: 1 of 2…")
+        r = self.api().get(self.url(f"{up.pk}/"))
+        self.assertEqual(r.data["status"], "PREFILLING")                   # moving: left alone
+        MeeshoCatalogUpload.objects.filter(pk=up.pk).update(updated_at=timezone.now() - timedelta(minutes=11))
+        r = self.api().get(self.url(f"{up.pk}/"))
+        self.assertEqual(r.data["status"], "FAILED")
+        self.assertIn("Try again", r.data["message"])
+
+        r = self.api().post(self.url(f"{up.pk}/retry/"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["status"], "PREFILLING")
+        self.assertIn("1 of 2 photos already on Meesho", r.data["message"])
+        self.assertEqual(self.queued[-1][1][2:], ["prefill", up.pk])
+        self.assertEqual(self.api().post(self.url(f"{up.pk}/retry/")).status_code, 409)   # not twice at once
+
+    def test_try_again_is_only_for_the_business_that_made_it(self):
+        up = self._upload(status="FAILED")
+        self.assertEqual(self.api().post(self.url(f"{up.pk}/retry/", biz=self.rudam)).status_code, 404)

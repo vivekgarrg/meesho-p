@@ -32,7 +32,7 @@ export function MeeshoCategoryDialog({ photos, onCancel, onConfirm, busy, error 
   // Meesho's list is being read on the worker: look again until it's there.
   useEffect(() => {
     if (!data?.refreshing || data.categories?.length) return undefined;
-    const t = setTimeout(load, 4000);
+    const t = setTimeout(load, 3000);
     return () => clearTimeout(t);
   }, [data]);
 
@@ -69,7 +69,8 @@ export function MeeshoCategoryDialog({ photos, onCancel, onConfirm, busy, error 
           {!loadError && !data && <div style={{ fontSize: 12.5, color: C.gray500 }}>Loading Meesho's categories…</div>}
           {data && !data.categories?.length && (
             <div style={{ fontSize: 12.5, color: C.gray500 }}>
-              {data.refreshing ? "Reading Meesho's categories — a few seconds…" : "Meesho's categories couldn't be read. "}
+              {data.refreshing ? "Reading Meesho's categories — a few seconds…"
+                : `Meesho's categories couldn't be read${data.error ? ` — ${data.error}` : ""}. `}
               {!data.refreshing && <button onClick={() => load("POST")} style={btn("ghost", "sm")}>Read again</button>}
             </div>
           )}

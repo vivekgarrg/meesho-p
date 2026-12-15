@@ -22,6 +22,15 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     j
   end
 
+  # The runs a run queued (photo chunks, looks for the sheet), done in turn — as Sidekiq would.
+  def drain(limit = 60)
+    limit.times do
+      queued = MeeshoCatalogJob.jobs.shift or return
+      job.perform(*queued["args"])
+    end
+    flunk "runs kept queuing"
+  end
+
   def json(body) = { status: 200, headers: { "Content-Type" => "application/json" }, body: body.to_json }
 
   def upload_row(**attrs)
@@ -31,6 +40,7 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
   end
 
   setup do
+    MeeshoCatalogJob.jobs.clear
     stub_request(:post, PREFETCH).to_return(json(data: { supplier: { name: "Rudam", email: "seller@example.com" } }))
   end
 
@@ -50,6 +60,9 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     run = account.runs.create!(kind: "CATALOG", trigger: "MANUAL")
 
     job.perform(account.id, run.id, "prefill", up.id)
+    assert_equal "RUNNING", run.reload.status                         # not finished while Meesho makes the sheet
+    assert_equal "poll", MeeshoCatalogJob.jobs.last["args"][2]
+    drain
 
     up.reload
     assert_equal "READY", up.status, up.message
@@ -81,10 +94,11 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     stub_request(:get, PHOTO2).to_return(status: 200, body: "pngbytes")
     img = stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/2.png" }))
     stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate|acknowledgeDownloadRequest)}).to_return(json({}))
-    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json(data: { url: SHEET }))
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json({}), json(data: { url: SHEET }))
     stub_request(:get, SHEET).to_return(status: 200, body: "x")
     up = upload_row(meesho_images: ["https://u/1.jpg"])
     job.perform(account.id, nil, "prefill", up.id)
+    drain
     assert_requested(img, times: 1)
     assert_equal ["https://u/1.jpg", "https://u/2.png"], up.reload.meesho_images
   end
@@ -96,9 +110,52 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json(data: { status: "FAILED", message: "Images not clear" }))
     up = upload_row
     job.perform(account.id, nil, "prefill", up.id)
+    drain
     up.reload
     assert_equal "FAILED", up.status
     assert_match(/couldn't make the sheet — Images not clear/, up.message)
+  end
+
+  test "many photos go up a chunk per run, so no worker thread is held for long" do
+    urls = (1..(MeeshoCatalogJob::CHUNK + 5)).map { |i| "https://img.example.com/rudam/p#{i}.jpg" }
+    stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
+    n = 0
+    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return { json(data: { url: "https://u/#{n += 1}.jpg" }) }
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate|acknowledgeDownloadRequest)}).to_return(json({}))
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json({}), json(data: { url: SHEET }))
+    stub_request(:get, SHEET).to_return(status: 200, body: "x")
+    up = upload_row(image_urls: urls)
+    job.perform(account.id, nil, "prefill", up.id)
+    assert_equal MeeshoCatalogJob::CHUNK, up.reload.meesho_images.size
+    assert_equal ["prefill", up.id], MeeshoCatalogJob.jobs.last["args"][2, 2]
+    drain
+    assert_equal "READY", up.reload.status, up.message
+    assert_equal urls.size, up.meesho_images.compact.size
+  end
+
+  test "a sheet Meesho made earlier is acknowledged and never taken for this one" do
+    stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
+    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/1.jpg" }))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate)}).to_return(json({}))
+    ack = stub_request(:post, "#{M}/bulkCatalogUpload/acknowledgeDownloadRequest").to_return(json({}))
+    old = "https://storage.googleapis.com/meesho/prefill/old.xlsx"
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData")
+      .to_return(json(data: { url: old }), json(data: { url: old }), json(data: { url: SHEET }))
+    stub_request(:get, SHEET).to_return(status: 200, body: "new")
+    up = upload_row
+    job.perform(account.id, nil, "prefill", up.id)
+    drain
+    assert_equal ["READY", "new"], [up.reload.status, up.template_file]
+    assert_requested(ack, times: 2)
+  end
+
+  test "Meesho never making the sheet stops after the last look" do
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json(data: { status: "IN_PROGRESS" }))
+    up = upload_row(meesho_images: ["https://u/1.jpg", "https://u/2.jpg"])
+    job.perform(account.id, nil, "poll", up.id, MeeshoCatalogJob::POLL_TIMES - 1)
+    assert_equal "FAILED", up.reload.status
+    assert_match(/after six minutes/, up.message)
+    assert_empty MeeshoCatalogJob.jobs
   end
 
   test "a photo that can't be downloaded fails the run, naming it" do
