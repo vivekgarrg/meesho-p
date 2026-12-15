@@ -365,6 +365,77 @@ for _name in [n for n in vars(base.FlipkartActionTests) if n.startswith("test_")
         setattr(FlipkartAutoTests, _name, None)
 
 
+class FlipkartOnTimeTests(FlipkartAutoTests):
+    """A label time's labels made from LEAD before it, tried again only before it, and all sent at it."""
+
+    # Only its own tests — FlipkartAutoTests' run with the automation off, as they're written for.
+    locals().update({n: None for n in dir(FlipkartAutoTests) if n.startswith("test_")})
+
+    def at(self, hhmm):
+        h, m = map(int, hhmm.split(":"))
+        return timezone.localtime().replace(hour=h, minute=m, second=0, microsecond=0)
+
+    def setUp(self):
+        super().setUp()
+        s = FlipkartAutoSetting.get()
+        s.enabled, s.accept_every, s.label_times = True, 0, ["17:00"]
+        s.save()
+
+    def test_made_from_a_quarter_before_and_sent_all_together_at_the_time(self):
+        with mock.patch.object(flipkart_auto.timezone, "now", return_value=self.at("16:44")):
+            self.assertEqual(flipkart_auto.due(FlipkartAutoSetting.get(), self.at("16:44")), (None, None))
+            r = flipkart_auto.run_due(self.at("16:45"))
+        self.assertEqual(r["due"], "labels")
+        self.assertEqual(r["results"]["Rudam"]["printed"], 5)
+        f = MeeshoLabelFile.objects.get(platform="flipkart")
+        self.assertEqual((f.send_at, f.sent_at), (self.at("17:00"), None))
+        self.assertEqual(self.sent, [])                                     # made, kept — not sent before the time
+        with mock.patch.object(flipkart_auto.timezone, "now", return_value=self.at("16:59")):
+            self.assertIsNone(flipkart_auto.run_due(self.at("16:59"))["sent"])
+        self.assertEqual(self.sent, [])
+        with mock.patch.object(flipkart_auto.timezone, "now", return_value=self.at("17:00")):
+            r = flipkart_auto.run_due(self.at("17:00"))
+        self.assertEqual(len(r["sent"]["files"]), 1)
+        self.assertIn("5 labels from 1 business", self.sent[0][0][1])
+        self.assertIn("✓ Rudam — 5 labels", self.sent[0][0][1])
+        self.assertEqual(self.sent[1][1]["filename"][:16], "flipkart-labels-")
+        n = len(self.sent)
+        with mock.patch.object(flipkart_auto.timezone, "now", return_value=self.at("17:01")):
+            self.assertIsNone(flipkart_auto.run_due(self.at("17:01"))["sent"])  # never twice
+        self.assertEqual(len(self.sent), n)
+
+    def test_tried_again_only_before_the_time_and_what_failed_is_named_at_it(self):
+        self.hub.print_status = 500
+        with mock.patch.object(flipkart_auto.timezone, "now", return_value=self.at("16:45")):
+            flipkart_auto.run_due(self.at("16:45"))
+        s = FlipkartAutoSetting.get()
+        self.assertEqual(s.label_retry["at"][:16], self.at("16:48").isoformat()[:16])
+        self.assertEqual(self.sent, [])
+        with mock.patch.object(flipkart_auto.timezone, "now", return_value=self.at("16:48")):
+            self.assertEqual(flipkart_auto.run_due(self.at("16:48"))["due"], "labels_retry")
+        # Retries at 16:51, 16:54, 16:57 — none set for or after 17:00.
+        for t in ("16:51", "16:54", "16:57"):
+            with mock.patch.object(flipkart_auto.timezone, "now", return_value=self.at(t)):
+                flipkart_auto.run_due(self.at(t))
+        self.assertEqual(FlipkartAutoSetting.get().label_retry, {})
+        self.assertEqual(self.sent, [])
+        with mock.patch.object(flipkart_auto.timezone, "now", return_value=self.at("17:00")):
+            flipkart_auto.run_due(self.at("17:00"))
+        self.assertIn("✕ Rudam — labels couldn't be made", self.sent[0][0][1])
+        with mock.patch.object(flipkart_auto.timezone, "now", return_value=self.at("17:05")):
+            self.assertNotEqual(flipkart_auto.run_due(self.at("17:05"))["due"], "labels_retry")
+
+    def test_labels_kept_after_the_time_are_sent_the_next_minute(self):
+        from .models import MeeshoLabelFile as F
+        f = F.objects.create(batch="fk-late", platform="flipkart", trigger="AUTO", business_ids=[self.biz.id],
+                             business_names=["Rudam"], labels=3, pdf=_pdf(), send_at=self.at("17:00"))
+        with mock.patch.object(flipkart_auto.timezone, "now", return_value=self.at("17:06")):
+            r = flipkart_auto.send_due(self.at("17:06"))
+        self.assertEqual([x["file_id"] for x in r["files"]], [f.pk])
+        self.assertIsNotNone(F.objects.get(pk=f.pk).sent_at)
+        self.assertIn("3 Flipkart labels", self.sent[0][0][1])
+
+
 class FlipkartRtdOnScanTests(FlipkartAutoTests):
     """RTD on scan: a group is marked Ready to Dispatch once every order of it is packed at the scan desk."""
 

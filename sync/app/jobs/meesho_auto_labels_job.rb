@@ -1,3 +1,5 @@
+require "sidekiq/api"                                  # WorkSet: whether the lock's run is still going
+
 # The Meesho automation, as set on Meesho → Settings
 # (MeeshoAutoSetting; MeeshoScheduleJob queues it), for every connected account:
 #
@@ -25,20 +27,25 @@
 #      runs that never got there (a PDF that wouldn't download, a keep that failed, a request Meesho
 #      finished after the wait — looked up in its label history) and checks each against the labels table;
 #      while any is still waiting, a retry follows;
-#   6. labels that still weren't made (Meesho often fails to make them at the
-#      first go) are tried again every RETRY_EVERY — "labels_retry", up to
-#      RETRY_MAX times. A retry that makes labels sends them (its own PDF); one
-#      that makes none sends nothing, unless it's the last — then it says so.
+#   6. labels still not made by the label time are said in the message; the
+#      next label time's run makes them (it labels every order not downloaded
+#      yet). "labels_retry" is only run by hand now — nothing is tried again
+#      after a label time by itself.
 #
 # On time: a label time's run starts MeeshoAutoSetting::LEAD (15 minutes) before
-# it (8:00 → 7:45) and has until a minute before it to get every label:
+# it (8:00 → 7:45) and has until a minute before it to get every label — the
+# only time labels are tried again:
 #   · a request Meesho fails for the moment (5xx, timeout, "try again") is asked
 #     again (MeeshoLabelJob); labels still not made are asked for again, and
 #     after two whole tries in smaller and smaller batches of orders
 #     (SPLITS) — one batch Meesho can't make doesn't hold back the others;
 #   · TOPUP (5 minutes) before the time a second round accepts and labels the
 #     orders that came in since;
-#   · at the label time itself ("send") the batch is merged and sent.
+#   · at the label time itself ("send", booked by the scheduler when the run
+#     starts, so it never depends on the run finishing) every label made by
+#     then is merged and sent. Nothing is tried again after the time: labels
+#     not made are said, and the next label time's run makes them. A round
+#     still going at the time sends what it makes the moment it's done.
 #
 # The automation starts switched off: a development copy of the worker, logged
 # in to the same Meesho accounts but with its own database, does nothing until
@@ -59,10 +66,15 @@ class MeeshoAutoLabelsJob
   SEND_MARGIN = 60                                     # seconds before the label time the work stops
   MIN_WORK = 4 * 60                                    # a run already late still gets this long to make the labels
   TOPUP = 5 * 60                                       # seconds before the label time: orders since, labelled too
-  RETRY_EVERY = 5 * 60                                 # then, labels still not made: tried again this often,
-  RETRY_MAX = 12                                       # this many times (an hour)
+  RETRY_EVERY = 5 * 60                                 # "labels_retry" (by hand): kept for its messages
+  RETRY_MAX = 12
   LOCK_KEY = "meesho_auto:lock".freeze
   LOCK_TTL = 45 * 60
+  STATE_TTL = 24 * 3600                                # a booked batch's rounds' lines, kept for its send
+
+  def self.batch_name(at = Time.current)
+    "auto-#{at.in_time_zone('Asia/Kolkata').strftime('%Y%m%d-%H%M')}-#{SecureRandom.hex(3)}"
+  end
 
   def self.enabled?
     MeeshoAutoSetting.current&.enabled || false
@@ -85,8 +97,7 @@ class MeeshoAutoLabelsJob
     end
     @short = Array(opts["short"]).dup
     begin
-      batch = opts["batch"].presence ||
-              "auto-#{Time.current.in_time_zone('Asia/Kolkata').strftime('%Y%m%d-%H%M')}-#{SecureRandom.hex(3)}"
+      batch = opts["batch"].presence || self.class.batch_name
       case step
       when "accept"
         summary = accounts.map { |a| line(a) { accept(a)[:line] } }
@@ -97,7 +108,16 @@ class MeeshoAutoLabelsJob
         lines = labels_run(batch, topup: round == 2)
         summary = round == 2 ? Array(opts["summary"]) + topup_lines(lines) : lines
         args = { "batch" => batch, "send_at" => send_at.iso8601, "summary" => summary, "short" => @short.uniq }
-        if round == 1 && Time.current < send_at - TOPUP
+        if opts["booked"]
+          # The send is booked at the label time: this round leaves its lines for it, and a second round
+          # picks up the orders since — if there's time. Labels made after the send went are sent at once.
+          save_state(batch, summary, @short.uniq)
+          if round == 1 && Time.current < send_at - TOPUP
+            self.class.perform_at(send_at - TOPUP, "labels", force, 0, args.merge("round" => 2, "booked" => true))
+          elsif sent?(batch)
+            send_late(batch, send_at)
+          end
+        elsif round == 1 && Time.current < send_at - TOPUP
           self.class.perform_at(send_at - TOPUP, "labels", force, 0, args.merge("round" => 2))
         elsif Time.current < send_at
           self.class.perform_at(send_at, "send", force, attempt, args)
@@ -120,32 +140,38 @@ class MeeshoAutoLabelsJob
 
   # The label time: what was made since LEAD before it, merged and sent.
   def send_run(force, attempt, opts)
-    @short = Array(opts["short"]).dup
     batch = opts["batch"]
-    summary = finish(batch, Array(opts["summary"]), force, attempt, retry_step: false)
+    state = opts["booked"] ? load_state(batch) : {}
+    @short = Array(state["short"] || opts["short"]).dup
+    summary = Array(state["summary"] || opts["summary"])
+    if opts["booked"]
+      mark_sent(batch)
+      if summary.empty?
+        summary = ["The labels run hadn't finished by the time — every label made so far is in this PDF; " \
+                   "the rest is sent the moment it's made."]
+      elsif busy?
+        summary += ["⏳ Orders since are still being labelled — sent the moment they're made."]
+      end
+    end
+    summary = finish(batch, summary, force, attempt, retry_step: false)
     Sidekiq.logger.info("MeeshoAutoLabelsJob send #{batch}: #{summary.join(' | ')}")
     summary
   end
 
-  # Labels late requests brought in, merged, kept and sent; retries planned for what's still not made.
-  def finish(batch, summary, force, attempt, retry_step:)
+  # Labels late requests brought in, merged, kept and sent. Nothing is tried again after the label time:
+  # labels still not made are said, and the next label time's run makes them (it labels every order
+  # not downloaded yet). A keep that fails is tried once more at once — the labels made must go out.
+  def finish(batch, summary, _force, _attempt, retry_step:)
     recovered = recover_late
     summary += ["#{recovered} label request#{'s' unless recovered == 1} Meesho finished after the wait — included."] if recovered.positive?
-    last = attempt >= RETRY_MAX
-    retrying = @short.any? && !last
-    if retrying
-      self.class.perform_in(RETRY_EVERY, "labels_retry", force, attempt + 1)
-      summary += ["⟳ Labels not made yet are tried again every #{RETRY_EVERY / 60} minutes (#{attempt + 1} of #{RETRY_MAX} next)."]
-    elsif @short.any?
-      summary += ["⚠ Still not made after #{RETRY_MAX} tries (#{RETRY_MAX * RETRY_EVERY / 60} minutes) — generate them on Meesho Orders."]
+    if @short.any?
+      summary += ["⚠ Labels not made by the time for #{@short.uniq.size} business#{'es' unless @short.uniq.size == 1} — " \
+                  "the next label time's run makes them, or generate them now on Meesho Orders."]
     end
-    # A retry that made nothing stays quiet — unless it's the last word, or it brings earlier labels.
-    kept = keep(batch, summary, quiet: retry_step && !(last && @short.any?) && recovered.zero?)
-    # Labels made but not kept yet (a PDF that wouldn't download, the keep failing, a request Meesho
-    # hasn't finished): the next retry takes them in — every label made reaches Labels and the next PDF.
-    if !retrying && !last && (kept.nil? || kept["waiting"].to_i.positive? || accounts.any? { |a| MeeshoLabelJob.late_runs(a).any? })
-      self.class.perform_in(RETRY_EVERY, "labels_retry", force, attempt + 1)
-      Sidekiq.logger.info("MeeshoAutoLabelsJob #{batch}: labels made but not kept yet — tried again in #{RETRY_EVERY / 60} minutes")
+    kept = keep(batch, summary, quiet: retry_step && recovered.zero?)
+    if kept.nil?
+      sleep(15) unless MeeshoLabelJob.no_wait?
+      keep(batch, summary, quiet: retry_step && recovered.zero?)
     end
     summary
   end
@@ -175,12 +201,59 @@ class MeeshoAutoLabelsJob
     end
   end
 
+  # One run at a time. A lock left by a run that's no longer going (the worker restarted mid-way — a
+  # deploy) is taken over, so a label time never waits out the lock's 45 minutes.
   def lock
-    Sidekiq.redis { |r| r.call("SET", LOCK_KEY, jid.to_s, "NX", "EX", LOCK_TTL) } == "OK"
+    return true if Sidekiq.redis { |r| r.call("SET", LOCK_KEY, jid.to_s, "NX", "EX", LOCK_TTL) } == "OK"
+    holder = Sidekiq.redis { |r| r.call("GET", LOCK_KEY) }
+    return false if holder.blank? || holder == jid.to_s || running?(holder)
+    Sidekiq.logger.warn("MeeshoAutoLabelsJob: the lock's run (#{holder}) isn't going any more — taken over")
+    Sidekiq.redis { |r| r.call("SET", LOCK_KEY, jid.to_s, "EX", LOCK_TTL) } == "OK"
   end
 
   def unlock
     Sidekiq.redis { |r| r.call("DEL", LOCK_KEY) }
+  end
+
+  # Whether a labels run is going now (holding the lock, and alive).
+  def busy?
+    holder = Sidekiq.redis { |r| r.call("GET", LOCK_KEY) }
+    holder.present? && running?(holder)
+  end
+
+  def running?(holder)
+    Sidekiq::WorkSet.new.any? { |_process, _thread, work| work.job.jid == holder }
+  rescue StandardError
+    true                                                 # can't tell: left to its TTL, as before
+  end
+
+  def state_key(batch) = "meesho_auto:batch:#{batch}"
+
+  def save_state(batch, summary, short)
+    Sidekiq.redis do |r|
+      r.call("SET", state_key(batch), { "summary" => summary, "short" => short }.to_json, "EX", STATE_TTL)
+    end
+  end
+
+  def load_state(batch)
+    JSON.parse(Sidekiq.redis { |r| r.call("GET", state_key(batch)) } || "{}")
+  rescue JSON::ParserError
+    {}
+  end
+
+  def mark_sent(batch)
+    Sidekiq.redis { |r| r.call("SET", "#{state_key(batch)}:sent", "1", "EX", STATE_TTL) }
+  end
+
+  def sent?(batch)
+    Sidekiq.redis { |r| r.call("GET", "#{state_key(batch)}:sent") }.present?
+  end
+
+  # A round that finished after its label time's send: what it made, sent now (Django takes in every
+  # label made but not kept yet). Nothing is sent when it made none.
+  def send_late(batch, send_at)
+    at = send_at.in_time_zone("Asia/Kolkata").strftime("%-I:%M %p")
+    keep("#{batch}-late-#{SecureRandom.hex(2)}", ["Labels made after the #{at} send — sent now:"], quiet: true)
   end
 
   def accounts

@@ -48,6 +48,12 @@ LOCK_TTL = 15 * 60
 # again every RETRY_EVERY, RETRY_MAX times, for just those businesses — no accepting, only printing what waits.
 RETRY_EVERY = timedelta(minutes=5)
 RETRY_MAX = 12
+# On time: a label time's labels are made from LEAD before it (5:00 → from 4:45) — accepted, printed, kept, and
+# tried again every BEFORE_RETRY_EVERY while the time is still ahead — and at the time every label kept is sent,
+# all together (send_due, every minute — whatever run is still going). After the time nothing is tried again:
+# the next label time's run takes what's left.
+LEAD = timedelta(minutes=15)
+BEFORE_RETRY_EVERY = timedelta(minutes=3)
 
 
 class AutoError(Exception):
@@ -484,22 +490,29 @@ def _needs_retry(r):
     return bool(r.get("error") or r.get("not_printed"))
 
 
-def _schedule_retry(setting, failed_ids, attempt, now=None):
-    """What's left after a labels run (or a retry): try again in RETRY_EVERY, until RETRY_MAX — or stop."""
+def _schedule_retry(setting, failed_ids, attempt, now=None, send_at=None):
+    """What's left after a labels run (or a retry): try again in RETRY_EVERY, until RETRY_MAX — or stop.
+    Labels made for a label time (send_at) are tried again only while the time is still ahead."""
     from .models import FlipkartAutoSetting
     now = now or timezone.now()
-    state = ({"at": (now + RETRY_EVERY).isoformat(), "attempt": attempt + 1, "businesses": sorted(failed_ids)}
-             if failed_ids and attempt < RETRY_MAX else {})
+    if send_at:
+        at = now + BEFORE_RETRY_EVERY
+        state = ({"at": at.isoformat(), "attempt": attempt + 1, "businesses": sorted(failed_ids), "send_at": send_at.isoformat()}
+                 if failed_ids and at < send_at - timedelta(minutes=1) else {})
+    else:
+        state = ({"at": (now + RETRY_EVERY).isoformat(), "attempt": attempt + 1, "businesses": sorted(failed_ids)}
+                 if failed_ids and attempt < RETRY_MAX else {})
     FlipkartAutoSetting.objects.filter(pk=setting.pk).update(label_retry=state)
     return state
 
 
-def run(kind, business_id=None, trigger="AUTO", limit=None, send=None, rtd=None, only=None, attempt=0):
+def run(kind, business_id=None, trigger="AUTO", limit=None, send=None, rtd=None, only=None, attempt=0, send_at=None):
     """One run of `kind` ("accept" | "labels" | "labels_retry" | "reprint") for every connected account (or one
     business, or `only` these business ids). {business: result}.
 
     A labels run (or retry) whose labels weren't all made schedules a retry in RETRY_EVERY for the businesses left.
-    A retry sends what it prints; one still failing is told on Telegram only at the last try."""
+    A retry sends what it prints; one still failing is told on Telegram only at the last try.
+    send_at (a label time still ahead): what's printed is kept for it, not sent — send_due sends it all at the time."""
     from .models import FlipkartAutoSetting
     setting = FlipkartAutoSetting.get()
     send = setting.send_labels if send is None else send       # rtd None: as each business is set (rtd_mode)
@@ -516,12 +529,12 @@ def run(kind, business_id=None, trigger="AUTO", limit=None, send=None, rtd=None,
         for a in _accounts(business_id):
             if only is not None and a.business_id not in only:
                 continue
-            results[a.business.name] = r = _run_one(a, kind, trigger, limit, send, rtd, batch)
+            results[a.business.name] = r = _run_one(a, kind, trigger, limit, send, rtd, batch, send_at=send_at)
             if labelling and _needs_retry(r):
                 failed_ids.append(a.business_id)
         if labelling and not limit:                      # the one-order test never starts retries
-            _schedule_retry(setting, failed_ids, attempt)
-        if labelling and send:
+            _schedule_retry(setting, failed_ids, attempt, send_at=send_at)
+        if labelling and send and not send_at:
             last = kind == "labels_retry" and attempt >= RETRY_MAX
             if kind == "labels_retry" and not last:
                 batch = [x for x in batch if not x.get("error")]          # still failing: quiet until the last try
@@ -532,7 +545,7 @@ def run(kind, business_id=None, trigger="AUTO", limit=None, send=None, rtd=None,
     return results
 
 
-def _run_one(a, kind, trigger, limit, send, rtd, batch=None):
+def _run_one(a, kind, trigger, limit, send, rtd, batch=None, send_at=None):
     started = timezone.now()
     try:
         if kind == "accept":
@@ -544,6 +557,10 @@ def _run_one(a, kind, trigger, limit, send, rtd, batch=None):
             trigger = "RETRY"
         out = (reprint(a, trigger=trigger) if kind == "reprint"
                else labels(a, trigger=trigger, send=send and not hold, rtd=rtd, limit=limit, accept_first=not retrying))
+        if send_at and out.get("file_id"):
+            from .models import MeeshoLabelFile
+            # Kept for the label time: send_due sends it then (or at once, if it's made after the time).
+            MeeshoLabelFile.objects.filter(pk=out["file_id"]).update(send_at=send_at)
         _record(a, "labels" if retrying else kind, trigger, started, out)
         if hold and out.get("file_id"):
             batch.append({"account": a, "out": out})
@@ -579,15 +596,16 @@ def due(setting, now=None):
             slot = _slot(t, now)
         except (ValueError, TypeError):
             continue
-        if slot <= now < slot + LABEL_SLOT_GRACE and (not setting.last_labels_at or setting.last_labels_at < slot):
+        if slot - LEAD <= now < slot + LABEL_SLOT_GRACE and (not setting.last_labels_at or setting.last_labels_at < slot - LEAD):
             return "labels", slot
     retry = setting.label_retry or {}
     if retry.get("at"):
         try:
             at = datetime.fromisoformat(retry["at"])
+            until = datetime.fromisoformat(retry["send_at"]) if retry.get("send_at") else None
         except (TypeError, ValueError):
-            at = None
-        if at and at <= now:
+            at = until = None
+        if at and at <= now and (until is None or now < until):
             return "labels_retry", None
     if setting.accept_every and (not setting.last_accept_at or now - setting.last_accept_at >= timedelta(minutes=setting.accept_every)):
         return "accept", None
@@ -597,27 +615,114 @@ def due(setting, now=None):
 def run_due(now=None):
     """What's due, claimed first (so two runs never do one slot twice), then run. Returns what was done."""
     from .models import FlipkartAutoSetting
+    # First, every minute and whatever else is going on: a label time come → every label kept for it sent.
+    sent = send_due(now)
     setting = FlipkartAutoSetting.get()
-    kind, _slot_at = due(setting, now)
+    kind, slot_at = due(setting, now)
+    _drop_late_retry(setting, now)
     if not kind:
-        return {"due": None, "rtd": _rtd_pass_locked(setting, now)}
+        return {"due": None, "sent": sent, "rtd": _rtd_pass_locked(setting, now)}
     now = now or timezone.now()
     if kind == "labels_retry":
         retry = setting.label_retry or {}
-        results = run("labels_retry", only=set(retry.get("businesses") or []), attempt=int(retry.get("attempt") or 1))
+        until = datetime.fromisoformat(retry["send_at"]) if retry.get("send_at") else None
+        results = run("labels_retry", only=set(retry.get("businesses") or []), attempt=int(retry.get("attempt") or 1),
+                      send_at=until)
         if "*" in results:                              # another run is going: this retry waits for the next minute
             return {"due": kind, "claimed": False}
         FlipkartAutoSetting.objects.filter(pk=setting.pk).update(
             last_result={"kind": kind, "at": now.isoformat(), "results": results})
-        return {"due": kind, "results": results, "rtd": _rtd_pass_locked(setting, now)}
+        return {"due": kind, "results": results, "sent": sent, "rtd": _rtd_pass_locked(setting, now)}
     # A labels run accepts first, so it counts as the accept too.
+    # A label time still ahead: its labels are kept and sent at it (send_due); one already passed (the
+    # worker was down) is made and sent at once.
+    ahead = kind == "labels" and slot_at and now < slot_at
     claim = {"last_labels_at": now, "last_accept_at": now} if kind == "labels" else {"last_accept_at": now}
+    if ahead:
+        claim["send_due_at"] = slot_at
     field = "last_labels_at" if kind == "labels" else "last_accept_at"
     if not FlipkartAutoSetting.objects.filter(pk=setting.pk, **{field: getattr(setting, field)}).update(**claim):
         return {"due": kind, "claimed": False}
-    results = run(kind)
+    results = run(kind, send_at=slot_at if ahead else None)
     FlipkartAutoSetting.objects.filter(pk=setting.pk).update(last_result={"kind": kind, "at": now.isoformat(), "results": results})
     return {"due": kind, "results": results, "rtd": _rtd_pass_locked(setting, now)}
+
+
+def _drop_late_retry(setting, now=None):
+    """A retry for a label time that has come is dropped — after the time nothing is tried again."""
+    from .models import FlipkartAutoSetting
+    retry = setting.label_retry or {}
+    try:
+        until = datetime.fromisoformat(retry["send_at"]) if retry.get("send_at") else None
+    except (TypeError, ValueError):
+        until = None
+    if until and (now or timezone.now()) >= until:
+        FlipkartAutoSetting.objects.filter(pk=setting.pk, label_retry=retry).update(label_retry={})
+
+
+def send_due(now=None):
+    """
+    A label time come: every Flipkart label kept for it is sent, all together — a line per business, then
+    each business's PDF — however its runs went, and whether or not one is still going (it never waits for
+    the run's lock). A PDF kept for a time already passed (a run that finished late) is sent the minute it's
+    kept. Each file is claimed (sent_at) before it's sent, so it's never sent twice. What was sent, or None.
+    """
+    from . import notify
+    from .models import FlipkartAutoSetting, FlipkartLabelRun, MeeshoLabelFile
+    now = now or timezone.now()
+    setting = FlipkartAutoSetting.get()
+    at = setting.send_due_at
+    header = at if at and at <= now and FlipkartAutoSetting.objects.filter(
+        pk=setting.pk, send_due_at=at).update(send_due_at=None) else None
+    files = [f for f in MeeshoLabelFile.objects.filter(platform="flipkart", send_at__lte=now, sent_at__isnull=True)
+             .order_by("created_at")
+             if MeeshoLabelFile.objects.filter(pk=f.pk, sent_at__isnull=True).update(sent_at=now)]
+    if header is None and not files:
+        return None
+    if not setting.send_labels:
+        return {"files": len(files), "sent": False}
+    when = timezone.localtime(header or now).strftime("%-I:%M %p, %-d %b")
+    done = {}
+    for f in files:
+        for bid in f.business_ids or []:
+            done[bid] = done.get(bid, 0) + (f.labels or 0)
+    if header is not None:
+        names = {}
+        for f in files:
+            names[(f.business_names or ["?"])[0]] = names.get((f.business_names or ["?"])[0], 0) + (f.labels or 0)
+        lines = [f"✓ {name} — {n} label{'' if n == 1 else 's'}" for name, n in sorted(names.items())]
+        # The businesses whose runs for this time made nothing to send, and why.
+        runs = FlipkartLabelRun.objects.filter(kind=FlipkartLabelRun.KIND_LABELS, trigger__in=["AUTO", "RETRY"],
+                                               started_at__gte=header - LEAD - timedelta(minutes=2)) \
+                                       .select_related("business").order_by("started_at")
+        last = {}
+        for r in runs:
+            last[r.business_id] = r
+        for bid, r in sorted(last.items(), key=lambda x: x[1].business.name):
+            if bid in done:
+                continue
+            if r.status == FlipkartLabelRun.STATUS_FAILED:
+                lines.append(f"✕ {r.business.name} — labels couldn't be made: {r.error[:300]}")
+            elif r.status == FlipkartLabelRun.STATUS_EMPTY:
+                lines.append(f"· {r.business.name} — no labels waiting")
+        busy = setting.busy_until and setting.busy_until > now
+        if busy:
+            lines.append("⏳ A run is still making labels — they're sent the minute they're ready.")
+        n = sum(done.values())
+        notify.send(f"Flipkart labels — {when}",
+                    f"{n} label{'' if n == 1 else 's'} from {len(names)} business{'' if len(names) == 1 else 'es'}.\n"
+                    + ("\n".join(lines) or "No labels were made for this time."))
+    out = []
+    for f in files:
+        run_ = FlipkartLabelRun.objects.filter(file=f).order_by("-pk").first()
+        res = {"printed": f.labels, "not_printed": [{"orders": run_.not_printed}] if run_ and run_.not_printed else []}
+        who = SimpleNamespace(business=SimpleNamespace(name=(f.business_names or ["Flipkart"])[0]))
+        try:
+            send_file(who, f, res, when)
+        except Exception as exc:                       # noqa: BLE001 — one file never stops the others
+            res["sent"] = {"error": str(exc)[:200]}
+        out.append({"file_id": f.pk, "sent": res.get("sent")})
+    return {"at": header.isoformat() if header else None, "files": out}
 
 
 def _rtd_pass_locked(setting, now=None):

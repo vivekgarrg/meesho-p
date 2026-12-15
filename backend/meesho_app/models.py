@@ -3607,6 +3607,9 @@ class MeeshoLabelFile(models.Model):
     order_ids = models.JSONField(default=list, blank=True)
     pdf = models.BinaryField()
     created_at = models.DateTimeField(auto_now_add=True)
+    # Made ahead of a label time (Flipkart's automation): sent at send_at, by the every-minute run, all together.
+    send_at = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
 
     KEEP = 30                     # the newest Meesho files kept; older ones are dropped
     KEEP_FLIPKART = 90            # Flipkart's: about three months of runs, for the labels history
@@ -3668,6 +3671,8 @@ class FlipkartAutoSetting(models.Model):
     label_retry = models.JSONField(default=dict, blank=True)
     # Set while a run is going (claimed in the database, so the schedule's and an admin's runs never overlap).
     busy_until = models.DateTimeField(null=True, blank=True)
+    # The label time whose labels (made from LEAD before it) are still to be sent — at it, whatever is ready.
+    send_due_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

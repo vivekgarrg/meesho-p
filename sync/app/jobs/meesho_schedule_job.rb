@@ -37,8 +37,14 @@ class MeeshoScheduleJob
     return unless setting&.enabled
     if (slot = setting.due_label_slot(now))
       setting.update!(last_labels_at: now, last_accept_at: now)
-      # Made from LEAD before the label time, sent at it.
-      MeeshoAutoLabelsJob.perform_async("labels", false, 0, { "send_at" => slot.iso8601 })
+      # Made from LEAD before the label time, sent at it. The send is booked now, on its own: it goes at the
+      # time with every label made by then, whatever the labels run is doing (still going, stopped, waiting).
+      opts = { "send_at" => slot.iso8601 }
+      if slot > now
+        opts = opts.merge("batch" => MeeshoAutoLabelsJob.batch_name(slot), "booked" => true)
+        MeeshoAutoLabelsJob.perform_at(slot, "send", false, 0, opts)
+      end
+      MeeshoAutoLabelsJob.perform_async("labels", false, 0, opts)
     elsif setting.accept_due?(now)
       setting.update!(last_accept_at: now)
       MeeshoAutoLabelsJob.perform_async("accept")
