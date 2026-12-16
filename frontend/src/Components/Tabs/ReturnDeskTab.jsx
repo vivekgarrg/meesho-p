@@ -9,6 +9,10 @@ import { CircularProgress } from "@mui/material";
 import {
   Photo, LatestPanel, StatTabs, DeskBusinesses, useDeskBusinesses, DESK_CSS, courierTone, cleanCourier, fmtDay, fmtTime,
 } from "./OrderScanTab";
+import {
+  todayISO, useWide, PlatformTabs, DamageDialog, DaySelect, DamageLatest, DamagedBanner,
+} from "./ReturnDeskParts";
+import { FlipkartDesktop, FlipkartMobile, fkResult } from "./FlipkartReturnDesk";
 
 /*
  * Return Scan — the returns desk, the same desk as Order Scan run the other way.
@@ -27,12 +31,10 @@ import {
  * delivered, then moves to "Delivered" — courier by courier. The page refreshes
  * itself, so a second phone at the desk sees the same counts.
  *
- * Flipkart's returns come to the same scan box: a parcel that isn't a Meesho
- * return is matched to its Flipkart order item (tracking id, order id, order item
- * id or return id) and checked against Flipkart — returned, still on its way, or
- * no return on Flipkart at all (flagged). Flipkart's returns on the way and
- * returned-but-never-received join Upcoming and Missing; the platform filter
- * shows one marketplace at a time.
+ * Flipkart's returns have their own tab (FlipkartReturnDesk.jsx): the returns
+ * Flipkart delivered back that day, scanned and left, upcoming and missing. Either
+ * tab's scan box takes any parcel — one of the other marketplace's is received
+ * and counted on its own tab.
  */
 
 const TABS = [
@@ -59,31 +61,12 @@ const WHY = {
   later: "Sheet says delivered on a later day",
   unknown: "Not recognised — keep aside",
 };
-const PLATFORMS = [["all", "All"], ["meesho", "Meesho"], ["flipkart", "Flipkart"]];
-const platformOf = (r) => (r.platform === "flipkart" ? "flipkart" : "meesho");
-const FK_STATE = {
-  delivered: { text: "Delivered back on Flipkart", variant: "green" },
-  returned: { text: "Returned on Flipkart", variant: "green" },
-  out_for_delivery: { text: "Out for delivery on Flipkart", variant: "blue" },
-  on_the_way: { text: "Return on the way on Flipkart", variant: "blue" },
-  lost: { text: "Flipkart marked it LOST", variant: "red" },
-  not_expected: { text: "Flipkart: do not expect", variant: "red" },
-  cancelled: { text: "Return cancelled on Flipkart", variant: "red" },
-  not_a_return: { text: "Flipkart shows no return", variant: "red" },
-};
-const FK_FLAGGED = ["lost", "not_expected", "cancelled", "not_a_return"];
-const FK_OPEN = ["on_the_way", "out_for_delivery"];
-const FK_BACK = ["delivered", "returned"];
-
-const todayISO = () => {
-  const d = new Date(); const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
-const dayName = (iso, today) => (iso === today ? `Today · ${fmtDay(iso)}` : fmtDay(iso));
+const PLATFORM_KEY = "returnScan.platform";
+const NAMES = { meesho: "Meesho", flipkart: "Flipkart" };
 
 // ── The desk ──────────────────────────────────────────────────────────────────
 
-function useReturnDesk() {
+function useReturnDesk(platform) {
   const [picked, setPicked] = useState("");
   const [queue, setQueue] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -98,13 +81,14 @@ function useReturnDesk() {
   const load = useCallback(async () => {
     const p = new URLSearchParams();
     if (picked) p.set("date", picked);
+    if (platform === "flipkart") p.set("platform", "flipkart");
     const at = scans.current;
     try {
       const res = await fetch(`${API}/return-scan/queue/?${p}`);
       // A scan landed while this was on its way: its answer is older than the counts on screen.
       if (res.ok) { const d = await res.json(); if (at === scans.current) setQueue(d); }
     } catch { /* offline a moment — the next refresh catches up */ } finally { setLoading(false); }
-  }, [picked]);
+  }, [picked, platform]);
   useEffect(() => { setLoading(true); setLatest(null); setQueue(null); load(); }, [load]);
   const reloadSoon = useCallback(() => { clearTimeout(timer.current); timer.current = setTimeout(load, 900); }, [load]);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -127,33 +111,32 @@ function useReturnDesk() {
     try {
       const res = await fetch(`${API}/return-scan/`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, day: picked || undefined, ...extra }),
+        body: JSON.stringify({ code, day: picked || undefined, platform, ...extra }),
       });
       const d = await res.json().catch(() => ({}));
       let out;
       if (!res.ok) {
         out = { kind: "err", title: "Not recorded", lines: [d.error || "Could not record that scan."] };
+      } else if (d.matched && d.platform !== platform) {
+        // The other marketplace's parcel: received all the same, counted on its own tab.
+        const i = d.item;
+        const other = NAMES[d.platform] || d.platform;
+        out = { kind: "warn", title: `${other} return — received, counts on the ${other} tab`,
+          lines: [`${i.sku || i.suborder_no} × ${i.qty || 1}`, [i.awb, i.order_no, i.courier, i.business_name].filter(Boolean).join(" · "),
+            `Switch to ${other} returns to see it on that day's list.`],
+          image_url: i.image_url, image_fallback_url: i.image_fallback_url, scanId: i.scan_id, damaged: i.damaged,
+          label: [i.sku || i.suborder_no, i.awb].filter(Boolean).join(" · ") };
+        navigator.vibrate?.([80, 60, 80]);
+      } else if (platform === "flipkart") {
+        out = fkResult(d, code);
+        scans.current += 1;
+        setQueue((q) => q && addScan(q, d.item));
       } else if (!d.matched) {
-        out = { kind: "err", title: "NOT RECOGNISED — keep aside", lines: [code, "No Meesho return or Flipkart order of any business here matches this code yet — it's counted, and links up by itself once the returns / orders sync brings it in."],
+        out = { kind: "err", title: "NOT RECOGNISED — keep aside", lines: [code, "No Meesho return of any business here matches this code yet — it's counted, and links up by itself once the returns sync brings it in."],
           scanId: d.item?.scan_id, damaged: d.item?.damaged, label: code };
         navigator.vibrate?.([120, 80, 120]);
         scans.current += 1;
         setQueue((q) => q && addScan(q, d.item));
-      } else if (d.platform === "flipkart") {
-        const i = d.item;
-        const lines = [`${i.sku || i.suborder_no} × ${i.qty || 1}`, ["Flipkart", i.courier, i.rto ? "RTO" : "Customer return", i.business_name].filter(Boolean).join(" · ")];
-        if (i.return_reason) lines.push(i.return_reason);
-        let kind = "ok"; let title = `Received · Flipkart ${i.rto ? "RTO" : "customer return"}`;
-        const said = (i.flipkart_status || "").toLowerCase().replace(/_/g, " ");
-        if (d.already_scanned) { kind = "warn"; title = `Already received · ${fmtDay(i.received_day)}`; }
-        else if (d.where === "on_the_way" || d.where === "in_transit") lines.push(`Flipkart still shows it ${i.flipkart === "out_for_delivery" ? "out for delivery" : "on its way"} — it's with us now.`);
-        else if (d.where === "earlier") { kind = "warn"; title = `Received · Flipkart delivered it back ${fmtDay(i.delivered_date)}`; }
-        else if (d.where === "later") { kind = "warn"; title = "Received · not on this day's list"; lines.push(`Flipkart says delivered back ${fmtDay(i.delivered_date)}.`); }
-        else if (d.where === "not_expected") { kind = "warn"; title = `Received · ${(FK_STATE[i.flipkart] || FK_STATE.not_expected).text}`; lines.push("Keep it aside — Flipkart closed this return without it coming. Raise it with Flipkart."); navigator.vibrate?.([120, 80, 120]); }
-        else if (d.where === "not_a_return") { kind = "warn"; title = `Received · Flipkart shows NO return (${said})`; lines.push("Keep it aside — check the order on Flipkart and raise it with Flipkart if needed."); navigator.vibrate?.([120, 80, 120]); }
-        out = { kind, title, lines, scanId: i.scan_id, damaged: i.damaged, label: [i.sku || i.suborder_no, i.awb].filter(Boolean).join(" · ") };
-        scans.current += 1;
-        setQueue((q) => q && addScan(q, i));
       } else {
         const i = d.item;
         const lines = [`${i.sku || i.suborder_no} × ${i.qty || 1}`, [i.courier, i.rto ? "RTO" : "Customer return", i.business_name].filter(Boolean).join(" · ")];
@@ -236,13 +219,21 @@ function addScan(q, i) {
   if (was && q.summary) {
     // Off the way here: the server's counts (the list stops at 300) drop by one.
     const sm = q.summary;
-    out.summary = { ...sm, upcoming: Math.max(0, sm.upcoming - 1), in_transit: Math.max(0, sm.in_transit - 1),
-      ...(was.rto ? { upcoming_rto: Math.max(0, sm.upcoming_rto - 1) } : { upcoming_customer: Math.max(0, sm.upcoming_customer - 1) }) };
+    const less = (n) => Math.max(0, (n || 0) - 1);
+    out.summary = { ...sm, upcoming: less(sm.upcoming), in_transit: less(sm.in_transit),
+      ...(was.rto ? { upcoming_rto: less(sm.upcoming_rto) } : { upcoming_customer: less(sm.upcoming_customer) }) };
+  }
+  if (q.platform === "flipkart") {
+    // Flipkart's tab: a parcel not on the day's list shows under "Not on list".
+    const rest = (q.extra || []).filter((x) => x.scan_id !== i.scan_id);
+    out.extra = i.on_list ? rest : [{ ...i, bucket: "extra" }, ...rest];
+    if (i.id && q.summary && (q.missing || []).some((x) => x.id === i.id))
+      out.summary = { ...(out.summary || q.summary), missing: Math.max(0, (q.summary.missing || 0) - 1) };
   }
   if (i.id) {
     out.items = (q.items || []).map((x) => (x.id === i.id ? { ...x, bucket: "received", scan_id: i.scan_id, received_day: i.received_day, received_at: i.received_at } : x));
     out.missing = (q.missing || []).filter((x) => x.id !== i.id);
-    if (i.platform !== "flipkart" && i.meesho === "in_transit" && !(q.verified || []).some((x) => x.scan_id === i.scan_id))
+    if (q.platform !== "flipkart" && i.meesho === "in_transit" && !(q.verified || []).some((x) => x.scan_id === i.scan_id))
       out.verified = [{ ...i, bucket: "verified" }, ...(q.verified || [])];
   }
   return out;
@@ -282,17 +273,8 @@ function liveSummary(queue) {
   });
   const known = scanned.filter((r) => r.id);
   const received = items.filter((i) => i.bucket === "received").length;
-  const fk = scanned.filter((r) => r.platform === "flipkart");
   return {
     ...s,
-    flipkart_scanned: fk.length,
-    flipkart_returned: fk.filter((r) => FK_BACK.includes(r.flipkart)).length,
-    flipkart_on_the_way: fk.filter((r) => FK_OPEN.includes(r.flipkart)).length,
-    flipkart_not_a_return: fk.filter((r) => FK_FLAGGED.includes(r.flipkart)).length,
-    flipkart_expected: items.filter((i) => i.platform === "flipkart").length,
-    flipkart_left: items.filter((i) => i.platform === "flipkart" && i.bucket === "pending").length,
-    flipkart_upcoming: (queue.upcoming || []).filter((r) => r.platform === "flipkart").length,
-    flipkart_missing: (queue.missing || []).filter((r) => r.platform === "flipkart").length,
     scanned: scanned.length,
     scanned_rto: known.filter((r) => r.rto).length,
     scanned_customer: known.filter((r) => !r.rto).length,
@@ -331,19 +313,7 @@ function ReturnRow({ r, desk, compact, showBusiness }) {
   const navigate = useNavigate();
   const t = courierTone(r.courier);
   let tag;
-  const flip = r.platform === "flipkart";
-  if (flip && (r.bucket === "scanned" || r.bucket === "received")) {
-    const st = FK_STATE[r.flipkart] || FK_STATE.not_a_return;
-    tag = <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
-      <Tag variant="green">✓ Received {r.received_at ? fmtTime(r.received_at) : ""}</Tag>
-      <Tag variant={st.variant}>{st.text}{r.flipkart === "not_a_return" && r.flipkart_status ? ` · ${r.flipkart_status.toLowerCase().replace(/_/g, " ")}` : ""}</Tag></span>;
-  }
-  else if (flip && r.bucket === "upcoming") {
-    const due = r.due && r.due !== "later" ? DUE[r.due] : null;
-    tag = <Tag variant={due ? due.variant : "blue"}>{due ? due.text : "On the way back"} · Flipkart{r.expected_date ? ` · ${fmtDay(r.expected_date)}` : r.return_date ? ` · since ${fmtDay(r.return_date)}` : ""}</Tag>;
-  }
-  else if (flip && r.bucket === "missing") tag = <Tag variant="red">Not received · {r.delivered_date ? `delivered back ${fmtDay(r.delivered_date)}` : `returned${r.return_date ? ` ${fmtDay(r.return_date)}` : ""}`} on Flipkart</Tag>;
-  else if (r.bucket === "scanned") tag = <ScannedTag r={r} />;
+  if (r.bucket === "scanned") tag = <ScannedTag r={r} />;
   else if (r.bucket === "delivered") tag = <Tag variant="green">✓ Received {fmtDay(r.received_day)} → delivered by {cleanCourier(r.courier)} {fmtDay(r.delivered_date)}</Tag>;
   else if (r.bucket === "received") tag = <Tag variant="green">✓ {r.received_early ? "Verified early" : "Received"} {r.received_day ? fmtDay(r.received_day) : ""}</Tag>;
   else if (r.bucket === "upcoming") {
@@ -383,7 +353,7 @@ function ReturnRow({ r, desk, compact, showBusiness }) {
   }
 
   // A return to claim for — damaged, missing, or anything received that's ours: straight to Raise Return Claim.
-  if (r.id && !flip && (r.awb || r.suborder_no) && (r.damaged || ["missing", "damaged", "received", "scanned", "delivered"].includes(r.bucket))) {
+  if (r.id && (r.awb || r.suborder_no) && (r.damaged || ["missing", "damaged", "received", "scanned", "delivered"].includes(r.bucket))) {
     actions.push(
       <button key="claim" onClick={() => navigate(`/return-claim?code=${encodeURIComponent(r.awb || r.suborder_no)}`)} className="os-btn"
         style={{ ...btn("ghost", "sm"), ...small, color: "#1D4ED8", borderColor: "#93C5FD" }}>📨 Raise claim</button>,
@@ -399,13 +369,12 @@ function ReturnRow({ r, desk, compact, showBusiness }) {
           <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
             <span style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 14.5, color: C.gray900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.sku || r.suborder_no || "—"}</span>
             {r.qty ? <span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: 12.5, color: C.orange, background: C.orangeLight, borderRadius: 6, padding: "1px 6px", flexShrink: 0 }}>×{r.qty}</span> : null}
-            {flip && <span style={{ fontSize: 10.5, fontWeight: 900, borderRadius: 6, padding: "0 5px", flexShrink: 0, color: "#1D4ED8", background: "#EFF6FF", border: "1px solid #93C5FD" }}>Flipkart</span>}
             {r.id && <span style={{ fontSize: 10.5, fontWeight: 900, borderRadius: 6, padding: "0 5px", flexShrink: 0,
               color: r.rto ? "#B91C1C" : "#7C2D12", background: r.rto ? "#FEF2F2" : "#FFF7ED", border: `1px solid ${r.rto ? "#FCA5A5" : "#FDBA74"}` }}>{r.rto ? "RTO" : "Customer"}</span>}
           </div>
           <div style={{ fontSize: 12.5, color: C.gray600, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             <span style={{ fontWeight: 800, color: t.fg, background: t.bg, border: `1px solid ${t.border}`, borderRadius: 6, padding: "0 6px", marginRight: 6 }}>{cleanCourier(r.courier)}</span>
-            {[showBusiness && r.business_name, r.awb, flip ? r.order_no : null, r.suborder_no !== r.sku ? r.suborder_no : null].filter(Boolean).join(" · ")}
+            {[showBusiness && r.business_name, r.awb, r.suborder_no !== r.sku ? r.suborder_no : null].filter(Boolean).join(" · ")}
           </div>
           {r.return_reason && !compact && <div style={{ fontSize: 12, color: C.gray500, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.return_reason}</div>}
           {r.damaged && r.damage_note && <div style={{ fontSize: 12.5, color: "#92400E", marginTop: 3, fontWeight: 700 }}>⚠ {r.damage_note}</div>}
@@ -435,56 +404,6 @@ function ScannedTag({ r }) {
   } else if (r.meesho === "in_transit") meesho = <Tag variant="blue">In transit on Meesho</Tag>;
   else meesho = <Tag variant="red">Meesho: {r.meesho}</Tag>;
   return <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}><Tag variant="green">✓ Received {at}</Tag>{meesho}</span>;
-}
-
-const NOTES = ["Tape cut / resealed", "Packet torn", "Opened / tampered", "Wet", "Item missing", "Wrong item inside", "Crushed"];
-
-/** Mark a packet damaged / tampered — quick reasons, or a note of one's own. */
-function DamageDialog({ desk }) {
-  const f = desk.damageFor;
-  const [picked, setPicked] = useState([]);
-  const [text, setText] = useState("");
-  const [saving, setSaving] = useState(false);
-  useEffect(() => { setPicked([]); setText(""); setSaving(false); }, [f]);
-  if (!f) return null;
-  const note = [...picked, text.trim()].filter(Boolean).join(", ");
-  const save = async () => { setSaving(true); await desk.saveDamage(note); };
-  const toggle = (n) => setPicked((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n]));
-  return (
-    <div role="dialog" aria-modal="true" aria-label="Packet damaged or tampered" onClick={saving ? undefined : desk.closeDamage}
-      style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(15,23,42,.55)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div onClick={(e) => e.stopPropagation()}
-        style={{ background: C.white, width: "100%", maxWidth: 520, borderRadius: "18px 18px 0 0", padding: "18px 16px calc(16px + env(safe-area-inset-bottom))",
-          display: "flex", flexDirection: "column", gap: 12, borderTop: "6px solid #F59E0B", maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box" }}>
-        <div style={{ fontSize: 18, fontWeight: 900, color: "#92400E" }}>⚠ Packet damaged / tampered</div>
-        {f.label && <div style={{ fontFamily: "monospace", fontSize: 13.5, fontWeight: 700, color: C.gray700, wordBreak: "break-all" }}>{f.label}</div>}
-        <div style={{ fontSize: 13, color: C.gray600 }}>
-          {f.scanId ? "" : "It is received now and marked damaged. "}It shows on the <b>Damaged</b> tab, to raise with the delivery boy in the evening.
-        </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {NOTES.map((n) => {
-            const on = picked.includes(n);
-            return (
-              <button key={n} onClick={() => toggle(n)} aria-pressed={on} className="os-btn"
-                style={{ minHeight: 40, padding: "8px 12px", borderRadius: 999, fontFamily: "inherit", fontSize: 13.5, fontWeight: 700, cursor: "pointer",
-                  border: `1.5px solid ${on ? "#D97706" : C.gray200}`, background: on ? "#FEF3C7" : C.white, color: on ? "#92400E" : C.gray700 }}>
-                {on ? "✓ " : ""}{n}
-              </button>
-            );
-          })}
-        </div>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Anything else (optional)" aria-label="Note"
-          onKeyDown={(e) => { if (e.key === "Enter") save(); }} className="os-in" style={{ ...S.inp, minHeight: 46, fontSize: 15 }} />
-        <div style={{ display: "flex", gap: 8 }}>
-          <button onClick={desk.closeDamage} disabled={saving} className="os-btn" style={{ ...btn("ghost", "md"), flex: 1, minHeight: 50 }}>Cancel</button>
-          <button onClick={save} disabled={saving} className="os-btn"
-            style={{ ...btn("primary", "md"), flex: 2, minHeight: 50, background: "#D97706", borderColor: "#D97706", fontSize: 15.5 }}>
-            {saving ? "Saving…" : "⚠ Mark damaged"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 /**
@@ -541,18 +460,6 @@ function MatchLine({ s }) {
         {s.scanned_unknown > 0 && chip(C.gray100, C.gray700, `${s.scanned_unknown} not recognised`)}
         {s.scanned_in_transit > 0 && chip("#EFF6FF", "#1D4ED8", `${s.scanned_in_transit} still in transit`)}
       </div>
-      {(s.flipkart_scanned > 0 || s.flipkart_upcoming > 0 || s.flipkart_missing > 0 || s.flipkart_expected > 0) && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "baseline", fontSize: 13, fontWeight: 700, color: C.gray600 }}>
-          <span>Flipkart: <b style={{ color: C.gray900 }}>{s.flipkart_scanned}</b> received</span>
-          {s.flipkart_returned > 0 && chip("#F0FDF4", "#15803D", `${s.flipkart_returned} returned on Flipkart ✓`)}
-          {s.flipkart_on_the_way > 0 && chip("#EFF6FF", "#1D4ED8", `${s.flipkart_on_the_way} still on the way on Flipkart`)}
-          {s.flipkart_not_a_return > 0 && chip("#FEF2F2", "#B91C1C", `⚠ ${s.flipkart_not_a_return} Flipkart shows no return for`)}
-          {s.flipkart_expected > 0 && chip(s.flipkart_left ? "#FFF7ED" : "#F0FDF4", s.flipkart_left ? "#9A3412" : "#15803D",
-            s.flipkart_left ? `Delivered back today: ${s.flipkart_expected - s.flipkart_left}/${s.flipkart_expected} received` : `✓ All ${s.flipkart_expected} delivered back today received`)}
-          {s.flipkart_upcoming > 0 && chip(C.gray100, C.gray700, `${s.flipkart_upcoming} on the way`)}
-          {s.flipkart_missing > 0 && chip("#FEF2F2", "#B91C1C", `${s.flipkart_missing} returned on Flipkart, not received`)}
-        </div>
-      )}
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "baseline", fontSize: 13, fontWeight: 700 }}>
           <span style={{ color: C.gray600 }}>
@@ -578,7 +485,7 @@ function MissingBanner({ n, onOpen, compact }) {
     <button onClick={onOpen} className="os-btn" style={{ textAlign: "left", cursor: "pointer", fontFamily: "inherit", background: C.redLight,
       border: `1.5px solid ${C.redBorder}`, borderRadius: 12, padding: compact ? "8px 12px" : "10px 14px", color: C.red, display: "flex", gap: 10, alignItems: "center" }}>
       <span style={{ fontSize: 18 }}>⚠️</span>
-      <span style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>{n} return{n === 1 ? "" : "s"} delivered back (Meesho) or returned (Flipkart) on earlier days never received — check, raise a claim</span>
+      <span style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>{n} return{n === 1 ? "" : "s"} delivered on earlier days never received — check, raise a claim</span>
       <span style={{ fontSize: 12.5, fontWeight: 800 }}>View →</span>
     </button>
   );
@@ -589,10 +496,7 @@ const sameCourier = (a, b) => cleanCourier(a).toLowerCase() === cleanCourier(b).
 function useDeskView(queue) {
   const [tab, setTab] = useState("received");
   const [courier, setCourier] = useState(null);
-  const [platform, setPlatform] = useState("all");
-  // A parcel not recognised belongs to neither yet: it shows whatever the platform picked.
-  const keep = useCallback((r) => (!courier || sameCourier(r.courier, courier)) && (platform === "all" || !r.id || platformOf(r) === platform),
-    [courier, platform]);
+  const keep = useCallback((r) => !courier || sameCourier(r.courier, courier), [courier]);
   const counts = useMemo(() => {
     const out = {};
     TABS.forEach((t) => { out[t.key] = rowsFor(queue, t.key).filter(keep).length; });
@@ -600,66 +504,7 @@ function useDeskView(queue) {
   }, [queue, keep]);
   const shown = rowsFor(queue, tab).filter(keep);
   const summary = useMemo(() => liveSummary(queue), [queue]);
-  return { tab, setTab, courier, setCourier, platform, setPlatform, counts, shown, summary };
-}
-
-/** How each business's Flipkart returns sync stands, and a button to read them now. */
-function FlipkartSync({ desk }) {
-  const accounts = desk.queue?.flipkart_accounts || [];
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-  if (!accounts.length) return null;
-  const ago = (iso) => {
-    if (!iso) return "never";
-    const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-    return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
-  };
-  const run = async () => {
-    setBusy(true); setNote("");
-    try {
-      const res = await fetch(`${API}/return-scan/flipkart-sync/`, { method: "POST" });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) setNote(d.error || "Couldn't sync.");
-      else setNote(Object.entries(d.results || {}).map(([b, r]) => `${b}: ${r.error || `${r.returns} returns (${r.new} new)`}`).join(" · "));
-      desk.reload();
-    } catch { setNote("Network error — try again."); } finally { setBusy(false); }
-  };
-  return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12.5, color: C.gray600 }}>
-      <span style={{ fontWeight: 800, color: "#1D4ED8" }}>Flipkart returns</span>
-      {accounts.map((a) => (
-        <span key={a.business_id} title={a.message || ""} style={{ color: /couldn't|logged out/i.test(a.message || "") ? C.red : C.gray600 }}>
-          {accounts.length > 1 ? `${a.business}: ` : ""}read {ago(a.synced_at)}{/couldn't|logged out/i.test(a.message || "") ? ` — ${a.message}` : ""}
-        </span>
-      ))}
-      <button onClick={run} disabled={busy} className="os-btn" style={{ ...btn("ghost", "sm"), minHeight: 30 }}>
-        {busy ? "Reading Flipkart…" : "↻ Sync now"}
-      </button>
-      {note && <span style={{ fontWeight: 700, color: C.gray700 }}>{note}</span>}
-    </div>
-  );
-}
-
-function PlatformPick({ v, onPick }) {
-  return (
-    <div role="group" aria-label="Marketplace" style={{ display: "inline-flex", border: `1px solid ${C.gray200}`, borderRadius: 999, padding: 2, background: C.gray50 }}>
-      {PLATFORMS.map(([k, label]) => (
-        <button key={k} onClick={() => { v.setPlatform(k); onPick?.(); }} aria-pressed={v.platform === k} className="os-btn"
-          style={{ border: "none", borderRadius: 999, padding: "4px 12px", minHeight: 30, fontFamily: "inherit", fontSize: 12.5, fontWeight: 800, cursor: "pointer",
-            background: v.platform === k ? C.white : "transparent", color: v.platform === k ? C.orange : C.gray500,
-            boxShadow: v.platform === k ? "0 1px 4px rgba(0,0,0,.08)" : "none" }}>{label}</button>
-      ))}
-    </div>
-  );
-}
-
-function DaySelect({ desk, style }) {
-  const dates = [...new Set([desk.date, ...(desk.queue?.dates || [])])].filter(Boolean).sort().reverse();
-  return (
-    <select value={desk.date} onChange={(e) => desk.setDate(e.target.value)} aria-label="Day" className="os-in" style={style}>
-      {dates.map((d) => <option key={d} value={d}>{dayName(d, desk.today)}</option>)}
-    </select>
-  );
+  return { tab, setTab, courier, setCourier, counts, shown, summary };
 }
 
 const EMPTY = {
@@ -672,21 +517,6 @@ const EMPTY = {
   missing: "No returns missing. 🎉",
   damaged: "No damaged packets.",
 };
-
-/** Under the latest scan: flag the packet just scanned as damaged / tampered. */
-function DamageLatest({ desk, dark }) {
-  const l = desk.latest;
-  if (!l?.scanId || desk.busy) return null;
-  const base = { width: "100%", minHeight: 50, borderRadius: 12, fontFamily: "inherit", fontSize: 15.5, fontWeight: 800, cursor: "pointer" };
-  return l.damaged ? (
-    <button onClick={() => desk.markDamaged(l.scanId, false)} className="os-btn"
-      style={{ ...base, background: dark ? "rgba(245,158,11,.18)" : "#FFFBEB", color: dark ? "#FCD34D" : "#92400E", border: "2px solid #F59E0B" }}>
-      ⚠ Marked damaged — tap to undo</button>
-  ) : (
-    <button onClick={() => desk.markDamaged(l.scanId, true, l.label)} className="os-btn"
-      style={{ ...base, background: "#F59E0B", color: "#1F1300", border: "2px solid #D97706" }}>⚠ Packet damaged / tampered</button>
-  );
-}
 
 /** Returns Meesho shows out for delivery or due — scan them as the delivery boy hands them over. */
 function UpcomingBanner({ s, onOpen, compact }) {
@@ -703,22 +533,9 @@ function UpcomingBanner({ s, onOpen, compact }) {
   );
 }
 
-/** Damaged packets not yet raised with the delivery boy — the evening's list. */
-function DamagedBanner({ n, onOpen, compact }) {
-  if (!n) return null;
-  return (
-    <button onClick={onOpen} className="os-btn" style={{ textAlign: "left", cursor: "pointer", fontFamily: "inherit", background: "#FFFBEB",
-      border: "1.5px solid #FCD34D", borderRadius: 12, padding: compact ? "8px 12px" : "10px 14px", color: "#92400E", display: "flex", gap: 10, alignItems: "center" }}>
-      <span style={{ fontSize: 18 }}>🚩</span>
-      <span style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>{n} damaged packet{n === 1 ? "" : "s"} to mark tampered with the delivery boy</span>
-      <span style={{ fontSize: 12.5, fontWeight: 800 }}>View →</span>
-    </button>
-  );
-}
-
 // ── Phone ─────────────────────────────────────────────────────────────────────
 
-function MobileDesk({ desk, businesses, onScopeChanged, multi }) {
+function MobileDesk({ desk, businesses, onScopeChanged, multi, platform, setPlatform }) {
   const { queue, loading, latest, busy, record } = desk;
   const v = useDeskView(queue);
   const [camera, setCamera] = useState(false);
@@ -737,22 +554,12 @@ function MobileDesk({ desk, businesses, onScopeChanged, multi }) {
       <style>{DESK_CSS}</style>
       <DamageDialog desk={desk} />
       {camera && (
-        <BarcodeScanner continuous title="Receive returns" hint="Scan each returned parcel — delivered or still upcoming — keep scanning"
+        <BarcodeScanner continuous title="Receive Meesho returns" hint="Scan each returned parcel — delivered or still upcoming — keep scanning"
           progress={s ? { done: s.scanned, total: s.scanned + s.left + s.upcoming_due, label: `Received · ${s.scanned_rto} RTO · ${s.scanned_customer} customer` } : null}
           latest={latest} busy={busy} onDetected={(code) => record(code)} onClose={() => setCamera(false)}
           latestAction={<DamageLatest desk={desk} dark />} />
       )}
-      <div style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 6, background: C.white, borderBottom: `1px solid ${C.gray200}`, flexShrink: 0 }}>
-        <button onClick={() => window.dispatchEvent(new Event("app:open-menu"))} aria-label="Menu — other tabs" className="os-btn"
-          style={{ background: "none", border: "none", width: 44, height: 44, cursor: "pointer", lineHeight: 0, color: C.gray700, flexShrink: 0 }}>
-          <MenuIcon />
-        </button>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 17, fontWeight: 900, color: C.gray900, whiteSpace: "nowrap" }}>Receive returns</div>
-          <DaySelect desk={desk} style={{ border: "none", background: "none", fontSize: 12.5, color: C.gray600, fontWeight: 700, padding: 0, fontFamily: "inherit", maxWidth: "100%" }} />
-        </div>
-        <DeskBusinesses desk={businesses} onChanged={onScopeChanged} compact />
-      </div>
+      <MobileTop desk={desk} businesses={businesses} onScopeChanged={onScopeChanged} platform={platform} setPlatform={setPlatform} />
       <div style={{ padding: "8px 10px", background: C.white, borderBottom: `1px solid ${C.gray200}`, flexShrink: 0 }}>
         <LatestPanel latest={latest} busy={busy} minHeight={76} idle="Scan a returned parcel — the result shows here." />
         {latest?.scanId && !busy && <div style={{ marginTop: 8 }}><DamageLatest desk={desk} /></div>}
@@ -769,9 +576,7 @@ function MobileDesk({ desk, businesses, onScopeChanged, multi }) {
               <CourierCards couriers={s?.by_courier} active={v.courier} onPick={v.setCourier} compact />
               <div style={{ background: C.white, border: `1px solid ${C.gray200}`, borderRadius: 16, padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
                 {s && <MatchLine s={s} />}
-                <FlipkartSync desk={desk} />
                 <StatTabs tabs={TABS} tab={v.tab} onPick={v.setTab} counts={v.counts} tones={TONES} compact columns={4} />
-                <PlatformPick v={v} />
                 {v.courier && (
                   <button onClick={() => v.setCourier(null)} className="os-btn" style={{ ...btn("ghostOrange", "sm"), alignSelf: "flex-start", minHeight: 36 }}>🚚 {v.courier} · all couriers ✕</button>
                 )}
@@ -785,115 +590,200 @@ function MobileDesk({ desk, businesses, onScopeChanged, multi }) {
             : v.shown.map((r) => <ReturnRow key={`${r.id}-${r.scan_id}`} r={r} compact showBusiness={multi} desk={desk} />)}
         </div>
       </div>
-      <div style={{ flexShrink: 0, padding: "8px 10px calc(8px + env(safe-area-inset-bottom))", borderTop: `1px solid ${C.gray200}`, background: C.white, display: "flex", flexDirection: "column", gap: 8 }}>
-        <button onClick={() => setCamera(true)} className="os-btn" style={{ ...btn("primary", "lg"), minHeight: 56, fontSize: 18, borderRadius: 14, width: "100%" }}>
-          <QrCodeScannerIcon style={{ fontSize: 26, verticalAlign: "-7px" }} />&nbsp;Scan return
-        </button>
-        <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Type AWB / sub-order / Flipkart order id" aria-label="Type an AWB, sub-order or Flipkart order id"
-          onKeyDown={(e) => { if (e.key === "Enter") submit(); }} enterKeyHint="go" autoComplete="off" className="os-in"
-          style={{ ...S.inp, fontFamily: "monospace", minHeight: 48, fontSize: 15 }} />
-      </div>
+      <MobileScanBar onCamera={() => setCamera(true)} typed={typed} setTyped={setTyped} submit={submit}
+        placeholder="Type AWB / sub-order / order no" />
     </div>
   );
 }
 
-// ── Desktop ───────────────────────────────────────────────────────────────────
-
-function DesktopDesk({ desk, businesses, onScopeChanged, multi }) {
-  const { queue, loading, latest, busy, record, reload } = desk;
-  const v = useDeskView(queue);
-  const [scan, setScan] = useState("");
-  const input = useRef(null);
-  const refocus = useCallback(() => setTimeout(() => input.current?.focus(), 0), []);
-  useEffect(() => { refocus(); }, [refocus]);
-  const s = v.summary;
-  const submit = async () => { const code = scan.trim(); if (!code) return; setScan(""); await record(code); refocus(); };
-
+/** The phone desk's top: menu, title and day, businesses, and the Meesho / Flipkart switch. */
+export function MobileTop({ desk, businesses, onScopeChanged, platform, setPlatform }) {
   return (
-    <div className="os-desk" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <style>{DESK_CSS}</style>
+    <div style={{ background: C.white, borderBottom: `1px solid ${C.gray200}`, flexShrink: 0 }}>
+      <div style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 6 }}>
+        <button onClick={() => window.dispatchEvent(new Event("app:open-menu"))} aria-label="Menu — other tabs" className="os-btn"
+          style={{ background: "none", border: "none", width: 44, height: 44, cursor: "pointer", lineHeight: 0, color: C.gray700, flexShrink: 0 }}>
+          <MenuIcon />
+        </button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 17, fontWeight: 900, color: C.gray900, whiteSpace: "nowrap" }}>Receive returns</div>
+          <DaySelect desk={desk} style={{ border: "none", background: "none", fontSize: 12.5, color: C.gray600, fontWeight: 700, padding: 0, fontFamily: "inherit", maxWidth: "100%" }} />
+        </div>
+        <DeskBusinesses desk={businesses} onChanged={onScopeChanged} compact />
+      </div>
+      <div style={{ padding: "0 10px 8px" }}><PlatformTabs platform={platform} onPick={setPlatform} compact /></div>
+    </div>
+  );
+}
+
+/** The phone desk's bottom: the camera scan button and a box to type a code. */
+export function MobileScanBar({ onCamera, typed, setTyped, submit, placeholder, label = "Scan return" }) {
+  return (
+    <div style={{ flexShrink: 0, padding: "8px 10px calc(8px + env(safe-area-inset-bottom))", borderTop: `1px solid ${C.gray200}`, background: C.white, display: "flex", flexDirection: "column", gap: 8 }}>
+      <button onClick={onCamera} className="os-btn" style={{ ...btn("primary", "lg"), minHeight: 56, fontSize: 18, borderRadius: 14, width: "100%" }}>
+        <QrCodeScannerIcon style={{ fontSize: 26, verticalAlign: "-7px" }} />&nbsp;{label}
+      </button>
+      <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={placeholder} aria-label={placeholder}
+        onKeyDown={(e) => { if (e.key === "Enter") submit(); }} enterKeyHint="go" autoComplete="off" className="os-in"
+        style={{ ...S.inp, fontFamily: "monospace", minHeight: 48, fontSize: 15 }} />
+    </div>
+  );
+}
+
+// ── Tablet & desktop ──────────────────────────────────────────────────────────
+
+/** The scan box with the last result — a side column on a wide screen, a full-width card on a tablet. */
+export function ScanPanel({ desk, input, scan, setScan, submit, refocus, placeholder, idle, footer, wide, accent = C.orange }) {
+  const { latest, busy } = desk;
+  const box = (
+    <div style={{ position: "relative" }}>
+      <QrCodeScannerIcon aria-hidden style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: accent, fontSize: 26 }} />
+      <input ref={input} value={scan} onChange={(e) => setScan(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
+        onBlur={(e) => { if (!e.relatedTarget) refocus(); }}
+        placeholder={placeholder} aria-label={placeholder} autoComplete="off" spellCheck={false} className="os-in"
+        style={{ ...S.inp, width: "100%", boxSizing: "border-box", fontSize: 20, fontFamily: "monospace", fontWeight: 700,
+          padding: "16px 16px 16px 52px", background: C.orangeLight, borderColor: C.orangeBorder }} />
+    </div>
+  );
+  return (
+    <div style={{ ...S.card, padding: 18, borderTop: `4px solid ${accent}`, display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ fontSize: 16, fontWeight: 800, color: C.gray900 }}>Scan a returned parcel</div>
+      {wide ? (
+        <>
+          {box}
+          <LatestPanel latest={latest} busy={busy} minHeight={150} idle={idle} />
+          <DamageLatest desk={desk} />
+          {footer}
+        </>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>{box}<DamageLatest desk={desk} />{footer}</div>
+          <LatestPanel latest={latest} busy={busy} minHeight={120} idle={idle} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The page's title row and the Meesho / Flipkart switch. */
+export function DeskHeader({ desk, businesses, onScopeChanged, platform, setPlatform, note, extra }) {
+  return (
+    <>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-        <div>
+        <div style={{ minWidth: 0, flex: "1 1 320px" }}>
           <h1 style={{ fontSize: 22, fontWeight: 800, color: C.gray900, margin: 0 }}>Return scan</h1>
-          <p style={{ fontSize: 13, color: C.gray500, marginTop: 3 }}>
-            Scan every returned parcel — Meesho or Flipkart — as it's handed over; it counts at once and is checked against the marketplace. One Meesho still shows in transit waits under In transit until the courier marks it delivered; a Flipkart parcel Flipkart shows no return for is flagged. Refreshes by itself.
-          </p>
+          <p style={{ fontSize: 13, color: C.gray500, marginTop: 3, maxWidth: 760 }}>{note}</p>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          {extra}
           <DeskBusinesses desk={businesses} onChanged={onScopeChanged} />
           <DaySelect desk={desk} style={{ ...S.inp, width: "auto", fontWeight: 700 }} />
         </div>
       </div>
+      <div style={{ maxWidth: 560 }}><PlatformTabs platform={platform} onPick={setPlatform} /></div>
+    </>
+  );
+}
+
+function DesktopDesk({ desk, businesses, onScopeChanged, multi, platform, setPlatform }) {
+  const { queue, loading, record, reload } = desk;
+  const v = useDeskView(queue);
+  const wide = useWide();
+  const [scan, setScan] = useState("");
+  const input = useRef(null);
+  const refocus = useCallback(() => setTimeout(() => input.current?.focus({ preventScroll: true }), 0), []);
+  useEffect(() => { refocus(); }, [refocus]);
+  const s = v.summary;
+  const submit = async () => { const code = scan.trim(); if (!code) return; setScan(""); await record(code); refocus(); };
+
+  const footer = s && (
+    <div style={{ fontSize: 12.5, color: C.gray500, lineHeight: 1.6 }}>
+      Received: <b style={{ color: C.gray800 }}>{s.scanned}</b> ({s.scanned_rto} RTO · {s.scanned_customer} customer{s.scanned_unknown ? ` · ${s.scanned_unknown} not recognised` : ""})
+      {s.damaged ? <> · damaged <b style={{ color: "#B45309" }}>{s.damaged}</b>{s.damaged_unreported ? ` (${s.damaged_unreported} to raise with delivery boys)` : ""}</> : null}
+      <br />Upcoming: <b style={{ color: C.gray800 }}>{s.upcoming}</b>{s.out_for_delivery ? <> (<b>{s.out_for_delivery}</b> out for delivery)</> : null}
+      {" "}· received, in transit on Meesho: <b style={{ color: "#7C3AED" }}>{s.verified}</b>
+      {s.tracked_delivered ? <> · delivered since: <b style={{ color: "#15803D" }}>{s.tracked_delivered}</b></> : null}
+      <br />Missing earlier: <b style={{ color: s.missing ? C.red : C.gray800 }}>{s.missing}</b>
+    </div>
+  );
+  const panel = (
+    <ScanPanel desk={desk} input={input} scan={scan} setScan={setScan} submit={submit} refocus={refocus} wide={wide} footer={footer}
+      placeholder="Scan or type AWB / sub-order / order no…" idle="Scan a returned parcel — whether it's on the day's sheet shows here." />
+  );
+  const couriers = (
+    <div style={{ ...S.card, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+      <span style={{ fontSize: 13.5, fontWeight: 800, color: C.gray800 }}>Received by courier · {fmtDay(desk.date)}</span>
+      {s?.by_courier?.length
+        ? <CourierCards couriers={s.by_courier} active={v.courier} onPick={(c) => { v.setCourier(c); refocus(); }} />
+        : <div style={{ fontSize: 13, color: C.gray500 }}>Nothing received yet for {fmtDay(desk.date)}, and no Delivered sheet for it — scan a returned parcel.</div>}
+      {s && <MatchLine s={s} />}
+    </div>
+  );
+  const list = (
+    <div style={{ ...S.card, padding: 0, overflow: "hidden" }}>
+      <div style={{ padding: 14, borderBottom: `1px solid ${C.gray100}`, display: "flex", flexDirection: "column", gap: 10 }}>
+        <StatTabs tabs={TABS} tab={v.tab} onPick={(k) => { v.setTab(k); refocus(); }} counts={v.counts} tones={TONES} columns={wide ? 8 : 4} />
+        <div style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 32, flexWrap: "wrap" }}>
+          {v.courier
+            ? <button onClick={() => v.setCourier(null)} className="os-btn" style={btn("ghostOrange", "sm")}>🚚 {v.courier} · all couriers ✕</button>
+            : <span style={{ fontSize: 12.5, color: C.gray500 }}>Showing {v.shown.length} · all couriers</span>}
+          <button onClick={() => { reload(); refocus(); }} className="os-btn" style={{ ...btn("ghost", "sm"), marginLeft: "auto" }}>
+            <RefreshIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;Refresh
+          </button>
+        </div>
+      </div>
+      {loading && !queue
+        ? <div style={{ display: "flex", justifyContent: "center", padding: 44 }}><CircularProgress style={{ color: C.orange }} /></div>
+        : v.shown.length === 0
+          ? <div style={{ textAlign: "center", padding: 44, color: C.gray500, fontSize: 14 }}>{EMPTY[v.tab]}</div>
+          : v.shown.map((r) => <ReturnRow key={`${r.id}-${r.scan_id}`} r={r} showBusiness={multi} desk={desk} />)}
+    </div>
+  );
+
+  return (
+    <div className="os-desk" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <style>{DESK_CSS}</style>
+      <DeskHeader desk={desk} businesses={businesses} onScopeChanged={onScopeChanged} platform={platform} setPlatform={setPlatform}
+        note="Scan every returned Meesho parcel as it's handed over — it counts at once and is ticked off the Delivered sheet. One Meesho still shows in transit waits under In transit until the courier marks it delivered. Refreshes by itself." />
       <DamageDialog desk={desk} />
       <DamagedBanner n={s?.damaged_unreported} onOpen={() => v.setTab("damaged")} />
       <UpcomingBanner s={s} onOpen={() => { v.setTab("upcoming"); refocus(); }} />
       <MissingBanner n={s?.missing} onOpen={() => { v.setTab("missing"); refocus(); }} />
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(360px, 420px)", gap: 20, alignItems: "start" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-          <div style={{ ...S.card, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-            <span style={{ fontSize: 13.5, fontWeight: 800, color: C.gray800 }}>Received by courier · {fmtDay(desk.date)}</span>
-            {s?.by_courier?.length
-              ? <CourierCards couriers={s.by_courier} active={v.courier} onPick={(c) => { v.setCourier(c); refocus(); }} />
-              : <div style={{ fontSize: 13, color: C.gray500 }}>Nothing received yet for {fmtDay(desk.date)}, and no Delivered sheet for it — scan a returned parcel.</div>}
-            {s && <MatchLine s={s} />}
-            <FlipkartSync desk={desk} />
-          </div>
-          <div style={{ ...S.card, padding: 0, overflow: "hidden" }}>
-            <div style={{ padding: 14, borderBottom: `1px solid ${C.gray100}`, display: "flex", flexDirection: "column", gap: 10 }}>
-              <StatTabs tabs={TABS} tab={v.tab} onPick={(k) => { v.setTab(k); refocus(); }} counts={v.counts} tones={TONES} />
-              <div style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 32, flexWrap: "wrap" }}>
-                <PlatformPick v={v} onPick={refocus} />
-                {v.courier
-                  ? <button onClick={() => v.setCourier(null)} className="os-btn" style={btn("ghostOrange", "sm")}>🚚 {v.courier} · all couriers ✕</button>
-                  : <span style={{ fontSize: 12.5, color: C.gray500 }}>Showing {v.shown.length} · all couriers</span>}
-                <button onClick={() => { reload(); refocus(); }} className="os-btn" style={{ ...btn("ghost", "sm"), marginLeft: "auto" }}>
-                  <RefreshIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;Refresh
-                </button>
-              </div>
-            </div>
-            {loading && !queue
-              ? <div style={{ display: "flex", justifyContent: "center", padding: 44 }}><CircularProgress style={{ color: C.orange }} /></div>
-              : v.shown.length === 0
-                ? <div style={{ textAlign: "center", padding: 44, color: C.gray500, fontSize: 14 }}>{EMPTY[v.tab]}</div>
-                : v.shown.map((r) => <ReturnRow key={`${r.id}-${r.scan_id}`} r={r} showBusiness={multi} desk={desk} />)}
-          </div>
+      {wide ? (
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(360px, 420px)", gap: 20, alignItems: "start" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>{couriers}{list}</div>
+          <div style={{ position: "sticky", top: 12 }}>{panel}</div>
         </div>
-        <div style={{ position: "sticky", top: 12 }}>
-          <div style={{ ...S.card, padding: 18, borderTop: `4px solid ${C.orange}`, display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: C.gray900 }}>Scan a returned parcel</div>
-            <div style={{ position: "relative" }}>
-              <QrCodeScannerIcon aria-hidden style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: C.orange, fontSize: 26 }} />
-              <input ref={input} value={scan} onChange={(e) => setScan(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
-                onBlur={(e) => { if (!e.relatedTarget) refocus(); }}
-                placeholder="Scan or type AWB / sub-order / Flipkart order…" aria-label="Scan or type an AWB, sub-order or Flipkart order id" autoComplete="off" spellCheck={false} className="os-in"
-                style={{ ...S.inp, width: "100%", boxSizing: "border-box", fontSize: 20, fontFamily: "monospace", fontWeight: 700,
-                  padding: "16px 16px 16px 52px", background: C.orangeLight, borderColor: C.orangeBorder }} />
-            </div>
-            <LatestPanel latest={latest} busy={busy} minHeight={150} idle="Scan a returned parcel — whether it's on the day's sheet shows here." />
-            <DamageLatest desk={desk} />
-            {s && (
-              <div style={{ fontSize: 12.5, color: C.gray500, lineHeight: 1.6 }}>
-                Received: <b style={{ color: C.gray800 }}>{s.scanned}</b> ({s.scanned_rto} RTO · {s.scanned_customer} customer{s.scanned_unknown ? ` · ${s.scanned_unknown} not recognised` : ""})
-                {s.damaged ? <> · damaged <b style={{ color: "#B45309" }}>{s.damaged}</b>{s.damaged_unreported ? ` (${s.damaged_unreported} to raise with delivery boys)` : ""}</> : null}
-                <br />Upcoming: <b style={{ color: C.gray800 }}>{s.upcoming}</b>{s.out_for_delivery ? <> (<b>{s.out_for_delivery}</b> out for delivery)</> : null}
-                {" "}· received, in transit on Meesho: <b style={{ color: "#7C3AED" }}>{s.verified}</b>
-                {s.tracked_delivered ? <> · delivered since: <b style={{ color: "#15803D" }}>{s.tracked_delivered}</b></> : null}
-                <br />Missing earlier: <b style={{ color: s.missing ? C.red : C.gray800 }}>{s.missing}</b>
-                {s.flipkart_scanned || s.flipkart_upcoming || s.flipkart_missing ? <> · Flipkart: <b style={{ color: C.gray800 }}>{s.flipkart_scanned}</b> received, {s.flipkart_upcoming} on the way, <b style={{ color: s.flipkart_missing ? C.red : C.gray800 }}>{s.flipkart_missing}</b> missing</> : null}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      ) : (
+        <>{panel}{couriers}{list}</>
+      )}
     </div>
   );
 }
 
+function readPlatform() {
+  try {
+    const p = new URLSearchParams(window.location.search).get("p") || localStorage.getItem(PLATFORM_KEY);
+    return p === "flipkart" ? "flipkart" : "meesho";
+  } catch { return "meesho"; }
+}
+
 export function ReturnDeskTab() {
   const isMobile = useIsMobile();
-  const desk = useReturnDesk();
+  const [platform, setPlatformState] = useState(readPlatform);
+  const setPlatform = (p) => {
+    setPlatformState(p);
+    try {
+      localStorage.setItem(PLATFORM_KEY, p);
+      const u = new URL(window.location.href);
+      u.searchParams.set("p", p);
+      window.history.replaceState(window.history.state, "", u);
+    } catch { /* the choice still holds for now */ }
+  };
+  const desk = useReturnDesk(platform);
   const businesses = useDeskBusinesses();
   const onScopeChanged = () => desk.reload();
-  const props = { desk, businesses, onScopeChanged, multi: (businesses.info?.selected?.length || 0) > 1 };
+  const props = { desk, businesses, onScopeChanged, multi: (businesses.info?.selected?.length || 0) > 1, platform, setPlatform };
+  if (platform === "flipkart") return isMobile ? <FlipkartMobile {...props} /> : <FlipkartDesktop {...props} />;
   return isMobile ? <MobileDesk {...props} /> : <DesktopDesk {...props} />;
 }

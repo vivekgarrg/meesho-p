@@ -52,6 +52,48 @@ def _sku(v):
     return v[4:].strip() if v.upper().startswith("SKU:") else v
 
 
+IMAGE_SIZE = "416"
+
+
+def image(url):
+    """A product photo Seller Hub gives, as a link that loads: its size placeholders ({@width}, {@height},
+    {@quality}) filled in, "//…" made https. "" when it isn't a web link."""
+    url = _s(url)
+    if not url:
+        return ""
+    url = (url.replace("{@width}", IMAGE_SIZE).replace("{@height}", IMAGE_SIZE).replace("{@quality}", "70"))
+    if url.startswith("//"):
+        url = "https:" + url
+    elif url.startswith("http://"):
+        url = "https://" + url[7:]
+    if not url.startswith("https://") or "{" in url or len(url) > 500:
+        return ""
+    return url
+
+
+def photo_of(r):
+    """A FlipkartReturn's product photo — as synced, else read again from what Seller Hub sent (rows synced
+    before the placeholders were filled in)."""
+    if r.image_url:
+        return image(r.image_url)
+    raw = r.raw if isinstance(r.raw, dict) else {}
+    data = raw.get("data") or {}
+    for i in [raw.get("product") or {}, *(data.get("order_items") or [])]:
+        if isinstance(i, dict) and image(i.get("product_image")):
+            return image(i.get("product_image"))
+    return ""
+
+
+def proof_images(r):
+    """The open-box / delivery proof photos Flipkart keeps for the return, if any."""
+    raw = r.raw if isinstance(r.raw, dict) else {}
+    ctx = ((raw.get("data") or {}).get("context") or {})
+    links = ((ctx.get("obd_details") or {}).get("image_links")) if isinstance(ctx, dict) else None
+    if isinstance(links, str):
+        links = [x for x in re.split(r"[\s,]+", links) if x]
+    return [u for u in (image(x) for x in (links or []) if isinstance(x, str)) if u][:8]
+
+
 def state_of(row):
     """on_the_way | out_for_delivery | delivered | lost | not_expected | cancelled — from every status Flipkart gives."""
     text = " ".join(_s(x) for x in (row.get("status"), row.get("shipment_status"), row.get("closed_status"),
@@ -106,7 +148,7 @@ def parse(item):
         "quantity": sum(int(i.get("quantity") or 1) for i in items) or 1,
         "reason": _s(first.get("reason"))[:255],
         "sub_reason": _s(first.get("sub_reason"))[:255],
-        "image_url": _s(first.get("product_image"))[:500] if _s(first.get("product_image")).startswith("http") else "",
+        "image_url": next((image(i.get("product_image")) for i in items if image(i.get("product_image"))), ""),
         "items": [{k: i.get(k) for k in ("order_item_id", "sku", "title", "quantity", "reason", "sub_reason", "fsn")} for i in items],
         "requested_date": _day(data.get("requested_date") or hist.get("requested_date")),
         "approved_date": _day(item.get("return_approved_on") or data.get("approved_date") or hist.get("approved_date")),

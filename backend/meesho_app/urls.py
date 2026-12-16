@@ -7,6 +7,7 @@ from . import flipkart_views
 from . import api_cache
 from . import upload_cleanup
 from . import return_desk
+from . import flipkart_return_claims
 from . import meesho_return_claim
 from . import flipkart_actions, flipkart_auto, flipkart_seller, flipkart_sync, meesho_ads, meesho_bulk, parent_merge
 from . import meesho_linking, meesho_return_analysis, meesho_leave, meesho_returns, meesho_search, meesho_sync, orders_panel, return_guard, scan_unshipped, sku_parents
@@ -206,6 +207,7 @@ urlpatterns = [
     path("returns/upload/",             views.return_deliveries_upload, name="return_deliveries_upload"),
     path("returns/lookup/",             views.return_delivery_lookup,   name="return_delivery_lookup"),
     path("returns/<int:pk>/",           views.return_delivery_detail,   name="return_delivery_detail"),
+    path("returns/flipkart/<int:pk>/",  flipkart_return_claims.flipkart_return_detail, name="flipkart_return_detail"),
     # Order scanning — log outgoing parcels at the desk and track their status
     path("meesho-orders/",          meesho_sync.meesho_orders_dashboard, name="meesho_orders_dashboard"),
     path("meesho-orders/accept/",   meesho_sync.meesho_orders_accept,   name="meesho_orders_accept"),

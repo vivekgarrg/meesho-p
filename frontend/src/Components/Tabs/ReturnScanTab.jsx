@@ -31,6 +31,10 @@ import { CircularProgress } from "@mui/material";
  * A parcel may belong to another of the user's businesses (one desk receives
  * for all of them). It opens and saves the same way; a banner says whose it is.
  * The server only allows that in businesses the user is assigned to.
+ *
+ * Meesho / Flipkart: a switch picks whose returns the list shows. Flipkart's are
+ * read from Seller Hub (↻ Sync from Flipkart), with the same claim steps — its
+ * SPF claim window is shorter. The scan box finds either marketplace's parcel.
  */
 
 const PAGE_SIZE = 30;
@@ -63,6 +67,12 @@ function windowText(row) {
 }
 
 const isRTO = (row) => (row.type_of_return || "").toLowerCase().includes("rto");
+const isFk = (row) => row?.platform === "flipkart";
+const market = (row) => (isFk(row) ? "Flipkart" : "Meesho");
+const keyOf = (row) => `${isFk(row) ? "fk" : "m"}-${row.id}`;
+const rowUrl = (row) => (isFk(row) ? `${API}/returns/flipkart/${row.id}/` : `${API}/returns/${row.id}/`);
+const PLATFORM_KEY = "returns.platform";
+const FK_BLUE = "#1D4ED8";
 const isTransit = (row) => row.stage === "IN_TRANSIT";
 const fmtDay = (v) => (v ? new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : null);
 
@@ -201,7 +211,7 @@ function ReturnSummary({ row, compact }) {
       <div style={{ display: "flex", gap: compact ? 14 : 20, alignItems: "flex-start", flexWrap: "wrap" }}>
         <Photo url={row.image_url} fallback={row.image_fallback_url} size={compact ? 118 : 150} radius={16} />
         <div style={{ minWidth: 0, flex: "1 1 200px" }}>
-          <Label>SKU</Label>
+          <Label>SKU{isFk(row) && row.return_id ? ` · return ${row.return_id}` : ""}</Label>
           <div style={{ fontFamily: "monospace", fontWeight: 800, lineHeight: 1.2, wordBreak: "break-all",
             fontSize: compact ? 21 : 24, color: skuMismatch ? C.red : C.gray900 }}>{row.sku || "—"}</div>
           {row.variation && row.variation !== "Free Size" && (
@@ -238,6 +248,7 @@ function ReturnSummary({ row, compact }) {
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        {isFk(row) && <Tag variant="blue">Flipkart</Tag>}
         <Tag variant={isRTO(row) ? "red" : "orange"}>{isRTO(row) ? "RTO" : "Customer return"}</Tag>
         <Tag variant={CLAIM_TAG[row.claim_status]}>{CLAIM_LABELS[row.claim_status]}</Tag>
         {isTransit(row) && <Tag variant="blue">🚚 In transit{row.transit_status ? ` · ${row.transit_status}` : ""}</Tag>}
@@ -245,7 +256,16 @@ function ReturnSummary({ row, compact }) {
         {win && <span style={{ fontSize: 13, fontWeight: 800, color: URGENCY_COLOR[row.claim_urgency] || C.gray500 }}>⏱ {win}</span>}
       </div>
 
-      {isTransit(row) && (
+      {isFk(row) && row.received_damaged && (
+        <Banner tone="amber">Marked damaged at Return Scan{row.damage_note ? ` — ${row.damage_note}` : ""}.</Banner>
+      )}
+      {isFk(row) && isTransit(row) && (
+        <Banner tone="blue">
+          <div>Flipkart hasn't delivered this return back yet{row.expected_delivery_date ? <> (expected {fmtDay(row.expected_delivery_date)})</> : null}.
+            Check the parcel and decide on the claim now; Flipkart's {row.claim_window_days}-day claim window starts once it's delivered back.</div>
+        </Banner>
+      )}
+      {!isFk(row) && isTransit(row) && (
         <Banner tone="blue">
           <div>From the <strong>In transit</strong> sheet — Meesho hasn't marked this return delivered yet
             {row.expected_delivery_date ? <> (expected {fmtDay(row.expected_delivery_date)})</> : null}.
@@ -344,8 +364,8 @@ function PacketStep({ row, onPatch, saving, onScanPacket, onDone, autoFocus, tou
       )}
       {!saved && (
         <div style={{ marginTop: 9, fontSize: 12, color: "#92400E", lineHeight: 1.5 }}>
-          Meesho rejects claims when the packet's order / AWB isn't visible. Saving it here keeps the proof with this return.
-          <Hi size={12}>पैकेट पर ऑर्डर / AWB न दिखे तो Meesho क्लेम रिजेक्ट कर देता है। यहाँ सेव करने से सबूत इस रिटर्न के साथ रहता है।</Hi>
+          {market(row)} rejects claims when the packet's order / AWB isn't visible. Saving it here keeps the proof with this return.
+          <Hi size={12}>पैकेट पर ऑर्डर / AWB न दिखे तो {market(row)} क्लेम रिजेक्ट कर देता है। यहाँ सेव करने से सबूत इस रिटर्न के साथ रहता है।</Hi>
         </div>
       )}
     </div>
@@ -403,8 +423,8 @@ function ClaimPanel({ row, onPatch, saving, onScanPacket, justFlagged, onPacketD
           autoFocus={justFlagged} onDone={onPacketDone} touch={touch} />
         <div>
           <div style={{ fontSize: 13, fontWeight: 700, color: C.gray700, marginBottom: 8 }}>
-            Claim details <span style={{ fontWeight: 400, color: C.gray400 }}>(fill in once raised on Meesho)</span>
-            <Hi size={12} color={C.gray500}>क्लेम की जानकारी (Meesho पर क्लेम करने के बाद भरें)</Hi>
+            Claim details <span style={{ fontWeight: 400, color: C.gray400 }}>(fill in once raised on {market(row)})</span>
+            <Hi size={12} color={C.gray500}>क्लेम की जानकारी ({market(row)} पर क्लेम करने के बाद भरें)</Hi>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr 1fr" : "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
             <div>
@@ -412,7 +432,7 @@ function ClaimPanel({ row, onPatch, saving, onScanPacket, justFlagged, onPacketD
               <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" style={{ ...S.inp, padding: "11px 12px", fontSize: 15 }} />
             </div>
             <div>
-              <label style={S.label}>Meesho ticket ref</label>
+              <label style={S.label}>{isFk(row) ? "Flipkart SPF / ticket ref" : "Meesho ticket ref"}</label>
               <input value={reference} onChange={(e) => setReference(e.target.value)} style={{ ...S.inp, padding: "11px 12px", fontSize: 15 }} />
             </div>
             <div style={{ gridColumn: "1 / -1" }}>
@@ -425,7 +445,7 @@ function ClaimPanel({ row, onPatch, saving, onScanPacket, justFlagged, onPacketD
         </div>
         <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "1fr 1fr", gap: 10 }}>
           <button onClick={() => onPatch(row.id, { claim_status: "RAISED", ...details })} disabled={saving} style={bigBtn("success")}>
-            <CheckCircleIcon style={{ fontSize: 18, verticalAlign: "-4px" }} />&nbsp;<Two en="Claim raised on Meesho" hi="Meesho पर क्लेम कर दिया" />
+            <CheckCircleIcon style={{ fontSize: 18, verticalAlign: "-4px" }} />&nbsp;<Two en={`Claim raised on ${market(row)}`} hi={`${market(row)} पर क्लेम कर दिया`} />
           </button>
           <button onClick={() => onPatch(row.id, details)} disabled={saving} style={bigBtn("ghostOrange")}><Two en="Save details" hi="जानकारी सेव करें" /></button>
         </div>
@@ -519,7 +539,58 @@ function DetailCard({ title, children }) {
 }
 
 /** Every other detail of the return — all shown, nothing to expand. */
+function FlipkartDetails({ row }) {
+  const shipped = row.order_context?.label;
+  const proofs = row.proof_images || [];
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <Timeline row={row} />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12 }}>
+        <DetailCard title="📦 Parcel">
+          <Field label="AWB (tracking id)" value={row.awb_number} mono />
+          <Field label="Courier" value={row.courier_partner} />
+          <Field label="Type" value={row.type_of_return} />
+          <Field label="Flipkart return type" value={row.sub_type} />
+          <Field label="Where it is" value={row.transit_status} />
+          <Field label="Flipkart status" value={row.flipkart_status} />
+          <Field label="Packet ID" value={row.packet_id} mono />
+          {row.expected_delivery_date && <Field label="Expected back" value={fmtDay(row.expected_delivery_date)} />}
+          {row.received_at && <Field label="Received at desk" value={fmtDay(row.received_at)} />}
+        </DetailCard>
+        <DetailCard title="🧾 Order">
+          <Field label="Return id" value={row.return_id} mono />
+          <Field label="Order id" value={row.order_no} mono />
+          <Field label="Order item" value={(row.order_item_ids || row.suborder_no || "").split(",").join(", ")} mono />
+          <Field label="Return requested" value={fmtDay(row.requested_date)} />
+          <Field label="Picked up" value={fmtDay(row.picked_up_date)} />
+          <Field label="Came back" value={fmtDay(row.delivered_date)} />
+          <Field label="Business" value={row.business_name} />
+        </DetailCard>
+        <DetailCard title="🏷️ Product">
+          <Field label="Product" value={row.product_name} />
+          <Field label="SKU" value={row.sku} mono />
+          {(row.items || []).length > 1 && <Field label="Items" value={row.items.map((i) => `${i.sku || i.order_item_id} × ${i.quantity || 1}`).join(", ")} mono />}
+          {shipped && <Field label="We shipped" value={`${shipped.sku || "—"} × ${shipped.qty ?? "—"}`} mono />}
+          {shipped?.awb_number && <Field label="Forward AWB" value={shipped.awb_number} mono />}
+        </DetailCard>
+      </div>
+      {proofs.length > 0 && (
+        <div style={{ border: `1px solid ${C.gray100}`, borderRadius: 14, padding: "14px 16px", background: C.white }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: C.gray500, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 12 }}>📸 Flipkart's delivery photos</div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>{proofs.map((u) => <Photo key={u} url={u} size={110} radius={12} />)}</div>
+        </div>
+      )}
+      {row.tracking_link && (
+        <a href={row.tracking_link} target="_blank" rel="noreferrer" style={{ ...btn("ghost", "md"), textDecoration: "none", alignSelf: "flex-start" }}>
+          Track return <OpenInNewIcon style={{ fontSize: 14, verticalAlign: "-2px" }} />
+        </a>
+      )}
+    </div>
+  );
+}
+
 function FullDetails({ row }) {
+  if (isFk(row)) return <FlipkartDetails row={row} />;
   const ctx = row.order_context || {};
   const shipped = ctx.label;
   const payments = ctx.payments;
@@ -617,8 +688,10 @@ function ReturnDetail({ row, onPatch, saving, onScanPacket, justFlagged, onPacke
 
 // ── Shared behaviour: lookup, save, list ──────────────────────────────────────
 
-function useReturnsDesk() {
-  const [active, setActive] = useState(null);
+function useReturnsDesk(platform) {
+  const [active, setActiveState] = useState(null);
+  const activeRef = useRef(null);
+  const setActive = (v) => setActiveState((p) => { const n = typeof v === "function" ? v(p) : v; activeRef.current = n; return n; });
   const [matches, setMatches] = useState([]);
   const [saving, setSaving] = useState(false);
   const [looking, setLooking] = useState(false);
@@ -632,7 +705,7 @@ function useReturnsDesk() {
     if (!code) return { found: false };
     setLooking(true); setError(null);
     try {
-      const res = await fetch(`${API}/returns/lookup/?q=${encodeURIComponent(code)}`);
+      const res = await fetch(`${API}/returns/lookup/?q=${encodeURIComponent(code)}${platform === "flipkart" ? "&platform=flipkart" : ""}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.found) {
         setError(data.message || data.error || "No matching return found.");
@@ -641,7 +714,7 @@ function useReturnsDesk() {
       setMatches(data.matches);
       setActive(data.matches[0]);
       setJustFlagged(null);
-      setRecent((prev) => [data.matches[0], ...prev.filter((r) => r.id !== data.matches[0].id)].slice(0, 12));
+      setRecent((prev) => [data.matches[0], ...prev.filter((r) => keyOf(r) !== keyOf(data.matches[0]))].slice(0, 12));
       return { found: true, row: data.matches[0], data };
     } catch {
       setError("Network error — could not look that up.");
@@ -656,25 +729,27 @@ function useReturnsDesk() {
   const open = async (row) => {
     setError(null); setJustFlagged(null); setActive(row); setMatches([row]);
     try {
-      const res = await fetch(`${API}/returns/${row.id}/`);
+      const res = await fetch(rowUrl(row));
       if (!res.ok) return;
       const data = await res.json();
-      setActive((p) => (p?.id === data.id ? data : p));
-      setMatches((p) => p.map((m) => (m.id === data.id ? data : m)));
+      setActive((p) => (p && keyOf(p) === keyOf(data) ? data : p));
+      setMatches((p) => p.map((m) => (keyOf(m) === keyOf(data) ? data : m)));
     } catch { /* the list row is already on screen */ }
   };
 
+  // Every save is on the return open on screen (its claim steps, its packet id).
   const patch = async (id, payload, opts = {}) => {
+    const row = activeRef.current?.id === id ? activeRef.current : { id, platform };
     setSaving(true);
     try {
-      const res = await fetch(`${API}/returns/${id}/`, {
+      const res = await fetch(rowUrl(row), {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setError(data.error || data.detail || "Could not save."); return null; }
       setActive(data);
-      setMatches((p) => p.map((m) => (m.id === data.id ? data : m)));
-      setRecent((p) => p.map((m) => (m.id === data.id ? { ...m, ...data } : m)));
+      setMatches((p) => p.map((m) => (keyOf(m) === keyOf(data) ? data : m)));
+      setRecent((p) => p.map((m) => (keyOf(m) === keyOf(data) ? { ...m, ...data } : m)));
       if (opts.flagged) setJustFlagged(data.id);
       setSavedAt(Date.now());
       return data;
@@ -687,7 +762,15 @@ function useReturnsDesk() {
   };
 
   const clear = () => { setActive(null); setMatches([]); setJustFlagged(null); };
-  return { active, setActive, matches, saving, looking, error, setError, justFlagged, recent, savedAt, lookup, open, patch, clear };
+  // A link from Return Scan (?q=…) opens that return.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) lookup(q);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return { platform, active, setActive, matches, saving, looking, error, setError, justFlagged, recent, savedAt, lookup, open, patch, clear };
 }
 
 function SavedToast({ at }) {
@@ -714,9 +797,9 @@ function RecentStrip({ recent, activeId, onOpen }) {
     <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2, alignItems: "center" }}>
       <span style={{ fontSize: 11, fontWeight: 700, color: C.gray400, letterSpacing: "0.06em", textTransform: "uppercase", whiteSpace: "nowrap" }}>Scanned today</span>
       {recent.map((r) => (
-        <button key={r.id} onClick={() => onOpen(r)}
+        <button key={keyOf(r)} onClick={() => onOpen(r)}
           style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 5px", borderRadius: 999, cursor: "pointer", whiteSpace: "nowrap",
-            border: `1.5px solid ${r.id === activeId ? C.orange : C.gray200}`, background: r.id === activeId ? C.orangeLight : C.white, fontFamily: "inherit" }}>
+            border: `1.5px solid ${keyOf(r) === activeId ? C.orange : C.gray200}`, background: keyOf(r) === activeId ? C.orangeLight : C.white, fontFamily: "inherit" }}>
           <Photo url={r.image_url} fallback={r.image_fallback_url} size={26} radius={999} />
           <span style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 12, color: C.gray800 }}>{r.sku} ×{r.qty}</span>
           <span style={{ width: 8, height: 8, borderRadius: 999, background: { REQUIRED: C.amber, RAISED: C.blue, APPROVED: C.green, REJECTED: C.red }[r.claim_status] || C.gray300 }} />
@@ -766,13 +849,14 @@ function MobileReturns({ desk }) {
             <p style={{ fontSize: 12.5, color: C.gray500, marginTop: 3 }}>Scan a returned parcel to see everything about it.</p>
             <Hi size={12.5} color={C.gray500}>लौटा हुआ पार्सल स्कैन करें — उसकी पूरी जानकारी दिखेगी।</Hi>
           </div>
+          <PlatformSwitch />
           <DeskToolbar compact />
           <button onClick={() => { setError(null); setCamera(true); }}
             style={{ ...btn("primary", "lg"), padding: "22px 20px", fontSize: 18, borderRadius: 14, width: "100%" }}>
             <PhotoCameraIcon style={{ fontSize: 26, verticalAlign: "-7px" }} />&nbsp;<Two en="Scan return" hi="रिटर्न स्कैन करें" />
           </button>
           <div style={{ display: "flex", gap: 8 }}>
-            <input value={typed} onChange={(e) => { setTyped(e.target.value); scanner.onValue(e.target.value); }} placeholder="…or type AWB / sub-order / packet ID"
+            <input value={typed} onChange={(e) => { setTyped(e.target.value); scanner.onValue(e.target.value); }} placeholder={desk.platform === "flipkart" ? "…or type AWB / order id / return id" : "…or type AWB / sub-order / packet ID"}
               onKeyDown={(e) => { scanner.onKeyDown(e); if (e.key === "Enter") { lookup(typed).then((r) => r.found && setTyped("")); } }}
               autoComplete="off" style={{ ...S.inp, flex: 1, fontFamily: "monospace", padding: "12px 14px", fontSize: 15 }} />
             <button onClick={() => lookup(typed).then((r) => r.found && setTyped(""))} disabled={looking || !typed.trim()}
@@ -784,7 +868,7 @@ function MobileReturns({ desk }) {
               <Label>Scanned this session</Label>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
                 {recent.map((r) => (
-                  <div key={r.id} onClick={() => open(r)}
+                  <div key={keyOf(r)} onClick={() => open(r)}
                     style={{ ...S.card, padding: "10px 12px", display: "flex", gap: 10, alignItems: "center", cursor: "pointer" }}>
                     <Photo url={r.image_url} fallback={r.image_fallback_url} size={44} radius={8} />
                     <div style={{ minWidth: 0, flex: 1 }}>
@@ -805,8 +889,8 @@ function MobileReturns({ desk }) {
           {matches.length > 1 && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {matches.map((m) => (
-                <button key={m.id} onClick={() => setActive(m)}
-                  style={{ ...btn(active.id === m.id ? "primary" : "ghost", "sm"), fontFamily: "monospace" }}>
+                <button key={keyOf(m)} onClick={() => setActive(m)}
+                  style={{ ...btn(keyOf(active) === keyOf(m) ? "primary" : "ghost", "sm"), fontFamily: "monospace" }}>
                   {m.sku} ×{m.qty}
                 </button>
               ))}
@@ -864,7 +948,7 @@ function SubTabs({ tab, setTab, total }) {
   );
 }
 
-function ReturnsList({ onPick, activeId, touch }) {
+function ReturnsList({ onPick, activeId, touch, platform }) {
   const { range, label: periodLabel } = useDateFilter();
   const [query, setQuery] = useState("");
   const [listQuery, setListQuery] = useState("");
@@ -885,12 +969,13 @@ function ReturnsList({ onPick, activeId, touch }) {
     const t = setTimeout(() => setListQuery(query.trim()), 250);
     return () => clearTimeout(t);
   }, [query]);
-  useEffect(() => { setPage(1); }, [listQuery, filter, range.date_from, range.date_to]);
+  useEffect(() => { setPage(1); }, [listQuery, filter, range.date_from, range.date_to, platform]);
 
   const fetchList = useCallback(async () => {
     setLoading(true);
     try {
       const p = new URLSearchParams({ page, page_size: PAGE_SIZE });
+      if (platform === "flipkart") p.set("platform", "flipkart");
       if (listQuery) p.set("q", listQuery);
       if (f.claim) p.set("claim_status", f.claim);
       if (f.urgency) p.set("urgency", f.urgency);
@@ -903,7 +988,7 @@ function ReturnsList({ onPick, activeId, touch }) {
       const data = await res.json();
       setRows(data.results || []); setTotal(data.total ?? 0); setStats(data.stats || null);
     } finally { setLoading(false); }
-  }, [page, listQuery, f.claim, f.urgency, f.stage, ignorePeriod, range.date_from, range.date_to]);
+  }, [page, listQuery, f.claim, f.urgency, f.stage, ignorePeriod, range.date_from, range.date_to, platform]);
   useEffect(() => { fetchList(); }, [fetchList]);
 
   const counts = {
@@ -917,7 +1002,7 @@ function ReturnsList({ onPick, activeId, touch }) {
       <div style={{ position: "relative" }}>
         <SearchIcon style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: C.gray400, fontSize: 22 }} />
         <input value={query} onChange={(e) => setQuery(e.target.value)} autoFocus={!touch}
-          placeholder="Filter by SKU, sub-order, AWB, packet ID or product…" autoComplete="off" spellCheck={false}
+          placeholder={platform === "flipkart" ? "Filter by SKU, AWB, order id, order item, return id or product…" : "Filter by SKU, sub-order, AWB, packet ID or product…"} autoComplete="off" spellCheck={false}
           style={{ ...S.inp, width: "100%", boxSizing: "border-box", fontSize: 15, padding: "13px 16px 13px 46px" }} />
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -944,15 +1029,17 @@ function ReturnsList({ onPick, activeId, touch }) {
         <div style={{ display: "flex", justifyContent: "center", padding: 44 }}><CircularProgress style={{ color: C.orange }} /></div>
       ) : rows.length === 0 ? (
         <div style={{ ...S.card, textAlign: "center", padding: 44, color: C.gray400, fontSize: 13 }}>
-          {stats?.total ? "No returns match." : "No returns yet — upload the Meesho returns export to get started."}
+          {stats?.total ? "No returns match." : platform === "flipkart"
+            ? "No Flipkart returns yet — press ↻ Sync from Flipkart (Flipkart Seller Hub must be logged in)."
+            : "No returns yet — upload the Meesho returns export to get started."}
         </div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 330px), 1fr))", gap: 10 }}>
           {rows.map((r) => {
-            const on = activeId === r.id;
+            const on = activeId === keyOf(r);
             const win = windowText(r);
             return (
-              <button key={r.id} onClick={() => onPick(r)}
+              <button key={keyOf(r)} onClick={() => onPick(r)}
                 style={{ ...S.card, display: "flex", gap: 12, alignItems: "center", padding: "12px 14px", cursor: "pointer", textAlign: "left",
                   fontFamily: "inherit", border: `1.5px solid ${on ? C.orange : C.gray100}`, background: on ? C.orangeLight : C.white, minHeight: 84 }}>
                 <Photo url={r.image_url} fallback={r.image_fallback_url} size={58} radius={10} />
@@ -962,7 +1049,9 @@ function ReturnsList({ onPick, activeId, touch }) {
                       {r.sku || "—"}
                     </span>
                     <span style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 13, color: C.orange }}>×{r.qty}</span>
+                    {isFk(r) && <span style={{ marginLeft: "auto", fontSize: 10.5, fontWeight: 900, color: FK_BLUE, background: "#EFF6FF", border: "1px solid #93C5FD", borderRadius: 6, padding: "0 5px", flexShrink: 0 }}>{isTransit(r) ? "On the way" : r.delivered_date ? `Back ${fmtDay(r.delivered_date)}` : "Flipkart"}</span>}
                   </div>
+                  {isFk(r) && <div style={{ fontSize: 11.5, color: C.gray500, fontFamily: "monospace", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{[r.awb_number, r.order_no].filter(Boolean).join(" · ")}</div>}
                   <div style={{ fontSize: 12.5, color: C.gray500, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {r.return_reason || "No reason on the sheet"}
                   </div>
@@ -1021,8 +1110,9 @@ function EmptyScan() {
 }
 
 function DesktopReturns({ desk }) {
-  const { active, matches, setActive, saving, looking, error, setError, justFlagged, recent, savedAt, lookup, open, patch, clear } = desk;
+  const { active, matches, setActive, saving, looking, error, setError, justFlagged, recent, savedAt, lookup, open, patch, clear, platform } = desk;
   const touch = isTouch();
+  const fk = platform === "flipkart";
   const [tab, setTab] = useState("scan");
   const [query, setQuery] = useState("");
   const [camera, setCamera] = useState(false);
@@ -1045,8 +1135,9 @@ function DesktopReturns({ desk }) {
   // Counted again after each upload.
   const [uploads, setUploads] = useState(0);
   useEffect(() => {
-    fetch(`${API}/returns/?page_size=1`).then((r) => r.json()).then((d) => setTotal(d.stats?.total ?? d.total ?? null)).catch(() => {});
-  }, [uploads]);
+    setTotal(null);
+    fetch(`${API}/returns/?page_size=1${fk ? "&platform=flipkart" : ""}`).then((r) => r.json()).then((d) => setTotal(d.stats?.total ?? d.total ?? null)).catch(() => {});
+  }, [uploads, fk]);
 
   const onEnter = async (code) => {
     const c = (code ?? query).trim();
@@ -1107,7 +1198,8 @@ function DesktopReturns({ desk }) {
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <DeskToolbar />
-          {!full && (
+          {!full && fk && <FlipkartSyncButton onDone={() => setUploads((n) => n + 1)} />}
+          {!full && !fk && (
             <button onClick={() => setShowUpload((s) => !s)} style={{ ...btn("ghostOrange", "md"), minHeight: 42 }}>
               <UploadFileIcon style={{ fontSize: 16, verticalAlign: "-3px" }} />&nbsp;{showUpload ? "Hide upload" : "Upload returns sheet"}
             </button>
@@ -1115,7 +1207,7 @@ function DesktopReturns({ desk }) {
         </div>
       </div>
 
-      {showUpload && (
+      {showUpload && !fk && (
         <div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
             {[["delivered", "✅ Delivered returns", "Returns → Completed/Delivered"], ["in_transit", "🚚 In transit returns", "Returns → In transit"]].map(([k, l, sub]) => {
@@ -1147,10 +1239,13 @@ function DesktopReturns({ desk }) {
         </div>
       )}
 
-      <SubTabs tab={tab} setTab={setTab} total={total} />
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        <PlatformSwitch />
+        <SubTabs tab={tab} setTab={setTab} total={total} />
+      </div>
 
       {tab === "list" ? (
-        <ReturnsList onPick={pick} activeId={active?.id} touch={touch} />
+        <ReturnsList onPick={pick} activeId={active ? keyOf(active) : null} touch={touch} platform={platform} />
       ) : (
         <>
           {/* The one scan box — scan into it, or type a code */}
@@ -1163,7 +1258,7 @@ function DesktopReturns({ desk }) {
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); setError(null); scanner.onValue(e.target.value); }}
                   onKeyDown={(e) => { scanner.onKeyDown(e); if (e.key === "Enter") onEnter(); if (e.key === "Escape") setQuery(""); }}
-                  placeholder="Scan a return, or type AWB / sub-order / packet ID…"
+                  placeholder={fk ? "Scan a Flipkart return, or type AWB / order id / return id…" : "Scan a return, or type AWB / sub-order / packet ID…"}
                   autoComplete="off" spellCheck={false} autoCapitalize="characters" enterKeyHint="search"
                   style={{ ...S.inp, width: "100%", boxSizing: "border-box", fontSize: 19, fontFamily: "monospace", fontWeight: 700,
                     padding: "15px 18px 15px 50px", background: C.orangeLight, borderColor: C.orangeBorder, minHeight: 56 }}
@@ -1179,7 +1274,7 @@ function DesktopReturns({ desk }) {
               )}
             </div>
             {error && <Banner>{error} {!active && <>Try <b>All returns</b> to search by SKU or product.</>}</Banner>}
-            <RecentStrip recent={recent} activeId={active?.id} onOpen={pick} />
+            <RecentStrip recent={recent} activeId={active ? keyOf(active) : null} onOpen={pick} />
           </div>
 
           {active ? (
@@ -1188,8 +1283,8 @@ function DesktopReturns({ desk }) {
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                   <span style={{ fontSize: 12.5, color: C.gray500, fontWeight: 700 }}>{matches.length} returns match:</span>
                   {matches.map((m) => (
-                    <button key={m.id} onClick={() => setActive(m)}
-                      style={{ ...btn(active.id === m.id ? "primary" : "ghost", "md"), fontFamily: "monospace" }}>{m.sku} ×{m.qty}</button>
+                    <button key={keyOf(m)} onClick={() => setActive(m)}
+                      style={{ ...btn(keyOf(active) === keyOf(m) ? "primary" : "ghost", "md"), fontFamily: "monospace" }}>{m.sku} ×{m.qty}</button>
                   ))}
                 </div>
               )}
@@ -1214,6 +1309,53 @@ function DesktopReturns({ desk }) {
         </>
       )}
     </div>
+  );
+}
+
+// ── Meesho / Flipkart ─────────────────────────────────────────────────────────
+
+/** Whose returns the page shows — Meesho's or Flipkart's. */
+function PlatformSwitch() {
+  const d = useContext(DeskCtx);
+  const opts = [["meesho", "Meesho", "#9F1F63"], ["flipkart", "Flipkart", FK_BLUE]];
+  return (
+    <div role="tablist" aria-label="Marketplace" style={{ display: "inline-flex", gap: 4, padding: 4, background: C.gray100, borderRadius: 14 }}>
+      {opts.map(([k, label, color]) => {
+        const on = d.platform === k;
+        return (
+          <button key={k} role="tab" aria-selected={on} onClick={() => d.setPlatform(k)}
+            style={{ padding: "11px 18px", borderRadius: 11, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 900,
+              minHeight: 44, background: on ? C.white : "transparent", color: on ? color : C.gray500, boxShadow: on ? "0 2px 8px rgba(0,0,0,.08)" : "none",
+              display: "inline-flex", alignItems: "center", gap: 7 }}>
+            <span aria-hidden style={{ width: 9, height: 9, borderRadius: 99, background: on ? color : C.gray300 }} />{label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Read Flipkart's returns from Seller Hub now. */
+function FlipkartSyncButton({ onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const run = async () => {
+    setBusy(true); setNote("");
+    try {
+      const res = await fetch(`${API}/return-scan/flipkart-sync/`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) setNote(d.error || "Couldn't sync.");
+      else setNote(Object.entries(d.results || {}).map(([b, r]) => `${b}: ${r.error || `${r.returns} returns (${r.new} new)`}`).join(" · "));
+      onDone?.();
+    } catch { setNote("Network error — try again."); } finally { setBusy(false); }
+  };
+  return (
+    <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      {note && <span style={{ fontSize: 12.5, fontWeight: 700, color: C.gray600, maxWidth: 360 }}>{note}</span>}
+      <button onClick={run} disabled={busy} style={{ ...btn("ghost", "md"), minHeight: 42, color: FK_BLUE, borderColor: "#93C5FD" }}>
+        {busy ? "Reading Flipkart…" : "↻ Sync from Flipkart"}
+      </button>
+    </span>
   );
 }
 
@@ -1254,9 +1396,30 @@ function DeskToolbar({ compact }) {
 }
 
 // ── Tab ───────────────────────────────────────────────────────────────────────
+function readPlatform() {
+  try {
+    const p = new URLSearchParams(window.location.search).get("platform") || localStorage.getItem(PLATFORM_KEY);
+    return p === "flipkart" ? "flipkart" : "meesho";
+  } catch { return "meesho"; }
+}
+
 export function ReturnScanTab() {
   const isMobile = useIsMobile();
-  const desk = useReturnsDesk();
+  const [platform, setPlatformState] = useState(readPlatform);
+  const desk = useReturnsDesk(platform);
+  const setPlatform = (p) => {
+    if (p === platform) return;
+    setPlatformState(p);
+    desk.clear();
+    desk.setError(null);
+    try {
+      localStorage.setItem(PLATFORM_KEY, p);
+      const u = new URL(window.location.href);
+      u.searchParams.set("platform", p);
+      u.searchParams.delete("q");
+      window.history.replaceState(window.history.state, "", u);
+    } catch { /* the choice still holds for now */ }
+  };
   const shell = useRef(null);
   const [hindi, setHindiState] = useState(() => readPref(HINDI_KEY, true));
   const [gun, setGunState] = useState(() => readPref(GUN_KEY, !isTouch()));
@@ -1308,7 +1471,7 @@ export function ReturnScanTab() {
   } : {};
 
   return (
-    <DeskCtx.Provider value={{ hindi, setHindi, gun, setGun, full, enterFull, exitFull }}>
+    <DeskCtx.Provider value={{ hindi, setHindi, gun, setGun, full, enterFull, exitFull, platform, setPlatform }}>
       <HindiCtx.Provider value={hindi}>
         <div ref={shell} style={fullStyle}>
           {full && (

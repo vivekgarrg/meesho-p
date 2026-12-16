@@ -1,5 +1,6 @@
 """
-Return Scan, Flipkart's side — the same desk, the same scan box (return_desk.py).
+Return Scan, Flipkart's tab (queue — return_desk.py serves it for ?platform=flipkart; either tab's scan box
+matches Flipkart's parcels).
 
 Flipkart's returns are read from Seller Hub's Returns page into FlipkartReturn (flipkart_returns.py): each
 parcel coming back, with its tracking id (the reverse AWB — an RTO comes back under the one it went out on),
@@ -14,7 +15,7 @@ return id, order item id or order id — and, for a business whose returns aren'
   lost / not_expected / cancelled
                      closed without coming — yet here it is: flagged, raise it with Flipkart
 
-and the desk's lists get Flipkart's own:
+and Flipkart's tab of the desk lists:
 
   expected   completed (delivered back) on the day — received, or still to receive
   upcoming   on the way / out for delivery, not received yet (out for delivery first, then by promise date)
@@ -26,8 +27,11 @@ missing = RETURNED, never received.
 
 from datetime import timedelta
 
+from types import SimpleNamespace
+
 from django.db.models import Q
 
+from . import flipkart_returns as fr
 from .models import FlipkartOrder, FlipkartReturn, FlipkartSellerAccount, ReturnScan
 
 RETURNED = "RETURNED"
@@ -188,10 +192,37 @@ def due(r, day):
     return "today" if r.promise_date == day else "later"
 
 
-def item(r, o, names, scan=None, bucket="pending"):
+def _first_sku(sku):
+    return (sku or "").split(",")[0].strip()
+
+
+def photos(pairs):
+    """{("r"|"o", pk): (photo, fallback)} for (return, order item) pairs: Flipkart's product photo of the return,
+    else the parent SKU's; the fallback is the parent SKU's, for when Flipkart's doesn't load."""
+    from .return_images import _norm, return_image_map
+    keys = {}
+    for r, o in pairs:
+        obj = r or o
+        if obj is None:
+            continue
+        keys[("r", r.pk) if r else ("o", o.pk)] = (r, SimpleNamespace(
+            business_id=obj.business_id, sku=_first_sku(r.sku if r and r.sku else o.sku if o else "")))
+    parents = return_image_map([k for _, k in keys.values()])
+    out = {}
+    for key, (r, k) in keys.items():
+        parent = parents.get((k.business_id, _norm(k.sku))) if k.sku else None
+        mine = fr.photo_of(r) if r else ""
+        out[key] = (mine or parent, parent if mine else None)
+    return out
+
+
+def item(r, o, names, scan=None, bucket="pending", pics=None):
     """A Flipkart return (or order item) as a desk row — the same keys as a Meesho return's, platform "flipkart"."""
     from .return_desk import _damage
     st = state(r, o)
+    if pics is None:
+        pics = photos([(r, o)])
+    pic = pics.get(("r", r.pk) if r else ("o", o.pk), (None, None))
     if r:
         sub = r.sub_reason if r.sub_reason and r.sub_reason != r.reason else ""
         reason = " — ".join(x for x in (r.reason, sub) if x)
@@ -203,7 +234,7 @@ def item(r, o, names, scan=None, bucket="pending"):
                "delivered_date": r.completed_date.isoformat() if r.completed_date else None,
                "expected_date": r.promise_date.isoformat() if r.promise_date else None,
                "return_date": r.approved_date.isoformat() if r.approved_date else None,
-               "image_url": r.image_url or None}
+               "return_pk": r.pk, "claim_status": r.claim_status}
     else:
         sub = o.return_sub_reason if o.return_sub_reason and o.return_sub_reason != o.return_reason else ""
         reason = " — ".join(x for x in (o.return_reason, sub) if x)
@@ -211,7 +242,8 @@ def item(r, o, names, scan=None, bucket="pending"):
                "awb": clean_code(o.delivery_tracking_id), "sku": o.sku, "title": o.product_title, "qty": o.quantity,
                "rto": _order_kind(o) == "courier", "return_id": clean_code(o.return_id), "flipkart_status": o.order_item_status,
                "delivered_date": None, "expected_date": None,
-               "return_date": o.return_approval_date.isoformat() if o.return_approval_date else None, "image_url": None}
+               "return_date": o.return_approval_date.isoformat() if o.return_approval_date else None,
+               "return_pk": None, "claim_status": None}
     biz = (r or o).business_id
     return {
         **row,
@@ -219,6 +251,8 @@ def item(r, o, names, scan=None, bucket="pending"):
         "business_id": biz,
         "business_name": names.get(biz, ""),
         "courier": courier(r, o),
+        "image_url": pic[0],
+        "image_fallback_url": pic[1],
         "return_reason": reason,
         "flipkart": st,
         # As the Meesho rows' "meesho": delivered back, still in transit, or what else.
@@ -236,23 +270,61 @@ def is_flipkart(scan):
     return bool(scan.flipkart_return_id or scan.flipkart_order_id)
 
 
-def scan_item(scan, names, bucket):
-    return item(scan.flipkart_return, scan.flipkart_order, names, scan, bucket)
+def scan_item(scan, names, bucket, pics=None):
+    return item(scan.flipkart_return, scan.flipkart_order, names, scan, bucket, pics)
 
 
-# ── The desk's lists ──────────────────────────────────────────────────────────
+# ── The Flipkart tab of the desk ──────────────────────────────────────────────
 
-def lists(ids, names, day):
-    """Flipkart's part of a day at the desk: the day's list (delivered back that day), upcoming, missing — from the
-    synced returns, or from the orders for a business without them — and how each account's sync stands."""
+DAMAGED_DAYS = 7
+WHY = {"in_transit": "early", "earlier": "earlier", "later": "later", "not_expected": "flagged",
+       "on_the_way": "early", "not_a_return": "flagged", "returned": "earlier"}
+
+
+def _flipkart_scans(qs):
+    """Scans of Flipkart's: linked to a Flipkart return / order item, or scanned on the Flipkart tab and not
+    recognised yet."""
+    return qs.filter(Q(flipkart_return__isnull=False) | Q(flipkart_order__isnull=False)
+                     | Q(return_delivery__isnull=True, platform="flipkart"))
+
+
+def _loose_row(s, names):
+    from .return_desk import _damage
+    return {"id": None, "platform": "flipkart", "scan_id": s.pk, "business_id": s.business_id,
+            "business_name": names.get(s.business_id, ""), "suborder_no": s.scanned_code, "awb": s.scanned_code,
+            "sku": "", "qty": 1, "courier": "Not recognised", "rto": False, "bucket": "scanned", "why": "unknown",
+            "where": "unknown", "flipkart": "unknown", "received_day": s.scan_day.isoformat(),
+            "received_at": s.last_scanned_at.isoformat(), "scan_count": s.scan_count, "image_url": None, **_damage(s)}
+
+
+def scan_row(s, names, pics, bucket="scanned"):
+    """A Flipkart scan as a row: its return (or order item) and where it stands against the day it was received."""
+    if not is_flipkart(s):
+        return {**_loose_row(s, names), "bucket": bucket}
+    row = scan_item(s, names, bucket, pics)
+    at = where(s.flipkart_return, s.flipkart_order, s.scan_day)
+    row["where"] = at
+    row["on_list"] = at == "on_list"
+    row["why"] = None if at == "on_list" else WHY.get(at, "flagged")
+    return row
+
+
+def queue(ids, names, day, today):
+    """The Flipkart tab of the returns desk for one day — the same shape as Meesho's (return_desk.return_scan_queue):
+
+      items     returns Flipkart delivered back that day (completed_date) — received, or still to receive
+      scanned   every Flipkart parcel received that day (and the ones scanned on this tab not recognised yet)
+      extra     the day's scans not on its list: early (still on the way on Flipkart), from another day's list,
+                flagged (lost / do not expect / no return on Flipkart), or not recognised
+      upcoming  on the way / out for delivery, not received (out for delivery first)
+      missing   delivered back in the MISSING_DAYS before, never received — raise with Flipkart
+      damaged   damaged packets: the day's, and earlier ones not yet raised with the delivery boy
+    """
     synced = set(FlipkartReturn.objects.filter(business_id__in=ids).values_list("business_id", flat=True).distinct())
     rets = FlipkartReturn.objects.filter(business_id__in=synced)
 
     day_list = list(rets.filter(state="delivered", completed_date=day).order_by("courier", "sku")[:2000])
     got = {s.flipkart_return_id: s for s in ReturnScan.objects.filter(flipkart_return__in=day_list)} if day_list else {}
-    expected = [{**item(r, None, names, got.get(r.pk), "received" if r.pk in got else "pending"), "received_early": False}
-                for r in day_list]
-
     waiting = rets.exclude(return_scans__isnull=False)
     since_up = day - timedelta(days=UPCOMING_DAYS)
     upcoming = list(waiting.filter(state__in=OPEN).filter(Q(approved_date__gte=since_up) | Q(approved_date__isnull=True))
@@ -260,13 +332,10 @@ def lists(ids, names, day):
     upcoming.sort(key=lambda r: (DUE_ORDER[due(r, day)], r.promise_date or day, r.courier))
     missing = list(waiting.filter(state="delivered", completed_date__lt=day,
                                   completed_date__gte=day - timedelta(days=MISSING_DAYS)).order_by("-completed_date")[:1000])
-    up_rows = [{**item(r, None, names, None, "upcoming"), "due": due(r, day)} for r in upcoming[:LIST_LIMIT]]
-    miss_rows = [item(r, None, names, None, "missing") for r in missing[:LIST_LIMIT]]
-    up_rto = sum(1 for r in upcoming if r.rto)
-    n_up, n_miss = len(upcoming), len(missing)
 
     # A business whose returns aren't synced: from its orders.
     rest = [i for i in ids if i not in synced]
+    o_up, o_miss = [], []
     if rest:
         base = FlipkartOrder.objects.filter(business_id__in=rest).exclude(return_scans__isnull=False)
         o_up = list(base.filter(order_item_status__in=ON_THE_WAY)
@@ -277,14 +346,78 @@ def lists(ids, names, day):
                       .filter(Q(return_approval_date__gte=since, return_approval_date__lte=day)
                               | Q(return_approval_date__isnull=True, order_date__gte=since - timedelta(days=15)))
                       .order_by("-return_approval_date", "-order_date")[:1000])
-        up_rows += [{**item(None, o, names, None, "upcoming"), "due": "later"} for o in o_up[:LIST_LIMIT]]
-        miss_rows += [item(None, o, names, None, "missing") for o in o_miss[:LIST_LIMIT]]
-        up_rto += sum(1 for o in o_up if _order_kind(o) == "courier")
-        n_up += len(o_up)
-        n_miss += len(o_miss)
 
+    day_scans = list(_flipkart_scans(ReturnScan.objects.filter(business_id__in=ids, scan_day=day))
+                     .select_related("flipkart_order", "flipkart_return").order_by("-last_scanned_at"))
+    damaged = list(_flipkart_scans(ReturnScan.objects.filter(business_id__in=ids, damaged=True))
+                   .filter(Q(scan_day=day) | Q(reported_at__isnull=True, scan_day__gte=day - timedelta(days=DAMAGED_DAYS),
+                                               scan_day__lte=day))
+                   .select_related("flipkart_order", "flipkart_return").order_by("courier_name", "-last_scanned_at")[:300])
+
+    pics = photos([(r, None) for r in day_list + upcoming[:LIST_LIMIT] + missing[:LIST_LIMIT]]
+                  + [(None, o) for o in o_up[:LIST_LIMIT] + o_miss[:LIST_LIMIT]]
+                  + [(s.flipkart_return, s.flipkart_order) for s in day_scans + damaged if is_flipkart(s)])
+
+    items = [{**item(r, None, names, got.get(r.pk), "received" if r.pk in got else "pending", pics), "received_early": False}
+             for r in day_list]
+    for i in items:
+        i["received_early"] = bool(i["received_day"] and i["delivered_date"] and i["received_day"] < i["delivered_date"])
+    scanned = [scan_row(s, names, pics) for s in day_scans]
+    extra = [{**r, "bucket": "extra"} for r in scanned if not r.get("on_list")]
+    up_rows = ([{**item(r, None, names, None, "upcoming", pics), "due": due(r, day)} for r in upcoming[:LIST_LIMIT]]
+               + [{**item(None, o, names, None, "upcoming", pics), "due": "later"} for o in o_up[:LIST_LIMIT]])
+    miss_rows = ([item(r, None, names, None, "missing", pics) for r in missing[:LIST_LIMIT]]
+                 + [item(None, o, names, None, "missing", pics) for o in o_miss[:LIST_LIMIT]])
+    damaged_rows = [scan_row(s, names, pics, "damaged") for s in damaged]
+
+    couriers = {}
+
+    def tile(name):
+        return couriers.setdefault(name.casefold(), {"courier": name, "expected": 0, "received": 0, "left": 0,
+                                                     "scanned": 0, "scanned_rto": 0, "scanned_customer": 0})
+    for i in items:
+        t = tile(i["courier"])
+        t["expected"] += 1
+        t["received" if i["bucket"] == "received" else "left"] += 1
+    for r in scanned:
+        t = tile(r["courier"])
+        t["scanned"] += 1
+        if r.get("id"):
+            t["scanned_rto" if r["rto"] else "scanned_customer"] += 1
+
+    up_rto = sum(1 for r in upcoming if r.rto) + sum(1 for o in o_up if _order_kind(o) == "courier")
+    n_up = len(upcoming) + len(o_up)
+    summary = {
+        "expected": len(items),
+        "received": sum(1 for i in items if i["bucket"] == "received"),
+        "left": sum(1 for i in items if i["bucket"] == "pending"),
+        "rto": sum(1 for i in items if i["rto"]),
+        "customer": sum(1 for i in items if not i["rto"]),
+        "scanned": len(scanned),
+        "scanned_rto": sum(1 for r in scanned if r.get("id") and r["rto"]),
+        "scanned_customer": sum(1 for r in scanned if r.get("id") and not r["rto"]),
+        "scanned_unknown": sum(1 for r in scanned if not r.get("id")),
+        "on_list": sum(1 for r in scanned if r.get("on_list")),
+        "not_on_list": len(extra),
+        "early": sum(1 for r in extra if r.get("why") == "early"),
+        "flagged": sum(1 for r in extra if r.get("why") == "flagged"),
+        "upcoming": n_up,
+        "upcoming_rto": up_rto,
+        "upcoming_customer": n_up - up_rto,
+        "out_for_delivery": sum(1 for r in upcoming if r.state == "out_for_delivery"),
+        "upcoming_due": sum(1 for r in upcoming if due(r, day) != "later"),
+        "missing": len(missing) + len(o_miss),
+        "damaged": len(damaged_rows),
+        "damaged_unreported": sum(1 for d in damaged_rows if not d.get("reported_at")),
+        "by_courier": sorted(couriers.values(), key=lambda c: (-(c["scanned"] + c["expected"]), c["courier"])),
+    }
+    dates = set(FlipkartReturn.objects.filter(business_id__in=ids, state="delivered", completed_date__lte=today)
+                .values_list("completed_date", flat=True).distinct().order_by("-completed_date")[:14])
+    dates |= {today, today - timedelta(days=1)}
     accounts = [{"business_id": a.business_id, "business": names.get(a.business_id, ""), "status": a.status,
                  "synced_at": a.returns_synced_at.isoformat() if a.returns_synced_at else None, "message": a.returns_message}
                 for a in FlipkartSellerAccount.objects.filter(business_id__in=ids).order_by("business_id")]
-    return {"expected": expected, "upcoming": up_rows, "missing": miss_rows, "upcoming_total": n_up, "missing_total": n_miss,
-            "upcoming_rto": up_rto, "upcoming_customer": n_up - up_rto, "accounts": accounts}
+    return {"platform": "flipkart", "summary": summary, "items": items, "scanned": scanned, "extra": extra,
+            "upcoming": up_rows, "missing": miss_rows, "damaged": damaged_rows, "verified": [], "delivered": [],
+            "dates": [d.isoformat() for d in sorted((d for d in dates if d), reverse=True)],
+            "flipkart_accounts": accounts, "synced_businesses": sorted(synced)}

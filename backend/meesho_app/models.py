@@ -1234,7 +1234,55 @@ class EstimatedProfitOrder(models.Model):
         return f"{self.sub_order_no} ({self.order_status})"
 
 
-class ReturnDelivery(models.Model):
+class ClaimWindowMixin:
+    """The claim window, counted from the day a return was delivered back to us (`delivered_date`): a return
+    model sets CLAIM_WINDOW_DAYS, WARN_FROM_DAY, OPEN_CLAIM_STATUSES and has claim_status."""
+
+    @property
+    def claim_deadline(self):
+        """Last date a claim can be raised — delivered_date + CLAIM_WINDOW_DAYS."""
+        if not self.delivered_date:
+            return None
+        return self.delivered_date + timedelta(days=self.CLAIM_WINDOW_DAYS)
+
+    def days_left(self, today=None):
+        """Days remaining to raise a claim. 0 = today is the last day, <0 = missed."""
+        deadline = self.claim_deadline
+        if deadline is None:
+            return None
+        return (deadline - (today or timezone.localdate())).days
+
+    def day_of_window(self, today=None):
+        """How many days into the claim window we are (0 = delivered today)."""
+        if not self.delivered_date:
+            return None
+        return ((today or timezone.localdate()) - self.delivered_date).days
+
+    def claim_urgency(self, today=None):
+        """
+        How pressing this row's claim is:
+          none     — nothing owed (already raised / decided / marked not needed)
+          unknown  — no delivered date on the sheet, so no window to track
+          ok       — 3+ days of the window still left
+          warning  — day 5 or 6 of 7: only 1–2 days left, claim still not raised
+          last_day — the deadline is today
+          expired  — the window closed without a claim
+        """
+        if self.claim_status not in self.OPEN_CLAIM_STATUSES:
+            return "none"
+        left = self.days_left(today)
+        if left is None:
+            return "unknown"
+        if left < 0:
+            return "expired"
+        if left == 0:
+            return "last_day"
+        if left <= self.CLAIM_WINDOW_DAYS - self.WARN_FROM_DAY:
+            return "warning"
+        return "ok"
+
+
+class ReturnDelivery(ClaimWindowMixin, models.Model):
     """
     One returned parcel that has physically come back to us, parsed from the
     Meesho supplier-panel "Returns → Completed/Delivered" CSV export.
@@ -1408,50 +1456,6 @@ class ReturnDelivery(models.Model):
 
     def __str__(self):
         return f"{self.suborder_no} | {self.sku} | returned {self.delivered_date}"
-
-    # ── Claim window ──────────────────────────────────────────────────────
-    @property
-    def claim_deadline(self):
-        """Last date a claim can be raised — delivered_date + 7 days."""
-        if not self.delivered_date:
-            return None
-        return self.delivered_date + timedelta(days=self.CLAIM_WINDOW_DAYS)
-
-    def days_left(self, today=None):
-        """Days remaining to raise a claim. 0 = today is the last day, <0 = missed."""
-        deadline = self.claim_deadline
-        if deadline is None:
-            return None
-        return (deadline - (today or timezone.localdate())).days
-
-    def day_of_window(self, today=None):
-        """How many days into the 7-day window we are (0 = delivered today)."""
-        if not self.delivered_date:
-            return None
-        return ((today or timezone.localdate()) - self.delivered_date).days
-
-    def claim_urgency(self, today=None):
-        """
-        How pressing this row's claim is:
-          none     — nothing owed (already raised / decided / marked not needed)
-          unknown  — no delivered date on the sheet, so no window to track
-          ok       — 3+ days of the window still left
-          warning  — day 5 or 6 of 7: only 1–2 days left, claim still not raised
-          last_day — the deadline is today
-          expired  — the window closed without a claim
-        """
-        if self.claim_status not in self.OPEN_CLAIM_STATUSES:
-            return "none"
-        left = self.days_left(today)
-        if left is None:
-            return "unknown"
-        if left < 0:
-            return "expired"
-        if left == 0:
-            return "last_day"
-        if left <= self.CLAIM_WINDOW_DAYS - self.WARN_FROM_DAY:
-            return "warning"
-        return "ok"
 
 
 class GstTransaction(models.Model):
@@ -3353,6 +3357,8 @@ class ReturnScan(models.Model):
     # …and the return itself, from Seller Hub's Returns (FlipkartReturn) — its reverse AWB, courier and status.
     flipkart_return = models.ForeignKey("FlipkartReturn", on_delete=models.SET_NULL, null=True, blank=True,
                                         related_name="return_scans")
+    # The desk tab it was scanned on ("" Meesho, "flipkart") — where a scan that matched nothing waits.
+    platform = models.CharField(max_length=10, blank=True, default="")
     scanned_code = models.CharField(max_length=150)
     # Snapshot of what the scan matched, so the record reads on its own.
     suborder_no  = models.CharField(max_length=100, blank=True, db_index=True)
@@ -3386,7 +3392,7 @@ class ReturnScan(models.Model):
         return f"{self.scanned_code} | {self.scan_day}"
 
 
-class FlipkartReturn(models.Model):
+class FlipkartReturn(ClaimWindowMixin, models.Model):
     """
     One Flipkart return, as Seller Hub's Returns page lists it (returns_getReturnsV2, synced by
     flipkart_returns.py): the parcel coming back — its tracking id (the reverse AWB; an RTO's is the one it
@@ -3426,13 +3432,41 @@ class FlipkartReturn(models.Model):
     raw = models.JSONField(default=dict, blank=True)
     synced_at = models.DateTimeField()
 
+    # ── Claim work on Returns & Claims (the app's, never the sync's — as ReturnDelivery's) ──
+    # Flipkart's SPF claim for a return delivered back damaged / wrong is raised within this many days of it
+    # coming back (completed_date); the UI warns from WARN_FROM_DAY.
+    CLAIM_WINDOW_DAYS = 2
+    WARN_FROM_DAY = 1
+    OPEN_CLAIM_STATUSES = ReturnDelivery.OPEN_CLAIM_STATUSES
+    claim_status = models.CharField(max_length=20, choices=ReturnDelivery.CLAIM_STATUS_CHOICES,
+                                    default=ReturnDelivery.CLAIM_UNREVIEWED, db_index=True)
+    claim_marked_at = models.DateTimeField(null=True, blank=True)
+    claim_raised_at = models.DateTimeField(null=True, blank=True)
+    claim_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    claim_reference = models.CharField(max_length=150, blank=True, help_text="Flipkart SPF ticket / claim id")
+    claim_notes = models.TextField(blank=True)
+    verify_result = models.CharField(max_length=20, choices=ReturnDelivery.VERIFY_CHOICES, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    packet_id = models.CharField(max_length=150, blank=True, db_index=True)
+    packet_check = models.CharField(max_length=20, choices=ReturnDelivery.PACKET_CHECK_CHOICES, blank=True)
+    packet_matched_against = models.CharField(max_length=150, blank=True)
+    packet_scanned_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
     class Meta:
         db_table = "flipkart_returns"
         ordering = ["-approved_date", "-id"]
         unique_together = [("business", "return_id")]
+        indexes = [models.Index(fields=["business", "completed_date"]),
+                   models.Index(fields=["business", "claim_status"])]
 
     def __str__(self):
         return f"{self.return_id} | {self.state}"
+
+    @property
+    def delivered_date(self):
+        """Delivered back to us — the day the claim window counts from."""
+        return self.completed_date
 
 
 class OrderScanSetting(models.Model):

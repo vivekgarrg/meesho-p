@@ -1,5 +1,6 @@
-"""Return Scan, Flipkart: returned parcels scanned at the same desk are matched to Flipkart's order items and
-checked against Flipkart's status; its returns on the way and returned-but-never-received join the lists."""
+"""Return Scan, Flipkart: its own tab of the desk — returned parcels matched to Flipkart's returns (or order items)
+and checked against Flipkart's status; the day's list, upcoming and missing, Flipkart's alone. Returns & Claims
+reads and claims Flipkart's returns as Meesho's."""
 
 from datetime import timedelta
 
@@ -43,6 +44,9 @@ class FlipkartReturnDeskTests(TestCase):
     def queue(self, **p):
         return self.client.get(f"{self.base}/queue/", p).data
 
+    def fk(self, **p):
+        return self.queue(platform="flipkart", **p)
+
     def scan(self, code, **kw):
         return self.client.post(f"{self.base}/", {"code": code, **kw}, format="json")
 
@@ -67,30 +71,41 @@ class FlipkartReturnDeskTests(TestCase):
     def test_a_parcel_flipkart_shows_no_return_for_is_received_and_flagged(self):
         d = self.scan("FMPP0003").data
         self.assertEqual((d["matched"], d["where"]), (True, "not_a_return"))
-        self.assertEqual(self.queue()["summary"]["flipkart_not_a_return"], 1)
+        q = self.fk()
+        self.assertEqual((q["summary"]["flagged"], q["summary"]["not_on_list"]), (1, 1))
+        self.assertEqual([(r["awb"], r["why"]) for r in q["extra"]], [("FMPP0003", "flagged")])
 
-    def test_meesho_returns_still_come_first_and_both_share_the_days_counts(self):
-        self.assertEqual(self.scan("VLR1").data["where"], "on_list")
-        self.scan("FMPP0001")
+    def test_each_tab_counts_its_own_whichever_tab_scanned_it(self):
+        self.assertEqual(self.scan("VLR1", platform="flipkart").data["platform"], "meesho")   # Meesho's, from either tab
+        self.assertEqual(self.scan("FMPP0001").data["platform"], "flipkart")
         q = self.queue()
         s = q["summary"]
-        self.assertEqual((s["scanned"], s["flipkart_scanned"], s["flipkart_returned"], s["received"]), (2, 1, 1, 1))
-        self.assertEqual({r.get("platform", "meesho") for r in q["scanned"]}, {"meesho", "flipkart"})
-        self.assertEqual(q["extra"], [])                                              # a Flipkart return is ours
-        self.assertEqual({c["courier"]: c["scanned"] for c in s["by_courier"]}, {"Valmo": 1, "Ekart": 1})
+        self.assertEqual((s["scanned"], s["received"], s["expected"]), (1, 1, 1))
+        self.assertEqual({c["courier"]: c["scanned"] for c in s["by_courier"]}, {"Valmo": 1})
+        self.assertEqual(q["extra"], [])                                              # a Flipkart return is never "not ours"
+        f = self.fk()
+        self.assertEqual((f["summary"]["scanned"], f["summary"]["scanned_rto"]), (1, 1))
+        self.assertEqual([r["awb"] for r in f["scanned"]], ["FMPP0001"])
+        self.assertEqual({c["courier"]: c["scanned"] for c in f["summary"]["by_courier"]}, {"Ekart": 1})
+
+    def test_a_parcel_matching_nothing_waits_on_the_tab_it_was_scanned_on(self):
+        self.assertEqual(self.scan("ZZ-NOPE-1", platform="flipkart").data["platform"], "flipkart")
+        self.scan("ZZ-NOPE-2")
+        self.assertEqual([r["awb"] for r in self.fk()["extra"]], ["ZZ-NOPE-1"])
+        self.assertEqual(self.fk()["summary"]["scanned_unknown"], 1)
+        self.assertEqual([r["awb"] for r in self.queue()["extra"]], ["ZZ-NOPE-2"])
 
     def test_flipkart_on_the_way_is_upcoming_and_returned_but_never_received_is_missing(self):
-        q = self.queue()
-        fk_up = [r["suborder_no"] for r in q["upcoming"] if r.get("platform") == "flipkart"]
-        fk_missing = [r["suborder_no"] for r in q["missing"] if r.get("platform") == "flipkart"]
-        self.assertEqual(fk_up, [self.cust.order_item_id])
-        self.assertEqual(sorted(fk_missing), sorted([self.rto.order_item_id, self.lost.order_item_id]))
+        q = self.fk()
+        self.assertEqual([r["suborder_no"] for r in q["upcoming"]], [self.cust.order_item_id])
+        self.assertEqual(sorted(r["suborder_no"] for r in q["missing"]), sorted([self.rto.order_item_id, self.lost.order_item_id]))
+        self.assertFalse([r for r in self.queue()["upcoming"] if r.get("platform") == "flipkart"])   # not on Meesho's tab
         self.scan("FMPP0001")
         self.scan("FMPC0002")
-        q = self.queue()
-        self.assertEqual([r["suborder_no"] for r in q["missing"] if r.get("platform") == "flipkart"], [self.lost.order_item_id])
-        self.assertFalse([r for r in q["upcoming"] if r.get("platform") == "flipkart"])
-        self.assertEqual((q["summary"]["flipkart_upcoming"], q["summary"]["flipkart_missing"]), (0, 1))
+        q = self.fk()
+        self.assertEqual([r["suborder_no"] for r in q["missing"]], [self.lost.order_item_id])
+        self.assertEqual(q["upcoming"], [])
+        self.assertEqual((q["summary"]["upcoming"], q["summary"]["missing"]), (0, 1))
 
     def test_a_parcel_scanned_before_flipkart_had_it_links_up_once_it_syncs(self):
         d = self.scan("FMPP0099").data
@@ -98,17 +113,19 @@ class FlipkartReturnDeskTests(TestCase):
         FlipkartOrder.objects.create(business=self.a, order_item_id="439999", order_id="OD999", sku="LATE", quantity=1,
                                      order_item_status="RETURN_REQUESTED", delivery_tracking_id="FMPP0099",
                                      order_date=self.today - timedelta(days=4))
-        q = self.queue()
+        q = self.fk()
         row = next(r for r in q["scanned"] if r["awb"] == "FMPP0099")
         self.assertEqual((row.get("platform"), row["sku"]), ("flipkart", "LATE"))
-        self.assertEqual(q["summary"]["scanned_unknown"], 0)
+        self.assertEqual(self.queue()["summary"]["scanned_unknown"], 0)
 
     def test_damaged_and_undo_work_for_a_flipkart_parcel(self):
         d = self.scan("FMPP0001", damaged=True, note="Packet torn").data
-        q = self.queue()
+        q = self.fk()
         self.assertEqual([(r.get("platform"), r["damage_note"]) for r in q["damaged"]], [("flipkart", "Packet torn")])
+        self.assertEqual(q["summary"]["damaged_unreported"], 1)
+        self.assertEqual(self.queue()["damaged"], [])
         self.assertEqual(self.client.delete(f"{self.base}/{d['item']['scan_id']}/").status_code, 200)
-        self.assertIn(self.rto.order_item_id, [r["suborder_no"] for r in self.queue()["missing"]])
+        self.assertIn(self.rto.order_item_id, [r["suborder_no"] for r in self.fk()["missing"]])
 
     def test_ids_kept_with_the_exports_prefixes_are_matched_by_the_code_on_the_parcel(self):
         FlipkartOrder.objects.filter(pk=self.rto.pk).update(delivery_tracking_id="DTr:FMPP0001")
@@ -202,24 +219,30 @@ class FlipkartReturnsSyncTests(TestCase):
 
     def test_the_desk_matches_by_the_reverse_awb_and_lists_flipkarts_day_upcoming_and_missing(self):
         self.sync()
-        q = self.client.get(f"{self.base}/queue/").data
+        q = self.client.get(f"{self.base}/queue/", {"platform": "flipkart"}).data
         fk = lambda rows: sorted(r["return_id"] for r in rows if r.get("platform") == "flipkart")  # noqa: E731
         self.assertEqual(fk(q["items"]), ["R1"])                            # delivered back today: today's list
+        i = q["items"][0]
+        self.assertEqual((i["awb"], i["order_no"], i["suborder_no"], i["image_url"]), ("FMPR0001", "OD4381", "4381", "https://img/x.jpg"))
+        self.assertEqual((q["summary"]["expected"], q["summary"]["received"], q["summary"]["left"]), (1, 0, 1))
         self.assertEqual(fk(q["upcoming"]), ["R2", "R5"])
-        self.assertEqual([r["due"] for r in q["upcoming"] if r.get("platform") == "flipkart"], ["out_for_delivery", "overdue"])
+        self.assertEqual([r["due"] for r in q["upcoming"]], ["out_for_delivery", "overdue"])
         self.assertEqual(fk(q["missing"]), ["R3"])                          # delivered 4 days ago, never received
         self.assertEqual(q["flipkart_accounts"][0]["message"], "5 returns read (5 new)")
+        self.assertIn(self.today.isoformat(), q["dates"])
 
         d = self.client.post(f"{self.base}/", {"code": "FMPR0001"}, format="json").data
         self.assertEqual((d["platform"], d["where"], d["item"]["courier"]), ("flipkart", "on_list", "Ekart"))
         self.assertEqual(self.client.post(f"{self.base}/", {"code": "FMPP0002"}, format="json").data["where"], "in_transit")
         self.assertEqual(self.client.post(f"{self.base}/", {"code": "R3"}, format="json").data["where"], "earlier")
         self.assertEqual(self.client.post(f"{self.base}/", {"code": "FMPR0004"}, format="json").data["where"], "not_expected")
-        q = self.client.get(f"{self.base}/queue/").data
+        q = self.client.get(f"{self.base}/queue/", {"platform": "flipkart"}).data
         s = q["summary"]
-        self.assertEqual((s["flipkart_scanned"], s["flipkart_returned"], s["flipkart_on_the_way"], s["flipkart_not_a_return"]), (4, 2, 1, 1))
-        self.assertEqual((s["flipkart_expected"], s["flipkart_left"], s["flipkart_missing"]), (1, 0, 0))
+        self.assertEqual((s["scanned"], s["on_list"], s["early"], s["flagged"], s["not_on_list"]), (4, 1, 1, 1, 3))
+        self.assertEqual((s["expected"], s["received"], s["left"], s["missing"]), (1, 1, 0, 0))
+        self.assertEqual(sorted((r["return_id"], r["why"]) for r in q["extra"]), [("R2", "early"), ("R3", "earlier"), ("R4", "flagged")])
         self.assertEqual(fk(q["upcoming"]), ["R5"])
+        self.assertEqual(self.client.get(f"{self.base}/queue/").data["scanned"], [])   # none of it on Meesho's tab
 
     def test_the_refresh_reads_returns_every_half_hour(self):
         from . import flipkart_returns
@@ -240,3 +263,99 @@ class FlipkartReturnsSyncTests(TestCase):
         self.assertIn("error", out)
         self.acct.refresh_from_db()
         self.assertIn("logged out", self.acct.returns_message)
+
+    def test_seller_hubs_photo_templates_are_made_links_that_load(self):
+        from . import flipkart_returns
+        self.assertEqual(flipkart_returns.image("//rukminim2.flixcart.com/image/{@width}/{@height}/x/a.jpeg?q={@quality}"),
+                         "https://rukminim2.flixcart.com/image/416/416/x/a.jpeg?q=70")
+        self.assertEqual(flipkart_returns.image("http://img.fkcdn.com/a.jpg"), "https://img.fkcdn.com/a.jpg")
+        self.assertEqual(flipkart_returns.image("not a link"), "")
+        self.answer[0]["data"]["order_items"][0]["product_image"] = "//rukminim2.flixcart.com/image/{@width}/{@height}/a.jpeg"
+        self.sync()
+        q = self.client.get(f"{self.base}/queue/", {"platform": "flipkart"}).data
+        self.assertEqual(q["items"][0]["image_url"], "https://rukminim2.flixcart.com/image/416/416/a.jpeg")
+
+
+class FlipkartReturnsAndClaimsTests(TestCase):
+    """Returns & Claims, Flipkart's: the list, a scanned code, and the claim work — as Meesho's returns."""
+
+    def setUp(self):
+        from .models import FlipkartReturn
+        self.biz = Business.objects.create(name="Rudam")
+        self.user = User.objects.create_user(username="claims", password="pw", role=User.ROLE_BUSINESS_USER)
+        Membership.objects.create(user=self.user, business=self.biz)
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        self.base = f"/api/business/{self.biz.id}/returns"
+        d = self.today = timezone.localdate()
+        now = timezone.now()
+
+        def ret(rid, tracking, item_id, state, completed=None, **kw):
+            return FlipkartReturn.objects.create(
+                business=self.biz, return_id=rid, order_id="OD" + item_id, order_item_id=item_id, order_item_ids=item_id,
+                tracking_id=tracking, courier="Ekart", state=state, completed_date=completed, sku="LOTA", title="Lota",
+                reason="Damaged", sub_reason="Broken", approved_date=d - timedelta(days=6), synced_at=now, **kw)
+        self.back = ret("R1", "FMPR1", "4381", "delivered", d - timedelta(days=1))
+        self.coming = ret("R2", "FMPP2", "4382", "on_the_way", rto=True)
+        self.old = ret("R3", "FMPR3", "4383", "delivered", d - timedelta(days=9))
+        FlipkartOrder.objects.create(business=self.biz, order_item_id="4381", order_id="OD4381", sku="LOTA", quantity=1,
+                                     order_item_status="RETURNED", delivery_tracking_id="FMPF0001", order_date=d - timedelta(days=12))
+
+    def test_the_list_has_flipkarts_returns_with_their_claim_window(self):
+        r = self.client.get(f"{self.base}/", {"platform": "flipkart"})
+        self.assertEqual(r.status_code, 200)
+        rows = {x["return_id"]: x for x in r.data["results"]}
+        self.assertEqual(set(rows), {"R1", "R2", "R3"})
+        b = rows["R1"]
+        self.assertEqual((b["platform"], b["awb_number"], b["suborder_no"], b["order_no"], b["stage"]),
+                         ("flipkart", "FMPR1", "4381", "OD4381", "DELIVERED"))
+        self.assertEqual((b["days_left"], b["claim_urgency"], b["claim_window_days"]), (1, "warning", 2))
+        self.assertEqual(rows["R2"]["stage"], "IN_TRANSIT")
+        self.assertEqual(r.data["stats"]["in_transit"], 1)
+        self.assertEqual(r.data["stats"]["unreviewed"], 2)                 # the one on its way has nothing to decide
+        transit = self.client.get(f"{self.base}/", {"platform": "flipkart", "stage": "in_transit"}).data
+        self.assertEqual([x["return_id"] for x in transit["results"]], ["R2"])
+        self.assertEqual(self.client.get(f"{self.base}/", {"platform": "flipkart", "q": "OI:4383"}).data["total"], 1)
+        self.assertEqual(self.client.get(f"{self.base}/").data["total"], 0)  # Meesho's list stays Meesho's
+
+    def test_a_scanned_code_finds_flipkarts_return_from_either_side(self):
+        for code, by in (("FMPR1", "awb"), ("R1", "return"), ("4381", "suborder"), ("FMPF0001", "awb")):
+            d = self.client.get(f"{self.base}/lookup/", {"q": code}).data           # Meesho's side: none, then Flipkart's
+            self.assertEqual((d["found"], d["platform"], d["matched_by"], d["matches"][0]["return_id"]), (True, "flipkart", by, "R1"), code)
+        d = self.client.get(f"{self.base}/lookup/", {"q": "FMPR1", "platform": "flipkart"}).data
+        self.assertEqual(d["matches"][0]["order_context"]["label"]["awb_number"], "FMPF0001")
+        self.assertEqual(self.client.get(f"{self.base}/lookup/", {"q": "NOPE123", "platform": "flipkart"}).status_code, 404)
+
+    def test_the_claim_steps_save_on_the_flipkart_return(self):
+        url = f"{self.base}/flipkart/{self.back.pk}/"
+        self.assertEqual(self.client.patch(url, {"verify_result": "MISMATCH"}, format="json").status_code, 200)
+        d = self.client.patch(url, {"claim_status": "REQUIRED"}, format="json").data
+        self.assertEqual((d["claim_status"], d["claim_urgency"]), ("REQUIRED", "warning"))
+        d = self.client.patch(url, {"packet_id": "FMPR1"}, format="json").data
+        self.assertEqual(d["packet_check"], "MATCH")
+        self.assertEqual(self.client.patch(url, {"packet_id": "XYZ999"}, format="json").data["packet_check"], "MISMATCH")
+        d = self.client.patch(url, {"claim_status": "RAISED", "claim_reference": "SPF-1", "claim_amount": "250"}, format="json").data
+        self.assertEqual((d["claim_status"], d["claim_reference"], d["claim_amount"], d["claim_urgency"]), ("RAISED", "SPF-1", "250.00", "none"))
+        self.assertEqual(self.client.patch(url, {"sku": "X"}, format="json").status_code, 400)
+        self.back.refresh_from_db()
+        self.assertEqual((self.back.verify_result, self.back.claim_status, self.back.sku), ("MISMATCH", "RAISED", "LOTA"))
+        self.assertEqual(self.client.get(f"{self.base}/", {"platform": "flipkart", "claim_status": "RAISED"}).data["total"], 1)
+
+    def test_a_sync_never_undoes_claim_work(self):
+        from . import flipkart_returns
+        self.client.patch(f"{self.base}/flipkart/{self.back.pk}/", {"claim_status": "REQUIRED"}, format="json")
+        row = flipkart_returns.parse(_ret("R1", "FMPR1", "4381", "LOTA", status="completed", shipment="DELIVERED",
+                                          completed=self.today.isoformat()))
+        from .models import FlipkartReturn
+        FlipkartReturn.objects.update_or_create(business=self.biz, return_id=row.pop("return_id"),
+                                                defaults={**row, "synced_at": timezone.now()})
+        self.back.refresh_from_db()
+        self.assertEqual(self.back.claim_status, "REQUIRED")
+
+    def test_another_persons_return_is_never_opened(self):
+        from .models import FlipkartReturn
+        other = Business.objects.create(name="Not mine")
+        x = FlipkartReturn.objects.create(business=other, return_id="RX", tracking_id="FMPX", synced_at=timezone.now())
+        self.assertEqual(self.client.get(f"{self.base}/flipkart/{x.pk}/").status_code, 404)
+        self.assertEqual(self.client.get(f"{self.base}/lookup/", {"q": "FMPX"}).status_code, 404)
+

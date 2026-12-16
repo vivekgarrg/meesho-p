@@ -12591,6 +12591,9 @@ def return_deliveries_list(request, business_id):
       page, page_size
     """
     business = get_authorized_business(request, business_id)
+    if request.GET.get("platform") == "flipkart":
+        from . import flipkart_return_claims
+        return flipkart_return_claims.list_response(request, business)
 
     qs = ReturnDelivery.objects.filter(business=business)
 
@@ -13196,6 +13199,15 @@ def return_delivery_lookup(request, business_id):
     if not code:
         return Response({"error": "Nothing scanned."}, status=status.HTTP_400_BAD_REQUEST)
 
+    # Flipkart's returns too: on the Flipkart side first, else after Meesho's finds nothing — one scan box
+    # takes any parcel.
+    from . import flipkart_return_claims
+    flipkart_first = request.GET.get("platform") == "flipkart"
+    if flipkart_first:
+        found = flipkart_return_claims.lookup(request, business, code)
+        if found:
+            return Response(found)
+
     def _search(scope_business):
         """Most specific match first, so a code that is both an AWB and a
         sub-order prefix resolves to the AWB."""
@@ -13241,11 +13253,18 @@ def return_delivery_lookup(request, business_id):
                 owner = sibling
                 break
 
+    if not rows and not flipkart_first:
+        found = flipkart_return_claims.lookup(request, business, code)
+        if found:
+            return Response(found)
     if not rows:
         return Response({
             "found": False,
             "scanned": code,
-            "message": "No return matches this code. Upload the latest Delivered "
+            "message": "No return matches this code. Sync Flipkart's returns (↻ Sync from Flipkart), or upload the "
+                       "latest Meesho Delivered and In transit returns exports, then scan it again."
+                       if flipkart_first else
+                       "No return matches this code. Upload the latest Delivered "
                        "and In transit returns exports, then scan it again.",
         }, status=status.HTTP_404_NOT_FOUND)
 
@@ -13258,6 +13277,7 @@ def return_delivery_lookup(request, business_id):
 
     return Response({
         "found": True,
+        "platform": "meesho",
         "scanned": code,
         "matched_by": matched_by,
         "match_count": len(matches),
@@ -13268,6 +13288,73 @@ def return_delivery_lookup(request, business_id):
         "business_name": owner.name,
         "matches": matches,
     })
+
+
+def apply_claim_patch(row, payload, check_packet):
+    """Claim / verification / packet changes from a PATCH onto a return row (ReturnDelivery or FlipkartReturn —
+    the same claim fields), not yet saved. `check_packet(scanned)` → (packet_check, matched_against).
+    An error Response for a bad value, else None."""
+    now = timezone.now()
+
+    if "claim_status" in payload:
+        new_status = str(payload["claim_status"] or "").strip().upper()
+        valid = {c[0] for c in ReturnDelivery.CLAIM_STATUS_CHOICES}
+        if new_status not in valid:
+            return Response(
+                {"error": f"Invalid claim_status. Expected one of: {', '.join(sorted(valid))}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        row.claim_status = new_status
+
+        # Stamp when the claim was flagged, and when it was actually raised.
+        if new_status == ReturnDelivery.CLAIM_REQUIRED and not row.claim_marked_at:
+            row.claim_marked_at = now
+        if new_status in _CLAIM_DECIDED:
+            if not row.claim_marked_at:
+                row.claim_marked_at = now
+            if not row.claim_raised_at:
+                row.claim_raised_at = now
+        else:
+            # Reopened / reset — the claim is owed again, so drop the
+            # raised stamp or the countdown would stay hidden.
+            row.claim_raised_at = None
+        if new_status == ReturnDelivery.CLAIM_UNREVIEWED:
+            row.claim_marked_at = None
+
+    if "claim_amount" in payload:
+        raw_amount = payload["claim_amount"]
+        row.claim_amount = None if raw_amount in (None, "") else safe_decimal(raw_amount)
+
+    if "claim_reference" in payload:
+        row.claim_reference = (str(payload["claim_reference"] or "")).strip()[:150]
+
+    if "claim_notes" in payload:
+        row.claim_notes = str(payload["claim_notes"] or "").strip()
+
+    if "verify_result" in payload:
+        verify = str(payload["verify_result"] or "").strip().upper()
+        valid_verify = {c[0] for c in ReturnDelivery.VERIFY_CHOICES}
+        if verify and verify not in valid_verify:
+            return Response(
+                {"error": f"Invalid verify_result. Expected one of: {', '.join(sorted(valid_verify))}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        row.verify_result = verify
+        row.verified_at = now if verify else None
+
+    if "packet_id" in payload:
+        scanned = _clean_scan_code(payload["packet_id"])[:150]
+        row.packet_id = scanned
+        if scanned:
+            row.packet_check, row.packet_matched_against = check_packet(scanned)
+            row.packet_scanned_at = now
+        else:
+            # Cleared — drop the verdict too, or a stale MATCH would keep
+            # vouching for a packet that is no longer recorded.
+            row.packet_check = ""
+            row.packet_matched_against = ""
+            row.packet_scanned_at = None
+    return None
 
 
 @api_view(["GET", "PATCH"])
@@ -13303,67 +13390,9 @@ def return_delivery_detail(request, business_id, pk):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        now = timezone.now()
-
-        if "claim_status" in payload:
-            new_status = str(payload["claim_status"] or "").strip().upper()
-            valid = {c[0] for c in ReturnDelivery.CLAIM_STATUS_CHOICES}
-            if new_status not in valid:
-                return Response(
-                    {"error": f"Invalid claim_status. Expected one of: {', '.join(sorted(valid))}"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            row.claim_status = new_status
-
-            # Stamp when the claim was flagged, and when it was actually raised.
-            if new_status == ReturnDelivery.CLAIM_REQUIRED and not row.claim_marked_at:
-                row.claim_marked_at = now
-            if new_status in _CLAIM_DECIDED:
-                if not row.claim_marked_at:
-                    row.claim_marked_at = now
-                if not row.claim_raised_at:
-                    row.claim_raised_at = now
-            else:
-                # Reopened / reset — the claim is owed again, so drop the
-                # raised stamp or the countdown would stay hidden.
-                row.claim_raised_at = None
-            if new_status == ReturnDelivery.CLAIM_UNREVIEWED:
-                row.claim_marked_at = None
-
-        if "claim_amount" in payload:
-            raw_amount = payload["claim_amount"]
-            row.claim_amount = None if raw_amount in (None, "") else safe_decimal(raw_amount)
-
-        if "claim_reference" in payload:
-            row.claim_reference = (str(payload["claim_reference"] or "")).strip()[:150]
-
-        if "claim_notes" in payload:
-            row.claim_notes = str(payload["claim_notes"] or "").strip()
-
-        if "verify_result" in payload:
-            verify = str(payload["verify_result"] or "").strip().upper()
-            valid_verify = {c[0] for c in ReturnDelivery.VERIFY_CHOICES}
-            if verify and verify not in valid_verify:
-                return Response(
-                    {"error": f"Invalid verify_result. Expected one of: {', '.join(sorted(valid_verify))}"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            row.verify_result = verify
-            row.verified_at = now if verify else None
-
-        if "packet_id" in payload:
-            scanned = _clean_scan_code(payload["packet_id"])[:150]
-            row.packet_id = scanned
-            if scanned:
-                row.packet_check, row.packet_matched_against = _check_packet(business, row, scanned)
-                row.packet_scanned_at = now
-            else:
-                # Cleared — drop the verdict too, or a stale MATCH would keep
-                # vouching for a packet that is no longer recorded.
-                row.packet_check = ""
-                row.packet_matched_against = ""
-                row.packet_scanned_at = None
-
+        bad = apply_claim_patch(row, payload, lambda scanned: _check_packet(business, row, scanned))
+        if bad:
+            return bad
         row.save()
 
     data = ReturnDeliverySerializer(row).data
