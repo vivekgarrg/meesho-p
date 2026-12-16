@@ -8,7 +8,7 @@ import { ParentLinkButton } from "./ParentLink";
  * The Meesho automation and its labels, for the Meesho Orders page:
  *
  *  AutomationCard — admins set how often pending orders are accepted and at
- *    what times of day labels are ready (IST) — made from 15 minutes before, sent at the time. The sync worker's every-minute
+ *    at what times of day (IST) labels are made — at the time, asked of Meesho once, then sent. The sync worker's every-minute
  *    scheduler follows it (MeeshoAutoSetting).
  *  LatestLabels — the newest labels PDFs (automatic runs and Generate), merged
  *    and sorted by parent SKU, kept in the app so they can be printed or
@@ -21,8 +21,6 @@ const timeLabel = (t) => {
   return new Date(2000, 0, 1, h, m).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 };
 
-const minus15 = (t) => { const [h, m] = t.split(":").map(Number); const x = (h * 60 + m + 1440 - 15) % 1440;
-  return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
 
 const CHANNEL = { whatsapp: "WhatsApp", telegram: "Telegram", email: "Email" };
 
@@ -174,11 +172,11 @@ export function AutomationCard() {
             </div>
           )}
           {draft.label_times.length > 0 && <span style={{ fontSize: 12, color: C.gray500 }}>
-            Each is made from 15 minutes before — for {timeLabel(draft.label_times[0])} from {timeLabel(minus15(draft.label_times[0]))} — with
-            Meesho asked again (and in smaller batches of orders) when it fails, and sent merged at {timeLabel(draft.label_times[0])}.
+            At each time every business's orders are accepted and its labels asked of Meesho once — never again and again — then
+            sent merged. Labels Meesho doesn't make then are made at the next time (or Generate them on Meesho Orders).
           </span>}
           {s.enabled && <span style={{ fontSize: 12, color: C.gray500 }}>
-            Last run started: {when(s.last_labels_at)}{s.next_labels_at ? ` · next sent: ${when(s.next_labels_at)}` : ""}
+            Last run started: {when(s.last_labels_at)}{s.next_labels_at ? ` · next: ${when(s.next_labels_at)}` : ""}
           </span>}
         </div>
       </div>

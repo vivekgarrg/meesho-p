@@ -20,18 +20,12 @@ class MeeshoLabelJob
   # of the supplier's is still going — the accept a labels run starts with,
   # usually. Wait and ask again rather than give up on the business.
   LOCK_WAITS = [30, 60, 120, 180].freeze               # seconds; about six minutes in all
-  # A temporary problem on Meesho's side — a 5xx, "too many requests", a timeout, "try again" — is asked
-  # again after a moment rather than failing the business's labels.
-  TEMP_WAITS = [10, 30, 60].freeze
-  TEMPORARY = /HTTP (5\d\d|429|408)|Could not reach Meesho|timeout|temporar|try again|something went wrong/i
-  # A request Meesho failed, or made only some of: the orders of it still without a label are asked for
-  # again on their own (depth 1) — the ones it did label aren't asked again — and, failing again, in two
-  # halves (depth 2), so one order Meesho can't label doesn't hold back the others. Each retry is its own
-  # run in the same batch: its labels go into the same PDF.
-  RETRY_DEPTH = 2
+  # Labels are asked for once: a request Meesho failed, or made only some of, is not asked again (asking
+  # again and again is what got Meesho refusing) — the next label time's run, or Generate on Meesho
+  # Orders, makes the rest.
 
-  # Returns how many labels it (with its retries) made.
-  def perform(account_id, run_id, groups, depth = 0)
+  # Returns how many labels it made. (`_depth`: from jobs queued before requests were asked once.)
+  def perform(account_id, run_id, groups, _depth = 0)
     account = MeeshoAccount.find_by(id: account_id)
     run = MeeshoSyncRun.find_by(id: run_id)
     return 0 unless account && run
@@ -62,49 +56,8 @@ class MeeshoLabelJob
     end
     run.reload
     made = run.status == "OK" ? run.records.to_i : 0
-    made += retry_rest(account, run, groups, depth) if depth < RETRY_DEPTH && retry?(run)
-    keep(run) if depth.zero?
+    keep(run)
     made
-  end
-
-  # Meesho answered about the request and some or all of it wasn't labelled. Not one Meesho hasn't
-  # finished (it may still — recover picks it up), nor one that never reached Meesho.
-  def retry?(run)
-    x = run.result || {}
-    x["request_failed"].present? || (x["label_url"].present? && x["success"].to_i < x["total"].to_i)
-  end
-
-  # The orders of `groups` still without a label in Ready to ship, asked for again: whole the first time,
-  # then in two halves. How many labels that made.
-  def retry_rest(account, run, groups, depth)
-    rest = self.class.unlabelled(account, groups)
-    return 0 if rest.empty?
-    parts = depth.zero? || rest.size == 1 ? [rest] : rest.each_slice((rest.size / 2.0).ceil).to_a
-    Sidekiq.logger.info("MeeshoLabelJob #{account.id}: run #{run.id} left #{rest.sum { |g| g["sub_order_ids"].size }} " \
-                        "without a label — asking again#{" in #{parts.size} parts" if parts.size > 1}")
-    parts.sum do |part|
-      n = part.sum { |g| g["sub_order_ids"].size }
-      child = account.runs.create!(kind: "LABELS", trigger: run.trigger, status: "QUEUED", records: n,
-                                   result: { "batch" => (run.result || {})["batch"], "retry_of" => run.id }.compact,
-                                   message: "Labels again for #{n} order#{'s' unless n == 1} Meesho didn't label…")
-      self.class.new.perform(account.id, child.id, part, depth + 1).to_i
-    end
-  end
-
-  # `groups` cut down to the sub-orders still in Ready to ship without a label, read fresh. [] when the
-  # orders can't be read (the automatic run's retries carry on from there).
-  def self.unlabelled(account, groups)
-    MeeshoSyncJob.new.perform(account.id, nil, MeeshoSyncRun::TRIGGER_MANUAL)
-    waiting = MeeshoAutoLabelsJob.rows(account, "orders_ready_to_ship")
-                                 .select { |r| MeeshoAutoLabelsJob::NOT_DOWNLOADED.include?(r["label"]) }
-                                 .map { |r| r["sub_order_id"] }.to_set
-    groups.filter_map do |g|
-      ids = Array(g["sub_order_ids"]).select { |id| waiting.include?(id) }
-      g.merge("sub_order_ids" => ids) if ids.any?
-    end
-  rescue StandardError => e
-    Sidekiq.logger.warn("MeeshoLabelJob #{account.id}: reading the orders to label again: #{e.class}: #{e.message}")
-    []
   end
 
   # A Generate from Meesho Orders: once every business's labels in it are made,
@@ -184,21 +137,15 @@ class MeeshoLabelJob
     error.message.include?("HTTP 423") || error.message.include?("LOCK_BUSY")
   end
 
-  def self.temporary?(error)
-    error.message.match?(TEMPORARY)
-  end
-
   private
 
   def request_labels(client, account, groups)
     waits = LOCK_WAITS.dup
-    temp = TEMP_WAITS.dup
     begin
       client.post(PATH, body: self.class.body(account, groups), headers: self.class.headers(account))
     rescue MeeshoClient::RequestError => e
-      wait = if self.class.lock_busy?(e) then waits.shift
-             elsif self.class.temporary?(e) then temp.shift
-             end
+      # Meesho hasn't taken it — another request of the supplier's is still going: wait, then send it.
+      wait = waits.shift if self.class.lock_busy?(e)
       raise unless wait
       Sidekiq.logger.info("MeeshoLabelJob #{account.id}: #{e.message.truncate(120)} — asking again in #{wait}s")
       sleep(wait) unless self.class.no_wait?

@@ -325,16 +325,9 @@ DjangoCommand.define_singleton_method(:run) { |*_args, **_opts| {} }
 end
 MeeshoAutoLabelsJob.class_eval do
   alias_method :real_lock, :lock                       # tested on its own, with a fake Redis
-  def self.test_store = (@test_store ||= {})
   private
   def lock = true
   def unlock = nil
-  def busy? = false
-  # A booked batch's lines, kept in memory instead of Redis.
-  def save_state(batch, summary, short) = self.class.test_store[batch] = { "summary" => summary, "short" => short }
-  def load_state(batch) = self.class.test_store[batch] || {}
-  def mark_sent(batch) = self.class.test_store["#{batch}:sent"] = true
-  def sent?(batch) = self.class.test_store.key?("#{batch}:sent")
 end
 MeeshoSyncJob.class_eval do
   private

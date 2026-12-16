@@ -149,13 +149,12 @@ class MeeshoLabelJobTest < ActiveSupport::TestCase
     assert_requested(:post, LABEL_URL, times: 3)
   end
 
-  test "a temporary problem at Meesho (5xx, timeout) is asked again, not a failure" do
-    down = { status: 502, headers: { "Content-Type" => "application/json" }, body: { message: "Bad gateway" }.to_json }
-    stub_request(:post, LABEL_URL).to_return(down, { status: 503, body: "" }).then.to_timeout.then.to_return(status: 200, body: "{}")
-    stub_request(:post, HISTORY_URL).to_return(history, history(entry("new", 100, url: PDF)))
-    MeeshoLabelJob.new.perform(account.id, label_run.id, GROUPS)
-    assert_equal "OK", label_run.reload.status, label_run.message
-    assert_requested(:post, LABEL_URL, times: 4)
+  test "a temporary problem at Meesho (5xx) fails — not asked again (the next label time makes them)" do
+    stub_request(:post, LABEL_URL).to_return(status: 502, headers: { "Content-Type" => "application/json" }, body: { message: "Bad gateway" }.to_json)
+    stub_request(:post, HISTORY_URL).to_return(history)
+    assert_equal 0, MeeshoLabelJob.new.perform(account.id, label_run.id, GROUPS)
+    assert_equal "FAILED", label_run.reload.status
+    assert_requested(:post, LABEL_URL, times: 1)
   end
 
   test "a refusal that isn't temporary fails at once" do
@@ -182,36 +181,25 @@ class MeeshoLabelJobTest < ActiveSupport::TestCase
     bodies
   end
 
-  test "a request Meesho failed is asked again for the orders still without a label — same batch, same PDF" do
+  test "a request Meesho failed is not asked again — one request, one run" do
     stub_request(:post, LABEL_URL).to_return(status: 200, body: "{}")
-    stub_request(:post, HISTORY_URL).to_return(history, history(entry("x", 100, status: "FAILED")),                  # first: failed
-                                               history(entry("x", 100, status: "FAILED")),
-                                               history(entry("y", 100, url: PDF, success: 1, total: 1), entry("x", 100, status: "FAILED")))
+    stub_request(:post, HISTORY_URL).to_return(history, history(entry("x", 100, status: "FAILED")))
     ready_without_label(GROUPS, GROUPS[1]["sub_order_ids"].first)
-    assert_equal 1, MeeshoLabelJob.new.perform(account.id, label_run.id, GROUPS)
-    assert_equal [account.id], @pulls
-    # Asked again only for the order Meesho hadn't labelled.
-    assert_equal [GROUPS, [GROUPS[1]]], label_bodies.map { |b| b["groups"] }
-    retry_run = account.runs.where(kind: "LABELS").where.not(id: label_run.id).sole
-    assert_equal({ "batch" => "b1", "retry_of" => label_run.id }, retry_run.result.slice("batch", "retry_of"))
-    assert_equal ["OK", PDF], [retry_run.status, retry_run.result["label_url"]]
+    assert_equal 0, MeeshoLabelJob.new.perform(account.id, label_run.id, GROUPS)
+    assert_empty @pulls
+    assert_requested(:post, LABEL_URL, times: 1)
+    assert_equal 1, account.runs.where(kind: "LABELS").count
     assert_equal "FAILED", label_run.reload.status
   end
 
-  test "labels made for only some orders: the others are asked again; failing again, in halves" do
+  test "labels made for only some orders: what was made is counted, the rest not asked again" do
     four = (1..4).map { |n| { "grouping_key" => "k#{n}", "sub_order_ids" => ["#{n}_1_FORWARD"], "shipment_type" => "forward" } }
     stub_request(:post, LABEL_URL).to_return(status: 200, body: "{}")
-    stub_request(:post, HISTORY_URL).to_return(
-      history, history(entry("a", 100, url: PDF, success: 1, total: 4)),                                 # 1 of 4
-      history(entry("a", 100, url: PDF)), history(entry("b", 100, status: "FAILED"), entry("a", 100, url: PDF)),   # the 3 again: failed
-      history(entry("b", 100, status: "FAILED")), history(entry("c", 100, url: PDF, success: 2, total: 2), entry("b", 100, status: "FAILED")),
-      history(entry("c", 100, url: PDF)), history(entry("d", 100, url: PDF, success: 1, total: 1), entry("c", 100, url: PDF)))
+    stub_request(:post, HISTORY_URL).to_return(history, history(entry("a", 100, url: PDF, success: 1, total: 4)))
     ready_without_label(four, *%w[2_1_FORWARD 3_1_FORWARD 4_1_FORWARD])
-    made = MeeshoLabelJob.new.perform(account.id, label_run.id, four)
-    assert_equal 1 + 2 + 1, made
-    sizes = label_bodies.map { |b| b["groups"].map { |g| g["grouping_key"] } }
-    assert_equal [%w[k1 k2 k3 k4], %w[k2 k3 k4], %w[k2 k3], %w[k4]], sizes
-    assert_equal 4, account.runs.where(kind: "LABELS").count
+    assert_equal 1, MeeshoLabelJob.new.perform(account.id, label_run.id, four)
+    assert_requested(:post, LABEL_URL, times: 1)
+    assert_equal 1, account.runs.where(kind: "LABELS").count
   end
 
   test "a request Meesho hasn't finished isn't asked again — its labels are picked up when it does" do

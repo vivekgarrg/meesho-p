@@ -14,23 +14,20 @@ class MeeshoAutoSetting < ApplicationRecord
     order(:id).first
   end
 
-  # The labels of a label time are made from this long before it, so they're all in hand — and sent,
-  # merged — at the time itself (8:00 → made from 7:45, sent at 8:00).
-  LEAD = 15.minutes
+  # A run started up to this long before a label time counts as its run — the earlier schedule started
+  # runs 15 minutes early; one started so just before a deploy isn't run a second time at the time.
+  STARTED_EARLY = 15.minutes
 
-  # The label time whose run is due now (from LEAD before it) and hasn't started yet — an IST Time, the
-  # moment its labels are sent — or nil. last_labels_at is when a run started.
+  # The label time that is due now and hasn't run yet (an IST Time), or nil. Its labels are asked for at
+  # the time itself, once (MeeshoAutoLabelsJob). last_labels_at is when a run started.
   def due_label_slot(now = Time.current)
     return nil unless enabled
     ist = now.in_time_zone(IST)
-    Array(label_times).flat_map do |t|
+    Array(label_times).filter_map do |t|
       h, m = t.to_s.split(":").map(&:to_i)
-      today = ist.change(hour: h, min: m)
-      [today, today + 1.day]                       # 00:05 starts at 23:50 the day before
-    end.select do |slot|
-      start = slot - LEAD
-      start <= ist && ist - slot < CATCH_UP && (last_labels_at.nil? || last_labels_at < start)
-    end.min
+      slot = ist.change(hour: h, min: m)
+      slot if slot <= ist && ist - slot < CATCH_UP && (last_labels_at.nil? || last_labels_at < slot - STARTED_EARLY)
+    end.max
   end
 
   # Whether tonight's stock refill is due: its time has come (IST), within the
