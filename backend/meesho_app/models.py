@@ -3346,6 +3346,13 @@ class ReturnScan(models.Model):
     business = models.ForeignKey("accounts.Business", on_delete=models.PROTECT)
     return_delivery = models.ForeignKey("ReturnDelivery", on_delete=models.SET_NULL, null=True, blank=True,
                                         related_name="desk_scans")
+    # A Flipkart return instead: the order item it matched (by its tracking id — an RTO comes back under the
+    # AWB it went out on — order id, order item id or return id). One scan per item, as Meesho's.
+    flipkart_order = models.ForeignKey("FlipkartOrder", on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name="return_scans")
+    # …and the return itself, from Seller Hub's Returns (FlipkartReturn) — its reverse AWB, courier and status.
+    flipkart_return = models.ForeignKey("FlipkartReturn", on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name="return_scans")
     scanned_code = models.CharField(max_length=150)
     # Snapshot of what the scan matched, so the record reads on its own.
     suborder_no  = models.CharField(max_length=100, blank=True, db_index=True)
@@ -3377,6 +3384,55 @@ class ReturnScan(models.Model):
 
     def __str__(self):
         return f"{self.scanned_code} | {self.scan_day}"
+
+
+class FlipkartReturn(models.Model):
+    """
+    One Flipkart return, as Seller Hub's Returns page lists it (returns_getReturnsV2, synced by
+    flipkart_returns.py): the parcel coming back — its tracking id (the reverse AWB; an RTO's is the one it
+    went out on) and courier — what's in it, why, and where it is: requested, approved, picked up, out for
+    delivery, completed (delivered back to us) — or closed without coming (lost, do not expect, rejected).
+    Return Scan matches the parcels received against these.
+    """
+
+    business = models.ForeignKey("accounts.Business", on_delete=models.CASCADE, related_name="flipkart_returns")
+    return_id = models.CharField(max_length=100)
+    order_id = models.CharField(max_length=100, blank=True, db_index=True)
+    order_item_id = models.CharField(max_length=100, blank=True, db_index=True)   # the first item's
+    order_item_ids = models.CharField(max_length=500, blank=True)                 # every item's, comma-separated
+    tracking_id = models.CharField(max_length=100, blank=True, db_index=True)
+    courier = models.CharField(max_length=100, blank=True)
+    return_type = models.CharField(max_length=60, blank=True)          # as Flipkart says it (customer / courier…)
+    rto = models.BooleanField(default=False)                           # the courier brought it back, never delivered
+    status = models.CharField(max_length=60, blank=True)
+    shipment_status = models.CharField(max_length=60, blank=True)
+    closed_status = models.CharField(max_length=60, blank=True)
+    status_text = models.CharField(max_length=200, blank=True)
+    # Where the parcel is, read from the above: on_the_way | out_for_delivery | delivered | lost | not_expected | cancelled
+    state = models.CharField(max_length=20, default="on_the_way", db_index=True)
+    sku = models.CharField(max_length=300, blank=True)
+    title = models.CharField(max_length=500, blank=True)
+    quantity = models.PositiveIntegerField(default=1)
+    reason = models.CharField(max_length=255, blank=True)
+    sub_reason = models.CharField(max_length=255, blank=True)
+    image_url = models.URLField(max_length=500, blank=True)
+    items = models.JSONField(default=list, blank=True)
+    requested_date = models.DateField(null=True, blank=True)
+    approved_date = models.DateField(null=True, blank=True, db_index=True)
+    picked_up_date = models.DateField(null=True, blank=True)
+    out_for_delivery_date = models.DateField(null=True, blank=True)
+    completed_date = models.DateField(null=True, blank=True, db_index=True)    # delivered back to us
+    promise_date = models.DateField(null=True, blank=True)                     # when Flipkart says it'll come
+    raw = models.JSONField(default=dict, blank=True)
+    synced_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "flipkart_returns"
+        ordering = ["-approved_date", "-id"]
+        unique_together = [("business", "return_id")]
+
+    def __str__(self):
+        return f"{self.return_id} | {self.state}"
 
 
 class OrderScanSetting(models.Model):
@@ -4085,6 +4141,8 @@ class FlipkartSellerAccount(models.Model):
     RTD_MODES = (RTD_SCAN, RTD_PRINT, RTD_OFF)
     rtd_mode = models.CharField(max_length=10, default=RTD_SCAN)
     rtd_checked_at = models.DateTimeField(null=True, blank=True)    # the scan desk was last checked for groups to mark RTD
+    returns_synced_at = models.DateTimeField(null=True, blank=True)  # Seller Hub's Returns last read (flipkart_returns)
+    returns_message = models.CharField(max_length=300, blank=True)
     otp_sent_at = models.DateTimeField(null=True, blank=True)
     # Logged out: when Flipkart ended the session, and how many times the app has logged in again by itself since
     # (each sends an OTP unless Flipkart lets it straight in) — flipkart_seller.relogin. Cleared on a login.

@@ -644,7 +644,7 @@ def refresh(account, sync=None):
 
 def refresh_all():
     """Every Flipkart login (the sync's schedule runs this every 10 minutes). A connected one: its session renewed
-    (hourly) and checked by reading the dashboard. One logged out — now, or waiting for its OTP — is logged in
+    (hourly) and checked by reading the dashboard, and its returns read every half hour (flipkart_returns). One logged out — now, or waiting for its OTP — is logged in
     again when it's due (relogin). Returns {business_id: status}."""
     out = {}
     for a in A.objects.filter(status__in=[A.STATUS_ACTIVE, A.STATUS_EXPIRED, A.STATUS_OTP_SENT]).select_related("business"):
@@ -655,6 +655,10 @@ def refresh_all():
                         keepalive(a)
                     refresh(a)
                     out[a.business_id] = "ok"
+                    from . import flipkart_returns
+                    if flipkart_returns.due(a):                   # Seller Hub's Returns, every half hour (Return Scan)
+                        r = flipkart_returns.sync_account(a)
+                        out[a.business_id] = "ok" if "error" not in r else f"ok; returns: {r['error']}"
                     continue
                 except FlipkartError as e:
                     if not e.expired:

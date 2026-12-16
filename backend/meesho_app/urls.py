@@ -293,6 +293,7 @@ urlpatterns = [
     path("return-scan/queue/",      return_desk.return_scan_queue,    name="return_scan_queue"),
     path("return-scan/",            return_desk.return_scan_record,   name="return_scan_record"),
     path("return-scan/<int:pk>/",   return_desk.return_scan_delete,   name="return_scan_delete"),
+    path("return-scan/flipkart-sync/", return_desk.return_scan_flipkart_sync, name="return_scan_flipkart_sync"),
     path("order-scan/",              views.scanned_orders_list,        name="scanned_orders_list"),
     path("order-scan/queue/",        views.scan_queue,                 name="scan_queue"),
     path("order-scan/lookup/",       views.scan_lookup,                name="scan_lookup"),
