@@ -212,4 +212,31 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     assert_equal({ "data" => [{ "id" => 1, "name" => "Home" }] },
                  MeeshoSyncSnapshot.find_by(account_id: account.id, endpoint: "catalog_category_tree").payload)
   end
+
+  test "a step of an earlier run, still waiting when Try again started a new one, does nothing" do
+    img = stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages")
+    up = upload_row
+    old = account.runs.create!(kind: "CATALOG", trigger: "MANUAL", result: { "step" => "prefill", "record_id" => up.id })
+    account.runs.create!(kind: "CATALOG", trigger: "MANUAL", result: { "step" => "prefill", "record_id" => up.id + 1 })   # another upload's
+    account.runs.create!(kind: "CATALOG", trigger: "MANUAL", result: { "step" => "prefill", "record_id" => up.id })    # Try again
+    job.perform(account.id, old.id, "prefill", up.id)
+    assert_match(/Superseded/, old.reload.message)
+    assert_not_requested(img)
+    assert_equal "PREFILLING", up.reload.status                    # the new run carries it
+  end
+
+  test "a photo Meesho answers with a temporary problem is asked once more" do
+    stub_request(:get, PHOTO).to_return(status: 200, body: "jpg")
+    stub_request(:get, PHOTO2).to_return(status: 200, body: "png")
+    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages")
+      .to_return({ status: 502, body: "Bad gateway" }, json(data: { url: "https://u/1.jpg" }), json(data: { url: "https://u/2.png" }))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/}).to_return(json({}))
+    up = upload_row
+    job.perform(account.id, nil, "prefill", up.id)
+    assert_equal ["https://u/1.jpg", "https://u/2.png"], up.reload.meesho_images, up.message
+  end
+
+  test "catalog work runs on its own queue" do
+    assert_equal "catalog", MeeshoCatalogJob.get_sidekiq_options["queue"]
+  end
 end

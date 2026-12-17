@@ -35,10 +35,19 @@ class Base(TestCase):
         self.acct = mk(self.rudam, "4313711", "Rudam")
         self.acct2 = mk(self.other, "3564327", "Lffy")
         self.queued = []
+        self.queues = []
         p = mock.patch.object(meesho_sync, "enqueue", side_effect=lambda job, args, queue="critical", retry=2:
-                              self.queued.append((job, args)) or "jid")
+                              self.queued.append((job, args)) or self.queues.append(queue) or "jid")
         p.start()
         self.addCleanup(p.stop)
+        # The worker's queues, as Redis holds them: nothing waiting unless a test puts it there.
+        self.redis = {"queue:catalog": [], "queue:critical": [], "schedule": []}
+        fake = mock.Mock()
+        fake.lrange.side_effect = lambda key, a, b: self.redis.get(key, [])
+        fake.zrangebyscore.side_effect = lambda key, lo, hi, start=0, num=0: self.redis.get(key, [])
+        r = mock.patch.object(meesho_sync, "_redis", return_value=fake)
+        r.start()
+        self.addCleanup(r.stop)
 
     def api(self, user=None):
         c = APIClient()
@@ -200,3 +209,25 @@ class StabilityTests(Base):
     def test_try_again_is_only_for_the_business_that_made_it(self):
         up = self._upload(status="FAILED")
         self.assertEqual(self.api().post(self.url(f"{up.pk}/retry/", biz=self.rudam)).status_code, 404)
+
+    def test_a_sheet_whose_next_step_is_waiting_for_a_busy_worker_isnt_said_to_have_stopped(self):
+        import json
+        up = self._upload(meesho_images=["https://m/1.jpg"], message="Photos uploaded to Meesho: 1 of 2…")
+        MeeshoCatalogUpload.objects.filter(pk=up.pk).update(updated_at=timezone.now() - timedelta(minutes=30))
+        self.redis["queue:catalog"] = [json.dumps({"class": "MeeshoCatalogJob", "args": [self.acct.pk, 9, "prefill", up.pk]})]
+        r = self.api().get(self.url(f"{up.pk}/"))
+        self.assertEqual(r.data["status"], "PREFILLING")
+        self.assertIn("waiting for the worker", r.data["message"])
+        r = self.api().get(self.url(f"{up.pk}/"))
+        self.assertEqual(r.data["message"].count("waiting for the worker"), 1)          # said once
+        # A sheet being looked for, booked a few seconds on, is waiting too.
+        self.redis["queue:catalog"] = []
+        self.redis["schedule"] = [json.dumps({"class": "MeeshoCatalogJob", "args": [self.acct.pk, 9, "poll", up.pk, 3]})]
+        self.assertEqual(self.api().get(self.url(f"{up.pk}/")).data["status"], "PREFILLING")
+        # Another upload's step doesn't count.
+        self.redis["schedule"] = [json.dumps({"class": "MeeshoCatalogJob", "args": [self.acct.pk, 9, "poll", up.pk + 1, 3]})]
+        self.assertEqual(self.api().get(self.url(f"{up.pk}/")).data["status"], "FAILED")
+
+    def test_catalog_work_goes_on_its_own_queue(self):
+        self.api().post(self.url("start/"), {"image_urls": ["https://x/1.jpg"], "sscat_id": 12714}, format="json")
+        self.assertEqual(self.queues, ["catalog"])

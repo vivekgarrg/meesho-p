@@ -14,7 +14,8 @@ require "net/http"
 #   status       Meesho's list of uploaded sheets read until its check of the sheet is done.
 class MeeshoCatalogJob
   include Sidekiq::Job
-  sidekiq_options queue: "critical", retry: false
+  # Its own queue and threads (initializers/sidekiq.rb): never behind the long Meesho jobs.
+  sidekiq_options queue: "catalog", retry: false
 
   BASE = "/api/cataloging"
   PREFETCH = "/api/container/supplier/prefetch-supply-data"
@@ -45,6 +46,8 @@ class MeeshoCatalogJob
   EMAIL = /\A[^@\s"]+@[^@\s"]+\.[a-z]{2,}\z/i
 
   STEPS = %w[categories prefill poll upload status].freeze
+  # A photo upload Meesho answered like this is asked once more, after a moment.
+  TEMPORARY = /HTTP (5\d\d|429|408)|Could not reach Meesho|timeout|temporar|try again|something went wrong/i
 
   class Problem < StandardError; end
 
@@ -90,6 +93,7 @@ class MeeshoCatalogJob
   def do_prefill(upload_id, _attempt)
     up = MeeshoCatalogUpload.find(upload_id)
     return "Already #{up.status.downcase}." unless up.status == "PREFILLING"
+    return "Superseded — Try again started it afresh." if superseded?(up)
     total = Array(up.image_urls).size
     links = Array(up.meesho_images).dup
     todo = (0...total).reject { |i| links[i].present? }.first(CHUNK)
@@ -124,6 +128,7 @@ class MeeshoCatalogJob
   def do_poll(upload_id, attempt)
     up = MeeshoCatalogUpload.find(upload_id)
     return "Already #{up.status.downcase}." unless up.status == "PREFILLING"
+    return "Superseded — Try again started it afresh." if superseded?(up)
     sid = @account.supplier_id.to_i
     body = call(:post, POLL, body: { supplier_id: sid, sscat_id: up.sscat_id }).body
     url = sheet_url(body)
@@ -142,6 +147,14 @@ class MeeshoCatalogJob
     up.update!(status: "READY", template_url: url, template_file: data,
                message: "Meesho's sheet is ready — #{n} photo#{'s' unless n == 1}.")
     up.message
+  end
+
+  # Try again queues a new run for the upload; a step of an earlier run still waiting (the worker was busy)
+  # then does nothing — two runs uploading the same photos side by side made a muddle of both.
+  def superseded?(up)
+    return false unless @run
+    MeeshoSyncRun.where(account_id: @account.id, kind: "CATALOG").where("id > ?", @run.id).order(id: :desc).limit(50)
+                 .any? { |r| r.result.is_a?(Hash) && r.result["step"] == "prefill" && r.result["record_id"].to_i == up.id }
   end
 
   def acknowledge(up)
@@ -238,7 +251,7 @@ class MeeshoCatalogJob
   def with_retry
     yield
   rescue MeeshoClient::RequestError => e
-    raise unless e.message.match?(MeeshoLabelJob::TEMPORARY)
+    raise unless e.message.match?(TEMPORARY)
     sleep 5
     yield
   end

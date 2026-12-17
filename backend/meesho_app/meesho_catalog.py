@@ -27,6 +27,7 @@ from .permissions import accessible_businesses, get_authorized_business
 
 JOB = "MeeshoCatalogJob"
 KIND = "CATALOG"
+QUEUE = "catalog"                                # its own queue and worker threads (sync/config/initializers/sidekiq.rb)
 TREE, YOURS = "catalog_category_tree", "catalog_your_categories"
 CATEGORIES_FRESH = timedelta(days=1)
 CATEGORIES_FAILED_WAIT = timedelta(minutes=10)   # a failed read isn't asked again by itself sooner
@@ -66,7 +67,7 @@ def _queue(account, step, record_id=None, message=""):
     run = MeeshoSyncRun.objects.create(account=account, kind=KIND, trigger=MeeshoSyncRun.TRIGGER_MANUAL, message=message,
                                        result={"step": step, "record_id": record_id})
     try:
-        _ms().enqueue(JOB, [account.pk, run.pk, step, record_id], queue="critical", retry=0)
+        _ms().enqueue(JOB, [account.pk, run.pk, step, record_id], queue=QUEUE, retry=0)
     except Exception as exc:
         run.status, run.message, run.finished_at = MeeshoSyncRun.STATUS_FAILED, f"Could not reach the job queue: {exc}", timezone.now()
         run.save(update_fields=["status", "message", "finished_at"])
@@ -261,6 +262,28 @@ def catalog_list(request, business_id):
     return Response({"results": [_upload_json(u) for u in ups]})
 
 
+def _waiting(up):
+    """Whether a step of this upload is waiting for the worker (queued, or booked for a moment from now)
+    rather than lost: then it isn't stopped, only behind other work. False when the queue can't be read
+    (said to have stopped, as before — Try again then says what's wrong)."""
+    import json
+    try:
+        r = _ms()._redis()
+        jobs = [*r.lrange(f"queue:{QUEUE}", 0, 500), *r.lrange("queue:critical", 0, 500),
+                *r.zrangebyscore("schedule", "-inf", "+inf", start=0, num=2000)]
+    except Exception:
+        return False
+    for raw in jobs:
+        try:
+            job = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        args = job.get("args") or []
+        if job.get("class") == JOB and len(args) >= 4 and args[2] in ("prefill", "poll") and str(args[3]) == str(up.pk):
+            return True
+    return False
+
+
 def _own_upload(request, business_id, pk):
     business = get_authorized_business(request, business_id)
     up = MeeshoCatalogUpload.objects.select_related("account__business", "parent").filter(
@@ -268,6 +291,12 @@ def _own_upload(request, business_id, pk):
     # Every step of the worker moves the upload along within seconds; one that hasn't moved in STUCK was
     # stopped (the worker restarted mid-way) — said so, and Try again carries on from where it was.
     if up and up.status == MeeshoCatalogUpload.STATUS_PREFILLING and up.updated_at < timezone.now() - STUCK:
+        if _waiting(up):
+            if "waiting for the worker" not in up.message:
+                MeeshoCatalogUpload.objects.filter(pk=up.pk).update(
+                    message=f"{up.message.rstrip('…. ')} — waiting for the worker, it's busy…")
+                up.refresh_from_db()
+            return up
         up.status = MeeshoCatalogUpload.STATUS_FAILED
         up.message = f"Stopped part-way ({up.message.rstrip('…. ') or 'no answer from the worker'}) — Try again carries on."
         up.save(update_fields=["status", "message", "updated_at"])
