@@ -329,7 +329,7 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     job.perform(account.id, nil, "prefill", up.id)
     drain
     assert_equal "FAILED", up.reload.status
-    assert_match(/HTTP 400.*Invalid sscat/, up.message)
+    assert_match(/HTTP 400.*Invalid sscat.*\[fetchPrefillPollingData\]/, up.message)
   end
 
   test "catalog work runs on its own queue" do

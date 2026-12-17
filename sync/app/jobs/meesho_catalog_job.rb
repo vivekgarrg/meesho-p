@@ -299,10 +299,16 @@ class MeeshoCatalogJob
       else @client.post(path, body: body, headers: headers)
       end
     end
-    attempt.call
-  rescue MeeshoClient::AuthError
-    @client = MeeshoLoginJob.login!(@account)
-    attempt.call
+    begin
+      attempt.call
+    rescue MeeshoClient::AuthError
+      @client = MeeshoLoginJob.login!(@account)
+      attempt.call
+    end
+  rescue MeeshoClient::RequestError => e
+    # Which of Meesho's calls answered so, named — "HTTP 400" alone doesn't say which step refused.
+    raise e if e.message.include?(" [")
+    raise MeeshoClient::RequestError, "#{e.message} [#{File.basename(path)}]"
   end
 
   def with_retry
