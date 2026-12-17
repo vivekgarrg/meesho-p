@@ -68,9 +68,10 @@ class MeeshoClient
 
   # A multipart/form-data POST, as the panel sends files: `fields` is [[name, value], …] where a value
   # is a String, or { filename:, content_type:, data: } for a file.
-  def post_form(path, fields, headers: {})
+  # `timeout:` waits longer for this one call's answer (Meesho takes a while over a whole catalog sheet).
+  def post_form(path, fields, headers: {}, timeout: TIMEOUT)
     boundary = "----WebKitFormBoundary#{SecureRandom.alphanumeric(16)}"
-    authed(:post, path, form: [boundary, self.class.multipart(fields, boundary)],
+    authed(:post, path, form: [boundary, self.class.multipart(fields, boundary)], timeout: timeout,
                         extra: headers.merge("content-type" => "multipart/form-data; boundary=#{boundary}"))
   end
 
@@ -99,7 +100,7 @@ class MeeshoClient
     res
   end
 
-  def request(method, path, params: {}, body: nil, form: nil, extra: {})
+  def request(method, path, params: {}, body: nil, form: nil, extra: {}, timeout: TIMEOUT)
     uri = URI.join(BASE, path)
     uri.query = URI.encode_www_form(params) if params.present?
     req = (method == :post ? Net::HTTP::Post : Net::HTTP::Get).new(uri)
@@ -110,7 +111,7 @@ class MeeshoClient
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = uri.scheme == "https"
     http.open_timeout = TIMEOUT
-    http.read_timeout = TIMEOUT
+    http.read_timeout = timeout
     res = http.request(req)
     fresh = parse_set_cookies(res)
     @cookies.merge!(fresh)

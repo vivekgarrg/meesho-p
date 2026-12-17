@@ -40,6 +40,9 @@ class MeeshoCatalogJob
   POLL_TIMES = 40
   STATUS_EVERY = 180                       # Meesho's check of an uploaded sheet, read every 3 minutes…
   STATUS_TIMES = 20                        # …for an hour
+  UPLOAD_WAIT = 120                        # seconds Meesho is given to answer a sheet's upload
+  LOOK_EVERY = 60                          # a sheet whose upload had no clear answer: looked for in Meesho's
+  LOOKS = 6                                # uploads every minute, six times, before it's said it isn't there
   MAX_PHOTO = 10 * 1024 * 1024
   # Meesho's check of an uploaded sheet is over once its status reads like this (read until then).
   DONE = /success|complete|done|live|approv|pass|fail|reject|error|invalid|cancel/i
@@ -191,15 +194,25 @@ class MeeshoCatalogJob
   # ── upload / status ────────────────────────────────────────────────────────────────────────────
   def do_upload(submission_id, _attempt)
     sub = MeeshoCatalogSubmission.find(submission_id)
+    return "Already #{sub.status.downcase}." unless sub.status == "QUEUED"
     filename, data = sub.sheet
     raise Problem, "the sheet is no longer there" if data.blank?
     sub.update!(status: "UPLOADING", message: "Sending the sheet to Meesho…")
-    body = call(:form, UPLOAD, fields: [
-      ["file", { filename: filename.presence || "catalog.xlsx", data: data,
-                 content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }],
-      ["supplier_id", @account.supplier_id.to_s], ["sub_sub_category_id", sub.sscat_id.to_s],
-      ["uploaded_by", login_email], ["uploaded_by_supplier", "true"], ["parent_file_ref_id", "null"],
-    ]).body
+    begin
+      body = call(:form, UPLOAD, timeout: UPLOAD_WAIT, fields: [
+        ["file", { filename: filename.presence || "catalog.xlsx", data: data,
+                   content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }],
+        ["supplier_id", @account.supplier_id.to_s], ["sub_sub_category_id", sub.sscat_id.to_s],
+        ["uploaded_by", login_email], ["uploaded_by_supplier", "true"], ["parent_file_ref_id", "null"],
+      ]).body
+    rescue MeeshoClient::RequestError => e
+      raise unless e.message.match?(TEMPORARY)
+      # Meesho's gateway gives up (502/504, or no answer in time) while Meesho is still taking a sheet in —
+      # it then turns up in its list of uploads. Looked for there: not called failed, and never sent twice.
+      sub.update!(message: "Meesho was slow to answer (#{e.message.truncate(80)}) — looking for the sheet in its uploads…")
+      self.class.perform_in(LOOK_EVERY, @account.id, nil, "status", sub.id, 0)
+      return "Meesho was slow to answer — looking for the sheet in its uploads."
+    end
     raise Problem, "Meesho refused the sheet — #{said(body)}" if failed_body?(body)
     ref = value_of(body, /file_?ref_?id|ref_?id/i).to_s
     sub.update!(status: "UPLOADED", file_ref_id: ref, meesho_result: body.is_a?(Hash) ? body : nil,
@@ -208,23 +221,57 @@ class MeeshoCatalogJob
     "Sheet uploaded to Meesho#{" (file #{ref})" if ref.present?}."
   end
 
+  # Meesho's list of uploaded sheets, read for this one: its check's result once it's done — or, when the
+  # upload had no clear answer (still UPLOADING), whether Meesho got the sheet at all.
   def do_status(submission_id, attempt)
     sub = MeeshoCatalogSubmission.find(submission_id)
-    body = call(:post, LIST, body: { offset: 0, limit: 20, supplier_id: @account.supplier_id.to_i, file_status: "ALL",
-                                     file_ref_id: nil, category_ids: [] }).body
-    entries = hashes(body).select { |h| value_of(h, /file_?ref_?id/i).present? }
+    unsure = sub.status == "UPLOADING"
+    begin
+      body = call(:post, LIST, body: { offset: 0, limit: 20, supplier_id: @account.supplier_id.to_i, file_status: "ALL",
+                                       file_ref_id: nil, category_ids: [] }).body
+    rescue MeeshoClient::RequestError => e
+      raise unless e.message.match?(TEMPORARY)
+      return look_again(sub, attempt, unsure, "Meesho's list didn't answer (#{e.message.truncate(60)})")
+    end
+    # Each uploaded file is a hash with its own file id — not the answer's wrappers, which hold them all.
+    entries = hashes(body).select { |h| h.any? { |k, v| k.to_s.match?(/\Afile_?ref_?id\z/i) && v.present? && !v.is_a?(Enumerable) } }
     entry = entries.find { |h| sub.file_ref_id.present? && value_of(h, /file_?ref_?id/i).to_s == sub.file_ref_id } ||
-            (entries.first if sub.file_ref_id.blank?)
+            (named(entries, sub) if sub.file_ref_id.blank?) ||
+            (entries.first if sub.file_ref_id.blank? && !unsure)
     if entry
       state = value_of(entry, /\A(file_)?status\z/i).to_s
-      sub.update!(meesho_status: state.truncate(100), meesho_result: entry,
+      sub.update!(status: "UPLOADED", meesho_status: state.truncate(100), meesho_result: entry,
                   file_ref_id: sub.file_ref_id.presence || value_of(entry, /file_?ref_?id/i).to_s,
                   message: "Meesho: #{state.presence || 'uploaded'}")
+    elsif unsure
+      return look_again(sub, attempt, true, "Not in Meesho's uploads yet")
     end
     state = sub.meesho_status.to_s
     still = entry.nil? || !state.match?(DONE)
     self.class.perform_in(STATUS_EVERY, @account.id, nil, "status", sub.id, attempt + 1) if still && attempt + 1 < STATUS_TIMES
     sub.message
+  end
+
+  # Looked at again in a while — a sheet whose upload had no clear answer only a few times, then it's said
+  # plainly that Meesho doesn't show it (Submit again then sends it afresh).
+  def look_again(sub, attempt, unsure, why)
+    if unsure && attempt + 1 >= LOOKS
+      sub.update!(status: "FAILED", message: "Not uploaded — Meesho gave no clear answer and its uploads don't show " \
+                                             "the sheet. Check Catalog Uploads on the Meesho panel, then Submit again.")
+      return sub.message
+    end
+    if attempt + 1 < STATUS_TIMES
+      self.class.perform_in(unsure ? LOOK_EVERY : STATUS_EVERY, @account.id, nil, "status", sub.id, attempt + 1)
+    end
+    sub.update!(message: "#{why} — looking again shortly…") if unsure
+    "#{why} — looking again."
+  end
+
+  # This sheet among Meesho's uploads by its file name, when Meesho gave no file id for it.
+  def named(entries, sub)
+    name = sub.sheet&.first.to_s.downcase
+    return nil if name.blank?
+    entries.find { |h| strings(h).any? { |s| s.to_s.downcase == name || File.basename(s.to_s.split("?").first.to_s).downcase == name } }
   end
 
   # ── Meesho ─────────────────────────────────────────────────────────────────────────────────────
@@ -234,11 +281,11 @@ class MeeshoCatalogJob
       "referer" => "#{MeeshoClient::BASE}/panel/v3/new/cataloging/#{@account.supplier_identifier}/catalogs/bulk/add" }
   end
 
-  def call(kind, path, params: {}, body: {}, fields: [])
+  def call(kind, path, params: {}, body: {}, fields: [], timeout: MeeshoClient::TIMEOUT)
     attempt = lambda do
       case kind
       when :get then @client.get(path, params: params, headers: headers)
-      when :form then @client.post_form(path, fields, headers: headers)
+      when :form then @client.post_form(path, fields, headers: headers, timeout: timeout)
       else @client.post(path, body: body, headers: headers)
       end
     end
@@ -338,6 +385,10 @@ class MeeshoCatalogJob
     when "upload"
       MeeshoCatalogSubmission.where(id: record_id).update_all(status: "FAILED", message: "Not uploaded — #{message}".truncate(2000),
                                                                updated_at: Time.current)
+    when "status"   # only a sheet still being looked for; one Meesho has keeps its "Uploaded"
+      MeeshoCatalogSubmission.where(id: record_id, status: "UPLOADING").update_all(
+        status: "FAILED", message: "Not confirmed — #{message}. Check Catalog Uploads on the Meesho panel before sending again.".truncate(2000),
+        updated_at: Time.current)
     end
     @run&.finish!(false, message)
   end

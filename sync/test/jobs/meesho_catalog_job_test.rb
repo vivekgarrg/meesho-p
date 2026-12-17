@@ -236,6 +236,74 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     assert_equal ["https://u/1.jpg", "https://u/2.png"], up.reload.meesho_images, up.message
   end
 
+  def submission(name = "ZZ-1.xlsx")
+    id = ActiveRecord::Base.connection.insert("INSERT INTO bulk_listing_batches (filename, file_data) VALUES ('#{name}', 'x')")
+    MeeshoCatalogSubmission.create!(batch_id: id, account_id: account.id, sscat_id: 1, status: "QUEUED",
+                                    message: "", file_ref_id: "", meesho_status: "")
+  end
+
+  test "a sheet Meesho kept though its gateway answered 504 is found in its uploads — sent once, not called failed" do
+    sub = submission
+    upload = stub_request(:post, "#{M}/bulkCatalogUpload/UploadBulkTemplate").to_return(status: 504, body: "Gateway Timeout")
+    job.perform(account.id, nil, "upload", sub.id)
+    assert_equal "UPLOADING", sub.reload.status, sub.message
+    assert_match(/looking for the sheet/, sub.message)
+    assert_equal [account.id, nil, "status", sub.id, 0], MeeshoCatalogJob.jobs.last["args"]
+
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchBulkCatalogsListV2")
+      .to_return(json(data: { files: [{ file_ref_id: "OLD", file_name: "other.xlsx", file_status: "QC_FAILED" },
+                                      { file_ref_id: "F9", file_name: "ZZ-1.xlsx", file_status: "QC_IN_PROGRESS" }] }))
+    MeeshoCatalogJob.jobs.clear
+    job.perform(account.id, nil, "status", sub.id, 0)
+    sub.reload
+    assert_equal ["UPLOADED", "F9", "QC_IN_PROGRESS"], [sub.status, sub.file_ref_id, sub.meesho_status]  # not the older failed file
+    assert_equal 1, MeeshoCatalogJob.jobs.size
+    assert_requested upload, times: 1
+  end
+
+  test "a sheet with no clear answer that never shows in Meesho's uploads is said so after the last look" do
+    sub = submission
+    stub_request(:post, "#{M}/bulkCatalogUpload/UploadBulkTemplate").to_return(status: 502, body: "Bad gateway")
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchBulkCatalogsListV2")
+      .to_return(json(data: { files: [{ file_ref_id: "OLD", file_name: "other.xlsx", file_status: "QC_FAILED" }] }))
+    job.perform(account.id, nil, "upload", sub.id)
+    drain
+    sub.reload
+    assert_equal "FAILED", sub.status
+    assert_match(/don't show the sheet/, sub.message)
+    assert_requested :post, "#{M}/bulkCatalogUpload/UploadBulkTemplate", times: 1
+    assert_requested :post, "#{M}/bulkCatalogUpload/fetchBulkCatalogsListV2", times: MeeshoCatalogJob::LOOKS
+  end
+
+  test "Meesho's list failing once doesn't stop following its check" do
+    sub = submission
+    sub.update!(status: "UPLOADED", file_ref_id: "F5")
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchBulkCatalogsListV2")
+      .to_return({ status: 502, body: "Bad gateway" }, json(data: { files: [{ file_ref_id: "F5", file_status: "QC_PASSED" }] }))
+    job.perform(account.id, nil, "status", sub.id, 0)
+    assert_equal "UPLOADED", sub.reload.status
+    assert_equal 1, MeeshoCatalogJob.jobs.size                       # looked at again later
+    drain
+    assert_equal ["UPLOADED", "QC_PASSED"], [sub.reload.status, sub.meesho_status]
+  end
+
+  test "a sheet already sent isn't sent again by a repeated run" do
+    sub = submission
+    sub.update!(status: "UPLOADED", file_ref_id: "F5")
+    upload = stub_request(:post, "#{M}/bulkCatalogUpload/UploadBulkTemplate")
+    job.perform(account.id, nil, "upload", sub.id)
+    assert_not_requested upload
+  end
+
+  test "the sheet's upload waits longer for Meesho than other calls" do
+    sub = submission
+    seen = nil
+    MeeshoClient.prepend(Module.new { define_method(:post_form) { |path, fields, headers: {}, timeout: 30| seen = timeout; super(path, fields, headers: headers, timeout: timeout) } })
+    stub_request(:post, "#{M}/bulkCatalogUpload/UploadBulkTemplate").to_return(json(data: { file_ref_id: "F1" }))
+    job.perform(account.id, nil, "upload", sub.id)
+    assert_equal MeeshoCatalogJob::UPLOAD_WAIT, seen
+  end
+
   test "catalog work runs on its own queue" do
     assert_equal "catalog", MeeshoCatalogJob.get_sidekiq_options["queue"]
   end
