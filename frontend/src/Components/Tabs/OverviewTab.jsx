@@ -7,6 +7,7 @@ import { useAccess } from "../../contexts/AccessContext";
 const MeeshoHubTab = React.lazy(() => import("./MeeshoHubTab").then((m) => ({ default: m.MeeshoHubTab })));
 import { withPlatformSplit } from '../Flipkart/FlipkartShared';
 import { FlipkartOverviewPanel } from '../Flipkart/FlipkartOverviewPanel';
+import { TodayFlowStrip } from './DailyFlow';
 import { useNavigate } from 'react-router-dom';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
@@ -3033,4 +3034,14 @@ function FlipkartOverviewSections() {
   );
 }
 
-export const OverviewTab = withPlatformSplit(MeeshoOverviewSections, FlipkartOverviewSections, { tabbed: true, flipkartTabbed: true });
+const OverviewSplit = withPlatformSplit(MeeshoOverviewSections, FlipkartOverviewSections, { tabbed: true, flipkartTabbed: true });
+// Today's orders in and returns back — Meesho and Flipkart together — above both platforms' overviews.
+export function OverviewTab(props) {
+  const { isPathVisible } = useAccess();
+  return (
+    <>
+      {isPathVisible("/") && <TodayFlowStrip style={{ marginBottom: 16 }} />}
+      <OverviewSplit {...props} />
+    </>
+  );
+}

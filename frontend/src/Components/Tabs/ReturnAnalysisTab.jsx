@@ -9,6 +9,7 @@ import { API, C, S, fmt } from '../../App';
 import { useDateFilter } from '../../contexts/DateFilterContext';
 import { AppBarChart } from '../Charts/AppBarChart';
 import { AppLineChart } from '../Charts/AppLineChart';
+import { TodayFlowStrip } from "./DailyFlow";
 import { AppPieChart } from '../Charts/AppPieChart';
 
 const num = (n) => Number(n || 0).toLocaleString('en-IN');
@@ -961,6 +962,7 @@ export function ReturnAnalysisTab() {
           Every return from Meesho and Flipkart — what came back, which products to stop, and what returns cost.
         </p>
       </div>
+      {meesho && <TodayFlowStrip />}
       {meesho ? <ReturnsSplit /> : <FlipkartReturnsView />}
     </div>
   );

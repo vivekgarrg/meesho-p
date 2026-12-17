@@ -7,6 +7,7 @@ import { useCombinedView } from "../../contexts/CombinedViewContext";
 import { mergeDailyProfitResponses } from "../../lib/combinedMerge";
 import { AppBarChart } from "../Charts/AppBarChart";
 import { AppLineChart } from "../Charts/AppLineChart";
+import { DailyFlowPanel } from "./DailyFlow";
 
 const BUCKET_META = [
   { key: "delivered_count", label: "Delivered", color: C.green },
@@ -95,9 +96,9 @@ export function DailyProfitTab() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div>
-        <h2 style={{ fontSize: 18, fontWeight: 800, color: C.gray800, marginBottom: 4 }}>
+        <h1 style={{ marginBottom: 4 }}>
           Daily Profit{combining ? <span style={{ fontSize: 13, fontWeight: 700, color: C.orange }}> · {ids.length} businesses combined</span> : null}
-        </h2>
+        </h1>
         <p style={{ fontSize: 12, color: C.gray400, maxWidth: 720 }}>
           Profit attributed to the day an order shipped, not the day it settles. A day's numbers start mostly
           "awaiting Meesho data" and fill in as Delivered / RTO / Return outcomes and payments arrive over the
@@ -133,6 +134,9 @@ export function DailyProfitTab() {
           </p>
         )}
       </div>
+
+      <DailyFlowPanel />
+      <h3 style={{ fontSize: 15, fontWeight: 800, color: C.gray800, margin: "4px 0 -8px" }}>Settled profit, by the day orders shipped</h3>
 
       {error && (
         <div style={{

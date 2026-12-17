@@ -4451,3 +4451,51 @@ class MeeshoCatalogSubmission(models.Model):
     class Meta:
         db_table = "meesho_catalog_submissions"
         ordering = ["-created_at"]
+
+
+class StockLimit(models.Model):
+    """
+    "I have 5 mufflers": a parent's stock, counted down by every order of any of
+    its SKUs — in every business sharing its pricing (the same parent name) —
+    placed after the limit was set. When the orders reach the quantity, every
+    listing of those SKUs live on Meesho is paused at once (MeeshoArchiveJob),
+    and kept paused while the limit stands: one found live again is paused again.
+    Adding stock brings them back. See stock_limits.py.
+
+    Orders are counted from the orders table as the panel sync writes it (every
+    5 minutes); a cancelled order gives its pieces back.
+    """
+    ACTIVE = "ACTIVE"          # counting
+    STOPPING = "STOPPING"      # reached: pausing on Meesho
+    STOPPED = "STOPPED"        # reached: paused, kept paused
+    RESUMING = "RESUMING"      # stock added: bringing the listings back
+    ENDED = "ENDED"            # no longer counted
+    OPEN = (ACTIVE, STOPPING, STOPPED, RESUMING)
+
+    business = models.ForeignKey("accounts.Business", on_delete=models.CASCADE, related_name="stock_limits")
+    parent_item_id = models.CharField(max_length=200)            # the parent's name, matched in every business
+    quantity = models.PositiveIntegerField()
+    started_at = models.DateTimeField()                          # orders from here on count
+    sold = models.PositiveIntegerField(default=0)                # as of checked_at
+    status = models.CharField(max_length=10, default=ACTIVE, db_index=True)
+    message = models.TextField(blank=True)
+    runs = models.JSONField(default=list, blank=True)            # the pause / resume runs, latest last
+    paused_skus = models.JSONField(default=list, blank=True)     # listing ids this limit paused
+    checked_at = models.DateTimeField(null=True, blank=True)
+    stopped_at = models.DateTimeField(null=True, blank=True)
+    paused_at = models.DateTimeField(null=True, blank=True)      # last pause sent (a re-pause waits a while)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "stock_limits"
+        indexes = [models.Index(fields=["business", "status"])]
+
+    @property
+    def left(self):
+        return max(self.quantity - self.sold, 0)
+
+    def __str__(self):
+        return f"{self.parent_item_id}: {self.sold}/{self.quantity} ({self.status})"

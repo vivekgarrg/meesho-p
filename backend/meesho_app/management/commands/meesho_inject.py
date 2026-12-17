@@ -48,4 +48,7 @@ class Command(BaseCommand):
             # And every parcel scanned at the desk (linked or not): shipped / cancelled as Meesho now shows it.
             from meesho_app.scan_unshipped import settle
             out["scans_settled"] = settle([a.business_id], [a])
+            # Stock limits: the orders just written count them down; one run out is paused on Meesho now.
+            from meesho_app import stock_limits
+            out["stock_limits_checked"] = stock_limits.check()
         self.stdout.write(json.dumps(out, default=str))

@@ -10,7 +10,7 @@ from . import return_desk
 from . import flipkart_return_claims
 from . import meesho_return_claim
 from . import flipkart_actions, flipkart_auto, flipkart_seller, flipkart_sync, meesho_ads, meesho_bulk, parent_merge
-from . import meesho_linking, meesho_return_analysis, meesho_leave, meesho_returns, meesho_search, meesho_sync, orders_panel, return_guard, scan_unshipped, sku_parents
+from . import daily_flow, meesho_linking, meesho_return_analysis, meesho_leave, meesho_returns, meesho_search, meesho_sync, orders_panel, return_guard, scan_unshipped, sku_parents, stock_limits
 from . import bulk_listing_views
 from . import listing_images_views
 from . import insights
@@ -35,6 +35,7 @@ urlpatterns = [
     path("insights/ai/ask/", insights_ai.insights_ai_ask, name="insights_ai_ask"),
     path("insights/", insights.insights_view, name="insights"),
     path("profit/daily/", views.profit_daily_summary, name="profit_daily_summary"),
+    path("profit/daily-flow/", daily_flow.daily_flow, name="daily_flow"),
     path("profit/overall/", views.profit_overall, name="profit_overall"),
     path("profit/", views.profit_summary, name="profit_summary"),
     path("profit/sku-orders/", views.sku_order_payments, name="sku_order_payments"),
@@ -217,6 +218,9 @@ urlpatterns = [
     path("meesho-orders/overview/", meesho_sync.meesho_overview,        name="meesho_overview"),
     path("meesho-orders/returns/",          meesho_returns.returns_dashboard, name="meesho_returns_dashboard"),
     path("meesho-orders/otps/live/",        meesho_returns.otps_live, name="meesho_otps_live"),
+    path("stock-limits/",                     stock_limits.limits_view, name="stock_limits"),
+    path("stock-limits/<int:limit_id>/",      stock_limits.limit_view, name="stock_limit"),
+    path("stock-limits/<int:limit_id>/end/",  stock_limits.limit_end_view, name="stock_limit_end"),
     path("meesho-leave/",                     meesho_leave.leaves_view, name="meesho_leaves"),
     path("meesho-leave/<int:leave_id>/",      meesho_leave.leave_view, name="meesho_leave"),
     path("meesho-leave/<int:leave_id>/end/",  meesho_leave.leave_end_view, name="meesho_leave_end"),

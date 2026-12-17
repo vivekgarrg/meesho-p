@@ -191,6 +191,7 @@ API_OWNERSHIP = {
     "meesho-inventory/stock-sheet/": ["/sku-analysis", "/pricing", "/meesho-inventory"],
     "meesho-inventory/":     ["/meesho-inventory"],
     "meesho-leave/":         ["/meesho-orders", "/meesho-inventory"],   # Meesho Inventory → Leave
+    "stock-limits/":         ["/meesho-orders", "/meesho-inventory"],   # Meesho Inventory → Stock limits
     "meesho-price-update/":  ["/meesho-inventory"],
     "meesho-price-tickets/": ["/pricing"],
 

@@ -17,6 +17,7 @@ const lazy = (load, name) => React.lazy(() => load().then((m) => ({ default: nam
 const MeeshoHubTab = lazy(() => import("./MeeshoHubTab"), "MeeshoHubTab");
 const MeeshoInventoryTab = lazy(() => import("./MeeshoInventoryTab"), "MeeshoInventoryTab");
 const MeeshoLeaveTab = lazy(() => import("./MeeshoLeaveTab"), "MeeshoLeaveTab");
+const StockLimitsTab = lazy(() => import("./StockLimitsTab"), "StockLimitsTab");
 const MeeshoAdsTab = lazy(() => import("./MeeshoAdsTab"), "MeeshoAdsTab");
 const AdsAnalysisTab = lazy(() => import("./AdsAnalysisTab"), "AdsAnalysisTab");
 const BusinessProfilePage = lazy(() => import("../BusinessProfile/BusinessProfilePage"));
@@ -46,10 +47,13 @@ export function MeeshoInventoryPage() {
   const { isPathVisible } = useAccess();
   return (
     <TabbedPage
-      header={<Title sub="What's live on Meesho and its stock — pause what doesn't sell, hold stock at 0 and give it back — and the stock sheets to upload.">Meesho inventory</Title>}
+      header={<Title sub="What's live on Meesho and its stock — pause what doesn't sell, hold stock at 0 and give it back, stop a product when its pieces run out — and the stock sheets to upload.">Meesho inventory</Title>}
       tabs={[
         { key: "live", label: "Live stock", icon: "▤", Component: LiveInventory, hidden: !isPathVisible(MEESHO) },
         { key: "stock", label: "Stock sheets", icon: "⊞", Component: MeeshoInventoryTab, hidden: !isPathVisible("/meesho-inventory") },
+        // A product's pieces counted down by its orders; none left: its listings paused on Meesho.
+        { key: "limits", label: "Stock limits", icon: "🔢", Component: StockLimitsTab, color: "#B91C1C",
+          hidden: !isPathVisible(MEESHO) && !isPathVisible("/meesho-inventory") },
         // Every live catalog paused for a while, kept paused, and brought back at the end.
         { key: "leave", label: "Leave", icon: "🏖", Component: MeeshoLeaveTab, color: "#EA580C",
           hidden: !isPathVisible(MEESHO) && !isPathVisible("/meesho-inventory") },
