@@ -299,3 +299,93 @@ def sync_component_deleted(business, parent_item_id, master_item_name):
                 parent__business=biz, parent__item_id=parent_item_id,
                 master_item__business=biz, master_item__name=master_item_name,
             ).delete()
+
+
+# ── Aligning SKUs under the same parent across businesses ─────────────────
+_LINK_PRICE_FIELDS = ("item_price", "tax_percent", "packaging_cost", "final_price", "buffer_amount")
+
+
+def align_group(business, sku_ids=None):
+    """
+    Every SKU linked to a parent in one business of the pricing group is put
+    under the parent of the same name in every other business of the group:
+    linked there when it's there unlinked, added (priced as that parent, the
+    way linking a SKU does) when it isn't there at all, and the parent itself
+    added first when a business doesn't have it yet.
+
+    The mirror (sync_final_saved) already does this as each SKU is saved; this
+    catches what bulk writes skip — SKUs added from Meesho's inventory, bulk
+    linking, merges — and everything from before. Run after those writes and
+    by the inventory read (every half hour).
+
+    Never changes a link that's there: a SKU under different parents in two
+    businesses is left as it is and reported (conflicts), and a SKU marked as
+    having no parent (parent_opt_out) is left alone. `sku_ids` limits it to
+    those SKUs. Returns {"linked", "created", "parents_created", "conflicts"}.
+    """
+    out = {"linked": 0, "created": 0, "parents_created": 0, "conflicts": []}
+    siblings = linked_businesses(business)
+    if not siblings:
+        return out
+    from django.db import transaction
+
+    from .models import FinalPrice, ParentItemPrice
+    from .views import _sku_key
+
+    members = [business, *siblings]
+    names_of = {b.pk: b.name for b in members}
+    wanted = {_sku_key(s) for s in sku_ids} if sku_ids is not None else None
+    if wanted is not None and not wanted:
+        return out
+
+    rows = {}                                            # sku key -> {business id: FinalPrice}
+    for fp in FinalPrice.objects.filter(business__in=members).select_related("parent"):
+        k = _sku_key(fp.sku_id)
+        if wanted is None or k in wanted:
+            rows.setdefault(k, {})[fp.business_id] = fp
+    parents = {b.pk: {p.item_id.casefold(): p for p in ParentItemPrice.objects.filter(business=b)} for b in members}
+
+    def parent_in(biz_id, source):
+        p = parents[biz_id].get(source.item_id.casefold())
+        if p is None:
+            p = ParentItemPrice(business_id=biz_id, item_id=source.item_id,
+                                **{f: getattr(source, f) for f in _PARENT_SYNCED_FIELDS})
+            p.save()
+            parents[biz_id][p.item_id.casefold()] = p
+            out["parents_created"] += 1
+        return p
+
+    to_link, to_create = [], []
+    with _SyncGuard(), transaction.atomic():
+        for k, by_biz in rows.items():
+            linked = [fp for fp in by_biz.values() if fp.parent_id]
+            names = {fp.parent.item_id.casefold() for fp in linked}
+            if len(names) != 1:
+                if len(names) > 1:
+                    out["conflicts"].append({"sku": linked[0].sku_id,
+                                             "parents": {names_of[fp.business_id]: fp.parent.item_id for fp in linked}})
+                continue
+            source = linked[0]
+            for b in members:
+                fp = by_biz.get(b.pk)
+                if fp is not None and (fp.parent_id or fp.parent_opt_out):
+                    continue
+                p = parent_in(b.pk, source.parent)
+                prices = {f: getattr(p, f) for f in _LINK_PRICE_FIELDS}
+                if fp is None:
+                    to_create.append(FinalPrice(business_id=b.pk, sku_id=source.sku_id, parent=p, **prices))
+                else:
+                    fp.parent = p
+                    for f, v in prices.items():
+                        setattr(fp, f, v)
+                    to_link.append(fp)
+        if to_link:
+            FinalPrice.objects.bulk_update(to_link, ["parent", *_LINK_PRICE_FIELDS], batch_size=500)
+        if to_create:
+            FinalPrice.objects.bulk_create(to_create, batch_size=500, ignore_conflicts=True)
+    out["linked"], out["created"] = len(to_link), len(to_create)
+    if to_link or to_create or out["parents_created"]:
+        from . import api_cache
+        for b in members:
+            api_cache.bump(b.pk)
+    return out

@@ -5492,6 +5492,10 @@ def _bulk_link_skus_to_parent(*, business, parent, sku_ids):
                         conflicts.append(obj.sku_id)
 
     linked = created + updated
+    if linked:
+        # The same SKUs under the parent of the same name in every business sharing pricing.
+        from . import pricing_sync
+        transaction.on_commit(lambda: pricing_sync.align_group(business, sku_ids))
     return {
         "requested": len(sku_ids),
         "linked": linked,
@@ -18631,6 +18635,14 @@ def sync_meesho_skus(business):
         from .api_cache import deferred_bumps
         with deferred_bumps(business.pk):
             FinalPrice.objects.bulk_create([FinalPrice(business=business, sku_id=s) for s in new.values()], ignore_conflicts=True)
+    # Every SKU under a parent in one business goes under the parent of the same name in the others (the
+    # ones just added included) — pricing_sync.align_group; it never raises the inventory read.
+    try:
+        from . import pricing_sync
+        pricing_sync.align_group(business)
+    except Exception:                                    # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).exception("aligning SKUs across businesses failed")
     return len(new)
 
 

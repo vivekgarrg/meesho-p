@@ -79,4 +79,7 @@ class Command(BaseCommand):
         out.update(cache_files_deleted=files, cache_mb_freed=round(freed / 1048576, 1))
         meesho_return_claim._sweep_uploads()
         out["uploads_swept"] = True
+        from .align_parent_skus import align_all
+        aligned = align_all()
+        out["skus_aligned"] = {g: {k: (len(v) if k == "conflicts" else v) for k, v in r.items()} for g, r in aligned.items()}
         self.stdout.write(json.dumps(out))
