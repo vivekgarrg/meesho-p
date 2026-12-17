@@ -1065,6 +1065,7 @@ function UserMenu({ onChangePassword, compact }) {
 function TopBar({ isMobile, showMenuButton, onOpenMenu }) {
   const loc = useLocation();
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const isTablet = useIsTablet();
   const current = ALL_NAV.find((item) => (item.end ? loc.pathname === item.path : loc.pathname.startsWith(item.path)));
   const dateStr = new Date().toLocaleDateString('en-IN', {
     weekday: 'short',
@@ -1120,16 +1121,18 @@ function TopBar({ isMobile, showMenuButton, onOpenMenu }) {
         {/* The breadcrumb duplicates the page's own <h1> — drop it on mobile
             where the row has no room to spare. */}
         {!isMobile && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <span style={{ fontSize: 12, color: C.gray300 }}>/</span>
-            <span style={{ fontSize: 14, fontWeight: 700, color: C.gray800 }}>{current?.label ?? 'Dashboard'}</span>
+            <span style={{ fontSize: 14, fontWeight: 700, color: C.gray800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {current?.label ?? 'Dashboard'}</span>
           </div>
         )}
       </div>
 
       {/* Right section */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 }}>
-        {!isMobile && <span style={{ fontSize: 12, color: C.gray400, fontWeight: 500 }}>{dateStr}</span>}
+        {/* The date only where the row has room for it (a tablet's row is full with the switches). */}
+        {!isTablet && <span style={{ fontSize: 12, color: C.gray400, fontWeight: 500, whiteSpace: 'nowrap' }}>{dateStr}</span>}
         <UserMenu onChangePassword={() => setShowChangePassword(true)} compact={isMobile} />
       </div>
 
@@ -1239,10 +1242,11 @@ function AppShell() {
             the routed view, forcing every tab (dashboard included) to refetch
             fresh data against the newly-set business-scoped API base / the
             newly-flipped Settled/On-the-way switch (see SettlementModeContext). */}
-        <div
+        <main
           key={`${activeBusinessId ?? 'none'}-${settlementMode}`}
           style={{
             flex: 1,
+            minWidth: 0,
             overflowY: 'auto',
             overflowX: 'hidden',
             padding: isMobile ? '16px 12px 40px' : '28px 32px',
@@ -1310,7 +1314,7 @@ function AppShell() {
               </React.Suspense>
             </RouteGuard>
           </ErrorBoundary>
-        </div>
+        </main>
       </div>
     </div>
   );

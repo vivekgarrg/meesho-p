@@ -998,7 +998,7 @@ export function ListingHubTab() {
   const header = useMemo(() => (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
       <div>
-        <h2 style={{ fontSize: 19, fontWeight: 900, color: C.gray800 }}>Listing Hub</h2>
+        <h1>Listing Hub</h1>
         <p style={{ fontSize: 12.5, color: C.gray500, maxWidth: 680, lineHeight: 1.5 }}>
           Everything you need to list a product on Meesho or Flipkart — photos, the price to list at, every detail from earlier
           listings and its SKU ids — in one place.

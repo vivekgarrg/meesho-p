@@ -69,3 +69,18 @@ input, select { font-family: inherit; }
   -webkit-overflow-scrolling: touch;
   max-width: 100%;
 }
+
+/* One page title for every page. Pages set their <h1> inline in a dozen
+   slightly different sizes and colours; this makes them all the same — and a
+   little smaller on a phone. (Inline styles beat CSS, hence !important.) */
+main h1 {
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  color: #0F172A !important;
+  letter-spacing: -0.01em !important;
+  line-height: 1.25 !important;
+  margin: 0 !important;
+}
+@media (max-width: 767px) {
+  main h1 { font-size: 19px !important; }
+}
