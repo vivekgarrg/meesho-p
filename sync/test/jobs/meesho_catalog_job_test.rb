@@ -304,6 +304,34 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     assert_equal MeeshoCatalogJob::UPLOAD_WAIT, seen
   end
 
+  test "Meesho's '400 — Unknown file status' while it starts on the sheet is waited out, not called a failure" do
+    stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
+    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/1.jpg" }))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate|acknowledgeDownloadRequest)}).to_return(json({}))
+    unknown = { status: 400, headers: { "Content-Type" => "application/json" }, body: { message: "Unknown file status" }.to_json }
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData")
+      .to_return(unknown, unknown, unknown, { status: 502, body: "Bad gateway" }, json(data: { url: SHEET }))
+    stub_request(:get, SHEET).to_return(status: 200, body: "xlsx")
+    up = upload_row
+    job.perform(account.id, nil, "prefill", up.id)
+    drain
+    assert_equal "READY", up.reload.status, up.message
+    assert_equal "xlsx", up.template_file
+  end
+
+  test "any other refusal while polling for the sheet still fails, with Meesho's reason" do
+    stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
+    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/1.jpg" }))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate)}).to_return(json({}))
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData")
+      .to_return(json({}), { status: 400, headers: { "Content-Type" => "application/json" }, body: { message: "Invalid sscat" }.to_json })
+    up = upload_row
+    job.perform(account.id, nil, "prefill", up.id)
+    drain
+    assert_equal "FAILED", up.reload.status
+    assert_match(/HTTP 400.*Invalid sscat/, up.message)
+  end
+
   test "catalog work runs on its own queue" do
     assert_equal "catalog", MeeshoCatalogJob.get_sidekiq_options["queue"]
   end

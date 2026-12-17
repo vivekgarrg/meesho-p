@@ -52,6 +52,9 @@ class MeeshoCatalogJob
   # A photo upload Meesho answered like this is asked once more, after a moment.
   TEMPORARY = /HTTP (5\d\d|429|408)|Could not reach Meesho|timeout|temporar|try again|something went wrong/i
 
+  # Meesho's polling answer while the sheet asked for has no status yet.
+  NOT_YET = /unknown file status/i
+
   class Problem < StandardError; end
 
   def perform(account_id, run_id, step, record_id = nil, attempt = 0)
@@ -133,7 +136,14 @@ class MeeshoCatalogJob
     return "Already #{up.status.downcase}." unless up.status == "PREFILLING"
     return "Superseded — Try again started it afresh." if superseded?(up)
     sid = @account.supplier_id.to_i
-    body = call(:post, POLL, body: { supplier_id: sid, sscat_id: up.sscat_id }).body
+    body = begin
+      call(:post, POLL, body: { supplier_id: sid, sscat_id: up.sscat_id }).body
+    rescue MeeshoClient::RequestError => e
+      # Meesho answers "400 — Unknown file status" until the sheet asked for has a status of its own (the
+      # first seconds after it's asked for), and now and then a 5xx: neither is a failure — looked at again.
+      raise unless e.message.match?(NOT_YET) || e.message.match?(TEMPORARY)
+      {}
+    end
     url = sheet_url(body)
     url = nil if url.present? && url == up.template_url
     unless url
