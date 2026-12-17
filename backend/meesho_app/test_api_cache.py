@@ -102,3 +102,19 @@ class ApiCacheTestCase(TestCase):
         self.assertEqual(self.client.get(f"{self.base}/profit/overall/", {"date_from": "2021-05-05"})["X-Cache"], "HIT")
         Employee.objects.create(business=self.business, full_name="Ravi")                      # any data change…
         self.assertEqual(self.client.get(f"{self.base}/profit/overall/")["X-Cache"], "MISS")  # …recomputes it
+
+    def test_pages_following_a_worker_job_are_never_cached(self):
+        # The worker writes these rows straight to the database (no signal, no version bump): a cached
+        # answer froze a catalog upload on "Uploading 12 photos…" though Meesho's sheet was ready.
+        from .api_cache import _NEVER_CACHE_PREFIXES
+        for sub in ("meesho-catalog/", "meesho-leave/", "meesho-live-inventory/", "meesho-ads/", "stock-limits/"):
+            self.assertIn(sub, _NEVER_CACHE_PREFIXES)
+        from .models import MeeshoCatalogUpload, MeeshoAccount
+        acct = MeeshoAccount.objects.create(business=self.business, phone_number="9000000000")
+        up = MeeshoCatalogUpload.objects.create(business=self.business, account=acct, sscat_id=1,
+                                                image_urls=["https://x/1.jpg"], message="Uploading 1 photo…")
+        first = self.client.get(f"{self.base}/meesho-catalog/{up.pk}/")
+        self.assertEqual(first.json()["status"], "PREFILLING")
+        self.assertNotIn("X-Cache", first)
+        MeeshoCatalogUpload.objects.filter(pk=up.pk).update(status="READY", message="Meesho's sheet is ready")  # as the worker
+        self.assertEqual(self.client.get(f"{self.base}/meesho-catalog/{up.pk}/").json()["status"], "READY")

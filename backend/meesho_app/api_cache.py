@@ -70,6 +70,14 @@ _NEVER_CACHE_PREFIXES = (
                               # which never bumps this cache's versions
     "flipkart-seller/",       # Flipkart Seller Hub: several businesses' logins and orders on one
                               # page, read live from Flipkart and refreshed by the sync's job
+    # Pages that follow a worker job as it goes — the worker writes their rows straight to the database
+    # (no version bump), so a cached answer froze them: a catalog upload sat on "Uploading 12 photos…"
+    # though Meesho's sheet was long ready.
+    "meesho-catalog/",        # catalog uploads: photos → Meesho's prefilled sheet → its check
+    "meesho-leave/",          # leaves: listings paused and brought back
+    "meesho-live-inventory/", # live listings, stock holds, idle listings — all read and set by the worker
+    "meesho-ads/",            # ads pulled and paused by the worker
+    "stock-limits/",          # stock limits: sold count and pausing, moved by the orders pull's check
 )
 # All-time figures that only change when data does: no date in the key and a long
 # expiry, so they are recomputed only after an upload or edit (a version bump).
