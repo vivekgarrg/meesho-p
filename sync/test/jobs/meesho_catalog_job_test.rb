@@ -7,6 +7,8 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
   PHOTO2 = "https://img.example.com/rudam/Bottle-2.png"
   SHEET = "https://storage.googleapis.com/meesho/prefill/Prefilled-Template_4313711_12714.xlsx?sig=1"
 
+  ASKED = "1797599984433-ui-12714-1-4313711-EXTERNAL"   # the id Meesho gives a prefill request
+
   def account
     @account ||= begin
       a = make_account(status: "ACTIVE", supplier_id: "4313711", supplier_identifier: "xzvey", supplier_name: "Rudam")
@@ -50,7 +52,7 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages")
       .to_return(json(data: { url: "https://upload.meeshosupplyassets.com/cataloging/1/Bottle-1.jpg" }),
                  json(data: { url: "https://upload.meeshosupplyassets.com/cataloging/2/Bottle-2.png" }))
-    stub_request(:post, "#{M}/bulkCatalogUpload/initiatePrefillRequest").to_return(json(success: true))
+    stub_request(:post, "#{M}/bulkCatalogUpload/initiatePrefillRequest").to_return(json(request_id: ASKED, total: 2, success: 2))
     stub_request(:post, "#{M}/bulkCatalogUpload/generatePrefillTemplate").to_return(json(success: true))
     stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData")
       .to_return(json(data: { status: "IN_PROGRESS" }), json(data: { status: "COMPLETED", file_url: SHEET }))
@@ -83,7 +85,7 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     end
     assert_requested(:post, "#{M}/bulkCatalogUpload/generatePrefillTemplate") do |req|
       b = JSON.parse(req.body)
-      b["sub_sub_category_id"] == 12714 && b["request_id"].match?(/\A\d+-ui-12714-1-4313711-EXTERNAL\z/) && b["wdrp_enabled"] == true
+      b["sub_sub_category_id"] == 12714 && b["request_id"] == ASKED && b["wdrp_enabled"] == true
     end
     assert_requested(ack)
     # Meesho's cookies never go to the photo or sheet hosts.
@@ -93,7 +95,7 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
   test "a run asked again doesn't upload photos Meesho already has" do
     stub_request(:get, PHOTO2).to_return(status: 200, body: "pngbytes")
     img = stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/2.png" }))
-    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate|acknowledgeDownloadRequest)}).to_return(json({}))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate|acknowledgeDownloadRequest)}).to_return(json(request_id: ASKED))
     stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json({}), json(data: { url: SHEET }))
     stub_request(:get, SHEET).to_return(status: 200, body: "x")
     up = upload_row(meesho_images: ["https://u/1.jpg"])
@@ -103,10 +105,23 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     assert_equal ["https://u/1.jpg", "https://u/2.png"], up.reload.meesho_images
   end
 
+  test "no request id from Meesho: said so, and the sheet isn't asked for with a made-up one" do
+    stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
+    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/1.jpg" }))
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json({}))
+    stub_request(:post, "#{M}/bulkCatalogUpload/initiatePrefillRequest").to_return(json({}))
+    generate = stub_request(:post, "#{M}/bulkCatalogUpload/generatePrefillTemplate").to_return(json({}))
+    up = upload_row
+    job.perform(account.id, nil, "prefill", up.id)
+    assert_not_requested(generate)
+    assert_equal "FAILED", up.reload.status
+    assert_match(/gave no request id/, up.message)
+  end
+
   test "Meesho failing to make the sheet says so" do
     stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
     stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/1.jpg" }))
-    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate)}).to_return(json({}))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate)}).to_return(json(request_id: ASKED))
     stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json(data: { status: "FAILED", message: "Images not clear" }))
     up = upload_row
     job.perform(account.id, nil, "prefill", up.id)
@@ -121,7 +136,7 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
     n = 0
     stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return { json(data: { url: "https://u/#{n += 1}.jpg" }) }
-    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate|acknowledgeDownloadRequest)}).to_return(json({}))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate|acknowledgeDownloadRequest)}).to_return(json(request_id: ASKED))
     stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json({}), json(data: { url: SHEET }))
     stub_request(:get, SHEET).to_return(status: 200, body: "x")
     up = upload_row(image_urls: urls)
@@ -136,7 +151,7 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
   test "a sheet Meesho made earlier is acknowledged and never taken for this one" do
     stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
     stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/1.jpg" }))
-    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate)}).to_return(json({}))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate)}).to_return(json(request_id: ASKED))
     ack = stub_request(:post, "#{M}/bulkCatalogUpload/acknowledgeDownloadRequest").to_return(json({}))
     old = "https://storage.googleapis.com/meesho/prefill/old.xlsx"
     stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData")
@@ -307,7 +322,7 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
   test "Meesho's '400 — Unknown file status' while it starts on the sheet is waited out, not called a failure" do
     stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
     stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/1.jpg" }))
-    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate|acknowledgeDownloadRequest)}).to_return(json({}))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate|acknowledgeDownloadRequest)}).to_return(json(request_id: ASKED))
     unknown = { status: 400, headers: { "Content-Type" => "application/json" }, body: { message: "Unknown file status" }.to_json }
     stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData")
       .to_return(unknown, unknown, unknown, { status: 502, body: "Bad gateway" }, json(data: { url: SHEET }))
@@ -322,7 +337,7 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
   test "any other refusal while polling for the sheet still fails, with Meesho's reason" do
     stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
     stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/1.jpg" }))
-    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate)}).to_return(json({}))
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/(initiatePrefillRequest|generatePrefillTemplate)}).to_return(json(request_id: ASKED))
     stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData")
       .to_return(json({}), { status: 400, headers: { "Content-Type" => "application/json" }, body: { message: "Invalid sscat" }.to_json })
     up = upload_row

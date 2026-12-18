@@ -121,9 +121,12 @@ class MeeshoCatalogJob
     old = sheet_url(call(:post, POLL, body: { supplier_id: sid, sscat_id: up.sscat_id }).body) rescue nil
     acknowledge(up) if old
     rows = links.each_with_index.map { |link, i| { front_image_url: link, group_id: 1, row_number: i + 2 } }
-    call(:post, PREFILL, body: { user_id: login_email, supplier_id: sid, sscat_id: up.sscat_id, scale_id: 1,
-                                 prefill_requests: rows, is_npp_variant: true })
-    request_id = "#{(Time.current.to_f * 1000).to_i}-ui-#{up.sscat_id}-1-#{sid}-EXTERNAL"
+    asked = call(:post, PREFILL, body: { user_id: login_email, supplier_id: sid, sscat_id: up.sscat_id, scale_id: 1,
+                                         prefill_requests: rows, is_npp_variant: true }).body
+    # The sheet is asked for by the id Meesho gave this request — one of our own making is refused
+    # ("HTTP 400 — Unknown file status").
+    request_id = value_of(asked, /\Arequest_?id\z/i).to_s
+    raise Problem, "Meesho took the photos but gave no request id for the sheet — #{said(asked) || 'Try again'}" if request_id.blank?
     call(:post, GENERATE, body: { supplier_id: sid, sub_sub_category_id: up.sscat_id, scale_id: 1,
                                   request_id: request_id, source: "EXTERNAL", wdrp_enabled: true })
     up.update!(message: "Meesho is making the sheet…", template_url: old.to_s)  # the old link, never taken
