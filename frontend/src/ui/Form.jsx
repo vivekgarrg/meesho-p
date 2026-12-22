@@ -1,4 +1,5 @@
 import React, { useId, useRef, useState } from "react";
+import { Button } from "./Button";
 import { Icon } from "./Icon";
 
 const cx = (...c) => c.filter(Boolean).join(" ");
@@ -116,5 +117,16 @@ export function FileDrop({ onFiles, accept, multiple = false, title = "Drop a fi
       {hint && <span className="ui-drop__hint">{hint}</span>}
       {children}
     </div>
+  );
+}
+
+/** A button that opens the file chooser. Takes Button's props; onFiles gets an array. */
+export function FileButton({ onFiles, accept, multiple = false, children, ...rest }) {
+  const ref = useRef(null);
+  return (
+    <>
+      <Button {...rest} onClick={() => ref.current?.click()}>{children}</Button>
+      <input ref={ref} type="file" accept={accept} multiple={multiple} hidden onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ""; if (files.length) onFiles(files); }} />
+    </>
   );
 }

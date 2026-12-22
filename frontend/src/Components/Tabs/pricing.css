@@ -1,0 +1,14 @@
+/* SKU pricing: parents in a table, their dialogs, and the two-column linking desk. */
+.pr-name { font-weight: 600; overflow-wrap: anywhere; } .pr-of { display: block; color: var(--c-muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
+.pr-final { margin-right: auto; color: var(--c-muted); font-size: 13px; } .pr-final b { margin-left: 4px; color: var(--c-ink); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pr-row-actions { display: inline-flex; gap: 6px; } .pr-photo-link { display: flex; align-items: center; gap: 8px; } .pr-photo-link > :first-child { flex: 1; min-width: 0; }
+.pr-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; } .pr-photos a { color: var(--c-muted); font-size: 12px; text-align: center; text-decoration: none; } .pr-photos .ui-thumb { display: flex; width: 100% !important; height: auto !important; aspect-ratio: 1; }
+.pr-merge { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; } .pr-side { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px; border: 1px solid var(--c-line); border-radius: var(--r-md); } .pr-side b { font-weight: 600; overflow-wrap: anywhere; }
+.pr-points { max-height: 220px; overflow-y: auto; margin: 0; padding-left: 18px; color: var(--c-ink-2); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.pr-link { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 16px; align-items: start; } .pr-target { position: sticky; top: 0; }
+.pr-scroll { max-height: 62vh; overflow-y: auto; } .pr-scroll--short { max-height: 44vh; } .pr-scroll > button { width: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; } .pr-scroll .is-drop { outline: 2px dashed var(--c-brand); outline-offset: -3px; background: var(--c-brand-soft); } .pr-scroll [draggable="true"] { cursor: grab; }
+.pr-target__do { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--c-line); }
+.pr-fix { border: 0 !important; border-radius: 0 !important; }
+@media (max-width: 1000px) { .pr-link { grid-template-columns: minmax(0, 1fr); } .pr-target { position: static; } }
+@media (max-width: 600px) { .pr-merge { grid-template-columns: 1fr; } .pr-merge > .ui-icon { transform: rotate(90deg); justify-self: center; } }
+.pr-scroll > button + button { border-top: 1px solid var(--c-line); } .pr-scroll > button.is-active { background: var(--c-brand-soft); }

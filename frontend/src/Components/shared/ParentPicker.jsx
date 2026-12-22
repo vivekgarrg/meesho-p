@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { C, Field, Input, R, Select } from "../../ui";
+import { EmptyState, Field, FieldGrid, Input, List, ListRow, Loading, SearchInput, Segmented, Select, Stack } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /**
@@ -94,83 +94,42 @@ export function ParentPicker({ value, onChange, autoFocus = true }) {
 
   const problems = v.mode === "new" ? newParentProblems(v) : {};
   const finalPreview = previewFinal(v.pricing.item_price, v.pricing.tax_percent, v.pricing.packaging_cost);
-  // Only flag a field red once something has been typed into it — a fresh
-  // form that is all red reads as an error before anything happened.
-  const red = (k, typed) => (problems[k] && typed ? { borderColor: C.bad } : {});
-
-  const tabBtn = (id, label) => (
-    <button key={id} type="button" onClick={() => set({ mode: id })}
-      style={{ border: "none", cursor: "pointer", padding: "7px 14px", borderRadius: R.md,
-        background: v.mode === id ? C.surface : "transparent", color: v.mode === id ? C.ink : C.muted,
-        fontWeight: v.mode === id ? 600 : 500, fontSize: 13 }}>
-      {label}
-    </button>
-  );
+  // Only flag a field once something has been typed into it: a fresh form
+  // that is all red reads as an error before anything happened.
+  const bad = (k) => !!problems[k] && v.pricing[k] !== "";
 
   return (
-    <div>
-      <div style={{ display: "inline-flex", background: C.sunken, borderRadius: R.md, padding: 3,
-        border: `1px solid ${C.line}` }}>
-        {tabBtn("existing", "Choose existing")}
-        {tabBtn("new", "Create new")}
-      </div>
-
+    <Stack gap={12}>
+      <Segmented label="Parent" value={v.mode} onChange={(mode) => set({ mode })} options={[{ value: "existing", label: "Choose existing" }, { value: "new", label: "Create new" }]} />
       {v.mode === "existing" ? (
-        <div style={{ marginTop: 12 }}>
-          <Input autoFocus={autoFocus} value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search parent SKUs…" />
-          <div style={{ marginTop: 8, border: `1px solid ${C.line}`, borderRadius: R.md,
-            maxHeight: 220, overflowY: "auto" }}>
-            {loading && results.length === 0 ? (
-              <div style={{ padding: 12, fontSize: 12, color: C.faint }}>Searching…</div>
-            ) : results.length === 0 ? (
-              <div style={{ padding: 12, fontSize: 12, color: C.faint }}>
-                No parent matches. Use "Create new" to add one.
-              </div>
-            ) : results.map((r) => (
-              <div key={r.item_id} onClick={() => set({ picked: r.item_id })}
-                style={{ padding: "8px 11px", cursor: "pointer", display: "flex", alignItems: "center", gap: 8,
-                  borderBottom: `1px solid ${C.sunken}`,
-                  background: v.picked === r.item_id ? C.brandSoft : C.surface }}>
-                <span style={{ fontWeight: 600, fontSize: 13, color: C.ink,
-                  flex: 1, minWidth: 0, wordBreak: "break-all" }}>
-                  {r.item_id}
-                </span>
-                <span style={{ fontSize: 11, color: C.faint, whiteSpace: "nowrap" }}>
-                  {r.sku_count} SKU{r.sku_count === 1 ? "" : "s"} · {r.image_count} photo{r.image_count === 1 ? "" : "s"}
-                </span>
-              </div>
-            ))}
+        <>
+          <SearchInput autoFocus={autoFocus} value={search} onChange={setSearch} placeholder="Search parent SKUs" />
+          <div className="ui-frame">
+            {loading && results.length === 0 ? <Loading /> : results.length === 0 ? <EmptyState compact icon="search" title="No parent matches">Press Create new to add one.</EmptyState> : (
+              <List maxHeight={240}>
+                {results.map((r) => (
+                  <ListRow key={r.item_id} active={v.picked === r.item_id} onClick={() => set({ picked: r.item_id })} title={r.item_id}
+                    sub={`${r.sku_count} ${r.sku_count === 1 ? "SKU" : "SKUs"}, ${r.image_count} ${r.image_count === 1 ? "photo" : "photos"}`} />
+                ))}
+              </List>
+            )}
           </div>
-        </div>
+        </>
       ) : (
-        <div style={{ marginTop: 12 }}>
-          <label className="ui-field__label">New parent SKU id *</label>
-          <Input autoFocus={autoFocus} value={v.newId} onChange={(e) => set({ newId: e.target.value })}
- mono />
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8, marginTop: 10 }}>
-            <Field label="Item price (₹)" required>
-              <Input type="text" inputMode="decimal" value={v.pricing.item_price} onChange={setPrice("item_price")}
-                placeholder="e.g. 120" style={red("item_price", v.pricing.item_price)} />
+        <>
+          <Field label="New parent SKU id" required><Input autoFocus={autoFocus} value={v.newId} onChange={(e) => set({ newId: e.target.value })} mono /></Field>
+          <FieldGrid min={110}>
+            <Field label="Item price (₹)" required><Input inputMode="decimal" value={v.pricing.item_price} onChange={setPrice("item_price")} placeholder="e.g. 120" invalid={bad("item_price")} /></Field>
+            <Field label="Tax" required>
+              <Select value={v.pricing.tax_percent} onChange={setPrice("tax_percent")}><option value="">Choose</option>{GST_SLABS.map((t) => <option key={t} value={t}>{t}%</option>)}</Select>
             </Field>
-            <Field label="Tax %" required>
-              <Select value={v.pricing.tax_percent} onChange={setPrice("tax_percent")}>
-                <option value="">Choose…</option>
-                {GST_SLABS.map((t) => <option key={t} value={t}>{t}%</option>)}
-              </Select>
-            </Field>
-            <Field label="Packaging (₹)" required>
-              <Input type="text" inputMode="decimal" value={v.pricing.packaging_cost} onChange={setPrice("packaging_cost")}
-                placeholder="0 if none" style={red("packaging_cost", v.pricing.packaging_cost)} />
-            </Field>
-          </div>
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 7 }}>
-            {finalPreview != null && Object.keys(problems).length === 0
-              ? <>Final price: <b style={{ color: C.ink }}>₹{finalPreview.toFixed(2)}</b> — every SKU under this parent is costed at this.</>
-              : "All fields are required — every SKU under this parent is costed at its price."}
-          </div>
-        </div>
+            <Field label="Packaging (₹)" required><Input inputMode="decimal" value={v.pricing.packaging_cost} onChange={setPrice("packaging_cost")} placeholder="0 if none" invalid={bad("packaging_cost")} /></Field>
+          </FieldGrid>
+          <p className="ui-small ui-muted">
+            {finalPreview != null && Object.keys(problems).length === 0 ? <>Final price <b>₹{finalPreview.toFixed(2)}</b>. Every SKU under this parent is costed at this.</> : "All fields are needed: every SKU under this parent is costed at its price."}
+          </p>
+        </>
       )}
-    </div>
+    </Stack>
   );
 }

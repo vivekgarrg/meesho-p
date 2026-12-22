@@ -1,0 +1,8 @@
+/* The attendance month: one cell a day, coloured only where the day wasn't a plain working day. */
+.att-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; } .att-grid--head { margin-bottom: 4px; color: var(--c-muted); font-size: 12px; font-weight: 500; text-align: center; }
+.att-day { position: relative; min-height: 52px; padding: 5px 7px; border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-ink-2); font: inherit; font-size: 12px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; }
+.att-day b { font-weight: 600; } .att-day em { margin-top: auto; color: var(--c-good); font-size: 11px; font-style: normal; font-weight: 600; }
+button.att-day { cursor: pointer; } button.att-day:hover { border-color: var(--c-line-strong); }
+.att-day--brand { background: var(--c-brand-soft); color: var(--c-brand); } .att-day--off { background: var(--c-sunken); color: var(--c-muted); } .att-day--warn { background: var(--c-warn-soft); color: var(--c-warn); } .att-day--info { background: var(--c-info-soft); color: var(--c-info); } .att-day--bad { background: var(--c-bad-soft); color: var(--c-bad); }
+.att-key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; color: var(--c-muted); font-size: 12px; } .att-key b { display: inline-block; min-width: 20px; margin-right: 6px; padding: 1px 4px; border-radius: var(--r-sm); font-weight: 600; text-align: center; }
+@media (max-width: 767px) { .att-day { min-height: 48px; padding: 4px; } }

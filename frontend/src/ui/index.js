@@ -8,7 +8,7 @@ export { Card, CardHeader, SectionTitle, Setting, Facts, Step, Count, StatGrid, 
 export { Badge, StatusDot, OrderStatus, Code } from "./Badge";
 export { List, ListRow } from "./List";
 export { Table, Columns, Th, Td, EmptyRow, Pagination, Thumb, ProductCell, SelectionBar } from "./Table";
-export { Input, Textarea, Select, SearchInput, Field, FieldGrid, Checkbox, Radio, OptionCard, Switch, FileDrop } from "./Form";
+export { Input, Textarea, Select, SearchInput, Field, FieldGrid, Checkbox, Radio, OptionCard, Switch, FileButton, FileDrop } from "./Form";
 export { Tabs, Segmented, FilterChips, Chip, Toolbar } from "./Tabs";
 export { Alert, EmptyState, ErrorState, Spinner, Loading, Skeleton, SkeletonRows, PageSkeleton, Meter, SplitBar, BarList, toast, ToastHost } from "./Feedback";
 export { Modal, confirm, ConfirmHost } from "./Modal";

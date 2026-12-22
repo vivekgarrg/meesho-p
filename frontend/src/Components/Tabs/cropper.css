@@ -1,0 +1,10 @@
+/* The quadrant cropper: the photo with its movable cross, and the four images it makes. */
+.crop-name { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; } .crop-name > .ui-field { flex: 1 1 320px; } .crop-name > .ui-actions { padding-top: 26px; }
+.crop-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.crop-source { position: relative; overflow: hidden; border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-subtle); touch-action: none; }
+.crop-source img { display: block; width: 100%; height: auto; }
+.crop-source i { position: absolute; background: var(--c-brand); pointer-events: none; } .crop-source .is-v { top: 0; bottom: 0; width: 2px; margin-left: -1px; } .crop-source .is-h { left: 0; right: 0; height: 2px; margin-top: -1px; }
+.crop-source span { position: absolute; width: 24px; height: 24px; box-sizing: border-box; border: 3px solid #fff; border-radius: 50%; background: var(--c-brand); box-shadow: 0 1px 4px rgba(15, 23, 42, .4); transform: translate(-50%, -50%); cursor: grab; }
+.crop-quads { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; } .crop-quads figure { position: relative; margin: 0; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-subtle); }
+.crop-quads img { display: block; width: 100%; height: 100%; object-fit: contain; } .crop-quads figcaption { position: absolute; top: 6px; left: 6px; padding: 1px 7px; border-radius: var(--r-sm); background: rgba(15, 23, 42, .7); color: #fff; font-size: 12px; font-weight: 600; }
+@media (max-width: 767px) { .crop-name > .ui-actions { padding-top: 0; } }

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Badge, Button, C, Card, Field, Icon, Input, R, Row, Stack, Table, Td, Th, confirm, fmt, useIsMobile } from "../../ui";
+import {
+  Alert, Badge, Button, Card, Columns, Count, EmptyState, ErrorState, Field, FieldGrid, Icon, IconButton, Input, Loading, Modal, PageHeader,
+  SearchInput, SectionTitle, Stack, Thumb, Toolbar, confirm, fmt,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
-import { ImageUrlPreview, ImageUrlThumb } from "../shared/ImageUrlPreview";
 
 /*
  * MASTER PRICING
@@ -36,16 +38,16 @@ const fmtDate = (d) => {
   });
 };
 
-/** "3d ago" / "2mo ago" — how long this price has been the price. */
+/** "3 days ago", "2 months ago" — how long this price has been the price. */
 const fmtAgo = (d) => {
   if (!d) return null;
   const days = Math.floor((Date.now() - new Date(`${d}T00:00:00`).getTime()) / 86400000);
   if (days < 0) return `from ${fmtDate(d)}`;
   if (days === 0) return "today";
   if (days === 1) return "yesterday";
-  if (days < 30) return `${days}d ago`;
-  if (days < 365) return `${Math.floor(days / 30)}mo ago`;
-  return `${Math.floor(days / 365)}y ago`;
+  if (days < 30) return `${days} days ago`;
+  if (days < 365) return days < 60 ? "a month ago" : `${Math.floor(days / 30)} months ago`;
+  return days < 730 ? "a year ago" : `${Math.floor(days / 365)} years ago`;
 };
 
 /** The entry that is currently in force — the latest by effective_from. */
@@ -54,15 +56,29 @@ const latestEntry = (history) => {
   return [...history].sort((a, b) => a.effective_from.localeCompare(b.effective_from)).at(-1);
 };
 
-/** The one before it, so a row can show "↑ ₹5 from ₹30". */
+/** The one before it, so a row can show how far it moved. */
 const previousEntry = (history) => {
   if (!history || history.length < 2) return null;
   return [...history].sort((a, b) => a.effective_from.localeCompare(b.effective_from)).at(-2);
 };
 
+/** How far a cost moved: up is bad news, down is good. */
+const Delta = ({ by }) => (by ? <span className={`ui-delta ${by > 0 ? "ui-bad" : "ui-good"}`}><Icon name={by > 0 ? "up" : "down"} size={16} />{fmt(Math.abs(by))}</span> : "—");
+
+const ItemFields = ({ value, onChange }) => (
+  <Stack gap={14}>
+    <FieldGrid min={180}>
+      <Field label="Name" required><Input value={value.name} onChange={(e) => onChange({ name: e.target.value })} placeholder="e.g. Katori" autoFocus /></Field>
+      <Field label="Unit price (₹)"><Input type="number" inputMode="decimal" step="0.01" value={value.unit_price} onChange={(e) => onChange({ unit_price: e.target.value })} /></Field>
+    </FieldGrid>
+    <Field label="Notes" optional><Input value={value.notes} onChange={(e) => onChange({ notes: e.target.value })} /></Field>
+    <Field label="Photo" optional hint="The address of a catalog image"><Input value={value.image_url} onChange={(e) => onChange({ image_url: e.target.value })} placeholder="https://" mono /></Field>
+    <Thumb src={(value.image_url || "").trim()} size={72} />
+  </Stack>
+);
+
 // ── price-update trail for one master item ──────────────────────────────────
 function PriceUpdatePanel({ item, onRecorded, onDeleted, notify }) {
-  const isMobile = useIsMobile();
   const [form, setForm] = useState({ effective_from: today(), unit_price: "", notes: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -101,19 +117,19 @@ function PriceUpdatePanel({ item, onRecorded, onDeleted, notify }) {
       }
       setForm({ effective_from: today(), unit_price: "", notes: "" });
       notify("ok", parents.length
-        ? `${item.name} updated — ${parents.length} parent SKU${parents.length === 1 ? "" : "s"} repriced.`
+        ? `${item.name} updated. ${parents.length} parent SKU${parents.length === 1 ? "" : "s"} repriced.`
         : `${item.name} updated.`);
       onRecorded();
     } catch {
-      setErr("Could not record the update — network error.");
+      setErr("Couldn't record the update. Check your connection.");
     } finally { setBusy(false); }
   };
 
   const remove = async (entry) => {
-    if (!(await confirm(`Remove the ${fmtDate(entry.effective_from)} price of ${fmt(entry.unit_price)}?`))) return;
+    if (!(await confirm({ title: `Remove the ${fmtDate(entry.effective_from)} price of ${fmt(entry.unit_price)}?`, body: "The price before it comes back in force if this is the latest.", action: "Remove", danger: true }))) return;
     const r = await fetch(`${API}/master-items/${item.id}/price-history/${entry.id}/`, { method: "DELETE" });
     if (r.ok) {
-      notify("ok", "Price entry removed — the previous price is back in force.");
+      notify("ok", "Price removed. The one before it is back in force.");
       onDeleted();
     } else {
       const d = await r.json().catch(() => ({}));
@@ -121,141 +137,42 @@ function PriceUpdatePanel({ item, onRecorded, onDeleted, notify }) {
     }
   };
 
+  const newest = [...history].reverse();
   return (
-    <Stack gap={16} style={{ background: C.subtle, borderTop: `1px solid ${C.line}`, padding: "14px 16px" }}>
-      {/* ── the trail ── */}
-      <div>
-        <h3 className="ui-card__title" style={{ marginBottom: 8 }}>Price Updates</h3>
-        {history.length === 0 ? (
-          <p style={{ fontSize: 12, color: C.faint, fontStyle: "italic", margin: 0 }}>
-            No recorded updates yet — the current price was set when the item was created.
-            Record one below and every change from here on is dated and kept.
-          </p>
-        ) : (
-          <div style={{ overflowX: "auto", paddingBottom: 4 }}>
-            <div style={{ display: "flex", alignItems: "flex-start", minWidth: "max-content" }}>
-              {history.map((h, i) => {
-                const isLast = i === history.length - 1;
-                const next = history[i + 1];
-                const delta = next ? Number(next.unit_price) - Number(h.unit_price) : 0;
-                return (
-                  <div key={h.id} style={{ display: "flex", alignItems: "flex-start" }}>
-                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 108 }}>
-                      <div style={{
-                        width: isLast ? 13 : 9, height: isLast ? 13 : 9, borderRadius: "50%",
-                        background: isLast ? C.brand : C.lineStrong,
-                        border: `2px solid ${isLast ? C.brand : C.line}`,
-                        boxShadow: isLast ? `0 0 0 4px ${C.brandSoft}` : "none",
-                        marginBottom: 6,
-                      }} />
-                      <span style={{ fontWeight: isLast ? 600 : 500, fontSize: isLast ? 14 : 12, color: isLast ? C.brand : C.ink2 }}>
-                        {fmt(h.unit_price)}
-                      </span>
-                      {isLast && (
-                        <Badge tone="brand" style={{ marginTop: 2 }}>
-                          IN FORCE
-                        </Badge>
-                      )}
-                      <span style={{ fontSize: 11, color: C.faint, marginTop: 4 }}>{fmtDate(h.effective_from)}</span>
-                      {h.notes && (
-                        <span style={{ fontSize: 11, color: C.faint, fontStyle: "italic", maxWidth: 100, textAlign: "center", marginTop: 2 }}>
-                          {h.notes}
-                        </span>
-                      )}
-                      <button onClick={() => remove(h)} title="Remove entry"
-                        style={{ marginTop: 4, background: "none", border: "none", cursor: "pointer", color: C.lineStrong, fontSize: 12, padding: "2px 4px" }}
-                        onMouseEnter={(e) => { e.currentTarget.style.color = C.bad; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.color = C.lineStrong; }}>
-                        </button>
-                    </div>
-                    {!isLast && (
-                      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 6, minWidth: 54 }}>
-                        <div style={{ height: 2, width: "100%", background: C.line, borderRadius: 1, marginBottom: 4 }} />
-                        {delta !== 0 && (
-                          <span style={{ fontSize: 11, fontWeight: 600, color: delta > 0 ? C.bad : C.good }}>
-                            {delta > 0 ? "" : ""}{fmt(Math.abs(delta))}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+    <div className="ui-halves">
+      <Card title="Record a new price" desc="The latest date wins. A second price for the same date replaces the first.">
+        <form onSubmit={(e) => { e.preventDefault(); record(); }}>
+          <Stack gap={12}>
+            <FieldGrid min={150}>
+              <Field label="From" required><Input type="date" value={form.effective_from} onChange={(e) => setForm((f) => ({ ...f, effective_from: e.target.value }))} /></Field>
+              <Field label="New unit price (₹)" required><Input type="number" inputMode="decimal" step="0.01" value={form.unit_price} placeholder={item.unit_price != null ? String(item.unit_price) : ""} onChange={(e) => setForm((f) => ({ ...f, unit_price: e.target.value }))} /></Field>
+            </FieldGrid>
+            <Field label="Why" optional><Input value={form.notes} placeholder="e.g. supplier raised the rate" onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} /></Field>
+            {err && <Alert tone="bad">{err}</Alert>}
+            <div><Button type="submit" variant="primary" loading={busy}>Update price</Button></div>
+          </Stack>
+        </form>
+        <SectionTitle small count={parents.length || undefined} style={{ marginTop: 18 }}>Parents built from this</SectionTitle>
+        {parents.length === 0 ? <p className="ui-small ui-muted">None yet. Add it to a parent's bill of materials in SKU pricing, and a new price here will reprice that parent and every SKU under it.</p> : (
+          <dl className="ui-lines">{(impact.length ? impact : parents).map((p) => <div key={p.item_id}><dt>{p.item_id} × {parseFloat(p.quantity)}</dt>{"line" in p && <dd>will cost {fmt(p.line)}</dd>}</div>)}</dl>
         )}
-      </div>
-
-      {/* ── record a new one ── */}
-      <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md, padding: "12px 14px" }}>
-        <p style={{ fontSize: 11, fontWeight: 600, color: C.brand, margin: "0 0 10px", display: "flex", alignItems: "center", gap: 6 }}>
-          <Icon name="trendUp" size={18} />Record a price update
-        </p>
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr 2fr auto", gap: 10, alignItems: "end" }}>
-          <Field label="Effective from" required>
-            <Input type="date" value={form.effective_from}
-              onChange={(e) => setForm((f) => ({ ...f, effective_from: e.target.value }))}
- size="sm" />
-          </Field>
-          <Field label="New unit price (₹)" required>
-            <Input type="number" step="0.01" value={form.unit_price}
-              placeholder={item.unit_price != null ? String(item.unit_price) : ""}
-              onChange={(e) => setForm((f) => ({ ...f, unit_price: e.target.value }))}
-              onKeyDown={(e) => { if (e.key === "Enter") record(); }}
- size="sm" />
-          </Field>
-          <Field label="Why">
-            <Input value={form.notes} placeholder="e.g. supplier raised the rate"
-              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
- size="sm" />
-          </Field>
-          <Button onClick={record} disabled={busy} variant="primary" size="sm">
-            {busy ? "Saving…" : "Update price"}
-          </Button>
-        </div>
-        {err && <p style={{ color: C.bad, fontSize: 12, marginTop: 8, marginBottom: 0 }}>{err}</p>}
-        <p style={{ fontSize: 11, color: C.muted, marginTop: 8, marginBottom: 0 }}>
-          The latest date wins — recording a second price for a date already on the trail replaces
-          that day's entry rather than stacking beside it.
-        </p>
-      </div>
-
-      {/* ── what it moves ── */}
-      <div>
-        <h3 className="ui-card__title" style={{ marginBottom: 8 }}>
-          Parents built from this {parents.length ? `(${parents.length})` : ""}
-        </h3>
-        {parents.length === 0 ? (
-          <p style={{ fontSize: 12, color: C.faint, fontStyle: "italic", margin: 0 }}>
-            Nothing uses this item yet — add it to a parent's Bill of Materials in SKU Pricing and a
-            price update here will reprice that parent, and every SKU under it, on its own.
-          </p>
-        ) : (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            {(impact.length ? impact : parents).map((p) => (
-              <span key={p.item_id} style={{
-                background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md,
-                padding: "6px 10px", fontSize: 12, color: C.ink2,
-                display: "inline-flex", alignItems: "center", gap: 7,
-              }}>
-                <strong style={{ fontWeight: 600 }}>{p.item_id}</strong>
-                <span style={{ color: C.faint }}>×{parseFloat(p.quantity)}</span>
-                {"line" in p && (
-                  <span style={{ fontWeight: 600, color: C.brand }}>
-                    → {fmt(p.line)}
-                  </span>
-                )}
-              </span>
-            ))}
-          </div>
+      </Card>
+      <Card pad={false} title={<>Price history {history.length > 0 && <Count>{history.length}</Count>}</>}>
+        {history.length === 0 ? <EmptyState compact icon="history" title="No changes recorded">The price was set when the item was created. Every change from here on is dated and kept.</EmptyState> : (
+          <Columns dense rows={newest} rowKey={(h) => h.id} maxHeight={360} cols={[
+            { label: "From", nowrap: true, render: (h) => <>{fmtDate(h.effective_from)} {h === newest[0] && <Badge tone="good">In force</Badge>}</> },
+            { label: "Price", num: true, strong: true, render: (h) => fmt(h.unit_price) },
+            { label: "Change", num: true, render: (h) => { const before = newest[newest.indexOf(h) + 1]; return before ? <Delta by={Number(h.unit_price) - Number(before.unit_price)} /> : "—"; } },
+            { label: "Why", muted: true, render: (h) => h.notes || "—" },
+            { label: "", num: true, render: (h) => <IconButton size="sm" icon="trash" label="Remove this price" onClick={() => remove(h)} /> },
+          ]} />
         )}
-      </div>
-    </Stack>
+      </Card>
+    </div>
   );
 }
 
 export function MasterPricingTab() {
-  const isMobile = useIsMobile();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
@@ -290,7 +207,7 @@ export function MasterPricingTab() {
       setLoadErr("");
       setItems(d.results || []);
     } catch {
-      setLoadErr("Could not load the master list — network error.");
+      setLoadErr("Couldn't load the master list. Check your connection.");
     } finally {
       setLoading(false);
     }
@@ -324,7 +241,7 @@ export function MasterPricingTab() {
           || `Could not save (${r.status}).`);
       }
     } catch {
-      setFormErr("Could not save — network error.");
+      setFormErr("Couldn't save. Check your connection.");
     } finally { setSaving(false); }
   };
 
@@ -351,7 +268,7 @@ export function MasterPricingTab() {
       });
       const d = await r.json().catch(() => ({}));
       if (r.ok) {
-        notify("ok", "Updated — every parent built from this recomputes automatically, and the change is on the price trail.");
+        notify("ok", "Updated. Every parent built from it is repriced, and the change is in its price history.");
         setEditingId(null);
         load(search);
       } else {
@@ -359,226 +276,56 @@ export function MasterPricingTab() {
           || `Update failed (${r.status}).`);
       }
     } catch {
-      notify("err", "Update failed — network error.");
+      notify("err", "Update failed. Check your connection.");
     } finally { setSavingEdit(false); }
   };
 
   const deleteItem = async (item) => {
-    if (!(await confirm(`Delete "${item.name}" from the master list?`))) return;
+    if (!(await confirm({ title: `Delete "${item.name}" from the master list?`, action: "Delete", danger: true }))) return;
     const r = await fetch(`${API}/master-items/${item.id}/`, { method: "DELETE" });
     if (r.ok) { notify("ok", `"${item.name}" deleted.`); load(search); }
     else { const d = await r.json().catch(() => ({})); notify("err", d.error || "Delete failed."); }
   };
 
   return (
-    <Stack gap={16}>
-      <div>
-        <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-          <Icon name="inventory" size={24} />
-          <h1 style={{ fontSize: isMobile ? 16 : 20, fontWeight: 600, color: C.ink }}>Master Pricing</h1>
-        </div>
-        <p style={{ fontSize: 12, color: C.faint, marginTop: 3, maxWidth: 680 }}>
-          A price list of unique raw items — Katori ₹30, Plate ₹110 — that parent SKUs can be built
-          from instead of being priced by hand. Raise a price here and every parent that uses it
-          recomputes on its own, in SKU Pricing's "Bill of Materials" panel. Open a row to see when
-          its price last moved, and to record the next change.
-        </p>
-      </div>
+    <Stack>
+      <PageHeader title="Master pricing" desc="The raw items your parent SKUs are built from, with what each costs. Change a price here and every parent that uses it is repriced."
+        actions={<Button variant="primary" icon="add" onClick={() => { setFormErr(""); setShowAdd(true); }}>New item</Button>} />
+      {msg && <Alert tone={msg.type === "ok" ? "good" : "bad"}>{msg.text}</Alert>}
 
-      {msg && (
-        <Alert tone={msg.type === "ok" ? "good" : "bad"}>
-          {msg.text}
-        </Alert>
-      )}
-
-      {loadErr && (
-        <Row gap={10} style={{ padding: "10px 14px", borderRadius: R.md, fontSize: 13, fontWeight: 500, background: C.badSoft, color: C.bad, border: `1px solid ${C.badLine}` }}>
-          <span>{loadErr}</span>
-          <Button onClick={() => load(search)} size="sm">Retry</Button>
-        </Row>
-      )}
-
-      <Row gap={8}>
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search master items…"
- style={{ flex: "1 1 220px", maxWidth: 320 }} />
-        <Button icon="add" onClick={() => setShowAdd((s) => !s)} variant={showAdd ? "secondary" : "primary"}>
-          {showAdd ? "Cancel" : "New Master Item"}
-        </Button>
-      </Row>
-
-      {showAdd && (
-        <Card style={{ border: `2px solid ${C.brand}` }}>
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "2fr 1fr 2fr", gap: 10 }}>
-            <Field label="Name" required>
-              <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="e.g. Katori" onKeyDown={(e) => { if (e.key === "Enter") createItem(); }} />
-            </Field>
-            <Field label="Unit Price (₹)">
-              <Input type="number" step="0.01" value={form.unit_price}
-                onChange={(e) => setForm((f) => ({ ...f, unit_price: e.target.value }))} />
-            </Field>
-            <Field label="Notes">
-              <Input value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                placeholder="optional" />
-            </Field>
-          </div>
-          <div style={{ display: "flex", gap: 10, alignItems: "flex-end", marginTop: 10 }}>
-            <Field label="Photo — catalog image URL" style={{ flex: 1 }}>
-              <Input value={form.image_url} onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
-                placeholder="https://... (optional)" mono />
-            </Field>
-            <ImageUrlPreview url={form.image_url} />
-          </div>
-          {formErr && <p style={{ color: C.bad, fontSize: 12, marginTop: 8 }}>{formErr}</p>}
-          <div style={{ marginTop: 10 }}>
-            <Button onClick={createItem} disabled={saving} variant="primary" size="sm">
-              {saving ? "Saving…" : "Add to master list"}
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      <Card>
-        {loading ? (
-          <div style={{ textAlign: "center", padding: 40, color: C.faint }}>Loading…</div>
-        ) : items.length === 0 ? (
-          <div style={{ textAlign: "center", padding: 40, color: C.faint, fontSize: 13 }}>
-            {loadErr ? "Nothing to show while the list can't be loaded."
-              : search ? "No matches." : "No master items yet — add your first raw item above."}
-          </div>
+      <Card pad={false}>
+        <Toolbar inCard><SearchInput value={search} onChange={setSearch} placeholder="Search items" /></Toolbar>
+        {loading ? <Loading /> : loadErr ? <ErrorState title="Couldn't load the list" message={loadErr} onRetry={() => load(search)} /> : items.length === 0 ? (
+          search ? <EmptyState compact icon="search" title="No items match" /> : <EmptyState icon="layers" title="No master items yet" action={<Button icon="add" onClick={() => setShowAdd(true)}>Add your first item</Button>}>For example Katori at ₹30 or Plate at ₹110.</EmptyState>
         ) : (
-
-            <Table>
-              <thead>
-                <tr>
-                  <Th></Th>
-                  <Th></Th>
-                  <Th>Name</Th>
-                  <Th num>Unit Price</Th>
-                  <Th>Last Change</Th>
-                  <Th>Notes</Th>
-                  <Th num>Used In</Th>
-                  <Th num></Th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item, i) => {
-                  const editing = editingId === item.id;
-                  const expanded = openId === item.id;
-                  const current = latestEntry(item.price_history);
-                  const prev = previousEntry(item.price_history);
-                  const delta = current && prev ? Number(current.unit_price) - Number(prev.unit_price) : 0;
-                  const zebra = i % 2 ? C.subtle : C.surface;
-                  return (
-                    <React.Fragment key={item.id}>
-                      <tr style={{ background: expanded ? C.brandSoft : zebra }}>
-                        <Td style={{ width: 1 }}>
-                          <button
-                            onClick={() => setOpenId((id) => (id === item.id ? null : item.id))}
-                            title={expanded ? "Hide price updates" : "Show price updates"}
-                            style={{
-                              background: "none", border: "none", cursor: "pointer",
-                              color: expanded ? C.brand : C.faint, fontSize: 11, fontWeight: 600,
-                              padding: "4px 6px",
-                            }}>
-                            {<Icon name={expanded ? "down" : "right"} size={16} />}
-                          </button>
-                        </Td>
-                        <Td style={{ width: 1 }}>
-                          <ImageUrlThumb url={editing ? editDraft.image_url : item.image_url} />
-                        </Td>
-                        <Td strong>
-                          {editing
-                            ? <Input value={editDraft.name} onChange={(e) => setEditDraft((d) => ({ ...d, name: e.target.value }))}
- size="sm" />
-                            : item.name}
-                        </Td>
-                        <Td num>
-                          {editing
-                            ? <Input type="number" step="0.01" value={editDraft.unit_price}
-                                onChange={(e) => setEditDraft((d) => ({ ...d, unit_price: e.target.value }))}
- size="sm" style={{ width: 100, textAlign: "right" }} />
-                            : (item.unit_price != null ? fmt(item.unit_price) : <span style={{ color: C.lineStrong }}>not set</span>)}
-                        </Td>
-                        <Td nowrap>
-                          {current ? (
-                            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                              <span style={{ fontSize: 12, color: C.muted }}>{fmtAgo(current.effective_from)}</span>
-                              {delta !== 0 && (
-                                <span style={{ fontSize: 11, fontWeight: 600, color: delta > 0 ? C.bad : C.good }}>
-                                  {delta > 0 ? "" : ""}{fmt(Math.abs(delta))}
-                                </span>
-                              )}
-                            </span>
-                          ) : (
-                            <button onClick={() => setOpenId(item.id)} style={{
-                              background: "none", border: "none", padding: 0, cursor: "pointer",
-                              fontSize: 11, color: C.faint, textDecoration: "underline",
-                            }}>
-                              no updates yet
-                            </button>
-                          )}
-                        </Td>
-                        <Td muted>
-                          {editing ? (
-                            <Stack gap={4}>
-                              <Input value={editDraft.notes} onChange={(e) => setEditDraft((d) => ({ ...d, notes: e.target.value }))}
-                                placeholder="Notes" size="sm" />
-                              <Input value={editDraft.image_url} onChange={(e) => setEditDraft((d) => ({ ...d, image_url: e.target.value }))}
-                                placeholder="Image URL" size="sm" mono />
-                            </Stack>
-                          ) : (item.notes || "—")}
-                        </Td>
-                        <Td num>
-                          {item.used_in_count > 0 ? (
-                            <Badge tone="brand">
-                              {item.used_in_count} parent{item.used_in_count !== 1 ? "s" : ""}
-                            </Badge>
-                          ) : (
-                            <span style={{ color: C.lineStrong, fontSize: 11 }}>unused</span>
-                          )}
-                        </Td>
-                        <Td num>
-                          {editing ? (
-                            <>
-                              <Button onClick={() => saveEdit(item.id)} disabled={savingEdit}
- variant="primary" size="sm" style={{ marginRight: 6 }}>
-                                {savingEdit ? "Saving…" : "Save"}
-                              </Button>
-                              <Button onClick={() => setEditingId(null)} size="sm">Cancel</Button>
-                            </>
-                          ) : (
-                            <>
-                              <Button icon="trendUp" onClick={() => setOpenId((id) => (id === item.id ? null : item.id))}
- size="sm" style={{ marginRight: 6 }}>
-                                Price
-                              </Button>
-                              <Button onClick={() => startEdit(item)} size="sm" style={{ marginRight: 6 }}>Edit</Button>
-                              <Button onClick={() => deleteItem(item)} variant="danger" size="sm">Delete</Button>
-                            </>
-                          )}
-                        </Td>
-                      </tr>
-                      {expanded && (
-                        <tr>
-                          <Td colSpan={8}>
-                            <PriceUpdatePanel
-                              item={item}
-                              notify={notify}
-                              onRecorded={() => load(search)}
-                              onDeleted={() => load(search)}
- />
-                          </Td>
-                        </tr>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-            </Table>
-
+          <Columns rows={items} rowKey={(it) => it.id} minWidth={820} open={openId} onOpen={setOpenId}
+            detail={(it) => <PriceUpdatePanel item={it} notify={notify} onRecorded={() => load(search)} onDeleted={() => load(search)} />} cols={[
+              { label: "Item", render: (it) => <span className="ui-product"><Thumb src={(it.image_url || "").trim()} size={36} /><strong>{it.name}</strong></span> },
+              { label: "Unit price", num: true, strong: true, render: (it) => (it.unit_price != null ? fmt(it.unit_price) : <span className="ui-muted">Not set</span>) },
+              { label: "Last change", nowrap: true, render: (it) => {
+                const now = latestEntry(it.price_history), before = previousEntry(it.price_history);
+                if (!now) return <span className="ui-muted">None yet</span>;
+                return <span className="ui-tags">{fmtAgo(now.effective_from)}{before && Number(now.unit_price) !== Number(before.unit_price) && <Delta by={Number(now.unit_price) - Number(before.unit_price)} />}</span>;
+              } },
+              { label: "Notes", muted: true, render: (it) => it.notes || "—" },
+              { label: "Used in", num: true, nowrap: true, render: (it) => (it.used_in_count > 0 ? `${it.used_in_count} ${it.used_in_count === 1 ? "parent" : "parents"}` : <span className="ui-muted">Not used</span>) },
+              { label: "", num: true, nowrap: true, render: (it) => (
+                <span className="ui-actions" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }} onClick={(e) => e.stopPropagation()} role="presentation">
+                  <Button size="sm" onClick={() => setOpenId((id) => (id === it.id ? null : it.id))}>Update price</Button>
+                  <IconButton size="sm" icon="edit" label={`Edit ${it.name}`} onClick={() => startEdit(it)} />
+                  <IconButton size="sm" icon="trash" label={`Delete ${it.name}`} onClick={() => deleteItem(it)} />
+                </span>
+              ) },
+            ]} />
         )}
       </Card>
+
+      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="New master item" footer={<><Button onClick={() => setShowAdd(false)}>Cancel</Button><Button variant="primary" loading={saving} onClick={createItem}>Add item</Button></>}>
+        <Stack gap={14}><ItemFields value={form} onChange={(v) => setForm((f) => ({ ...f, ...v }))} />{formErr && <Alert tone="bad">{formErr}</Alert>}</Stack>
+      </Modal>
+      <Modal open={editingId !== null} onClose={() => setEditingId(null)} title="Edit item" footer={<><Button onClick={() => setEditingId(null)}>Cancel</Button><Button variant="primary" loading={savingEdit} onClick={() => saveEdit(editingId)}>Save</Button></>}>
+        {editingId !== null && <Stack gap={14}><ItemFields value={editDraft} onChange={(v) => setEditDraft((d) => ({ ...d, ...v }))} />{msg?.type === "err" && <Alert tone="bad">{msg.text}</Alert>}</Stack>}
+      </Modal>
     </Stack>
   );
 }

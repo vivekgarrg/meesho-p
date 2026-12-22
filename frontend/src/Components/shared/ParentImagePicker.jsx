@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Field, Input, Row, Segmented, Stack, Thumb } from "../../ui";
 import { API } from "../../lib/apiBase";
-import { ImageUrlPreview } from "./ImageUrlPreview";
 
 /**
  * Every parent SKU needs a picture: a pasted image link, or an uploaded file.
@@ -105,7 +104,7 @@ export function ParentImageInput({ value, onChange, error }) {
           {mode === "link" ? (
             <>
               <Input value={value.url} onChange={(e) => onChange({ url: e.target.value, file: null })} placeholder="https://images.meesho.com/images/products/…" invalid={!!error} style={{ flex: 1 }} />
-              <ImageUrlPreview url={value.url} />
+              <Thumb src={(value.url || "").trim()} size={52} />
             </>
           ) : (
             <>

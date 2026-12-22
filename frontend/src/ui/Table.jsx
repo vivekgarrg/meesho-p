@@ -108,21 +108,36 @@ export function ProductCell({ src, sku, name, meta, size = 40, onImage, zoom = f
 }
 
 /**
- * A table from a list of columns, for plain read-only lists.
- *   cols  [{ label, render(row), num, muted, strong, nowrap, tone, width }]   tone may be a function of the row
+ * A table from a list: cols say what each column shows, rows are the records.
+ *   cols    [{ label, render(r), num, strong, muted, nowrap, tone, width, sort, foot }] — `foot` makes a totals row
+ *   detail  (r) => node — rows open to show it; `open` / `onOpen` (a row key) if the page needs to know which
  */
-export function Columns({ cols, rows, empty = "Nothing in this period.", rowKey, onRow, rowActive, sort, onSort, ...rest }) {
+export function Columns({ cols, rows, empty = "Nothing in this period.", rowKey, onRow, rowActive, rowTone, sort, onSort, detail, open, onOpen, minWidth, ...rest }) {
+  const [own, setOwn] = React.useState(null);
+  const shown = open !== undefined ? open : own;
+  const toggle = (k) => (onOpen || setOwn)(shown === k ? null : k);
+  const span = cols.length + (detail ? 1 : 0);
   return (
-    <Table {...rest}>
-      <thead><tr>{cols.map((c, i) => <Th key={i} num={c.num} sort={sort && c.sort === sort.by ? sort.dir : undefined} onSort={c.sort && onSort ? () => onSort(c.sort) : undefined} style={c.width ? { width: c.width, minWidth: c.width } : undefined}>{c.label}</Th>)}</tr></thead>
+    <Table minWidth={rows.length ? minWidth : undefined} {...rest}>
+      <thead><tr>{detail && <Th style={{ width: 36 }}><span className="ui-sr">Details</span></Th>}{cols.map((c, i) => <Th key={i} num={c.num} sort={sort && c.sort === sort.by ? sort.dir : undefined} onSort={c.sort && onSort ? () => onSort(c.sort) : undefined} style={c.width ? { width: c.width, minWidth: c.width } : undefined}>{c.label}</Th>)}</tr></thead>
       <tbody>
-        {rows.length === 0 && <EmptyRow cols={cols.length}>{empty}</EmptyRow>}
-        {rows.map((r, ri) => (
-          <tr key={rowKey ? rowKey(r, ri) : ri} onClick={onRow ? () => onRow(r) : undefined} className={[onRow && "is-click", rowActive?.(r) && "is-active"].filter(Boolean).join(" ") || undefined}>
-            {cols.map((c, i) => <Td key={i} num={c.num} muted={c.muted} strong={c.strong} nowrap={c.nowrap} tone={typeof c.tone === "function" ? c.tone(r) : c.tone}>{c.render(r)}</Td>)}
-          </tr>
-        ))}
+        {rows.length === 0 && <EmptyRow cols={span}>{empty}</EmptyRow>}
+        {rows.map((r, ri) => {
+          const key = rowKey ? rowKey(r, ri) : ri;
+          const isOpen = !!detail && shown === key;
+          const click = detail ? () => toggle(key) : onRow ? () => onRow(r) : undefined;
+          return (
+            <React.Fragment key={key}>
+              <tr onClick={click} className={[click && "is-click", isOpen && "is-open", rowActive?.(r) && "is-active", rowTone?.(r) && `is-${rowTone(r)}`].filter(Boolean).join(" ") || undefined}>
+                {detail && <Td><button type="button" className="ui-chevron" aria-expanded={isOpen} aria-label={isOpen ? "Hide details" : "Show details"} onClick={(e) => { e.stopPropagation(); toggle(key); }}><Icon name={isOpen ? "down" : "right"} size={18} /></button></Td>}
+                {cols.map((c, i) => <Td key={i} num={c.num} muted={c.muted} strong={c.strong} nowrap={c.nowrap} tone={typeof c.tone === "function" ? c.tone(r) : c.tone}>{c.render(r)}</Td>)}
+              </tr>
+              {isOpen && <tr className="is-sub"><Td colSpan={span}><div className="ui-detail">{detail(r)}</div></Td></tr>}
+            </React.Fragment>
+          );
+        })}
       </tbody>
+      {rows.length > 0 && cols.some((c) => c.foot !== undefined) && <tfoot><tr>{detail && <Td />}{cols.map((c, i) => <Td key={i} num={c.num} strong>{c.foot}</Td>)}</tr></tfoot>}
     </Table>
   );
 }

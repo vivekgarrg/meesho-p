@@ -1,5 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, C, Card as UiCard, Icon, Input, Loading, R, Row, SHADOW, Spinner, Stack, Table, Td, Th, useIsMobile } from "../../ui";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Alert, Badge, Button, Card, Code, Columns, Count, EmptyState, ErrorState, Facts, Field, FilterChips, IconButton, Input, List, ListRow,
+  Loading, PageHeader, SearchInput, SectionTitle, Skeleton, Stack, Step, Tabs, Thumb, Toolbar, num, toast as showToast,
+} from "../../ui";
+import "./listinghub.css";
 import { API } from "../../lib/apiBase";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
@@ -17,8 +21,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 const GUIDE_KEY = "listingHub.guideHidden";
 const TARGET_KEY = "listingHub.target";
 const PLATFORMS = [
-  { key: "meesho", label: "Meesho", color: C.meesho },
-  { key: "flipkart", label: "Flipkart", color: C.flipkart },
+  { key: "meesho", label: "Meesho" },
+  { key: "flipkart", label: "Flipkart" },
 ];
 
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—");
@@ -28,34 +32,19 @@ const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* priva
 
 // ── small building blocks ────────────────────────────────────────────────────
 
-function useToast() {
-  const [toast, setToast] = useState(null);
-  const timer = useRef(null);
-  const show = useCallback((text, ok = true) => {
-    setToast({ text, ok });
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setToast(null), 2200);
-  }, []);
-  const node = toast && (
-    <div role="status" style={{ position: "fixed", left: "50%", bottom: "calc(24px + env(safe-area-inset-bottom, 0px))", transform: "translateX(-50%)",
-      zIndex: 2000, background: toast.ok ? C.ink : C.bad, color: C.surface, padding: "10px 18px", borderRadius: R.full,
-      fontSize: 13, fontWeight: 600, boxShadow: SHADOW.pop, maxWidth: "90vw" }}>
-      {toast.text}
-    </div>
-  );
-  return [show, node];
-}
+const toast = (text, ok = true) => showToast(text, ok ? "good" : "bad");
+const plural = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 
-async function copyText(text, toast, what = "Copied") {
+async function copyText(text, what = "Copied") {
   try {
     await navigator.clipboard.writeText(text);
-    toast(`${what} ✓`);
+    toast(what);
   } catch {
-    toast("Couldn't copy — select the text and copy it by hand.", false);
+    toast("Couldn't copy. Select the text and copy it by hand.", false);
   }
 }
 
-async function download(url, fallbackName, toast) {
+async function download(url, fallbackName) {
   try {
     const res = await fetch(url);
     if (!res.ok) {
@@ -75,79 +64,39 @@ async function download(url, fallbackName, toast) {
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     return res;
   } catch {
-    toast("Network error during download.", false);
+    toast("The download failed. Check your connection.", false);
     return null;
   }
 }
 
-function Btn({ children, onClick, kind = "secondary", disabled, title, small }) {
-  const styles = {
-    primary: { background: C.brand, color: C.surface, border: `1px solid ${C.brand}` },
-    secondary: { background: C.surface, color: C.ink2, border: `1px solid ${C.line}` },
-    ghost: { background: "transparent", color: C.brand, border: "1px solid transparent" },
-  }[kind];
-  return (
-    <button onClick={onClick} disabled={disabled} title={title}
-      style={{ ...styles, borderRadius: R.md, padding: small ? "5px 10px" : "9px 14px", fontSize: small ? 12 : 13, fontWeight: 600,
-        cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.55 : 1, whiteSpace: "nowrap",
-        display: "inline-flex", alignItems: "center", gap: 6 }}>
-      {children}
-    </button>
-  );
-}
+/** Copies text: a small button with a label, or just the icon when there's none. */
+const CopyBtn = ({ text, label, what }) => (label
+  ? <Button size="sm" icon="copy" onClick={() => copyText(text, what)}>{label}</Button>
+  : <IconButton size="sm" icon="copy" label={`Copy: ${String(what).replace(/ copied$/, "")}`} onClick={() => copyText(text, what)} />);
 
-function CopyBtn({ text, toast, label = "Copy", what }) {
-  return <Btn small kind="secondary" onClick={() => copyText(text, toast, what)} title="Copy to clipboard">⧉ {label}</Btn>;
-}
-
-function Chip({ children, color = C.ink2, bg = C.sunken }) {
-  return <span style={{ fontSize: 11, fontWeight: 600, color, background: bg, borderRadius: R.full, padding: "2px 8px", whiteSpace: "nowrap" }}>{children}</span>;
-}
-
-function Card({ children, style }) {
-  return <UiCard style={style}>{children}</UiCard>;
-}
+const PlatformBadge = ({ platform, children }) => <Badge tone={platform}>{children}</Badge>;
 
 // ── the how-to guide ─────────────────────────────────────────────────────────
 
 const STEPS = [
-  { icon: "search", title: "Find the product",
-    text: "Type the product (parent) name or any SKU id in the search box. Brand-new product not there? Ask an admin to add it on SKU Pricing first — with its cost price and a photo — so it can be found and priced." },
-  { icon: "image", title: "Get the photos",
-    text: "Open Photos. Download all as one ZIP, or one by one. No photos yet? Upload them on SKU Pricing → Upload photos (or the Quadrant Cropper) and they show up here." },
-  { icon: "rupee", title: "Decide the price",
-    text: "Open Price. Use the price marked “List at” — the price an admin set, or else the recommended one, worked out from cost, Meesho/Flipkart fees and how often this product comes back. Don't list below the break-even price." },
-  { icon: "copy", title: "Copy the details",
-    text: "Open Saved listings. Every Meesho / Flipkart sheet and extension template saved for this product is there, grouped by category — HSN, weight, material, MRP, description — each with a copy button. Fix anything marked in red before reusing it." },
-  { icon: "rocket", title: "Create the listing",
-    text: "Press “Create Meesho listing” or “Create Flipkart listing” — Bulk Listing opens with this product already chosen. “Start from this listing” copies the previous sheet so only the new SKU ids need checking. Generate the sheet and upload it on the marketplace panel." },
-  { icon: "checkCircle", title: "After it goes live",
+  { title: "Find the product",
+    text: "Type the product (parent) name or any SKU id in the search box. Brand-new product not there? Ask an admin to add it in SKU pricing first, with its cost price and a photo." },
+  { title: "Get the photos",
+    text: "Open Photos. Download all as one ZIP, or one by one. No photos yet? Upload them in SKU pricing, or with the Quadrant cropper, and they show up here." },
+  { title: "Decide the price",
+    text: "Open Price. Use the price marked “List at”: the one an admin set, or else the recommended one, worked out from cost, Meesho/Flipkart fees and how often this product comes back. Don't list below the break-even price." },
+  { title: "Copy the details",
+    text: "Open Saved listings. Every Meesho / Flipkart sheet and extension template saved for this product is there, with its HSN, weight, material, MRP and description, each with a copy button. Fix anything marked in red before reusing it." },
+  { title: "Create the listing",
+    text: "Press “Create Meesho listing” or “Create Flipkart listing”. Bulk listing opens with this product already chosen. “Start from this” copies the previous sheet so only the new SKU ids need checking. Generate the sheet and upload it on the marketplace panel." },
+  { title: "After it goes live",
     text: "New SKU ids join this product automatically once the listing is approved. Search the product again to check its SKU ids, and give the admin the new SKU ids if anything looks missing." },
 ];
 
-function Guide({ onHide, compact }) {
+function Guide({ onHide }) {
   return (
-    <Card style={{ border: `1px solid ${C.brandLine}`, background: `linear-gradient(180deg, ${C.brandSoft} 0%, ${C.surface} 70%)` }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
-        <div>
-          <p style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>How to list a product — 6 steps</p>
-          <p style={{ fontSize: 12, color: C.muted }}>Follow these in order for every new listing. You can open this guide again any time.</p>
-        </div>
-        <Btn small onClick={onHide}>Hide guide</Btn>
-      </div>
-      <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10,
-        gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit, minmax(260px, 1fr))" }}>
-        {STEPS.map((s, i) => (
-          <li key={s.title} style={{ display: "flex", gap: 10, background: C.surface, border: `1px solid ${C.sunken}`, borderRadius: R.lg, padding: 12 }}>
-            <span style={{ flex: "0 0 30px", height: 30, borderRadius: R.full, background: C.brand, color: C.surface, fontWeight: 600,
-              display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>{i + 1}</span>
-            <div style={{ minWidth: 0 }}>
-              <p style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{s.icon} {s.title}</p>
-              <p style={{ fontSize: 12, color: C.ink2, lineHeight: 1.5, marginTop: 2 }}>{s.text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
+    <Card title="How to list a product" desc="Six steps, in order, for every new listing." actions={<Button size="sm" onClick={onHide}>Hide</Button>}>
+      <div className="hub-steps">{STEPS.map((x, i) => <Step key={x.title} n={i + 1} title={x.title}><p className="ui-small">{x.text}</p></Step>)}</div>
     </Card>
   );
 }
@@ -157,31 +106,21 @@ function Guide({ onHide, compact }) {
 const NO_SHEET = "No listing sheet yet";
 
 function ProductCard({ p, onOpen }) {
+  const listed = PLATFORMS.filter((pl) => p.listed_on.includes(pl.key));
   return (
-    <UiCard onClick={() => onOpen(p.item_id)}
- pad={false} style={{ textAlign: "left", cursor: "pointer", border: `1px solid ${p.paused ? C.warnLine : C.sunken}`, display: "flex", flexDirection: "column", opacity: p.paused ? 0.8 : 1 }}>
-      <div style={{ aspectRatio: "1 / 1", background: C.subtle, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", position: "relative" }}>
-        {p.image_url
-          ? <img src={p.image_url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          : <Icon name="inventory" size={28} style={{ color: C.lineStrong }} />}
-        {p.paused && (
-          <span style={{ position: "absolute", top: 8, left: 8, background: C.warn, color: C.surface, fontSize: 11, fontWeight: 600, borderRadius: R.full, padding: "2px 9px" }}>Paused</span>
-        )}
-      </div>
-      <Stack gap={5} style={{ padding: "10px 12px" }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: C.ink, wordBreak: "break-word" }}>{p.item_id}</span>
-        {p.matched_sku && <span style={{ fontSize: 11, color: C.brand, wordBreak: "break-all" }}>matches SKU {p.matched_sku}</span>}
-        <span style={{ fontSize: 12, color: C.muted }}>
-          {p.sku_count} SKU{p.sku_count === 1 ? "" : "s"}{p.photo_count ? ` · 📷 ${p.photo_count} uploaded` : ""}
-          {p.saved_prices?.meesho ? ` · ${rupees(p.saved_prices.meesho)}` : ""}
+    <button type="button" className={`hub-product${p.paused ? " is-paused" : ""}`} onClick={() => onOpen(p.item_id)}>
+      <span className="hub-photo"><Thumb src={p.image_url} size="100%" /></span>
+      <span className="hub-product__text">
+        <b>{p.item_id}</b>
+        {p.matched_sku && <small>Matches SKU {p.matched_sku}</small>}
+        <small>{[plural(p.sku_count, "SKU"), p.photo_count ? plural(p.photo_count, "photo") : null, p.saved_prices?.meesho ? rupees(p.saved_prices.meesho) : null].filter(Boolean).join(", ")}</small>
+        <span className="ui-tags">
+          {p.paused && <Badge tone="warn">Paused</Badge>}
+          {!p.priced && <Badge tone="bad">No cost price</Badge>}
+          {listed.map((pl) => <PlatformBadge key={pl.key} platform={pl.key}>{pl.label}</PlatformBadge>)}
         </span>
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {!p.priced && <Chip color={C.bad} bg={C.badSoft}>No cost price</Chip>}
-          {PLATFORMS.map((pl) => p.listed_on.includes(pl.key) && <Chip key={pl.key} color={pl.color} bg={`${pl.color}14`}>{pl.label} </Chip>)}
-          {(p.categories || []).map((c) => <Chip key={c} color={C.ink2} bg={C.sunken}>{c}</Chip>)}
-        </div>
-      </Stack>
-    </UiCard>
+      </span>
+    </button>
   );
 }
 
@@ -189,7 +128,7 @@ function ProductCard({ p, onOpen }) {
  * Admins: saved listings no product claims yet, each with its best-guess
  * products. `forItem` ranks them for one product and links straight to it.
  */
-function LinkPanel({ forItem, onClose, onLinked, toast }) {
+function LinkPanel({ forItem, onClose, onLinked }) {
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(null);
   const [picking, setPicking] = useState({});   // object key -> typed product name
@@ -208,7 +147,7 @@ function LinkPanel({ forItem, onClose, onLinked, toast }) {
         body: JSON.stringify({ kind: row.kind, object_id: row.object_id, id: item }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { toast(d.error || "Couldn't link it.", false); return; }
-      toast(`Linked to ${d.linked} ✓`);
+      toast(`Linked to ${d.linked}`);
       setRows((rs) => rs.filter((r) => !(r.kind === row.kind && r.object_id === row.object_id)));
       onLinked?.();
     } finally {
@@ -223,58 +162,36 @@ function LinkPanel({ forItem, onClose, onLinked, toast }) {
   };
 
   return (
-    <Card style={{ border: `1px solid ${C.brandLine}`, display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
-        <div>
-          <p style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>{forItem ? `Link a saved listing to “${forItem}”` : "Listings not linked to any product"}</p>
-          <p style={{ fontSize: 12, color: C.muted, maxWidth: 640, lineHeight: 1.5 }}>
-            These listing sheets and extension templates don't say which product they're for, so they don't show on any product.
-            Link each to its product — the best guesses are shown first.
-          </p>
-        </div>
-        <Btn small onClick={onClose}>Close</Btn>
-      </div>
-      {rows == null ? <Spinner size={22} /> : rows.length === 0 ? (
-        <p style={{ fontSize: 13, color: C.good, fontWeight: 600 }}>Every saved listing is linked to a product.</p>
-      ) : rows.map((r) => {
-        const key = `${r.kind}-${r.object_id}`;
-        const pl = PLATFORMS.find((x) => x.key === r.platform) || PLATFORMS[0];
-        return (
-          <Stack key={key} gap={8} style={{ border: `1px solid ${C.sunken}`, borderRadius: R.lg, padding: 12 }}>
-            <Row gap={8}>
-              <Chip color={pl.color} bg={`${pl.color}14`}>{r.kind === "template" ? "Extension template" : `${pl.label} sheet`}</Chip>
-              <span style={{ fontSize: 13, fontWeight: 600, color: C.ink, wordBreak: "break-all" }}>{r.name}</span>
-              <span style={{ fontSize: 12, color: C.muted }}>{r.category} · {fmtDate(r.created_at)}</span>
-            </Row>
-            {r.sku_ids?.length > 0 && <p style={{ fontSize: 12, color: C.muted, wordBreak: "break-all" }}>SKU ids: {r.sku_ids.join(", ")}</p>}
-            <Row gap={6}>
-              {forItem && <Btn small kind="primary" disabled={busy === key} onClick={() => link(r, forItem)}>Link to {forItem}</Btn>}
-              {!forItem && r.suggestions.map((s) => (
-                <Btn key={s.item_id} small kind="primary" disabled={busy === key} onClick={() => link(r, s.item_id)}>Link to {s.item_id}</Btn>
-              ))}
-              {!forItem && (
-                <span style={{ position: "relative" }}>
-                  <Input value={picking[key] || ""} onChange={(e) => search(key, e.target.value)} placeholder="…or type another product"
- size="sm" style={{ width: 210 }} />
-                  {(options[key] || []).length > 0 && (
-                    <span style={{ position: "absolute", top: "100%", left: 0, zIndex: 5, background: C.surface, border: `1px solid ${C.line}`,
-                      borderRadius: R.md, boxShadow: SHADOW.pop, display: "flex", flexDirection: "column", minWidth: 210 }}>
-                      {options[key].map((o) => (
-                        <button key={o} onClick={() => link(r, o)} style={{ textAlign: "left", padding: "8px 10px", border: "none", background: "none", cursor: "pointer", fontSize: 13 }}>{o}</button>
-                      ))}
-                    </span>
+    <Card pad={false} title={forItem ? `Link a saved listing to ${forItem}` : "Listings not linked to a product"} actions={<Button size="sm" onClick={onClose}>Close</Button>}
+      desc="These sheets and extension templates don't say which product they're for, so they don't show on any product. Link each one to its product.">
+      {rows == null ? <Loading /> : rows.length === 0 ? <EmptyState compact icon="checkCircle" title="Every saved listing is linked to a product" /> : (
+        <List>
+          {rows.map((r) => {
+            const key = `${r.kind}-${r.object_id}`;
+            const pl = PLATFORMS.find((x) => x.key === r.platform) || PLATFORMS[0];
+            const to = (item, variant) => <Button key={item} size="sm" variant={variant} disabled={busy === key} onClick={() => link(r, item)}>Link to {item}</Button>;
+            return (
+              <ListRow key={key} title={r.name} sub={[r.category, fmtDate(r.created_at), r.sku_ids?.length > 0 && `SKU ids: ${r.sku_ids.join(", ")}`].filter(Boolean).join(" | ")}
+                right={<PlatformBadge platform={pl.key}>{r.kind === "template" ? "Extension template" : `${pl.label} sheet`}</PlatformBadge>}>
+                <div className="ui-actions" style={{ marginTop: 8 }}>
+                  {forItem ? to(forItem, "primary") : (
+                    <>
+                      {r.suggestions.map((x) => to(x.item_id, "soft"))}
+                      <SearchInput size="sm" value={picking[key] || ""} onChange={(v) => search(key, v)} placeholder={r.suggestions.length ? "Or another product" : "Find its product"} style={{ width: 220 }} />
+                      {(options[key] || []).map((o) => to(o))}
+                    </>
                   )}
-                </span>
-              )}
-            </Row>
-          </Stack>
-        );
-      })}
+                </div>
+              </ListRow>
+            );
+          })}
+        </List>
+      )}
     </Card>
   );
 }
 
-function SearchView({ onOpen, toast }) {
+function SearchView({ onOpen }) {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [paused, setPaused] = useState(false);
@@ -331,73 +248,48 @@ function SearchView({ onOpen, toast }) {
     return [...by.entries()].filter(([, items]) => items.length);
   }, [grouped, data]);
 
-  const chip = (on) => ({
-    padding: "8px 14px", borderRadius: R.full, fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", minHeight: 38,
-    border: `1px solid ${on ? C.brand : C.line}`, background: on ? C.brand : C.surface, color: on ? C.surface : C.ink2,
-  });
-  const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: 12 };
+  const total = data?.total ?? 0;
+  const said = paused ? `${plural(total, "paused product")}, hidden from listing managers` : q ? `${plural(total, "product")} match${total === 1 ? "es" : ""} “${q}”${category ? ` in ${category}` : ""}`
+    : category ? `${plural(total, "product")} in ${category}` : `${plural(total, "product")}, by listing category`;
+  const pick = (v) => { setPaused(v === " paused" && !paused); setCategory(v === " paused" ? "" : v); };
 
   return (
-    <Stack gap={16}>
-      <div style={{ position: "relative" }}>
-        <Icon name="search" size={24} style={{ color: C.faint }} />
-        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search products"
-          placeholder="Search by product (parent) name or SKU id…" />
-      </div>
+    <Stack>
+      <Toolbar>
+        <SearchInput autoFocus size="lg" value={q} onChange={setQ} aria-label="Search products" placeholder="Search by product or SKU id" style={{ flex: "1 1 320px", maxWidth: 560 }} />
+      </Toolbar>
+      <FilterChips value={paused ? " paused" : category} onChange={pick} options={[
+        { value: "", label: "All" }, ...(data?.categories || []).map((c) => ({ value: c.label, label: c.label, count: c.count })),
+        ...(data?.is_admin && data.paused_count > 0 ? [{ value: " paused", label: "Paused", count: data.paused_count, tone: "warn" }] : []),
+      ]} />
 
       {data?.is_admin && data.unlinked_sheets > 0 && !linking && (
-        <Row gap={10} style={{ justifyContent: "space-between", background: C.warnSoft, border: `1px solid ${C.warnLine}`, borderRadius: R.lg, padding: "10px 14px" }}>
-          <span style={{ fontSize: 13, color: C.warn, fontWeight: 500 }}>
-            {data.unlinked_sheets === 1 ? "1 saved listing sheet isn't" : `${data.unlinked_sheets} saved listing sheets aren't`} linked to any product, so {data.unlinked_sheets === 1 ? "its" : "their"} details don't show anywhere.
-          </span>
-          <Btn small kind="primary" onClick={() => setLinking(true)}>Link them</Btn>
-        </Row>
+        <Alert tone="warn" actions={<Button size="sm" onClick={() => setLinking(true)}>Link them</Button>}>
+          {data.unlinked_sheets === 1 ? "1 saved listing isn't" : `${data.unlinked_sheets} saved listings aren't`} linked to a product, so {data.unlinked_sheets === 1 ? "its" : "their"} details don't show anywhere.
+        </Alert>
       )}
-      {linking && <LinkPanel onClose={() => setLinking(false)} onLinked={() => setTick((t) => t + 1)} toast={toast} />}
-
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2, alignItems: "center" }}>
-        <button style={chip(!category && !paused)} onClick={() => { setCategory(""); setPaused(false); }}>All categories</button>
-        {(data?.categories || []).map((c) => (
-          <button key={c.label} style={chip(category === c.label)} onClick={() => { setCategory(category === c.label ? "" : c.label); setPaused(false); }}>
-            {c.label} · {c.count}
-          </button>
-        ))}
-        {data?.is_admin && data.paused_count > 0 && (
-          <button style={{ ...chip(paused), ...(paused ? {} : { borderColor: C.warnLine, color: C.warn }) }}
-            onClick={() => { setPaused(!paused); setCategory(""); }}>Paused · {data.paused_count}</button>
-        )}
-      </div>
-
+      {linking && <LinkPanel onClose={() => setLinking(false)} onLinked={() => setTick((t) => t + 1)} />}
       {data?.skus_without_parent?.length > 0 && (
-        <p style={{ fontSize: 13, color: C.warn, background: C.warnSoft, borderRadius: R.md, padding: "8px 12px" }}>
-          These SKU ids match but aren't under any product yet: <b>{data.skus_without_parent.join(", ")}</b>. Ask an admin to link them on SKU Pricing → SKU Link.
-        </p>
-      )}
-      <p style={{ fontSize: 12, color: C.muted }}>
-        {loading ? "Searching…" : paused ? `${data?.total ?? 0} paused product(s) — hidden from listing managers`
-          : q ? `${data?.total ?? 0} product(s) match “${q}”${category ? ` in ${category}` : ""}`
-            : category ? `${data?.total ?? 0} product(s) in ${category}` : `${data?.total ?? 0} products, grouped by listing category`}
-      </p>
-      {!loading && data?.results?.length === 0 && (
-        <Card style={{ textAlign: "center", color: C.muted, fontSize: 13 }}>
-          Nothing found. Check the spelling, try part of the name or SKU id, or ask an admin to add the product on SKU Pricing.
-        </Card>
+        <Alert tone="warn">These SKU ids match but aren't under a product yet: <b>{data.skus_without_parent.join(", ")}</b>. Ask an admin to link them in SKU pricing.</Alert>
       )}
 
-      {grouped ? groups.map(([label, items]) => (
-        <section key={label} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <Row gap={10} style={{ justifyContent: "space-between" }}>
-            <h3 style={{ fontSize: 16, fontWeight: 700, color: C.ink }}>{label}
-              <span style={{ fontSize: 12, fontWeight: 600, color: C.faint }}> · {(data.categories.find((c) => c.label === label) || {}).count ?? items.length}</span></h3>
-            <Btn small kind="ghost" onClick={() => setCategory(label)}>See all in {label} →</Btn>
-          </Row>
-          <div style={grid}>{items.slice(0, 12).map((p) => <ProductCard key={`${label}-${p.id}`} p={p} onOpen={onOpen} />)}</div>
-        </section>
-      )) : (
-        <div style={grid}>{(data?.results || []).map((p) => <ProductCard key={p.id} p={p} onOpen={onOpen} />)}</div>
-      )}
-      {data && data.results.length < data.total && (
-        <div style={{ textAlign: "center" }}><Btn onClick={loadMore} disabled={more}>{more ? "Loading…" : `Show more (${data.total - data.results.length} left)`}</Btn></div>
+      {data?.error ? <ErrorState title="Couldn't load the products" onRetry={() => setTick((t) => t + 1)} /> : loading && !data ? (
+        <div className="hub-grid">{Array.from({ length: 12 }, (_, i) => <Skeleton key={i} height={230} />)}</div>
+      ) : (
+        <>
+          <p className="ui-small ui-muted" role="status">{loading ? "Searching" : said}</p>
+          {!loading && data?.results?.length === 0 && <Card><EmptyState icon="search" title="Nothing found">Check the spelling, try part of the name or SKU id, or ask an admin to add the product in SKU pricing.</EmptyState></Card>}
+          {grouped ? groups.map(([label, items]) => (
+            <section key={label}>
+              <SectionTitle count={(data.categories.find((c) => c.label === label) || {}).count ?? items.length}
+                actions={label !== NO_SHEET && <Button variant="link" onClick={() => setCategory(label)}>See all</Button>}>{label}</SectionTitle>
+              <div className="hub-grid">{items.slice(0, 12).map((p) => <ProductCard key={`${label}-${p.id}`} p={p} onOpen={onOpen} />)}</div>
+            </section>
+          )) : <div className="hub-grid">{(data?.results || []).map((p) => <ProductCard key={p.id} p={p} onOpen={onOpen} />)}</div>}
+          {data && data.results.length < data.total && (
+            <div style={{ textAlign: "center" }}><Button onClick={loadMore} loading={more}>Show more ({num(data.total - data.results.length)} left)</Button></div>
+          )}
+        </>
       )}
     </Stack>
   );
@@ -405,7 +297,7 @@ function SearchView({ onOpen, toast }) {
 
 // ── product page sections ────────────────────────────────────────────────────
 
-function PhotosSection({ data, toast }) {
+function PhotosSection({ data }) {
   const [zipBusy, setZipBusy] = useState(false);
   const [check, setCheck] = useState(null);      // { byN: {n: result}, broken } | "running"
   const id = data.parent.item_id;
@@ -425,79 +317,61 @@ function PhotosSection({ data, toast }) {
 
   if (!photos.length) {
     return (
-      <Card style={{ textAlign: "center", color: C.muted, fontSize: 13, lineHeight: 1.6 }}>
-        No photos found — none uploaded, none in its storage folder, and none in its saved listings.
-        Upload them on <b>SKU Pricing → this product → Upload photos</b> (or with the Quadrant Cropper) and they'll appear here.
-        {data.photo_note && <div style={{ color: C.warn, marginTop: 6 }}>{data.photo_note}</div>}
+      <Card>
+        <EmptyState icon="image" title="No photos yet">Upload them for this product in SKU pricing, or with the Quadrant cropper, and they show here.{data.photo_note && <><br />{data.photo_note}</>}</EmptyState>
       </Card>
     );
   }
   const zip = async () => {
     setZipBusy(true);
-    const res = await download(`${API}/listing-hub/photos.zip?${new URLSearchParams({ id })}`, `${id}-photos.zip`, toast);
+    const res = await download(`${API}/listing-hub/photos.zip?${new URLSearchParams({ id })}`, `${id}-photos.zip`);
     setZipBusy(false);
     if (res) {
       const missing = Number(res.headers.get("X-Photos-Missing") || 0);
-      toast(missing ? `Downloaded — ${missing} photo(s) couldn't be fetched` : "All photos downloaded ✓", !missing);
+      toast(missing ? `Downloaded, but ${plural(missing, "photo")} couldn't be fetched` : "All photos downloaded", !missing);
     }
   };
   const sources = photos.reduce((m, p) => m.set(p.source, (m.get(p.source) || 0) + 1), new Map());
   const broken = check && check !== "running" ? photos.filter((p) => check.byN[p.n]?.ok === false) : [];
+  const checking = check === "running";
   return (
-    <Stack gap={12}>
-      <Row gap={8}>
-        <Btn kind="primary" onClick={zip} disabled={zipBusy}>{zipBusy ? "Preparing ZIP…" : `⬇ Download all ${photos.length} photos (ZIP)`}</Btn>
-        <CopyBtn text={photos.filter((p) => check?.byN?.[p.n]?.ok !== false).map((p) => p.url).join("\n")} toast={toast}
-          label="Copy working photo links" what="Photo links copied" />
-        <Btn small onClick={runCheck} disabled={check === "running"}>{check === "running" ? "Checking links…" : "Check photo links"}</Btn>
-      </Row>
-      <p style={{ fontSize: 12, color: C.muted }}>
-        From: {[...sources.entries()].map(([s, n]) => `${s} (${n})`).join(" · ")}
-      </p>
-      {data.photo_note && <p style={{ fontSize: 12, color: C.warn }}>{data.photo_note}</p>}
-      {check && check !== "running" && (
-        broken.length ? (
-          <Alert tone="bad">
-            {broken.length} photo link{broken.length === 1 ? " doesn't" : "s don't"} open — marked in red below. Don't use them in a new listing;
-            re-upload those photos on SKU Pricing if they're needed.
-          </Alert>
-        ) : (
-          <p style={{ fontSize: 13, color: C.good, fontWeight: 600 }}>All {photos.length} photo links open.</p>
-        )
-      )}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 160px), 1fr))", gap: 10 }}>
-        {photos.map((p) => {
-          const res = check && check !== "running" ? check.byN[p.n] : null;
-          const bad = res?.ok === false;
-          return (
-            <div key={p.n} style={{ border: `${bad ? 2 : 1}px solid ${bad ? C.bad : C.sunken}`, borderRadius: R.lg, overflow: "hidden", background: C.surface }}>
-              <a href={p.url} target="_blank" rel="noreferrer" style={{ display: "block", aspectRatio: "1 / 1", background: C.subtle, position: "relative" }}>
-                <img src={p.url} alt={`Photo ${p.n}`} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: bad ? 0.35 : 1 }} />
-                <span style={{ position: "absolute", top: 6, left: 6, background: "rgba(0,0,0,.6)", color: C.onBrand, fontSize: 11, fontWeight: 600, borderRadius: R.sm, padding: "1px 6px" }}>{p.n}</span>
-                {res && (
-                  <span style={{ position: "absolute", top: 6, right: 6, borderRadius: R.full, fontSize: 11, fontWeight: 600, padding: "1px 7px",
-                    background: res.ok ? C.good : res.ok === false ? C.bad : C.faint, color: C.surface }}>
-                    {res.ok ? "✓" : res.ok === false ? "Broken" : "?"}
+    <Card pad={false} title={<>Photos <Count>{photos.length}</Count></>} desc={`From ${[...sources.entries()].map(([x, n]) => `${x} (${n})`).join(", ")}`}
+      actions={(
+        <>
+          <Button size="sm" icon="refresh" onClick={runCheck} loading={checking}>Check links</Button>
+          <CopyBtn text={photos.filter((p) => check?.byN?.[p.n]?.ok !== false).map((p) => p.url).join("\n")} label="Copy links" what="Photo links copied" />
+          <Button size="sm" variant="primary" icon="download" onClick={zip} loading={zipBusy}>Download all</Button>
+        </>
+      )}>
+      <Stack gap={12} style={{ padding: 18 }}>
+        {data.photo_note && <Alert tone="warn">{data.photo_note}</Alert>}
+        {check && !checking && (broken.length
+          ? <Alert tone="bad" title={`${plural(broken.length, "photo link doesn't", "photo links don't")} open`}>They're marked below. Don't use them in a new listing. Upload those photos again in SKU pricing if they're needed.</Alert>
+          : <Alert tone="good" compact>All {photos.length} photo links open.</Alert>)}
+        <div className="hub-grid">
+          {photos.map((p) => {
+            const res = check && !checking ? check.byN[p.n] : null;
+            const bad = res?.ok === false;
+            return (
+              <figure key={p.n} className={`hub-shot${bad ? " is-bad" : ""}`}>
+                <a href={p.url} target="_blank" rel="noreferrer" className="hub-photo"><img src={p.url} alt={`${p.n}`} loading="lazy" />{bad && <Badge tone="bad">Broken</Badge>}{res && res.ok == null && <Badge>Not checked</Badge>}</a>
+                <figcaption>
+                  <span className="ui-small ui-muted">{p.n}. {p.source}{res && !res.ok && res.reason && <span className={bad ? "ui-bad" : undefined}> {res.reason}</span>}</span>
+                  <span className="ui-actions" style={{ flexWrap: "nowrap", gap: 2 }}>
+                    <IconButton size="sm" icon="download" label={`Save photo ${p.n}`} disabled={bad} onClick={() => download(`${API}/listing-hub/photo/?${new URLSearchParams({ id, n: p.n })}`, `${id}-${p.n}.jpg`)} />
+                    <IconButton size="sm" icon="link" label={`Copy the link to photo ${p.n}`} onClick={() => copyText(p.url, "Photo link copied")} />
                   </span>
-                )}
-              </a>
-              <Stack gap={6} style={{ padding: 8 }}>
-                <span style={{ fontSize: 11, color: C.faint, fontWeight: 600 }}>{p.source}</span>
-                {res && !res.ok && res.reason && <span style={{ fontSize: 11, color: bad ? C.bad : C.muted, lineHeight: 1.35 }}>{res.reason}</span>}
-                <div style={{ display: "flex", gap: 6 }}>
-                  <Btn small disabled={bad} onClick={() => download(`${API}/listing-hub/photo/?${new URLSearchParams({ id, n: p.n })}`, `${id}-${p.n}.jpg`, toast)}>Save</Btn>
-                  <CopyBtn text={p.url} toast={toast} label="Link" what="Photo link copied" />
-                </div>
-              </Stack>
-            </div>
-          );
-        })}
-      </div>
-    </Stack>
+                </figcaption>
+              </figure>
+            );
+          })}
+        </div>
+      </Stack>
+    </Card>
   );
 }
 
-function PricePlatform({ platform, entry, item, toast, onSaved, unitCost }) {
+function PricePlatform({ platform, entry, item, onSaved, unitCost }) {
   const [price, setPrice] = useState("");
   const [mrp, setMrp] = useState("");
   const [busy, setBusy] = useState(false);
@@ -514,7 +388,7 @@ function PricePlatform({ platform, entry, item, toast, onSaved, unitCost }) {
         body: JSON.stringify({ id: item, platform, price, mrp }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { toast(d.error || "Couldn't save the price.", false); return; }
-      toast(`${meta.label} price saved ✓`);
+      toast(`${meta.label} price saved`);
       setPrice(""); setMrp("");
       onSaved();
     } finally {
@@ -527,202 +401,120 @@ function PricePlatform({ platform, entry, item, toast, onSaved, unitCost }) {
     onSaved();
   };
 
+  const low = price && Number(price) > 0 && entry.breakeven && Number(price) < entry.breakeven;
   return (
-    <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 14, fontWeight: 600, color: meta.color }}>{meta.label}</span>
-        {entry.saved ? <Chip color={C.good} bg={C.goodSoft}>Price set{entry.saved.updated_by ? ` by ${entry.saved.updated_by}` : ""}</Chip>
-          : <Chip color={C.info} bg={C.infoSoft}>Recommended</Chip>}
-      </div>
-      <div>
-        <p style={{ fontSize: 11, fontWeight: 600, color: C.faint }}>List at</p>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 34, fontWeight: 700, color: C.ink }}>{rupees(listAt)}</span>
-          <CopyBtn text={String(Math.round(listAt))} toast={toast} what="Price copied" />
+    <Card title={<PlatformBadge platform={platform}>{meta.label}</PlatformBadge>} actions={entry.saved ? <Badge tone="good">Price set{entry.saved.updated_by ? ` by ${entry.saved.updated_by}` : ""}</Badge> : <Badge>Recommended</Badge>}>
+      <Stack gap={16}>
+        <div>
+          <p className="ui-small ui-muted">List at</p>
+          <p className="hub-price">{rupees(listAt)} <CopyBtn text={String(Math.round(listAt))} what="Price copied" /></p>
+          <p className="ui-small"><span className={profit >= 0 ? "ui-good" : "ui-bad"}>About {rupees(Math.abs(profit))} {profit < 0 ? "loss" : "profit"} an order</span>{entry.saved?.mrp ? `, MRP ${rupees(entry.saved.mrp)}` : ""}</p>
         </div>
-        {entry.saved?.mrp && <p style={{ fontSize: 13, color: C.ink2 }}>MRP {rupees(entry.saved.mrp)}</p>}
-        <p style={{ fontSize: 13, color: profit >= 0 ? C.good : C.bad, fontWeight: 600, marginTop: 2 }}>
-          ≈ {rupees(profit)} profit per order {profit < 0 ? "(a loss)" : ""}
-        </p>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8 }}>
-        <div style={{ background: C.subtle, borderRadius: R.md, padding: "8px 10px" }}>
-          <p style={{ fontSize: 11, color: C.faint, fontWeight: 600 }}>RECOMMENDED</p>
-          <p style={{ fontSize: 16, fontWeight: 600 }}>{rupees(entry.recommended)}</p>
+        <Facts items={[
+          ["Recommended", rupees(entry.recommended)], ["Never below", <span key="b" className="ui-bad">{rupees(entry.breakeven)}</span>],
+          entry.current_selling_price != null && ["Selling today", `${rupees(entry.current_selling_price)}, ${rupees(entry.profit_at_current)} an order`],
+        ].filter(Boolean)} />
+        {entry.note && <Alert tone="warn">{entry.note}</Alert>}
+        <div>
+          <Button variant="link" onClick={() => setWhy((v) => !v)} aria-expanded={why}>{why ? "Hide the working" : "How is this worked out?"}</Button>
+          {why && (
+            <ul className="hub-why">
+              <li>Cost of one piece (item, GST and packaging): <b>{rupees(unitCost)}</b></li>
+              <li>{meta.label} pays you about <b>₹{w.payout_per_rupee} for every ₹1</b> of price{w.payout_offset ? <>, then <b>₹{Math.abs(w.payout_offset)}</b> {w.payout_offset < 0 ? "less" : "more"}</> : null} (from {num(w.fee_rows)} delivered orders)</li>
+              <li>Of {num(w.orders_seen)} orders of {w.rates_from}: <b>{w.delivered_pct}%</b> delivered, <b>{w.return_pct}%</b> returned, <b>{w.rto_pct}%</b> RTO</li>
+              <li>Each return costs about <b>{rupees(Math.abs(w.loss_per_return))}</b>{w.loss_per_rto ? <>, each RTO <b>{rupees(Math.abs(w.loss_per_rto))}</b></> : null}</li>
+              <li>Recommended is the price that leaves <b>{rupees(entry.target_profit)}</b> an order after all that, rounded up to end in 9</li>
+            </ul>
+          )}
         </div>
-        <div style={{ background: C.badSoft, borderRadius: R.md, padding: "8px 10px" }}>
-          <p style={{ fontSize: 11, color: C.bad, fontWeight: 600 }}>NEVER BELOW</p>
-          <p style={{ fontSize: 16, fontWeight: 600, color: C.bad }}>{rupees(entry.breakeven)}</p>
-        </div>
-        {entry.current_selling_price != null && (
-          <div style={{ background: C.subtle, borderRadius: R.md, padding: "8px 10px" }}>
-            <p style={{ fontSize: 11, color: C.faint, fontWeight: 600 }}>SELLING TODAY</p>
-            <p style={{ fontSize: 16, fontWeight: 600 }}>{rupees(entry.current_selling_price)}</p>
-            <p style={{ fontSize: 11, color: C.muted }}>≈ {rupees(entry.profit_at_current)} / order</p>
+        <form className="hub-own" onSubmit={(e) => { e.preventDefault(); if (price) save(); }}>
+          <Field label="Your own price (₹)" error={low ? "Below break-even: every order would lose money on average." : undefined}><Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
+          <Field label="MRP (₹)" optional><Input inputMode="decimal" value={mrp} onChange={(e) => setMrp(e.target.value)} /></Field>
+          <div className="ui-actions">
+            <Button type="submit" loading={busy} disabled={!price}>Save price</Button>
+            {entry.saved && <Button variant="quiet" onClick={clear}>Use recommended</Button>}
           </div>
-        )}
+        </form>
+      </Stack>
+    </Card>
+  );
+}
+
+function PriceSection({ data, target, setTarget, reload }) {
+  const pr = data.pricing;
+  const [draft, setDraft] = useState(String(target ?? pr.default_target));
+  if (!pr.priced) {
+    return <Alert tone="bad" title="This product has no cost price yet">A selling price can't be worked out without it. Ask an admin to add the cost in SKU pricing. Don't list it until then.</Alert>;
+  }
+  const recalculate = (e) => { e.preventDefault(); const v = Number(draft); if (Number.isFinite(v) && v >= 0) setTarget(v); else toast("Enter a number", false); };
+  return (
+    <Stack>
+      <Card>
+        <form className="ui-actions" onSubmit={recalculate}>
+          <label htmlFor="hub-target">Profit you want on each order (₹)</label>
+          <Input id="hub-target" inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} style={{ width: 90 }} />
+          <Button type="submit">Recalculate</Button>
+          <span className="ui-small ui-muted">Starts at 20% of cost, {rupees(pr.default_target)}. One piece costs {rupees(pr.unit_cost)}.</span>
+        </form>
+      </Card>
+      <div className="ui-halves">
+        {PLATFORMS.map((pl) => <PricePlatform key={pl.key} platform={pl.key} entry={pr.platforms[pl.key]} item={data.parent.item_id} onSaved={reload} unitCost={pr.unit_cost} />)}
       </div>
-      {entry.note && <p style={{ fontSize: 12, color: C.warn, lineHeight: 1.5 }}>{entry.note}</p>}
+    </Stack>
+  );
+}
 
-      <button onClick={() => setWhy((v) => !v)} style={{ alignSelf: "flex-start", fontSize: 12, fontWeight: 600, color: C.brand, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
-        {why ? "Hide" : "How is this worked out?"}
-      </button>
-      {why && (
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: C.ink2, lineHeight: 1.7 }}>
-          <li>Cost per unit (item + GST + packaging): <b>{rupees(unitCost)}</b></li>
-          <li>{meta.label} pays you about <b>₹{w.payout_per_rupee} for every ₹1</b> of price{w.payout_offset ? <>, then <b>₹{Math.abs(w.payout_offset)}</b> {w.payout_offset < 0 ? "less" : "more"}</> : null} (from {w.fee_rows.toLocaleString()} delivered orders)</li>
-          <li>Out of {w.orders_seen.toLocaleString()} orders of {w.rates_from}: <b>{w.delivered_pct}%</b> delivered, <b>{w.return_pct}%</b> returned, <b>{w.rto_pct}%</b> RTO</li>
-          <li>Each return costs about <b>{rupees(Math.abs(w.loss_per_return))}</b>{w.loss_per_rto ? <>, each RTO <b>{rupees(Math.abs(w.loss_per_rto))}</b></> : null}</li>
-          <li>Recommended = the price that leaves <b>{rupees(entry.target_profit)}</b> per order after all that, rounded up to end in 9</li>
-        </ul>
-      )}
+const FieldList = ({ fields }) => (
+  <dl className="hub-fields">
+    {fields.map((f) => <div key={f.key}><dt>{f.label}</dt><dd>{f.value}</dd><CopyBtn text={f.value} what={`${f.label} copied`} /></div>)}
+  </dl>
+);
 
-      <Stack gap={8} style={{ borderTop: `1px solid ${C.sunken}`, paddingTop: 10 }}>
-        <p style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>Set your own price</p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price ₹" aria-label={`${meta.label} price`}
- style={{ width: 100 }} />
-          <Input inputMode="decimal" value={mrp} onChange={(e) => setMrp(e.target.value)} placeholder="MRP ₹ (optional)" aria-label={`${meta.label} MRP`}
- style={{ width: 130 }} />
-          <Btn kind="primary" onClick={save} disabled={busy || !price}>{busy ? "Saving…" : "Save"}</Btn>
-          {entry.saved && <Btn kind="ghost" onClick={clear}>Use recommended</Btn>}
-        </div>
-        {price && Number(price) > 0 && entry.breakeven && Number(price) < entry.breakeven && (
-          <p style={{ fontSize: 12, color: C.bad, fontWeight: 500 }}>That's below break-even — every order would lose money on average.</p>
+const MATCHED = { linked: "Linked by an admin", "made for it": "Made for this product", "SKU ids": "Found by its SKU ids", "name / SKU id": "Matched by name or SKU id" };
+const LEVEL = { error: "bad", warning: "warn", info: "info" };
+
+function ListingCard({ l, goCreate, isAdmin, onUnlink, open, setOpen }) {
+  const pl = PLATFORMS.find((p) => p.key === l.platform) || PLATFORMS[0];
+  const asText = (fields) => fields.map((f) => `${f.label}: ${f.value}`).join("\n");
+  const errors = l.issues.filter((i) => i.level === "error").length;
+  return (
+    <Card title={<span style={{ overflowWrap: "anywhere" }}>{l.filename}</span>}
+      desc={[fmtDate(l.created_at), l.skus.length && plural(l.skus.length, "SKU"), plural(l.fields.length, "detail"), MATCHED[l.matched_by] || l.matched_by].filter(Boolean).join(", ")}
+      actions={(
+        <>
+          {isAdmin && l.matched_by === "linked" && <Button size="sm" variant="quiet" onClick={() => onUnlink(l)}>Unlink</Button>}
+          {l.kind === "template" && l.source_url && <Button size="sm" icon="open" href={l.source_url} target="_blank" rel="noreferrer">Open form</Button>}
+          {l.kind === "sheet" && <Button size="sm" icon="download" onClick={() => download(`${API}/bulk-listing/batches/${l.id}/download/`, l.filename)}>Sheet</Button>}
+          <CopyBtn text={asText(l.fields)} label="Copy all" what="All details copied" />
+          {l.kind === "sheet" && l.platform === "meesho" && <Button size="sm" variant="soft" onClick={() => goCreate("meesho", l.id, l.filename)}>Start from this</Button>}
+        </>
+      )}>
+      <Stack gap={12}>
+        <span className="ui-tags">
+          <PlatformBadge platform={pl.key}>{l.kind === "template" ? "Extension template" : `${pl.label} sheet`}</PlatformBadge>
+          <Badge>{l.category_short}</Badge>
+          {errors > 0 ? <Badge tone="bad">{plural(errors, "problem")}</Badge> : !l.issues.length && <Badge tone="good">No problems found</Badge>}
+        </span>
+        {l.issues.map((x, k) => <Alert key={k} compact tone={LEVEL[x.level] || "info"}>{x.text}</Alert>)}
+        <div><Button variant="link" iconRight={open ? "up" : "down"} onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Hide the details" : "Show the details"}</Button></div>
+        {open && (
+          <>
+            <FieldList fields={l.fields} />
+            {l.skus.map((x) => (
+              <section key={x.sku_id} className="hub-sku">
+                <div className="ui-actions ui-actions--between"><Code wrap>{x.sku_id}</Code><span className={`ui-small ${x.image_count ? "ui-muted" : "ui-bad"}`}>{plural(x.image_count, "photo")}</span></div>
+                {x.images.length > 0 && <div className="hub-strip">{x.images.map((u, k) => <a key={k} href={u} target="_blank" rel="noreferrer" aria-label={`Photo ${k + 1} of ${x.sku_id}`}><Thumb src={u} size={56} /></a>)}</div>}
+                {x.fields.length > 0 && <FieldList fields={x.fields} />}
+              </section>
+            ))}
+          </>
         )}
       </Stack>
     </Card>
   );
 }
 
-function PriceSection({ data, toast, target, setTarget, reload }) {
-  const pr = data.pricing;
-  const [draft, setDraft] = useState(String(target ?? pr.default_target));
-  if (!pr.priced) {
-    return (
-      <Card style={{ background: C.badSoft, border: `1px solid ${C.badLine}`, color: C.bad, fontSize: 13, lineHeight: 1.6 }}>
-        <b>This product has no cost price yet.</b> A selling price can't be worked out without it. Ask an admin to add the cost on
-        SKU Pricing, then come back — don't list it until then.
-      </Card>
-    );
-  }
-  return (
-    <Stack gap={12}>
-      <Card style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 13, color: C.ink2 }}>Profit you want per order:</span>
-        <span style={{ fontWeight: 600 }}>₹</span>
-        <Input inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Target profit per order"
- size="sm" style={{ width: 80 }} />
-        <Btn small kind="primary" onClick={() => { const v = Number(draft); if (Number.isFinite(v) && v >= 0) setTarget(v); else toast("Enter a number", false); }}>Recalculate</Btn>
-        <span style={{ fontSize: 12, color: C.faint }}>Default is 20% of cost ({rupees(pr.default_target)}). Cost per unit: <b>{rupees(pr.unit_cost)}</b></span>
-      </Card>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12 }}>
-        {PLATFORMS.map((pl) => (
-          <PricePlatform key={pl.key} platform={pl.key} entry={pr.platforms[pl.key]} item={data.parent.item_id}
-            toast={toast} onSaved={reload} unitCost={pr.unit_cost} />
-        ))}
-      </div>
-    </Stack>
-  );
-}
-
-function FieldList({ fields, toast }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))", gap: 8 }}>
-      {fields.map((f) => (
-        <div key={f.key} style={{ display: "flex", alignItems: "flex-start", gap: 8, border: `1px solid ${C.sunken}`, borderRadius: R.md, padding: "8px 10px", background: C.surface }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontSize: 11, fontWeight: 600, color: C.faint }}>{f.label}</p>
-            <p style={{ fontSize: 13, color: C.ink, wordBreak: "break-word", whiteSpace: "pre-wrap", maxHeight: 140, overflow: "auto" }}>{f.value}</p>
-          </div>
-          <CopyBtn text={f.value} toast={toast} label="" what={`${f.label} copied`} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const MATCHED = {
-  linked: ["Linked by an admin", C.info, C.infoSoft],
-  "made for it": ["Made for this product", C.good, C.goodSoft],
-  "SKU ids": ["Found by its SKU ids", C.ink2, C.sunken],
-  "name / SKU id": ["Matched by name / SKU id", C.ink2, C.sunken],
-};
-const LEVEL = { error: [C.bad, C.badSoft, "✗"], warning: [C.warn, C.warnSoft, "⚠"], info: [C.info, C.infoSoft, "ℹ"] };
-
-function ListingCard({ l, toast, goCreate, isAdmin, onUnlink, open, setOpen }) {
-  const pl = PLATFORMS.find((p) => p.key === l.platform) || PLATFORMS[0];
-  const [mt, mc, mb] = MATCHED[l.matched_by] || [l.matched_by, C.ink2, C.sunken];
-  const asText = (fields) => fields.map((f) => `${f.label}: ${f.value}`).join("\n");
-  const errors = l.issues.filter((i) => i.level === "error").length;
-  return (
-    <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "flex-start" }}>
-        <button onClick={() => setOpen(!open)} style={{ textAlign: "left", background: "none", border: "none", padding: 0, cursor: "pointer", minWidth: 0, flex: "1 1 260px" }}>
-          <Row gap={6}>
-            <Chip color={pl.color} bg={`${pl.color}14`}>{l.kind === "template" ? "Extension template" : `${pl.label} sheet`}</Chip>
-            <Chip>{l.category_short}</Chip>
-            <Chip color={mc} bg={mb}>{mt}</Chip>
-            {errors > 0 && <Chip color={C.bad} bg={C.badSoft}>{errors} problem{errors === 1 ? "" : "s"}</Chip>}
-          </Row>
-          <p style={{ fontSize: 14, fontWeight: 600, color: C.ink, marginTop: 6, wordBreak: "break-all" }}>{l.filename}</p>
-          <p style={{ fontSize: 12, color: C.muted }}>
-            {fmtDate(l.created_at)}{l.skus.length ? ` · ${l.skus.length} SKU${l.skus.length === 1 ? "" : "s"}` : ""} · {l.fields.length} details
-            <span style={{ color: C.brand, fontWeight: 600 }}> · {open ? "Hide ▲" : "Show details ▼"}</span>
-          </p>
-        </button>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <CopyBtn text={asText(l.fields)} toast={toast} label="Copy all" what="All details copied" />
-          {l.kind === "sheet" && <Btn small onClick={() => download(`${API}/bulk-listing/batches/${l.id}/download/`, l.filename, toast)}>Sheet</Btn>}
-          {l.kind === "sheet" && l.platform === "meesho" && <Btn small kind="primary" onClick={() => goCreate("meesho", l.id, l.filename)}>Start from this</Btn>}
-          {l.kind === "template" && l.source_url && <a href={l.source_url} target="_blank" rel="noreferrer" style={{ fontSize: 13, fontWeight: 600, color: C.info, alignSelf: "center" }}>Open form ↗</a>}
-          {isAdmin && l.matched_by === "linked" && <Btn small kind="ghost" onClick={() => onUnlink(l)}>Unlink</Btn>}
-        </div>
-      </div>
-
-      {l.issues.length > 0 && (
-        <Stack gap={6}>
-          {l.issues.map((i, k) => {
-            const [c, bg, icon] = LEVEL[i.level] || LEVEL.info;
-            return <div key={k} style={{ background: bg, color: c, borderRadius: R.md, padding: "7px 11px", fontSize: 13, fontWeight: 500, lineHeight: 1.45 }}>{icon} {i.text}</div>;
-          })}
-        </Stack>
-      )}
-      {l.issues.length === 0 && <p style={{ fontSize: 13, color: C.good, fontWeight: 600 }}>No problems found in this listing.</p>}
-
-      {open && (
-        <>
-          <FieldList fields={l.fields} toast={toast} />
-          {l.skus.length > 0 && (
-            <Stack gap={12}>
-              <p style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>Per SKU</p>
-              {l.skus.map((s) => (
-                <Stack key={s.sku_id} gap={8} style={{ border: `1px solid ${C.sunken}`, borderRadius: R.lg, padding: 10 }}>
-                  <Row gap={8} style={{ justifyContent: "space-between" }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2, wordBreak: "break-all" }}>{s.sku_id}</span>
-                    <span style={{ fontSize: 12, color: s.image_count ? C.muted : C.bad, fontWeight: 600 }}>{s.image_count} photo{s.image_count === 1 ? "" : "s"}</span>
-                  </Row>
-                  {s.images.length > 0 && (
-                    <div style={{ display: "flex", gap: 6, overflowX: "auto" }}>
-                      {s.images.map((u, k) => (
-                        <a key={k} href={u} target="_blank" rel="noreferrer" style={{ flex: "0 0 56px", height: 56, borderRadius: R.md, overflow: "hidden", background: C.subtle, border: `1px solid ${C.sunken}` }}>
-                          <img src={u} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                  {s.fields.length > 0 && <FieldList fields={s.fields} toast={toast} />}
-                </Stack>
-              ))}
-            </Stack>
-          )}
-        </>
-      )}
-    </Card>
-  );
-}
-
-function ListingsSection({ data, toast, goCreate, reload }) {
+function ListingsSection({ data, goCreate, reload }) {
   const [openId, setOpenId] = useState(() => (data.listings[0] ? `${data.listings[0].kind}-${data.listings[0].id}` : null));
   const [cat, setCat] = useState("");
   const [linking, setLinking] = useState(false);
@@ -741,92 +533,61 @@ function ListingsSection({ data, toast, goCreate, reload }) {
   };
 
   return (
-    <Stack gap={16}>
+    <Stack>
       {productFields.length > 0 && (
-        <Card>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-            <p style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>Product info</p>
-            <div style={{ display: "flex", gap: 6 }}>
-              {product.drive_link && <a href={product.drive_link} target="_blank" rel="noreferrer" style={{ fontSize: 13, fontWeight: 600, color: C.info }}>Open Drive folder ↗</a>}
-              <CopyBtn text={productFields.map((f) => `${f.label}: ${f.value}`).join("\n")} toast={toast} label="Copy all" what="Product info copied" />
-            </div>
-          </div>
-          <FieldList fields={productFields} toast={toast} />
+        <Card title="Product details" actions={(
+          <>
+            {product.drive_link && <Button size="sm" icon="open" href={product.drive_link} target="_blank" rel="noreferrer">Drive folder</Button>}
+            <CopyBtn text={productFields.map((f) => `${f.label}: ${f.value}`).join("\n")} label="Copy all" what="Product details copied" />
+          </>
+        )}>
+          <FieldList fields={productFields} />
         </Card>
       )}
-
-      <Row gap={10} style={{ justifyContent: "space-between" }}>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {cats.length > 1 && ["", ...cats].map((c) => (
-            <button key={c || "all"} onClick={() => setCat(c)}
-              style={{ padding: "6px 12px", borderRadius: R.full, fontSize: 13, fontWeight: 600, cursor: "pointer",
-                border: `1px solid ${cat === c ? C.brand : C.line}`, background: cat === c ? C.brandSoft : C.surface, color: cat === c ? C.brand : C.ink2 }}>
-              {c ? `🏷 ${c}` : `All · ${data.listings.length}`}
-            </button>
-          ))}
-        </div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {data.is_admin && <Btn small onClick={() => setLinking((v) => !v)}>Link a saved listing</Btn>}
-          <Btn small kind="primary" onClick={() => goCreate("meesho")} disabled={!data.pricing.priced}>New Meesho listing</Btn>
-          <Btn small kind="primary" onClick={() => goCreate("flipkart")} disabled={!data.pricing.priced}>New Flipkart listing</Btn>
-        </div>
-      </Row>
-      {linking && <LinkPanel forItem={data.parent.item_id} toast={toast} onClose={() => setLinking(false)} onLinked={reload} />}
-
+      <Toolbar right={data.is_admin && <Button size="sm" icon="link" onClick={() => setLinking((v) => !v)}>Link a saved listing</Button>}>
+        {cats.length > 1 && <FilterChips value={cat} onChange={setCat} options={[{ value: "", label: "All", count: data.listings.length }, ...cats.map((c) => ({ value: c, label: c }))]} />}
+      </Toolbar>
+      {linking && <LinkPanel forItem={data.parent.item_id} onClose={() => setLinking(false)} onLinked={reload} />}
       {data.listings.length === 0 ? (
-        <Card style={{ fontSize: 13, color: C.muted, lineHeight: 1.6 }}>
-          No saved listings for this product yet — no Bulk Listing sheet or extension template is linked to it.
-          {data.is_admin ? " If an older sheet belongs to it, use “Link a saved listing”." : " If one should be here, ask an admin to link it."}
+        <Card>
+          <EmptyState icon="doc" title="No saved listings for this product yet">
+            {data.is_admin ? "No bulk listing sheet or extension template is linked to it. If an older one belongs to it, press Link a saved listing." : "No bulk listing sheet or extension template is linked to it. If one should be here, ask an admin to link it."}
+          </EmptyState>
         </Card>
       ) : shown.map((l) => {
         const key = `${l.kind}-${l.id}`;
-        return <ListingCard key={key} l={l} toast={toast} goCreate={goCreate} isAdmin={data.is_admin} onUnlink={unlink}
-          open={openId === key} setOpen={(v) => setOpenId(v ? key : null)} />;
+        return <ListingCard key={key} l={l} goCreate={goCreate} isAdmin={data.is_admin} onUnlink={unlink} open={openId === key} setOpen={(v) => setOpenId(v ? key : null)} />;
       })}
     </Stack>
   );
 }
 
-function SkuSection({ data, toast }) {
+const TASK_TONE = { APPROVED: "good", REJECTED: "bad" };
+
+function SkuSection({ data }) {
   const skus = data.skus;
-  if (!skus.length) {
-    return <Card style={{ color: C.muted, fontSize: 13 }}>No SKU ids under this product yet. They're added when a listing of it is approved, or by an admin on SKU Pricing → SKU Link.</Card>;
-  }
-  const hasTask = skus.some((s) => s.task);
-  const heads = ["SKU id", "Orders", "Last order", ...(hasTask ? ["Listed at", "MRP", "HSN", "Task"] : []), ""];
+  if (!skus.length) return <Card><EmptyState icon="tag" title="No SKU ids yet">They're added when a listing of this product is approved, or by an admin in SKU pricing.</EmptyState></Card>;
+  const hasTask = skus.some((x) => x.task);
   return (
-    <Card style={{ padding: 0, overflow: "hidden" }}>
-      <Row gap={8} style={{ padding: "12px 16px", justifyContent: "space-between" }}>
-        <p style={{ fontSize: 13, color: C.ink2 }}>{skus.length} SKU id{skus.length === 1 ? "" : "s"} — most-sold first{hasTask ? " · prices from Team Tasks listings" : ""}</p>
-        <CopyBtn text={skus.map((s) => s.sku_id).join("\n")} toast={toast} label="Copy all SKU ids" what="SKU ids copied" />
-      </Row>
-
-        <Table>
-          <thead><tr>{heads.map((h, i) => <Th key={i}>{h}</Th>)}</tr></thead>
-          <tbody>
-            {skus.map((s, i) => (
-              <tr key={s.sku_id}>
-                <Td strong style={{ wordBreak: "break-all" }}>{s.sku_id}</Td>
-                <Td num>{s.orders.toLocaleString()}</Td>
-                <Td num>{fmtDate(s.last_order)}</Td>
-                {hasTask && <>
-                  <Td num>{s.task?.listing_price != null ? rupees(s.task.listing_price) : "—"}</Td>
-                  <Td num>{s.task?.mrp != null ? rupees(s.task.mrp) : "—"}</Td>
-                  <Td num>{s.task?.hsn_code || "—"}</Td>
-                  <Td num>{s.task ? <Chip color={s.task.status === "APPROVED" ? C.good : s.task.status === "REJECTED" ? C.bad : C.warn}
-                    bg={s.task.status === "APPROVED" ? C.goodSoft : s.task.status === "REJECTED" ? C.badSoft : C.warnSoft}>{(s.task.status || "").toLowerCase()}</Chip> : "—"}</Td>
-                </>}
-                <Td num><CopyBtn text={s.sku_id} toast={toast} label="" what="SKU id copied" /></Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-
+    <Card pad={false} title={<>SKU ids <Count>{skus.length}</Count></>} desc={`Most sold first${hasTask ? ". Prices are from Team tasks listings" : ""}.`}
+      actions={<CopyBtn text={skus.map((x) => x.sku_id).join("\n")} label="Copy all" what="SKU ids copied" />}>
+      <Columns rows={skus} rowKey={(x) => x.sku_id} cols={[
+        { label: "SKU id", render: (x) => <Code wrap>{x.sku_id}</Code> },
+        { label: "Orders", num: true, strong: true, render: (x) => num(x.orders) },
+        { label: "Last order", nowrap: true, muted: true, render: (x) => fmtDate(x.last_order) },
+        ...(hasTask ? [
+          { label: "Listed at", num: true, render: (x) => (x.task?.listing_price != null ? rupees(x.task.listing_price) : "—") },
+          { label: "MRP", num: true, render: (x) => (x.task?.mrp != null ? rupees(x.task.mrp) : "—") },
+          { label: "HSN", render: (x) => x.task?.hsn_code || "—" },
+          { label: "Task", render: (x) => (x.task ? <Badge tone={TASK_TONE[x.task.status] || "warn"}>{(x.task.status || "").charAt(0) + (x.task.status || "").slice(1).toLowerCase()}</Badge> : "—") },
+        ] : []),
+        { label: "", num: true, width: 48, render: (x) => <CopyBtn text={x.sku_id} what="SKU id copied" /> },
+      ]} />
     </Card>
   );
 }
 
-function PauseControl({ data, toast, reload, onCancel }) {
+function PauseControl({ data, reload, onCancel }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const send = async (paused) => {
@@ -836,7 +597,7 @@ function PauseControl({ data, toast, reload, onCancel }) {
         body: JSON.stringify({ id: data.parent.item_id, paused, note }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { toast(d.error || "Couldn't change it.", false); return; }
-      toast(paused ? "Paused — listing managers won't see it now" : "Resumed — visible to listing managers again");
+      toast(paused ? "Paused. Listing managers won't see it now." : "Resumed. Listing managers can see it again.");
       setNote(""); reload();
     } finally {
       setBusy(false);
@@ -845,35 +606,24 @@ function PauseControl({ data, toast, reload, onCancel }) {
   if (!data.is_admin) return null;
   if (data.paused) {
     return (
-      <Row gap={10} style={{ background: C.warnSoft, border: `1px solid ${C.warnLine}`, borderRadius: R.lg, padding: "12px 16px", justifyContent: "space-between" }}>
-        <div style={{ fontSize: 13, color: C.warn, lineHeight: 1.5 }}>
-          <b>Paused for listing</b> — listing managers can't see this product in the hub.
-          <div style={{ fontSize: 12 }}>{data.paused.by ? `By ${data.paused.by} · ` : ""}{fmtDate(data.paused.at)}{data.paused.note ? ` · “${data.paused.note}”` : ""}</div>
-        </div>
-        <Btn kind="primary" disabled={busy} onClick={() => send(false)}>Resume listing</Btn>
-      </Row>
+      <Alert tone="warn" title="Paused: listing managers can't see this product" actions={<Button size="sm" loading={busy} onClick={() => send(false)}>Resume listing</Button>}>
+        {[data.paused.by && `By ${data.paused.by}`, fmtDate(data.paused.at), data.paused.note && `“${data.paused.note}”`].filter(Boolean).join(", ")}
+      </Alert>
     );
   }
   return (
-    <Row gap={8} style={{ background: C.subtle, borderRadius: R.lg, padding: 10 }}>
-      <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why? e.g. out of stock, price under review (optional)"
- style={{ flex: "1 1 240px" }} />
-      <Btn kind="primary" disabled={busy} onClick={() => send(true)}>Pause listing</Btn>
-      <Btn small kind="ghost" onClick={onCancel}>Cancel</Btn>
-    </Row>
+    <Card title="Pause listing" desc="Listing managers won't see this product until you resume it.">
+      <form className="ui-actions" onSubmit={(e) => { e.preventDefault(); send(true); }}>
+        <Input value={note} onChange={(e) => setNote(e.target.value)} aria-label="Reason" placeholder="Reason, e.g. out of stock (optional)" style={{ flex: "1 1 240px" }} />
+        <Button type="submit" variant="primary" loading={busy}>Pause</Button>
+        <Button onClick={onCancel}>Cancel</Button>
+      </form>
+    </Card>
   );
 }
 
-const TABS = [
-  { key: "photos", label: "Photos" },
-  { key: "price", label: "Price" },
-  { key: "listings", label: "Saved listings" },
-  { key: "skus", label: "SKU ids" },
-];
-
-function ProductView({ item, onBack, toast }) {
+function ProductView({ item, onBack }) {
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
   const [tab, setTab] = useState("photos");
   const [target, setTarget] = useState(() => {
     const v = Number(safeGet(TARGET_KEY));
@@ -904,74 +654,49 @@ function ProductView({ item, onBack, toast }) {
     navigate(`/bulk-listing?${q}`);
   };
 
-  if (error) {
-    return (
-      <Stack gap={12}>
-        <div><Btn onClick={onBack}>← All products</Btn></div>
-        <Card style={{ color: C.bad }}>{error}</Card>
-      </Stack>
-    );
-  }
-  if (!data) {
-    return <Loading />;
-  }
+  const back = <Button size="sm" icon="back" onClick={onBack}>All products</Button>;
+  if (error) return <Stack><div>{back}</div><ErrorState title="Couldn't load this product" message={error} onRetry={reload} /></Stack>;
+  if (!data) return <Stack><div>{back}</div><Loading /></Stack>;
   const p = data.parent;
   const listAt = data.pricing.priced ? (data.pricing.platforms.meesho.saved?.price ?? data.pricing.platforms.meesho.recommended) : null;
   const platformsListed = [...new Set(data.listings.map((l) => l.platform))];
 
   return (
-    <Stack gap={16}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <Btn onClick={onBack}>← All products</Btn>
-        {data.is_admin && !data.paused && !pauseOpen && <Btn onClick={() => setPauseOpen(true)}>Pause listing</Btn>}
+    <Stack>
+      <div className="ui-actions ui-actions--between">
+        {back}
+        {data.is_admin && !data.paused && !pauseOpen && <Button size="sm" icon="pause" onClick={() => setPauseOpen(true)}>Pause listing</Button>}
       </div>
-      {(data.paused || pauseOpen) && <PauseControl data={data} toast={toast} onCancel={() => setPauseOpen(false)}
-        reload={() => { setPauseOpen(false); reload(); }} />}
+      {(data.paused || pauseOpen) && <PauseControl data={data} onCancel={() => setPauseOpen(false)} reload={() => { setPauseOpen(false); reload(); }} />}
 
-      <Card style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={{ width: isMobile ? 88 : 120, height: isMobile ? 88 : 120, borderRadius: R.lg, overflow: "hidden", background: C.subtle, flex: "0 0 auto",
-          display: "flex", alignItems: "center", justifyContent: "center" }}>
-          {p.image_url ? <img src={p.image_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <Icon name="inventory" size={28} />}
-        </div>
-        <Stack gap={6} style={{ flex: "1 1 220px", minWidth: 0 }}>
-          <Row gap={8}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: C.ink, wordBreak: "break-word" }}>{p.item_id}</h2>
-            <CopyBtn text={p.item_id} toast={toast} label="" what="Product name copied" />
-          </Row>
-          {data.product?.name && data.product.name !== p.item_id && <p style={{ fontSize: 13, color: C.muted }}>{data.product.name}</p>}
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <Chip>{data.skus.length} SKU ids</Chip>
-            <Chip>{data.photos.length} photos</Chip>
-            <Chip>{data.listings.length} saved listing{data.listings.length === 1 ? "" : "s"}</Chip>
-            {data.issue_count > 0 && <Chip color={C.bad} bg={C.badSoft}>{data.issue_count} listing problem{data.issue_count === 1 ? "" : "s"}</Chip>}
-            {listAt != null && <Chip color={C.good} bg={C.goodSoft}>Meesho: list at {rupees(listAt)}</Chip>}
-            {!data.pricing.priced && <Chip color={C.bad} bg={C.badSoft}>No cost price — don't list yet</Chip>}
-            {PLATFORMS.map((pl) => platformsListed.includes(pl.key) && <Chip key={pl.key} color={pl.color} bg={`${pl.color}14`}>On {pl.label} </Chip>)}
-            {(data.categories || []).map((c) => <Chip key={c}>{c}</Chip>)}
+      <Card>
+        <div className="hub-head">
+          <Thumb src={p.image_url} size={96} />
+          <div className="hub-head__text">
+            <h2>{p.item_id} <CopyBtn text={p.item_id} what="Product name copied" /></h2>
+            {data.product?.name && data.product.name !== p.item_id && <p className="ui-small ui-muted">{data.product.name}</p>}
+            <span className="ui-tags">
+              {listAt != null ? <Badge tone="good">List on Meesho at {rupees(listAt)}</Badge> : !data.pricing.priced && <Badge tone="bad">No cost price, don't list yet</Badge>}
+              {data.issue_count > 0 && <Badge tone="bad">{plural(data.issue_count, "listing problem")}</Badge>}
+              {PLATFORMS.map((pl) => platformsListed.includes(pl.key) && <PlatformBadge key={pl.key} platform={pl.key}>On {pl.label}</PlatformBadge>)}
+              {(data.categories || []).map((c) => <Badge key={c}>{c}</Badge>)}
+            </span>
           </div>
-        </Stack>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Btn kind="primary" onClick={() => goCreate("meesho")} disabled={!data.pricing.priced}>Create Meesho listing</Btn>
-          <Btn kind="primary" onClick={() => goCreate("flipkart")} disabled={!data.pricing.priced}>Create Flipkart listing</Btn>
+          <div className="ui-actions">
+            <Button variant="primary" onClick={() => goCreate("meesho")} disabled={!data.pricing.priced}>Create Meesho listing</Button>
+            <Button onClick={() => goCreate("flipkart")} disabled={!data.pricing.priced}>Create Flipkart listing</Button>
+          </div>
         </div>
       </Card>
 
-      <div role="tablist" style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
-        {TABS.map((t) => (
-          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-            style={{ padding: "9px 14px", borderRadius: R.lg, fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap",
-              border: `1px solid ${tab === t.key ? C.brand : C.line}`, background: tab === t.key ? C.brand : C.surface,
-              color: tab === t.key ? C.surface : C.ink2 }}>
-            {t.label}{t.key === "listings" ? ` · ${data.listings.length}` : ""}
-            {t.key === "listings" && data.issue_count > 0 && <Icon name="alert" size={18} style={{ color: tab === t.key ? C.surface : C.bad }} />}
-          </button>
-        ))}
-      </div>
-
-      {tab === "photos" && <PhotosSection data={data} toast={toast} />}
-      {tab === "price" && <PriceSection data={data} toast={toast} target={target} setTarget={saveTarget} reload={reload} />}
-      {tab === "listings" && <ListingsSection data={data} toast={toast} goCreate={goCreate} reload={reload} />}
-      {tab === "skus" && <SkuSection data={data} toast={toast} />}
+      <Tabs value={tab} onChange={setTab} tabs={[
+        { key: "photos", label: "Photos", icon: "image", count: data.photos.length }, { key: "price", label: "Price", icon: "rupee" },
+        { key: "listings", label: "Saved listings", icon: "doc", count: data.listings.length }, { key: "skus", label: "SKU ids", icon: "tag", count: data.skus.length },
+      ]} />
+      {tab === "photos" && <PhotosSection data={data} />}
+      {tab === "price" && <PriceSection data={data} target={target} setTarget={saveTarget} reload={reload} />}
+      {tab === "listings" && <ListingsSection data={data} goCreate={goCreate} reload={reload} />}
+      {tab === "skus" && <SkuSection data={data} />}
     </Stack>
   );
 }
@@ -979,36 +704,21 @@ function ProductView({ item, onBack, toast }) {
 // ── the page ─────────────────────────────────────────────────────────────────
 
 export function ListingHubTab() {
-  const isMobile = useIsMobile();
   const [params, setParams] = useSearchParams();
   const item = params.get("product");
   // Shown on the search screen until dismissed; on a product page only when asked for.
   const [guide, setGuide] = useState(() => safeGet(GUIDE_KEY) !== "1" && !params.get("product"));
-  const [toast, toastNode] = useToast();
 
   const hideGuide = () => { setGuide(false); safeSet(GUIDE_KEY, "1"); };
   const open = (id) => { setParams({ product: id }); setGuide(false); window.scrollTo?.(0, 0); };
   const back = () => setParams({});
 
-  const header = useMemo(() => (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
-      <div>
-        <h1>Listing Hub</h1>
-        <p style={{ fontSize: 13, color: C.muted, maxWidth: 680, lineHeight: 1.5 }}>
-          Everything you need to list a product on Meesho or Flipkart — photos, the price to list at, every detail from earlier
-          listings and its SKU ids — in one place.
-        </p>
-      </div>
-      {!guide && <Btn onClick={() => setGuide(true)}>How to use</Btn>}
-    </div>
-  ), [guide]);
-
   return (
-    <Stack gap={16}>
-      {header}
-      {guide && <Guide onHide={hideGuide} compact={isMobile} />}
-      {item ? <ProductView key={item} item={item} onBack={back} toast={toast} /> : <SearchView onOpen={open} toast={toast} />}
-      {toastNode}
+    <Stack>
+      <PageHeader title="Listing hub" desc="Everything you need to list a product on Meesho or Flipkart: photos, the price to list at, details from earlier listings, and SKU ids."
+        actions={!guide && <Button icon="help" onClick={() => setGuide(true)}>How to use</Button>} />
+      {guide && <Guide onHide={hideGuide} />}
+      {item ? <ProductView key={item} item={item} onBack={back} /> : <SearchView onOpen={open} />}
     </Stack>
   );
 }

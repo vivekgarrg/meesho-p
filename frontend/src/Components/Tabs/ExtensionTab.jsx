@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Badge, Button, C, Card, Icon, Loading, MONO, R, Row, Stack, Table, Td, Th, confirm, useIsMobile } from "../../ui";
+import React, { useState, useEffect, useCallback } from "react";
+import {
+  Alert, Badge, Button, Card, Code, Columns, Count, EmptyState, FileButton, IconButton, Loading, PageHeader, Stack, Step, confirm,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 
 // The download/info endpoints are not business-scoped — the client is the same
@@ -12,27 +14,7 @@ const fmtBytes = (n) =>
 
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString("en-IN") : "—");
 
-function Step({ n, title, children }) {
-  return (
-    <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-      <div style={{
-        width: 24, height: 24, borderRadius: "50%", flexShrink: 0,
-        background: C.brandSoft, color: C.brand,
-        border: `1px solid ${C.brandLine}`,
-        display: "flex", alignItems: "center", justifyContent: "center",
-        fontSize: 12, fontWeight: 600,
-      }}>{n}</div>
-      <div style={{ paddingTop: 2 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{title}</div>
-        {children && <div style={{ fontSize: 12, color: C.muted, marginTop: 3, lineHeight: 1.6 }}>{children}</div>}
-      </div>
-    </div>
-  );
-}
-
 export function ExtensionTab() {
-  const isMobile = useIsMobile();
-
   const [info, setInfo] = useState(null);
   const [infoError, setInfoError] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -41,7 +23,6 @@ export function ExtensionTab() {
   const [tplLoading, setTplLoading] = useState(false);
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
-  const fileRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,7 +74,7 @@ export function ExtensionTab() {
       a.download = `meesho-templates-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      setMsg({ type: "success", text: `Exported ${Object.keys(payload).length} template(s).` });
+      setMsg({ type: "success", text: `Exported ${Object.keys(payload).length} ${Object.keys(payload).length === 1 ? "template" : "templates"}.` });
     } catch {
       setMsg({ type: "error", text: "Export failed." });
     } finally {
@@ -126,7 +107,7 @@ export function ExtensionTab() {
       }
       const bits = [`${data.created} new`, `${data.updated} updated`];
       if (data.skipped) bits.push(`${data.skipped} skipped`);
-      setMsg({ type: "success", text: `Imported — ${bits.join(", ")}.` });
+      setMsg({ type: "success", text: `Imported: ${bits.join(", ")}.` });
       loadTemplates();
     } catch {
       setMsg({ type: "error", text: "Import failed." });
@@ -136,7 +117,7 @@ export function ExtensionTab() {
   };
 
   const deleteTemplate = async (row) => {
-    if (!(await confirm(`Delete "${row.name}"? Anyone in this business using it will lose it.`))) return;
+    if (!(await confirm({ title: `Delete "${row.name}"?`, body: "Anyone in this business using it will lose it.", action: "Delete", danger: true }))) return;
     setBusy(true);
     try {
       const res = await fetch(`${API}/listing-templates/${row.id}/`, { method: "DELETE" });
@@ -151,175 +132,54 @@ export function ExtensionTab() {
   };
 
   return (
-    <Stack gap={16}>
-      {/* ── Header ── */}
-      <div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Icon name="extension" size={24} style={{ color: C.brand }} />
-          <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Browser Extension</h1>
-        </div>
-        <p style={{ fontSize: 12, color: C.faint, marginTop: 4 }}>
-          Fill Meesho listing forms from saved templates — synced to this account
-        </p>
-      </div>
+    <Stack>
+      <PageHeader title="Browser extension" desc="Fill Meesho and Flipkart listing forms from saved templates, kept on this account." />
 
-      {/* ── Download ── */}
-      <Card>
-        {loading ? (
-          <Loading />
-        ) : infoError ? (
-          <div style={{
-            padding: "12px 16px", borderRadius: R.md,
-            background: C.badSoft, border: `1px solid ${C.badLine}`, color: C.bad,
-            fontSize: 13, fontWeight: 500, display: "flex", alignItems: "center", gap: 8,
-          }}>
-            <Icon name="error" size={20} />
-            {infoError}
-          </div>
-        ) : (
-          <div style={{
-            display: "flex", gap: 20,
-            flexDirection: isMobile ? "column" : "row",
-            alignItems: isMobile ? "stretch" : "center",
-          }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <Row gap={8} style={{ marginBottom: 6 }}>
-                <span style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>{info.name}</span>
-                <Badge tone="info">v{info.version}</Badge>
-                <Badge>{fmtBytes(info.size_bytes)}</Badge>
-              </Row>
-              <p style={{ fontSize: 12, color: C.muted, lineHeight: 1.6 }}>{info.description}</p>
-              <p style={{ fontSize: 11, color: C.faint, marginTop: 6 }}>
-                Pre-configured to sync with <strong >{info.api_base}</strong> —
-                nothing to set up after installing.
-              </p>
-            </div>
-            <a href={EXT_DOWNLOAD} download style={{ textDecoration: "none" }}>
-              <Button variant="primary" size="lg" block={isMobile ? true : false}>
-                <Icon name="download" size={20} style={{ verticalAlign: "-4px" }} />
-                &nbsp;Download extension (.zip)
-              </Button>
-            </a>
-          </div>
-        )}
-      </Card>
+      {loading ? <Card><Loading /></Card> : infoError ? <Alert tone="bad">{infoError}</Alert> : (
+        <Card title={<>{info.name} <Badge>v{info.version}</Badge></>} desc={info.description}
+          actions={<Button variant="primary" icon="download" href={EXT_DOWNLOAD} download>Download (.zip, {fmtBytes(info.size_bytes)})</Button>}>
+          <p className="ui-small ui-muted">Already set to sync with <b>{info.api_base}</b>, so there's nothing to set up after installing.</p>
+        </Card>
+      )}
 
-      {/* ── Install steps ── */}
       <Card title="Install it in Chrome, Edge or Brave">
-        <Stack gap={16}>
-          <Step n={1} title="Unzip the download">
-            You'll get a folder called <code>{info?.zip_root || "meesho-lister-extension"}</code>. Keep it
-            somewhere permanent — the browser loads it from that path every time it starts.
-          </Step>
-          <Step n={2} title="Open the extensions page">
-            Go to <code>chrome://extensions</code> (or <code>edge://extensions</code>) and turn on
-            <strong> Developer mode</strong> in the top-right.
-          </Step>
-          <Step n={3} title="Load unpacked">
-            Click <strong>Load unpacked</strong> and select the unzipped folder.
-          </Step>
-          <Step n={4} title="Sign in">
-            Pin the extension, click its icon, and sign in with the same username and password you use
-            here. Templates you save are stored on this account, so they're on every browser you sign
-            in from.
-          </Step>
-          <Step n={5} title="Use it on Meesho">
-            Open a Meesho listing form → <strong>Scan page</strong> → edit anything you like →
-            <strong> Prefill all</strong>, or apply a saved template in one click.
-          </Step>
+        <Stack gap={18}>
+          <Step n={1} title="Unzip the download"><p className="ui-muted">You'll get a folder called <Code wrap>{info?.zip_root || "meesho-lister-extension"}</Code>. Keep it somewhere permanent: the browser loads it from there every time it starts.</p></Step>
+          <Step n={2} title="Open the extensions page"><p className="ui-muted">Go to <Code wrap>chrome://extensions</Code> (or <Code wrap>edge://extensions</Code>) and turn on <b>Developer mode</b> at the top right.</p></Step>
+          <Step n={3} title="Load it"><p className="ui-muted">Click <b>Load unpacked</b> and choose the unzipped folder.</p></Step>
+          <Step n={4} title="Sign in"><p className="ui-muted">Pin the extension, click its icon and sign in with the username and password you use here. Templates you save are kept on this account, so they're on every browser you sign in from.</p></Step>
+          <Step n={5} title="Use it on Meesho"><p className="ui-muted">Open a Meesho listing form, press <b>Scan page</b>, edit anything you like, then press <b>Prefill all</b>. Or apply a saved template in one click.</p></Step>
         </Stack>
       </Card>
 
-      {/* ── Templates saved on this business ── */}
-      <Card pad={false}>
-        <Row gap={10} style={{ padding: "14px 20px", borderBottom: `1px solid ${C.line}` }}>
-          <h3 className="ui-card__title">
-            Saved templates {templates.length ? `(${templates.length})` : ""}
-          </h3>
-          <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-            <Button onClick={exportTemplates} disabled={busy || !templates.length}
- size="sm">
-              <Icon name="download" size={16} style={{ verticalAlign: "-3px" }} />
-              &nbsp;Export
-            </Button>
-            <Button onClick={() => fileRef.current?.click()} disabled={busy}
- variant="soft" size="sm">
-              <Icon name="upload" size={16} style={{ verticalAlign: "-3px" }} />
-              &nbsp;Import
-            </Button>
-            <input ref={fileRef} type="file" accept="application/json" style={{ display: "none" }}
-              onChange={(e) => { importTemplates(e.target.files[0]); e.target.value = ""; }} />
-          </div>
-        </Row>
-
-        {msg && (
-          <div style={{
-            margin: "12px 20px 0", padding: "10px 14px", borderRadius: R.md, fontSize: 13, fontWeight: 500,
-            background: msg.type === "success" ? C.goodSoft : C.badSoft,
-            color: msg.type === "success" ? C.good : C.bad,
-            border: `1px solid ${msg.type === "success" ? C.goodLine : C.badLine}`,
-            display: "flex", alignItems: "center", gap: 8,
-          }}>
-            {msg.type === "success" ? <Icon name="checkCircle" size={16} /> : <Icon name="error" size={16} />}
-            {msg.text}
-            <button onClick={() => setMsg(null)}
-              style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: "inherit", fontSize: 16 }}>×</button>
-          </div>
-        )}
-
-        {tplLoading ? (
-          <Loading />
-        ) : templates.length === 0 ? (
-          <div style={{ padding: 34, textAlign: "center", color: C.faint, fontSize: 13 }}>
-            No templates yet — save one from the extension on a Meesho listing form, or import a
-            JSON export here.
-          </div>
+      <Card pad={false} title={<>Saved templates {templates.length > 0 && <Count>{templates.length}</Count>}</>}
+        actions={(
+          <>
+            <Button size="sm" icon="download" onClick={exportTemplates} disabled={busy || !templates.length}>Export</Button>
+            <FileButton size="sm" icon="upload" accept="application/json" disabled={busy} onFiles={([f]) => importTemplates(f)}>Import</FileButton>
+          </>
+        )}>
+        {msg && <div className="ui-pad"><Alert tone={msg.type === "success" ? "good" : "bad"} onClose={() => setMsg(null)}>{msg.text}</Alert></div>}
+        {tplLoading ? <Loading /> : templates.length === 0 ? (
+          <EmptyState compact icon="extension" title="No templates yet">Save one from the extension on a Meesho listing form, or import a JSON export here.</EmptyState>
         ) : (
-
-            <Table>
-              <thead>
-                <tr>
-                  <Th>Template</Th><Th num>Fields</Th><Th>Saved from</Th><Th>Updated</Th><Th>By</Th><Th aria-label="Actions" />
-                </tr>
-              </thead>
-              <tbody>
-                {templates.map((t, idx) => (
-                  <tr key={t.id}>
-                    <Td strong>{t.name}</Td>
-                    <Td num strong style={{ fontFamily: MONO }}>{t.field_count}</Td>
-                    <Td muted style={{ maxWidth: 240 }}>
-                      <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 230 }}
-                        title={t.source_url}>{t.source_url || "—"}</div>
-                    </Td>
-                    <Td nowrap>{fmtWhen(t.updated_at)}</Td>
-                    <Td>
-                      {t.updated_by_name || t.created_by_name || "—"}
-                    </Td>
-                    <Td>
-                      <button onClick={() => deleteTemplate(t)} disabled={busy}
-                        title="Delete this template"
-                        style={{ background: "none", border: "none", cursor: "pointer", color: C.lineStrong, padding: 2 }}>
-                        <Icon name="trash" size={20} />
-                      </button>
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-
+          <Columns rows={templates} rowKey={(t) => t.id} minWidth={680} cols={[
+            { label: "Template", strong: true, render: (t) => t.name },
+            { label: "Fields", num: true, render: (t) => t.field_count },
+            { label: "Saved from", muted: true, render: (t) => <span className="ui-clip" title={t.source_url}>{t.source_url || "—"}</span> },
+            { label: "Updated", nowrap: true, render: (t) => fmtWhen(t.updated_at) },
+            { label: "By", render: (t) => t.updated_by_name || t.created_by_name || "—" },
+            { label: "", num: true, render: (t) => <IconButton size="sm" icon="trash" label={`Delete ${t.name}`} onClick={() => deleteTemplate(t)} disabled={busy} /> },
+          ]} />
         )}
       </Card>
 
-      {/* ── What gets stored where ── */}
-      <Card title="What's stored where" style={{ background: C.subtle }}>
-        <ul style={{ fontSize: 12, color: C.ink2, lineHeight: 1.9, paddingLeft: 18, margin: 0 }}>
-          <li><strong>Listing templates</strong> — on this account, against the business selected in the
-            extension. Everyone with access to that business can use them.</li>
-          <li><strong>Your password</strong> — never stored. The extension exchanges it for a session
-            token at sign-in and discards it.</li>
-          <li><strong>Image-generation API key</strong> — stays in your browser and goes only to the
-            image provider you choose, never to this server.</li>
-        </ul>
+      <Card title="What's stored where">
+        <dl className="ui-lines ui-lines--text">
+          <div><dt>Listing templates</dt><dd>On this account, under the business chosen in the extension. Everyone with access to that business can use them.</dd></div>
+          <div><dt>Your password</dt><dd>Never stored. The extension swaps it for a session token when you sign in, then forgets it.</dd></div>
+          <div><dt>Image-generation API key</dt><dd>Stays in your browser and goes only to the image provider you choose, never to this server.</dd></div>
+        </dl>
       </Card>
     </Stack>
   );
