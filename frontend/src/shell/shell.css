@@ -30,11 +30,11 @@
 .sh-side--rail .sh-group + .sh-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--c-line); }
 .sh-group__head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 6px 8px; background: none; border: 0; border-radius: var(--r-sm); font-size: 12px; font-weight: 500; color: var(--c-faint); text-align: left; }
 .sh-group__head > .ui-icon { opacity: 0; transition: opacity .12s; }
-.sh-group__head:hover, .sh-group__head:focus-visible { color: var(--c-ink2); }
+.sh-group__head:hover, .sh-group__head:focus-visible { color: var(--c-ink-2); }
 .sh-group__head:hover > .ui-icon, .sh-group__head:focus-visible > .ui-icon, .sh-group__head[aria-expanded="false"] > .ui-icon { opacity: 1; }
 .sh-group__head:disabled { cursor: default; color: var(--c-faint); } .sh-group__head:disabled > .ui-icon { opacity: 0; }
 
-.sh-link { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 8px; border-radius: var(--r-md); font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--c-ink2); text-decoration: none; }
+.sh-link { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 8px; border-radius: var(--r-md); font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--c-ink-2); text-decoration: none; }
 .sh-link > .ui-icon { color: var(--c-faint); }
 .sh-link:hover { background: var(--c-sunken); color: var(--c-ink); }
 .sh-link.is-on { background: var(--c-brand-soft); color: var(--c-brand); font-weight: 600; }
@@ -58,7 +58,7 @@
 .sh-pop--right { right: 0; } .sh-pop--left { left: 0; }
 @keyframes ui-pop { from { opacity: 0; transform: translateY(-4px); } }
 
-.sh-ctl { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px; background: var(--c-surface); border: 1px solid var(--c-line-strong); border-radius: var(--r-md); font-size: 13px; font-weight: 500; color: var(--c-ink2); white-space: nowrap; min-width: 0; }
+.sh-ctl { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px; background: var(--c-surface); border: 1px solid var(--c-line-strong); border-radius: var(--r-md); font-size: 13px; font-weight: 500; color: var(--c-ink-2); white-space: nowrap; min-width: 0; }
 button.sh-ctl:hover, .sh-ctl.is-open { background: var(--c-sunken); color: var(--c-ink); }
 .sh-ctl > .ui-icon { color: var(--c-faint); }
 .sh-ctl.is-on { background: var(--c-brand-soft); border-color: var(--c-brand-line); color: var(--c-brand); } .sh-ctl.is-on > .ui-icon { color: var(--c-brand); }
@@ -81,7 +81,7 @@ button.sh-ctl:hover, .sh-ctl.is-open { background: var(--c-sunken); color: var(-
 
 .sh-period { width: 292px; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
 .sh-period h4 { font-size: 12px; font-weight: 500; color: var(--c-muted); margin: 0 0 6px 2px; }
-.sh-period button:not(.ui-btn) { height: 32px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; font-size: 13px; font-weight: 500; color: var(--c-ink2); }
+.sh-period button:not(.ui-btn) { height: 32px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; font-size: 13px; font-weight: 500; color: var(--c-ink-2); }
 .sh-period button:not(.ui-btn):hover { background: var(--c-sunken); }
 .sh-period button.is-on:not(.ui-btn) { background: var(--c-brand); color: var(--c-on-brand); font-weight: 600; }
 .sh-period__all { background: var(--c-subtle) !important; border-color: var(--c-line) !important; } .sh-period__all.is-on { background: var(--c-brand) !important; border-color: var(--c-brand) !important; }
@@ -91,7 +91,7 @@ button.sh-ctl:hover, .sh-ctl.is-open { background: var(--c-sunken); color: var(-
 .sh-period__custom > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sh-period__custom h4 { margin-bottom: 0; } .sh-period__custom input { min-width: 0; width: 100%; }
 
 /* ── Flipkart logged out ─────────────────────────────────────────────────── */
-.sh-login { background: var(--c-surface); border: 1px solid var(--c-bad-line); border-radius: var(--r-md); font-size: 13px; color: var(--c-ink2); }
+.sh-login { background: var(--c-surface); border: 1px solid var(--c-bad-line); border-radius: var(--r-md); font-size: 13px; color: var(--c-ink-2); }
 .sh-login__head { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 8px 12px; background: var(--c-bad-soft); border: 0; border-radius: calc(var(--r-md) - 1px); text-align: left; color: var(--c-ink); }
 .sh-login__head > .ui-icon:first-child { color: var(--c-bad); } .sh-login__head > .ui-icon:last-child { margin-left: auto; color: var(--c-muted); } .sh-login__head b { font-weight: 600; }
 .sh-login__head[aria-expanded="true"] { border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0; }

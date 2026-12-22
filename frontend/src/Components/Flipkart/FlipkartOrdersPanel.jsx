@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
-  Badge, C, Card, EmptyState, ErrorState, FilterChips, Loading, MONO, OrderStatus, Pagination, Row, SearchInput, Stack, Stat, StatGrid,
-  Table, Td, Th,
+  C, Card, Code, EmptyRow, EmptyState, ErrorState, FilterChips, Loading, OrderStatus, Pagination, SearchInput, Select, Stack, Stat,
+  StatGrid, Table, Td, Th, Toolbar, dayLabel, words,
 } from "../../ui";
 import { useSearchParams } from 'react-router-dom';
 import { useBusiness } from '../../contexts/BusinessContext';
@@ -15,9 +15,9 @@ const STATUS_FILTERS = [
   ...Object.entries(ORDER_STATUS_META).map(([value, m]) => ({ value, label: m.label})),
 ];
 const SETTLED_FILTERS = [
-  { value: '', label: 'Any payment state' },
-  { value: 'yes', label: 'Settled' },
-  { value: 'no', label: 'Not settled yet' },
+  { value: '', label: 'Paid or not' },
+  { value: 'yes', label: 'Paid' },
+  { value: 'no', label: 'Not paid yet' },
 ];
 
 const count = (n) => Number(n || 0).toLocaleString('en-IN');
@@ -58,86 +58,67 @@ export function FlipkartOrdersPanel() {
 
       <StatGrid>
         <Stat label="Order items" value={count(a.total_items)} sub={`${count(a.total_units)} units`} />
-        <Stat label="Delivered" value={count(a.delivered)} tone="good" />
-        <Stat label="Returned" value={count(a.returned)} sub={`${a.return_rate_pct}% of shipped items`} tone="bad" />
+        <Stat label="Delivered" value={count(a.delivered)} />
+        <Stat label="Returned" value={count(a.returned)} sub={`${a.return_rate_pct}% of shipped items`} />
         <Stat label="Cancelled" value={count(a.cancelled)} sub={`${a.cancel_rate_pct}% of orders`} />
-        <Stat label="Settled" value={count(a.settled_items)} sub={`${count(a.total_items - a.settled_items)} not paid yet`} />
+        <Stat label="Paid" value={count(a.settled_items)} sub={`${count(a.total_items - a.settled_items)} not paid yet`} />
         <Stat label="Delivered, not paid" value={count(a.delivered_unsettled)} tone={a.delivered_unsettled ? "warn" : undefined} />
-        <Stat label="Returned after payout" value={count(a.returned_after_settlement)} sub="clawback expected" tone={a.returned_after_settlement ? "bad" : undefined} />
+        <Stat label="Returned after payout" value={count(a.returned_after_settlement)} sub="Will be taken back" tone={a.returned_after_settlement ? "bad" : undefined} />
       </StatGrid>
 
-      <Row gap={14}>
-        <FilterChips options={STATUS_FILTERS} value={status} onChange={reset(setStatus)} />
-        <FilterChips options={SETTLED_FILTERS} value={settled} onChange={reset(setSettled)} />
-        <div style={{ marginLeft: 'auto' }}>
-          <SearchInput value={search} onChange={reset(setSearch)} placeholder="Order id / SKU / product…" />
-        </div>
-      </Row>
-
       <Card pad={false} style={{ opacity: loading ? 0.6 : 1 }}>
+        <Toolbar inCard>
+          <SearchInput value={search} onChange={reset(setSearch)} placeholder="Order id, SKU or product" />
+          <FilterChips options={STATUS_FILTERS} value={status} onChange={reset(setStatus)} />
+          <Select value={settled} onChange={(e) => reset(setSettled)(e.target.value)} aria-label="Payment" style={{ width: 'auto' }}>
+            {SETTLED_FILTERS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+          </Select>
+        </Toolbar>
 
-          <Table minWidth={1100}>
-            <thead>
-              <tr>
-                <Th>Order</Th><Th>Date</Th><Th>Status</Th><Th>SKU / product</Th><Th style={{ textAlign: "center" }}>Qty</Th><Th>Courier</Th><Th>Dispatched</Th><Th>Delivered</Th><Th>Reason</Th><Th>Payment</Th>
+        <Table minWidth={980}>
+          <thead>
+            <tr><Th>Order</Th><Th>Status</Th><Th>Product</Th><Th num>Qty</Th><Th>Courier</Th><Th>Sent and delivered</Th><Th>Reason</Th><Th num>Payment</Th></tr>
+          </thead>
+          <tbody>
+            {data.results.length === 0 && <EmptyRow cols={8}>No orders match these filters.</EmptyRow>}
+            {data.results.map((o) => (
+              <tr key={o.id}>
+                <Td>
+                  <Code>{o.order_id}</Code>
+                  <div className="ui-muted ui-small">{dayLabel(o.order_date)}</div>
+                  {String(o.order_item_id) !== String(o.order_id).replace(/^OD/, '') && <div className="ui-muted ui-small" style={{ whiteSpace: 'nowrap' }}>Item <Code>{o.order_item_id}</Code></div>}
+                </Td>
+                <Td>
+                  <OrderStatus status={o.status} />
+                  {(o.dispatch_sla_breached || o.delivery_sla_breached) && (
+                    <div className="ui-small" style={{ color: C.warn, marginTop: 3 }}>{o.dispatch_sla_breached ? 'Sent late' : 'Delivered late'}</div>
+                  )}
+                </Td>
+                <Td style={{ maxWidth: 240 }}>
+                  {o.sku ? <Code>{o.sku}</Code> : '—'}
+                  <div className="ui-muted ui-small ui-ellipsis" title={o.product_title}>{o.product_title}</div>
+                </Td>
+                <Td num>{o.quantity}</Td>
+                <Td>
+                  {o.logistics_partner || '—'}
+                  {o.delivery_tracking_id && <div className="ui-small ui-muted"><Code>{o.delivery_tracking_id}</Code></div>}
+                </Td>
+                <Td nowrap>
+                  {o.dispatched_date ? dayLabel(o.dispatched_date) : <span className="ui-faint">Not sent</span>}
+                  {o.delivery_date && <div className="ui-small ui-muted">Delivered {dayLabel(o.delivery_date)}</div>}
+                </Td>
+                <Td muted style={{ maxWidth: 190 }}>
+                  {words(o.return_reason || o.cancellation_reason) || '—'}
+                  {o.return_sub_reason && o.return_sub_reason !== o.return_reason && <div className="ui-small">{words(o.return_sub_reason)}</div>}
+                </Td>
+                <Td num>
+                  {o.settled ? <><Signed value={o.settlement_value} /><div className="ui-small ui-muted">Paid</div></>
+                    : o.status === 'CANCELLED' ? <span className="ui-faint">—</span> : <span className="ui-muted">Not paid yet</span>}
+                </Td>
               </tr>
-            </thead>
-            <tbody>
-              {data.results.length === 0 && (
-                <tr>
-                  <Td colSpan={10} muted style={{ textAlign: 'center' }}>
-                    No orders match these filters.
-                  </Td>
-                </tr>
-              )}
-              {data.results.map((o, idx) => (
-                <tr key={o.id}>
-                  <Td>
-                    <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 12, color: C.info }}>{o.order_id}</div>
-                    <div style={{ fontSize: 11, color: C.faint }}>item {o.order_item_id}</div>
-                  </Td>
-                  <Td nowrap muted>{o.order_date || '—'}</Td>
-                  <Td>
-                    <OrderStatus status={o.status} />
-                    {(o.dispatch_sla_breached || o.delivery_sla_breached) && (
-                      <div style={{ fontSize: 11, color: C.warn, marginTop: 3 }}>
-                        {o.dispatch_sla_breached ? 'dispatch' : 'delivery'} SLA missed
-                      </div>
-                    )}
-                  </Td>
-                  <Td style={{ maxWidth: 240 }}>
-                    <Badge tone="brand">{o.sku || '—'}</Badge>
-                    <div style={{ fontSize: 11, color: C.ink2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 3 }} title={o.product_title}>
-                      {o.product_title}
-                    </div>
-                  </Td>
-                  <Td style={{ textAlign: 'center' }}>{o.quantity}</Td>
-                  <Td muted>
-                    {o.logistics_partner || '—'}
-                    {o.delivery_tracking_id && <div style={{ fontFamily: MONO, fontSize: 11, color: C.faint }}>{o.delivery_tracking_id}</div>}
-                  </Td>
-                  <Td nowrap muted>{o.dispatched_date || '—'}</Td>
-                  <Td nowrap muted>{o.delivery_date || '—'}</Td>
-                  <Td muted style={{ maxWidth: 180 }}>
-                    {o.return_reason || o.cancellation_reason || '—'}
-                    {o.return_sub_reason && o.return_sub_reason !== o.return_reason && (
-                      <div style={{ fontSize: 11, color: C.faint }}>{o.return_sub_reason}</div>
-                    )}
-                  </Td>
-                  <Td nowrap>
-                    {o.settled ? (
-                      <><span style={{ fontSize: 11, fontWeight: 600 }}>Settled </span><Signed value={o.settlement_value} /></>
-                    ) : o.status === 'CANCELLED' ? (
-                      <span style={{ fontSize: 11, color: C.lineStrong }}>—</span>
-                    ) : (
-                      <span style={{ fontSize: 11, fontWeight: 500 }}>Not paid yet</span>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-
+            ))}
+          </tbody>
+        </Table>
         <Pagination page={page} pageSize={PAGE_SIZE} total={data.total} onChange={setPage} />
       </Card>
     </Stack>

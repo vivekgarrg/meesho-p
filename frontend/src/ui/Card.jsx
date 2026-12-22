@@ -15,11 +15,12 @@ export const Card = React.forwardRef(function Card(
 ) {
   const Tag = as || (onClick ? "button" : "section");
   const head = title || actions;
+  const some = React.Children.toArray(children).length > 0;   // a card can be its header alone
   return (
     <Tag ref={ref} onClick={onClick} type={onClick && !as ? "button" : undefined}
       className={cx("ui-card", tone && `ui-card--${tone}`, onClick && "ui-card--click", !pad && "ui-card--flush", head && "ui-card--headed", className)} {...rest}>
       {head && <CardHeader title={title} desc={desc} actions={actions} />}
-      {head ? <div className="ui-card__body" style={bodyStyle}>{children}</div> : children}
+      {head ? some && <div className="ui-card__body" style={bodyStyle}>{children}</div> : children}
     </Tag>
   );
 });

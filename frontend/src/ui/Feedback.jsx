@@ -77,7 +77,20 @@ export function Meter({ value, tone = "brand", height = 6, label, style }) {
   return <span className="ui-meter" role="progressbar" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100} aria-label={label} style={{ height, ...style }}><i className={`ui-meter--${tone}`} style={{ width: `${v}%` }} /></span>;
 }
 
-/** Horizontal bars, one series: label, bar, value. rows: [{ key?, label, value, tone?, color?, tooltip? }] */
+/** One whole split into its parts. parts: [{ label, value, color }]; `legend` names them underneath with their numbers. */
+export function SplitBar({ parts, height = 8, legend = false, format = (v) => v.toLocaleString("en-IN") }) {
+  const some = parts.filter((p) => p.value > 0);
+  return (
+    <div className="ui-split">
+      <div role="img" aria-label={some.map((p) => `${p.label} ${format(p.value)}`).join(", ") || "Nothing yet"} className="ui-split__bar" style={{ height }}>
+        {some.map((p) => <i key={p.label} title={`${p.label}: ${format(p.value)}`} style={{ flex: p.value, background: p.color }} />)}
+      </div>
+      {legend && <div className="ui-split__legend">{parts.map((p) => <span key={p.label}><i style={{ background: p.color }} aria-hidden />{p.label} <b>{format(p.value)}</b></span>)}</div>}
+    </div>
+  );
+}
+
+/** Horizontal bars: label, bar, value. rows: [{ key?, label, value, tone?, color?, tooltip?, parts? }] — `parts` splits the bar, as in SplitBar. */
 export function BarList({ rows, tone = "info", color, format = (v) => (v ?? 0).toLocaleString("en-IN"), onRow }) {
   const max = Math.max(1, ...rows.map((r) => r.value || 0));
   return (
@@ -87,7 +100,7 @@ export function BarList({ rows, tone = "info", color, format = (v) => (v ?? 0).t
         return (
           <Tag key={r.key || r.label} role={onRow ? undefined : "listitem"} type={onRow ? "button" : undefined} className="ui-bars__row" onClick={onRow ? () => onRow(r) : undefined} title={r.tooltip || `${r.label}: ${format(r.value)}`}>
             <span className="ui-bars__label">{r.label}</span>
-            <span className="ui-meter" style={{ height: 8 }}><i className={r.color || color ? undefined : `ui-meter--${r.tone || tone}`} style={{ width: `${Math.max(r.value ? 2 : 0, (100 * (r.value || 0)) / max)}%`, background: r.color || color || undefined }} /></span>
+            {r.parts ? <span style={{ width: `${Math.max(r.value ? 2 : 0, (100 * (r.value || 0)) / max)}%` }}><SplitBar parts={r.parts} /></span> : <span className="ui-meter" style={{ height: 8 }}><i className={r.color || color ? undefined : `ui-meter--${r.tone || tone}`} style={{ width: `${Math.max(r.value ? 2 : 0, (100 * (r.value || 0)) / max)}%`, background: r.color || color || undefined }} /></span>}
             <span className="ui-bars__value">{format(r.value)}</span>
           </Tag>
         );

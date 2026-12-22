@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 import { EmptyState } from "./Feedback";
 
@@ -57,19 +58,46 @@ export function Pagination({ page, pageSize, total, onChange, always = false }) 
 }
 
 /** A product's photo, or a quiet placeholder. */
-export function Thumb({ src, size = 40, alt = "", onClick }) {
+export function Thumb({ src, size = 40, alt = "", onClick, zoom = false }) {
   const [broken, setBroken] = React.useState(false);
+  const [at, setAt] = React.useState(null);      // where the enlarged picture sits while the pointer is over a `zoom` thumbnail
   React.useEffect(() => { setBroken(false); }, [src]);
   const style = { width: size, height: size };
   if (!src || broken) return <span className="ui-thumb ui-thumb--none" style={style} aria-hidden><Icon name="image" size={Math.round(size * 0.45)} /></span>;
-  return <img className="ui-thumb" src={src} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" style={{ ...style, cursor: onClick ? "zoom-in" : undefined }} onError={() => setBroken(true)} onClick={onClick} />;
+  const place = (e) => {
+    const r = e.currentTarget.getBoundingClientRect(), w = 300;
+    setAt({ left: r.right + 12 + w < window.innerWidth ? r.right + 12 : Math.max(8, r.left - 12 - w),
+      top: Math.min(Math.max(8, r.top + r.height / 2 - w / 2), window.innerHeight - w - 8) });
+  };
+  return (
+    <>
+      <img className="ui-thumb" src={src} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" style={{ ...style, cursor: onClick || zoom ? "zoom-in" : undefined }}
+        onError={() => setBroken(true)} onClick={onClick} onMouseEnter={zoom ? place : undefined} onMouseLeave={zoom ? () => setAt(null) : undefined} />
+      {at && createPortal(<img className="ui-zoomed" src={src} alt="" style={at} />, document.body)}
+    </>
+  );
+}
+
+/** What can be done with the ticked rows — in reach at the foot of the screen while any are ticked. */
+export function SelectionBar({ count, note, onClear, disabled, children }) {
+  if (!count) return null;
+  return (
+    <div role="region" aria-label="Selected rows" className="ui-selected">
+      <b>{count.toLocaleString("en-IN")} selected</b>
+      {note && <span>{note}</span>}
+      <div className="ui-actions ui-actions--end">
+        {onClear && <button type="button" className="ui-selected__clear" onClick={onClear} disabled={disabled}>Clear</button>}
+        {children}
+      </div>
+    </div>
+  );
 }
 
 /** Photo, SKU and name — how a product looks in any list. */
-export function ProductCell({ src, sku, name, meta, size = 40, onImage }) {
+export function ProductCell({ src, sku, name, meta, size = 40, onImage, zoom = false }) {
   return (
     <div className="ui-product">
-      <Thumb src={src} size={size} onClick={onImage} />
+      <Thumb src={src} size={size} onClick={onImage} zoom={zoom} />
       <div className="ui-product__text">
         {sku && <span className="ui-product__sku">{sku}</span>}
         {name && <span className="ui-product__name">{name}</span>}
@@ -83,14 +111,14 @@ export function ProductCell({ src, sku, name, meta, size = 40, onImage }) {
  * A table from a list of columns, for plain read-only lists.
  *   cols  [{ label, render(row), num, muted, strong, nowrap, tone, width }]   tone may be a function of the row
  */
-export function Columns({ cols, rows, empty = "Nothing in this period.", rowKey, onRow, ...rest }) {
+export function Columns({ cols, rows, empty = "Nothing in this period.", rowKey, onRow, rowActive, sort, onSort, ...rest }) {
   return (
     <Table {...rest}>
-      <thead><tr>{cols.map((c, i) => <Th key={i} num={c.num} style={c.width ? { width: c.width } : undefined}>{c.label}</Th>)}</tr></thead>
+      <thead><tr>{cols.map((c, i) => <Th key={i} num={c.num} sort={sort && c.sort === sort.by ? sort.dir : undefined} onSort={c.sort && onSort ? () => onSort(c.sort) : undefined} style={c.width ? { width: c.width } : undefined}>{c.label}</Th>)}</tr></thead>
       <tbody>
         {rows.length === 0 && <EmptyRow cols={cols.length}>{empty}</EmptyRow>}
         {rows.map((r, ri) => (
-          <tr key={rowKey ? rowKey(r) : ri} onClick={onRow ? () => onRow(r) : undefined} className={onRow ? "is-click" : undefined}>
+          <tr key={rowKey ? rowKey(r, ri) : ri} onClick={onRow ? () => onRow(r) : undefined} className={[onRow && "is-click", rowActive?.(r) && "is-active"].filter(Boolean).join(" ") || undefined}>
             {cols.map((c, i) => <Td key={i} num={c.num} muted={c.muted} strong={c.strong} nowrap={c.nowrap} tone={typeof c.tone === "function" ? c.tone(r) : c.tone}>{c.render(r)}</Td>)}
           </tr>
         ))}

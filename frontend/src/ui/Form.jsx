@@ -74,6 +74,16 @@ export function Radio({ checked, onChange, label, hint, name, disabled, style })
   );
 }
 
+/** One of a few ways of working, as a card: a title, what it means, and its own settings below when picked. */
+export function OptionCard({ checked, onChange, title, hint, name, disabled, children }) {
+  return (
+    <label className={cx("ui-option", checked && "is-on", disabled && "is-disabled")}>
+      <input type="radio" name={name} checked={!!checked} disabled={disabled} onChange={() => onChange?.()} />
+      <span style={{ minWidth: 0, flex: 1 }}><b>{title}</b>{hint && <small>{hint}</small>}{children}</span>
+    </label>
+  );
+}
+
 /** On / off, effective straight away (a checkbox is for something saved later). */
 export function Switch({ checked, onChange, label, hint, disabled, tone = "brand", title, "aria-label": ariaLabel }) {
   return (

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Button, C, Card, Input, Loading, MONO, R, Stack } from "../../ui";
+import { Alert, Button, Code, Field, FilterChips, Input, Loading, Modal, Stack } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -36,12 +36,6 @@ function ParentLinkDialog({ businessId, businessName, sku, onClose, onLinked }) 
       })
       .catch((e) => setErr(e.message === "Failed to fetch" ? "Couldn't reach the server." : e.message));
   }, [businessId, sku]);
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const known = d && d.parents.includes(pick);
   const link = async () => {
     setBusy(true); setErr(null);
@@ -57,48 +51,24 @@ function ParentLinkDialog({ businessId, businessName, sku, onClose, onLinked }) 
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Link ${sku} to a parent`} onClick={(e) => { e.stopPropagation(); onClose(); }}
-      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(15,23,42,.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <Card onClick={(e) => e.stopPropagation()} as="div" style={{ width: "100%", maxWidth: 460, display: "flex", flexDirection: "column", gap: 12 }}>
-        <div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: C.ink }}>Link to a parent</div>
-          <div style={{ fontSize: 13, color: C.muted, marginTop: 2, wordBreak: "break-all" }}>
-            <b style={{ fontFamily: MONO, color: C.ink }}>{sku}</b> · {businessName}
-          </div>
-        </div>
+    <Modal size="sm" title="Link to a parent" desc={<><Code wrap>{sku}</Code> · {businessName}</>} onClose={onClose} busy={busy} onClick={(e) => e.stopPropagation()}
+      footer={<><Button onClick={onClose}>Cancel</Button><Button onClick={link} disabled={!known || busy} variant="primary">{busy ? "Linking…" : "Link"}</Button></>}>
+      <Stack gap={16}>
         {!d && !err && <Loading />}
         {d && (
           <>
             {d.suggestions.length > 0 && (
-              <Stack gap={6}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>Looks like</span>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {d.suggestions.map((s) => (
-                    <button key={s.item_id} onClick={() => setPick(s.item_id)} aria-pressed={pick === s.item_id}
-                      style={{ padding: "6px 10px", borderRadius: R.full, fontSize: 13, fontWeight: 600, cursor: "pointer",
-                        border: `1px solid ${pick === s.item_id ? C.brand : C.line}`, background: pick === s.item_id ? C.brandSoft : C.surface,
-                        color: pick === s.item_id ? C.brand : C.ink2 }}>{s.item_id}</button>
-                  ))}
-                </div>
-              </Stack>
+              <Field label="Looks like"><FilterChips label="Suggested parents" value={pick} onChange={setPick} options={d.suggestions.map((s) => ({ value: s.item_id, label: s.item_id }))} /></Field>
             )}
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12, fontWeight: 600, color: C.muted }}>
-              Parent on SKU Pricing ({d.parents.length})
-              <Input list="parent-link-options" value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Type to search parents…" autoFocus
- style={{ textTransform: "none" }} />
-              <datalist id="parent-link-options">{d.parents.map((p) => <option key={p} value={p} />)}</datalist>
-            </label>
-            {pick && !known && <div style={{ fontSize: 13, color: C.warn, fontWeight: 600 }}>No parent called “{pick}” — pick one from the list, or make it on SKU Pricing first.</div>}
-            <div style={{ fontSize: 12, color: C.muted }}>As on SKU Pricing, the SKU then takes the parent's price.</div>
+            <Field label={`Parent on SKU Pricing (${d.parents.length})`} hint="The SKU then takes the parent's price, as on SKU Pricing."
+              error={pick && !known ? `No parent called “${pick}”. Pick one from the list, or make it on SKU Pricing first.` : undefined}>
+              <Input list="parent-link-options" value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Type to search parents…" autoFocus />
+            </Field>
+            <datalist id="parent-link-options">{d.parents.map((p) => <option key={p} value={p} />)}</datalist>
           </>
         )}
-        {err && <div role="alert" style={{ color: C.bad, fontWeight: 600, fontSize: 13 }}>{err}</div>}
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-          <Button onClick={onClose} size="sm">Cancel</Button>
-          <Button onClick={link} disabled={!known || busy} variant="primary" size="sm">
-            {busy ? "Linking…" : "Link"}</Button>
-        </div>
-      </Card>
-    </div>
+        {err && <Alert tone="bad">{err}</Alert>}
+      </Stack>
+    </Modal>
   );
 }

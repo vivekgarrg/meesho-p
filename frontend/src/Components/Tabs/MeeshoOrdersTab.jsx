@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
-  Alert, Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Row, SHADOW, Select, Spinner, Stack, Table, Td, Th, useIsMobile,
+  Alert, Badge, Button, Card, Checkbox, Code, Columns, Count, EmptyState, Field, Input, List, ListRow, Loading, Modal, ProductCell, Row,
+  SearchInput, SectionTitle, Select, SelectionBar, Stack, Stat, StatGrid, StatusDot, Toolbar, ago, num, useIsMobile,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
-import { Link } from "react-router-dom";
 
 /*
  * Meesho Orders — one of the Meesho panel's order lists as the sync last
@@ -14,114 +14,66 @@ import { Link } from "react-router-dom";
  * Refresh pulls now; otherwise the sync pulls every few minutes.
  */
 
-const TONE = { hold: "#B45309", pending: C.brand, ready_to_ship: "#2563EB", shipped: "#059669", cancelled: C.bad };
 const SLA = {
-  breached: { label: "SLA breached", tone: "bad" },
-  breaching_soon: { label: "Breaching soon", tone: "warn" },
+  breached: { label: "Late", tone: "bad" },
+  breaching_soon: { label: "Due soon", tone: "warn" },
   sla_others: { label: "On time", tone: "neutral" },
 };
 const slaOf = (s) => SLA[s] || (s && s.includes("breach") ? SLA.breached : s ? { label: s.replace(/_/g, " "), tone: "neutral" } : null);
 const day = (iso) => (iso ? new Date(iso.length <= 10 ? `${iso}T00:00:00` : iso.replace(/([+-]\d\d)(\d\d)$/, "$1:$2"))
   .toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "—");
 const time = (iso) => (iso ? new Date(iso.replace(/([+-]\d\d)(\d\d)$/, "$1:$2")).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
-const ago = (iso) => {
-  if (!iso) return "never";
-  const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000));
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  return time(iso);
-};
-const labelText = (l) => (l === false || l === "Not Downloaded" ? "Label not downloaded" : l === true ? "Label ready" : l || "");
 const labelDone = (r) => !(r.label === false || r.label === "Not Downloaded" || !r.label);
 const LABEL_FILTERS = [
   { key: "all", label: "All labels", test: () => true },
-  { key: "todo", label: "Label not downloaded", test: (r) => !labelDone(r) },
-  { key: "done", label: "Label downloaded", test: labelDone },
+  { key: "todo", label: "To make", test: (r) => !labelDone(r) },
+  { key: "done", label: "Downloaded", test: labelDone },
 ];
 const isBreached = (r) => !!r.sla_status && r.sla_status.includes("breach") && !r.sla_status.includes("soon");
 const SLA_FILTERS = [
-  { key: "all", label: "Any SLA", test: () => true },
-  { key: "breached", label: "Breached", test: isBreached },
-  { key: "soon", label: "Breaching soon", test: (r) => r.sla_status === "breaching_soon" },
+  { key: "all", label: "Any due date", test: () => true },
+  { key: "breached", label: "Late", test: isBreached },
+  { key: "soon", label: "Due soon", test: (r) => r.sla_status === "breaching_soon" },
   { key: "ok", label: "On time", test: (r) => !isBreached(r) && r.sla_status !== "breaching_soon" },
 ];
 const keyOf = (r) => `${r.business_id}:${r.sub_order_num}`;
 const BUSY = ["QUEUED", "RUNNING"];
 
 /** Packet ID (from the Orders CSV) and AWB (once Meesho has labelled it). */
-function ShipIds({ r, compact }) {
-  if (!r.packet_id && !r.awb) return compact ? null : <span style={{ color: C.faint }}>—</span>;
+function ShipIds({ r }) {
+  if (!r.packet_id && !r.awb) return <span className="ui-faint">—</span>;
   return (
-    <span style={{ display: "inline-flex", flexDirection: compact ? "row" : "column", gap: compact ? 8 : 1, flexWrap: "wrap", fontFamily: MONO, fontSize: 12 }}>
-      {r.packet_id && <span title="Packet ID"><span style={{ color: C.faint }}>PKT </span><b style={{ color: C.ink }}>{r.packet_id}</b></span>}
-      {r.awb && <span title="AWB"><span style={{ color: C.faint }}>AWB </span><span style={{ color: C.ink2 }}>{r.awb}</span></span>}
+    <span className="ui-ids">
+      {r.awb && <span><small>AWB</small> <Code>{r.awb}</Code></span>}
+      {r.packet_id && <span><small>Packet</small> <Code>{r.packet_id}</Code></span>}
     </span>
   );
 }
 
-const PREVIEW = 300;
-function Img({ src, size = 44 }) {
-  const [bad, setBad] = useState(false);
-  const [at, setAt] = useState(null);     // where the enlarged preview sits while the pointer is over the image
-  const box = {
-    width: size, height: size, borderRadius: R.md, flexShrink: 0, overflow: "hidden", background: C.subtle, border: `1px solid ${C.line}`,
-    display: "flex", alignItems: "center", justifyContent: "center"
-  };
-  if (!src || bad) return <Icon name="inventory" size={18} style={{ marginInline: "auto" }} />;
-  const place = (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const left = r.right + 12 + PREVIEW < window.innerWidth ? r.right + 12 : Math.max(8, r.left - 12 - PREVIEW);
-    const top = Math.min(Math.max(8, r.top + r.height / 2 - PREVIEW / 2), window.innerHeight - PREVIEW - 8);
-    setAt({ left, top });
-  };
-  return (
-    <div style={{ ...box, cursor: "zoom-in" }} onMouseEnter={place} onMouseLeave={() => setAt(null)}>
-      <img src={src} alt="" loading="lazy" onError={() => setBad(true)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-      {at && (
-        <div style={{
-          position: "fixed", left: at.left, top: at.top, width: PREVIEW, height: PREVIEW, zIndex: 3500, pointerEvents: "none",
-          background: C.surface, borderRadius: R.lg, border: `1px solid ${C.line}`, boxShadow: SHADOW.pop, overflow: "hidden"
-        }}>
-          <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-        </div>
-      )}
-    </div>
-  );
-}
+const variant = (r) => (r.variation && r.variation !== "Free Size" ? ` · ${r.variation}` : "");
 
-function OrderCard({ r, cancelled, shipped, selectable, picked, onPick, showBiz }) {
+/** An order on a phone. */
+function OrderRow({ r, status, selectable, picked, onPick, showBiz, onLink }) {
   const sla = slaOf(r.sla_status);
   return (
-    <div onClick={selectable ? onPick : undefined}
-      style={{ display: "flex", gap: 10, padding: "12px", borderBottom: `1px solid ${C.sunken}`, background: picked ? C.brandSoft : C.surface, cursor: selectable ? "pointer" : "default" }}>
-      {selectable && <input type="checkbox" checked={picked} onChange={onPick} onClick={(e) => e.stopPropagation()} aria-label={`Select ${r.sub_order_num}`}
-        style={{ width: 20, height: 20, accentColor: C.brand, flexShrink: 0, alignSelf: "center" }} />}
-      <Img src={r.image} size={52} />
-      <Stack gap={3} style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ display: "flex", gap: 6, alignItems: "baseline" }}>
-          <span style={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.sku || "—"}</span>
-          <span style={{ fontWeight: 700, fontSize: 12, color: C.brand }}>×{r.quantity ?? 1}</span>
-        </div>
-        <span style={{ fontSize: 12, color: C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.product_name}{r.variation && r.variation !== "Free Size" ? ` · ${r.variation}` : ""}</span>
-        <span style={{ fontSize: 12, color: C.muted, fontFamily: MONO }}>{r.sub_order_num}</span>
-        <ShipIds r={r} compact />
-        <Row gap={6} style={{ marginTop: 2 }}>
-          {showBiz && <Badge>{r.business_name}</Badge>}
-          {cancelled
-            ? <Badge tone="bad">{r.cancelled_message || "Cancelled"}</Badge>
-            : shipped ? <Badge tone="good">Shipped</Badge>
-              : <>{sla && <Badge tone={sla.tone}>{sla.label}</Badge>}<span style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>Dispatch by {day(r.dispatch_by)}</span></>}
-          {r.is_express && <Badge tone="info">Express</Badge>}
-        </Row>
-      </Stack>
-    </div>
+    <ListRow active={picked} onClick={selectable ? onPick : undefined} image={r.image || true} size={52}
+      lead={selectable && <Checkbox checked={picked} onChange={onPick} aria-label={`Select ${r.sub_order_num}`} />}
+      title={<><Code wrap>{r.sku || "—"}</Code> × {r.quantity ?? 1}</>}
+      sub={<>{r.product_name}{variant(r)}<br /><Code muted>{r.sub_order_num}</Code></>}>
+      <Row gap={6} style={{ marginTop: 6 }}>
+        {showBiz && <Badge>{r.business_name}</Badge>}
+        {status === "cancelled" ? <Badge tone="bad">{r.cancelled_message || "Cancelled"}</Badge>
+          : status === "shipped" ? <Badge tone="good">Shipped</Badge>
+            : <>{sla && <Badge tone={sla.tone}>{sla.label}</Badge>}<Badge>Ship by {day(r.dispatch_by)}</Badge></>}
+        {r.is_express && <Badge tone="info">Express</Badge>}
+      </Row>
+      {(r.packet_id || r.awb) && <div style={{ marginTop: 6 }}><ShipIds r={r} /></div>}
+      {onLink !== undefined && <div style={{ marginTop: 6 }} onClick={(e) => e.stopPropagation()}><LinkCell r={r} onLink={onLink} /></div>}
+    </ListRow>
   );
 }
 
-const toneOf = (busy, ok, status) => (busy ? { bg: C.infoSoft, border: C.infoLine, fg: C.info }
-  : ok ? { bg: C.goodSoft, border: C.goodLine, fg: C.good }
-    : status === "STUCK" ? { bg: C.warnSoft, border: C.warnLine, fg: C.warn }
-      : { bg: C.badSoft, border: C.badLine, fg: C.bad });
+const toneFor = (busy, ok, status) => (busy ? "info" : ok ? "good" : status === "STUCK" ? "warn" : "bad");
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /** The accepts sent together with the newest one (one per business). */
@@ -137,23 +89,14 @@ function AcceptStatus({ runs, showBiz }) {
   if (!runs.length || Date.now() - new Date(runs[0].queued_at) > 30 * 60 * 1000) return null;
   const busy = runs.some((r) => BUSY.includes(r.status));
   const ok = runs.every((r) => r.status === "OK");
-  const tone = toneOf(busy, ok, runs.find((r) => r.status !== "OK")?.status);
   const n = runs.reduce((t, r) => t + (r.records || 0), 0);
   return (
-    <div role="status" style={{
-      background: tone.bg, border: `1px solid ${tone.border}`, borderRadius: R.lg, padding: "10px 14px", color: tone.fg,
-      fontSize: 13, fontWeight: 600, display: "flex", flexDirection: "column", gap: 4
-    }}>
-      <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        {busy && <Spinner size={14} />}
-        {busy ? `Accepting ${plural(n, "order")} on Meesho…` : ok && runs.length === 1 ? `✓ ${runs[0].message}` : ok ? `✓ Accepted ${plural(n, "order")}` : "Some orders weren't accepted"}
-      </span>
+    <Alert tone={toneFor(busy, ok, runs.find((r) => r.status !== "OK")?.status)}
+      title={busy ? `Accepting ${plural(n, "order")} on Meesho…` : ok && runs.length === 1 ? runs[0].message : ok ? `Accepted ${plural(n, "order")}` : "Some orders weren't accepted"}>
       {(showBiz || runs.length > 1) && runs.map((r) => (
-        <span key={r.id} style={{ fontSize: 13, fontWeight: 500 }}>
-          {r.business_name}: {BUSY.includes(r.status) ? `accepting ${plural(r.records, "order")}…` : r.message}
-        </span>
+        <div key={r.id}>{r.business_name}: {BUSY.includes(r.status) ? `accepting ${plural(r.records, "order")}…` : r.message}</div>
       ))}
-    </div>
+    </Alert>
   );
 }
 
@@ -170,72 +113,54 @@ function LabelStatus({ batch, onDownload, downloading, showBiz, onRedo, redoing,
   const busy = batch.busy;
   const canDownload = !busy && batch.ready > 0;
   const allOk = runs.every((r) => r.ready);
-  const tone = toneOf(busy, canDownload && allOk, runs.find((r) => !r.ready)?.status);
   const names = [...new Set(runs.map((r) => r.business_name))];
+  const failed = [...new Set(runs.filter((r) => !r.ready).map((r) => r.business_name))];
   return (
-    <div role="status" style={{
-      background: tone.bg, border: `1px solid ${tone.border}`, borderRadius: R.lg, padding: "10px 14px", color: tone.fg,
-      fontSize: 13, fontWeight: 600, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap"
-    }}>
-      <span style={{ flex: "1 1 260px", display: "flex", flexDirection: "column", gap: 3 }}>
-        <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          {busy && <Spinner size={14} />}
-          {busy ? `Generating ${plural(batch.orders, "label")} on Meesho${names.length > 1 ? ` for ${names.length} businesses` : ""}…`
-            : canDownload ? `✓ ${plural(batch.success || batch.orders, "label")} ready${names.length > 1 ? ` from ${names.join(", ")}` : ""} — download them as one file`
-              : runs.length === 1 ? runs[0].message : "The labels couldn't be generated"}
-        </span>
-        {(showBiz || runs.length > 1) && runs.map((r) => (
-          <span key={r.id} style={{ fontSize: 13, fontWeight: 500 }}>
-            {r.business_name}: {BUSY.includes(r.status) ? `generating ${plural(r.records, "label")}…` : r.message}
-          </span>
-        ))}
-      </span>
-      {/* A business whose labels failed (Meesho busy…): make them again, merge the batch, send it. */}
-      {!busy && onRedo && runs.some((r) => !r.ready) && (
-        <Button onClick={() => onRedo(batch, channels.length > 0)} disabled={redoing} variant="primary">
-          {redoing ? "Queued — making them again…"
-            : `↻ Retry ${[...new Set(runs.filter((r) => !r.ready).map((r) => r.business_name))].join(", ")} — merge${channels.length ? " & send" : ""}`}
-        </Button>
-      )}
-      {canDownload && (
-        <Button onClick={() => onDownload(batch)} disabled={downloading} variant="primary">
-          {downloading ? <><Spinner size={13} />Merging & sorting…</>
-            : `⬇ Download ${names.length > 1 ? "merged" : "sorted"} labels`}
-        </Button>
-      )}
-    </div>
+    <Alert tone={toneFor(busy, canDownload && allOk, runs.find((r) => !r.ready)?.status)}
+      title={busy ? `Making ${plural(batch.orders, "label")} on Meesho${names.length > 1 ? ` for ${names.length} businesses` : ""}…`
+        : canDownload ? `${plural(batch.success || batch.orders, "label")} ready${names.length > 1 ? ` from ${names.join(", ")}` : ""}`
+          : runs.length === 1 ? runs[0].message : "The labels couldn't be made"}
+      actions={<>
+        {/* A business whose labels failed (Meesho busy…): make them again, merge the batch, send it. */}
+        {!busy && onRedo && failed.length > 0 && (
+          <Button icon="refresh" onClick={() => onRedo(batch, channels.length > 0)} disabled={redoing}>
+            {redoing ? "Queued, making them again…" : `Retry ${failed.join(", ")}, merge${channels.length ? " and send" : ""}`}
+          </Button>
+        )}
+        {canDownload && (
+          <Button icon="download" onClick={() => onDownload(batch)} loading={downloading} variant="primary">
+            {downloading ? "Merging and sorting…" : `Download ${names.length > 1 ? "merged" : "sorted"} labels`}
+          </Button>
+        )}
+      </>}>
+      {(showBiz || runs.length > 1) && runs.map((r) => (
+        <div key={r.id}>{r.business_name}: {BUSY.includes(r.status) ? `making ${plural(r.records, "label")}…` : r.message}</div>
+      ))}
+    </Alert>
   );
 }
 
 function ConfirmAccept({ count, businesses, onYes, onNo, busy }) {
   return (
-    <div role="dialog" aria-modal="true" aria-label="Accept orders" onClick={onNo}
-      style={{ position: "fixed", inset: 0, zIndex: 3400, background: "rgba(15,23,42,.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <Card onClick={(e) => e.stopPropagation()} as="div" style={{ maxWidth: 420, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ fontSize: 20, fontWeight: 700, color: C.ink }}>Accept {count} order{count === 1 ? "" : "s"} on Meesho?</div>
-        <div style={{ fontSize: 13, color: C.ink2, lineHeight: 1.55 }}>
-          {businesses > 1 && <>Each goes to its own business's Meesho account ({businesses} businesses). </>}
-          They move to <b>Ready to ship</b> on the Meesho panel and must be dispatched by their dates. This can't be undone from here.
-        </div>
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-          <Button onClick={onNo} disabled={busy} >Cancel</Button>
-          <Button onClick={onYes} disabled={busy} variant="primary">{busy ? "Sending…" : `Accept ${count}`}</Button>
-        </div>
-      </Card>
-    </div>
+    <Modal size="sm" title={`Accept ${plural(count, "order")} on Meesho?`} onClose={onNo} busy={busy}
+      footer={<><Button onClick={onNo} disabled={busy}>Cancel</Button><Button onClick={onYes} loading={busy} variant="primary">{busy ? "Sending…" : `Accept ${count}`}</Button></>}>
+      <p>
+        {businesses > 1 && <>Each goes to its own business's Meesho account ({businesses} businesses). </>}
+        They move to <b>Ready to ship</b> on the Meesho panel and must be dispatched by their dates. This can't be undone from here.
+      </p>
+    </Modal>
   );
 }
-
 
 // What each tab is for, which panel lists it shows, and its action.
 const VIEWS = {
   pending: { tabs: ["pending"], title: "Pending", action: "accept",
-    help: "New orders waiting to be accepted — accept them before their dispatch date. Orders Meesho holds back are listed under On hold." },
+    help: "New orders to accept before their ship-by date." },
   ready_to_ship: { tabs: ["ready_to_ship"], title: "Ready to ship", action: "labels",
-    help: "Accepted orders: make their labels, pack them, and link each AWB to its packet." },
+    help: "Accepted orders. Make their labels, pack them, and link each AWB to its packet." },
   shipped: { tabs: ["shipped"], title: "Shipped", action: null,
-    help: "With the courier, until delivered. Check every AWB is linked to its packet on Meesho." },
-  cancelled: { tabs: ["cancelled"], title: "Cancelled", action: null, help: "Recently cancelled orders and why." },
+    help: "With the courier until delivered. Every AWB should be linked to its packet." },
+  cancelled: { tabs: ["cancelled"], title: "Cancelled", action: null, help: "Recently cancelled orders, and why." },
 };
 
 // Where an AWB ↔ packet link stands (meesho_linking.link_state).
@@ -255,28 +180,12 @@ const LINK_FILTERS = [
 ];
 const PAGE = 200;
 
-/** A compact dropdown filter: label, options with counts. */
+/** A dropdown filter with how many rows each choice has. */
 function Pick({ label, options, value, onChange, rows }) {
   return (
-    <label style={{ display: "inline-flex", flexDirection: "column", gap: 3, fontSize: 12, fontWeight: 600, color: C.muted, minWidth: 0 }}>
-      {label}
-      <Select value={value} onChange={(e) => onChange(e.target.value)}
- size="sm">
-        {options.map((o) => <option key={o.key} value={o.key}>{o.label} ({rows.filter(o.test).length})</option>)}
-      </Select>
-    </label>
-  );
-}
-
-/** A headline number that also filters the list when clicked. */
-function Num({ label, value, tone = C.ink, sub, on, onClick }) {
-  return (
-    <Card onClick={onClick} disabled={!onClick} aria-pressed={on}
- style={{ textAlign: "left", cursor: onClick ? "pointer" : "default", minWidth: 0, border: `${on ? 2 : 1}px solid ${on ? tone : C.line}`, background: on ? C.subtle : C.surface, display: "flex", flexDirection: "column", gap: 3 }}>
-      <span style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>{label}</span>
-      <span style={{ fontSize: 24, fontWeight: 700, lineHeight: 1, color: tone, fontVariantNumeric: "tabular-nums" }}>{value}</span>
-      {sub && <span style={{ fontSize: 12, color: C.muted }}>{sub}</span>}
-    </Card>
+    <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      {options.map((o) => <option key={o.key} value={o.key}>{o.label} ({num(rows.filter(o.test).length)})</option>)}
+    </Select>
   );
 }
 
@@ -285,17 +194,11 @@ function LinkCell({ r, onLink }) {
   if (!st) return null;
   const can = ["not_linked", "linked_here_only", "other_packet"].includes(r.link_state);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
-      <Badge tone={st.tone}>{st.label}</Badge>
-      {r.link_state === "other_packet" && (
-        <span style={{ fontSize: 11, color: C.ink2, fontFamily: MONO }}>Meesho {r.meesho_packet} · here {r.link?.packet_id}</span>
-      )}
-      {can && onLink && (
-        <Button icon="link" onClick={() => onLink(r)} variant={r.link_state === "not_linked" ? "primary" : "secondary"} size="sm">
-          {r.link_state === "not_linked" ? "Link" : "Relink"}
-        </Button>
-      )}
-    </div>
+    <Stack gap={5} style={{ alignItems: "flex-start" }}>
+      <StatusDot tone={st.tone}>{st.label}</StatusDot>
+      {r.link_state === "other_packet" && <span className="ui-muted ui-small">Meesho <Code>{r.meesho_packet}</Code> · here <Code>{r.link?.packet_id}</Code></span>}
+      {can && onLink && <Button icon="link" onClick={() => onLink(r)} size="sm">{r.link_state === "not_linked" ? "Link" : "Relink"}</Button>}
+    </Stack>
   );
 }
 
@@ -326,31 +229,29 @@ function LinkDialog({ r, onClose, onDone }) {
     finally { setBusy(false); }
   };
   return (
-    <div role="dialog" aria-modal="true" aria-label="Link packet" onClick={onClose}
-      style={{ position: "fixed", inset: 0, zIndex: 3400, background: "rgba(15,23,42,.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <Card onClick={(e) => e.stopPropagation()} as="div" style={{ maxWidth: 460, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ fontSize: 20, fontWeight: 700, color: C.ink }}>{relink ? "Relink packet" : "Link packet"}</div>
-        <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 12px", fontSize: 13 }}>
-          <span style={{ color: C.muted }}>Order</span><b style={{ fontFamily: MONO }}>{r.sub_order_num}{r.sku ? ` · ${r.sku}` : ""}</b>
-          <span style={{ color: C.muted }}>AWB</span><b style={{ fontFamily: MONO }}>{r.awb}</b>
-          <span style={{ color: C.muted }}>On Meesho</span><span style={{ fontFamily: MONO }}>{r.meesho_packet || "no packet yet"}</span>
-          {r.link && <><span style={{ color: C.muted }}>Linked here</span><span style={{ fontFamily: MONO }}>{r.link.packet_id}</span></>}
-        </div>
-        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, fontWeight: 600, color: C.ink2 }}>
-          Packet ID (scan the KP… QR)
+    <Modal size="sm" title={relink ? "Relink packet" : "Link packet"} onClose={onClose} busy={busy}
+      footer={<>
+        <Button onClick={onClose}>{res?.ok ? "Done" : "Cancel"}</Button>
+        {res?.canOverride && <Button onClick={() => submit(true)} disabled={busy}>Link anyway</Button>}
+        {!res?.ok && <Button onClick={() => submit()} disabled={busy || !packet.trim()} variant="primary">
+          {busy ? "Linking on Meesho…" : relink ? "Relink on Meesho" : "Link on Meesho"}
+        </Button>}
+      </>}>
+      <Stack gap={16}>
+        <dl className="ui-facts">
+          <div><dt>Order</dt><dd><Code wrap>{r.sub_order_num}</Code></dd></div>
+          {r.sku && <div><dt>SKU</dt><dd><Code wrap>{r.sku}</Code></dd></div>}
+          <div><dt>AWB</dt><dd><Code wrap>{r.awb}</Code></dd></div>
+          <div><dt>On Meesho</dt><dd>{r.meesho_packet ? <Code wrap>{r.meesho_packet}</Code> : "No packet yet"}</dd></div>
+          {r.link && <div><dt>Linked here</dt><dd><Code wrap>{r.link.packet_id}</Code></dd></div>}
+        </dl>
+        <Field label="Packet ID" hint="Scan the KP… QR on the packet">
           <Input autoFocus value={packet} onChange={(e) => setPacket(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
             placeholder="KP…" mono />
-        </label>
-        {res && <div style={{ fontSize: 13, fontWeight: 600, color: res.ok ? C.good : C.bad }}>{res.text}</div>}
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-          <Button onClick={onClose} >{res?.ok ? "Done" : "Cancel"}</Button>
-          {res?.canOverride && <Button onClick={() => submit(true)} disabled={busy} >Link anyway</Button>}
-          {!res?.ok && <Button onClick={() => submit()} disabled={busy || !packet.trim()} variant="primary">
-            {busy ? "Linking on Meesho…" : relink ? "Relink on Meesho" : "Link on Meesho"}
-          </Button>}
-        </div>
-      </Card>
-    </div>
+        </Field>
+        {res && <Alert tone={res.ok ? "good" : "bad"}>{res.text}</Alert>}
+      </Stack>
+    </Modal>
   );
 }
 
@@ -447,9 +348,7 @@ export function MeeshoOrdersTab({ status = "pending" }) {
   }, [byBiz, q, status, labelFilter, slaFilter, linkFilter]);
 
   if (!data) {
-    return error
-      ? <Card style={{ color: C.bad, fontWeight: 600 }}>{error}</Card>
-      : <Loading />;
+    return error ? <Alert tone="bad">{error}</Alert> : <Loading />;
   }
   const current = tabOf(view.tabs[0]);
   const accounts = data.accounts || (data.account ? [data.account] : []);
@@ -484,195 +383,114 @@ export function MeeshoOrdersTab({ status = "pending" }) {
   // The headline numbers for this step — each one filters the list.
   const nums = {
     pending: [
-      { label: "To accept", value: byBiz.length, tone: C.brand, on: slaFilter === "all", onClick: () => setSlaFilter("all") },
-      { label: "Past SLA", value: count(isBreached), tone: C.bad, on: slaFilter === "breached", onClick: () => setSlaFilter("breached") },
-      { label: "Breaching soon", value: count((r) => r.sla_status === "breaching_soon"), tone: C.warn, on: slaFilter === "soon", onClick: () => setSlaFilter("soon") },
-      { label: "Dispatch today", value: count(today), tone: C.ink },
-      { label: "On hold", value: hold.length, tone: C.ink2, sub: "Meesho holds these back", onClick: hold.length ? () => setShowHold((x) => !x) : null, on: showHold },
+      { label: "To accept", value: byBiz.length, active: slaFilter === "all", onClick: () => setSlaFilter("all") },
+      { label: "Late", value: count(isBreached), bad: true, active: slaFilter === "breached", onClick: () => setSlaFilter("breached") },
+      { label: "Due soon", value: count((r) => r.sla_status === "breaching_soon"), active: slaFilter === "soon", onClick: () => setSlaFilter("soon") },
+      { label: "Ship today", value: count(today) },
+      { label: "On hold", value: hold.length, hint: "Meesho holds these back", onClick: hold.length ? () => setShowHold((x) => !x) : undefined, active: showHold },
     ],
     ready_to_ship: [
-      { label: "Ready to ship", value: byBiz.length, tone: C.info, on: !filtered, onClick: clear },
-      { label: "Labels to make", value: count((r) => !labelDone(r)), tone: C.brand, on: labelFilter === "todo", onClick: () => setLabelFilter(labelFilter === "todo" ? "all" : "todo") },
-      { label: "Needs linking", value: count(needsLink), tone: C.brand, on: linkFilter === "todo", onClick: () => setLinkFilter(linkFilter === "todo" ? "all" : "todo") },
-      { label: "Past SLA", value: count(isBreached), tone: C.bad, on: slaFilter === "breached", onClick: () => setSlaFilter(slaFilter === "breached" ? "all" : "breached") },
-      { label: "Dispatch today", value: count(today), tone: C.ink },
+      { label: "Ready to ship", value: byBiz.length, active: !filtered, onClick: clear },
+      { label: "Labels to make", value: count((r) => !labelDone(r)), active: labelFilter === "todo", onClick: () => setLabelFilter(labelFilter === "todo" ? "all" : "todo") },
+      { label: "To link", value: count(needsLink), active: linkFilter === "todo", onClick: () => setLinkFilter(linkFilter === "todo" ? "all" : "todo") },
+      { label: "Late", value: count(isBreached), bad: true, active: slaFilter === "breached", onClick: () => setSlaFilter(slaFilter === "breached" ? "all" : "breached") },
+      { label: "Ship today", value: count(today) },
     ],
     shipped: [
-      { label: "Shipped", value: byBiz.length, tone: C.good, on: linkFilter === "all", onClick: () => setLinkFilter("all") },
-      { label: "Linked on Meesho", value: count((r) => r.link_state === "linked"), tone: C.good, on: linkFilter === "linked", onClick: () => setLinkFilter("linked") },
-      { label: "Needs linking", value: count(needsLink), tone: C.brand, on: linkFilter === "todo", onClick: () => setLinkFilter("todo") },
-      { label: "Different packet", value: count((r) => r.link_state === "other_packet"), tone: C.bad, on: linkFilter === "other_packet", onClick: () => setLinkFilter("other_packet") },
+      { label: "Shipped", value: byBiz.length, active: linkFilter === "all", onClick: () => setLinkFilter("all") },
+      { label: "Linked on Meesho", value: count((r) => r.link_state === "linked"), active: linkFilter === "linked", onClick: () => setLinkFilter("linked") },
+      { label: "To link", value: count(needsLink), active: linkFilter === "todo", onClick: () => setLinkFilter("todo") },
+      { label: "Different packet", value: count((r) => r.link_state === "other_packet"), bad: true, active: linkFilter === "other_packet", onClick: () => setLinkFilter("other_packet") },
     ],
-    cancelled: [{ label: "Cancelled", value: byBiz.length, tone: C.bad }],
+    cancelled: [{ label: "Cancelled", value: byBiz.length }],
   }[status];
 
   const showLink = status === "ready_to_ship" || status === "shipped";
+  const linker = data.is_admin ? setLinking : null;
+  const tick = (r) => <Checkbox checked={picked.has(keyOf(r))} onChange={() => togglePick(keyOf(r))} disabled={working} aria-label={`Select ${r.sub_order_num}`} />;
   const cols = [
-    ...(canAct ? [""] : []), "Product", ...(multi ? ["Business"] : []), "Qty", "Sub-order",
-    ...(showLink ? ["AWB / Packet", "Link"] : []),
-    ...(status === "ready_to_ship" ? ["Label"] : []),
-    status === "cancelled" ? "Reason" : status === "shipped" ? "Ordered" : "Dispatch by",
-    ...(["pending", "ready_to_ship"].includes(status) ? ["SLA"] : []),
-  ];
+    canAct && { label: "", width: 36, render: tick },
+    { label: "Product", render: (r) => <ProductCell zoom src={r.image} sku={r.sku || "—"} name={`${r.product_name || ""}${variant(r)}`} /> },
+    multi && { label: "Business", nowrap: true, render: (r) => r.business_name },
+    { label: "Qty", num: true, strong: true, render: (r) => r.quantity ?? 1 },
+    { label: "Order", nowrap: true, render: (r) => <><Code>{r.sub_order_num}</Code>{status !== "shipped" && <div className="ui-muted ui-small">{time(r.created_iso)}</div>}</> },
+    showLink && { label: "AWB and packet", nowrap: true, render: (r) => <ShipIds r={r} /> },
+    showLink && { label: "Link", render: (r) => <LinkCell r={r} onLink={linker} /> },
+    status === "ready_to_ship" && { label: "Label", render: (r) => <StatusDot tone={labelDone(r) ? "good" : "warn"}>{labelDone(r) ? "Downloaded" : "To make"}</StatusDot> },
+    status === "cancelled" ? { label: "Reason", render: (r) => r.cancelled_message || "Cancelled" }
+      : status === "shipped" ? { label: "Ordered", nowrap: true, render: (r) => time(r.created_iso) }
+        : { label: "Ship by", nowrap: true, render: (r) => { const s = slaOf(r.sla_status); return <Row gap={6} wrap={false}>{day(r.dispatch_by)}{today(r) ? " (today)" : ""}{s && s.tone !== "neutral" && <Badge tone={s.tone}>{s.label}</Badge>}{r.is_express && <Badge tone="info">Express</Badge>}</Row>; } },
+  ].filter(Boolean);
+  const list = (some) => some.map((r) => (
+    <OrderRow key={keyOf(r)} r={r} status={status} showBiz={multi} selectable={canAct && !working} picked={picked.has(keyOf(r))} onPick={() => togglePick(keyOf(r))} onLink={showLink ? linker : undefined} />
+  ));
+  const word = view.title.toLowerCase();
 
   return (
-    <Stack gap={16} style={{ paddingBottom: pickedNow.length ? 72 : 0 }}>
-      {/* What this tab is for, how fresh it is, and Refresh */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
-        <div style={{ minWidth: 0, maxWidth: 760 }}>
-          <div style={{ fontSize: 13, color: C.ink2 }}>{view.help}</div>
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
-            {data.connected ? <>From the Meesho panel{multi ? ` · ${accounts.length} businesses` : ""} · updated <b>{ago(current?.fetched_at || synced)}</b></>
-              : "Connect a Meesho account to see its orders here."}
-          </div>
-        </div>
-        {data.connected && (
-          <Button icon="refresh" onClick={refresh} disabled={syncing} style={{ minWidth: 120 }}>
-            {syncing ? <><Spinner size={13} />Syncing…</> : "Refresh"}
-          </Button>
-        )}
-      </div>
+    <Stack gap={16}>
+      <SectionTitle desc={<>{view.help} {data.connected && <>Read from the Meesho panel {ago(current?.fetched_at || synced)}.</>}</>}
+        actions={data.connected && <Button icon="refresh" onClick={refresh} loading={syncing}>{syncing ? "Reading Meesho…" : "Refresh"}</Button>}>{view.title}</SectionTitle>
 
       {!data.connected && (
-        <Card style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: C.ink2 }}>No Meesho account connected yet.</span>
-          <Button to="/meesho/settings" variant="primary">Connect Meesho</Button>
-        </Card>
+        <Card><EmptyState icon="key" title="No Meesho account connected yet" action={<Button to="/meesho/settings" variant="primary" size="sm">Connect Meesho</Button>}>
+          Connect one and its orders show here.
+        </EmptyState></Card>
       )}
       {failedAccounts.map((x) => (
-        <Alert key={x.business_id} tone="bad">
-          {multi ? `${x.business_name}: last` : "Last"} sync failed: {x.last_sync_message || x.status_message} <Link to="/meesho/settings" style={{ color: C.bad }}>Fix it under Settings →</Link>
+        <Alert key={x.business_id} tone="bad" title={`${multi ? `${x.business_name}: the last` : "The last"} read failed`} actions={<Button to="/meesho/settings" size="sm">Fix in settings</Button>}>
+          {x.last_sync_message || x.status_message}
         </Alert>
       ))}
-      {error && <div role="alert" style={{ color: C.bad, fontWeight: 600, fontSize: 13 }}>{error}</div>}
+      {error && <Alert tone="bad">{error}</Alert>}
 
-      <div style={{ display: "grid", gap: 10, gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : `repeat(${nums.length}, minmax(0, 1fr))` }}>
-        {nums.map((n) => <Num key={n.label} {...n} />)}
-      </div>
+      {nums.length > 1 && (
+        <StatGrid min={140}>
+          {nums.map(({ bad, value, ...n }) => <Stat key={n.label} {...n} value={num(value)} tone={bad && value ? "bad" : undefined} />)}
+        </StatGrid>
+      )}
 
       {status === "pending" && <AcceptStatus runs={lastAccepts} showBiz={multi} />}
       {status === "ready_to_ship" && <LabelStatus batch={lastLabels} onDownload={downloadLabels} downloading={downloading} showBiz={multi}
         onRedo={data.is_admin ? redoLabels : null} redoing={redoing === lastLabels?.batch} channels={data.send_channels || []} />}
       {status === "pending" && showHold && hold.length > 0 && (
-        <Card pad={false}>
-          <div style={{ padding: "10px 14px", fontWeight: 600, color: TONE.hold }}>On hold · {hold.length}</div>
-          {hold.map((r) => <OrderCard key={keyOf(r)} r={r} showBiz={multi} />)}
+        <Card pad={false} title={<>On hold <Count>{hold.length}</Count></>} desc="Meesho holds these back. They can't be accepted yet.">
+          <List>{hold.map((r) => <OrderRow key={keyOf(r)} r={r} status={status} showBiz={multi} />)}</List>
         </Card>
       )}
       {confirming && <ConfirmAccept count={pickedNow.length} businesses={pickedBiz} busy={busy} onYes={accept} onNo={() => setConfirming(false)} />}
       {linking && <LinkDialog r={linking} onClose={() => setLinking(null)} onDone={load} />}
 
       <Card pad={false}>
-        {/* One row of filters */}
-        <div style={{ padding: "12px 14px", display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap", borderBottom: `1px solid ${C.sunken}`, background: C.subtle }}>
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, sub-order, AWB, packet…" aria-label="Search orders"
- style={{ flex: "1 1 240px", minWidth: 0 }} />
+        <Toolbar inCard right={<span className="ui-muted ui-small">{num(rows.length)}{rows.length !== byBiz.length ? ` of ${num(byBiz.length)}` : ""} {byBiz.length === 1 ? "order" : "orders"}</span>}>
+          {canAct && rows.length > 0 && <Checkbox checked={allShownPicked} onChange={pickAllShown} disabled={working} label={`Select all${filtered ? " shown" : ""}`} />}
+          <SearchInput value={q} onChange={setQ} placeholder="SKU, order, AWB or packet" aria-label="Search orders" />
           {multi && <Pick label="Business" options={bizOptions} value={bizFilter} onChange={setBizFilter} rows={all} />}
           {status === "ready_to_ship" && <Pick label="Label" options={LABEL_FILTERS} value={labelFilter} onChange={setLabelFilter} rows={byBiz} />}
-          {["pending", "ready_to_ship"].includes(status) && <Pick label="SLA" options={SLA_FILTERS} value={slaFilter} onChange={setSlaFilter} rows={byBiz} />}
+          {["pending", "ready_to_ship"].includes(status) && <Pick label="Due date" options={SLA_FILTERS} value={slaFilter} onChange={setSlaFilter} rows={byBiz} />}
           {showLink && <Pick label="Packet link" options={LINK_FILTERS} value={linkFilter} onChange={setLinkFilter} rows={byBiz} />}
-          {filtered && <Button onClick={clear} size="sm" style={{ alignSelf: "flex-end" }}>Clear filters</Button>}
-        </div>
-        <Row gap={10} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`, fontSize: 13, color: C.muted }}>
-          {canAct && rows.length > 0 && (
-            <label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontWeight: 600, color: C.ink2, cursor: "pointer" }}>
-              <input type="checkbox" checked={allShownPicked} onChange={pickAllShown} disabled={working} style={{ width: 17, height: 17, accentColor: C.brand }} />
-              Select all {rows.length}{filtered ? " shown" : ""}
-            </label>
-          )}
-          <span>{rows.length} of {byBiz.length} {view.title.toLowerCase()} order{byBiz.length === 1 ? "" : "s"}</span>
-        </Row>
+          {filtered && <Button variant="ghost" onClick={clear}>Clear filters</Button>}
+        </Toolbar>
 
         {rows.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.muted, fontSize: 14 }}>
-            {!current?.fetched_at ? "Not pulled yet — press Refresh." : filtered ? "No orders match these filters." : `No ${view.title.toLowerCase()} orders right now.`}
-          </div>
-        ) : isMobile ? (
-          rows.slice(0, shown).map((r) => (
-            <div key={keyOf(r)}>
-              <OrderCard r={r} cancelled={status === "cancelled"} shipped={status === "shipped"} showBiz={multi}
-                selectable={canAct && !working} picked={picked.has(keyOf(r))} onPick={() => togglePick(keyOf(r))} />
-              {showLink && <div style={{ padding: "0 12px 12px 74px" }}><LinkCell r={r} onLink={data.is_admin ? setLinking : null} /></div>}
-            </div>
-          ))
-        ) : (
-
-            <Table>
-              <thead><tr>{cols.map((h, i) => <Th key={i} style={h === "" ? { width: 36 } : {}}>{h}</Th>)}</tr></thead>
-              <tbody>
-                {rows.slice(0, shown).map((r) => {
-                  const sla = slaOf(r.sla_status);
-                  const on = picked.has(keyOf(r));
-                  return (
-                    <tr key={keyOf(r)} style={{ background: on ? C.brandSoft : undefined }}>
-                      {canAct && (
-                        <Td style={{ width: 36 }}>
-                          <input type="checkbox" checked={on} onChange={() => togglePick(keyOf(r))} disabled={working}
-                            aria-label={`Select ${r.sub_order_num}`} style={{ width: 17, height: 17, accentColor: C.brand }} />
-                        </Td>
-                      )}
-                      <Td>
-                        <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 240 }}>
-                          <Img src={r.image} />
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontFamily: MONO, fontWeight: 600 }}>{r.sku || "—"}</div>
-                            <div style={{ fontSize: 12, color: C.muted, maxWidth: 300, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.product_name}>
-                              {r.product_name}{r.variation && r.variation !== "Free Size" ? ` · ${r.variation}` : ""}
-                            </div>
-                          </div>
-                        </div>
-                      </Td>
-                      {multi && <Td nowrap>{r.business_name}</Td>}
-                      <Td num strong>{r.quantity ?? 1}</Td>
-                      <Td nowrap style={{ fontFamily: MONO }}>
-                        {r.sub_order_num}
-                        {status !== "shipped" && <div style={{ fontSize: 11, color: C.faint }}>{time(r.created_iso)}</div>}
-                      </Td>
-                      {showLink && <Td nowrap><ShipIds r={r} /></Td>}
-                      {showLink && <Td><LinkCell r={r} onLink={data.is_admin ? setLinking : null} /></Td>}
-                      {status === "ready_to_ship" && <Td><Badge tone={labelDone(r) ? "good" : "warn"}>{labelDone(r) ? "Downloaded" : "To make"}</Badge></Td>}
-                      {status === "cancelled"
-                        ? <Td><Badge tone="bad">{r.cancelled_message || "Cancelled"}</Badge></Td>
-                        : status === "shipped"
-                          ? <Td nowrap>{time(r.created_iso)}</Td>
-                          : <Td nowrap tone={undefined} style={{ fontWeight: today(r) ? 600 : 500 }}>{day(r.dispatch_by)}{today(r) ? " · today" : ""}</Td>}
-                      {["pending", "ready_to_ship"].includes(status) && (
-                        <Td>{sla && <Badge tone={sla.tone}>{sla.label}</Badge>}{r.is_express && <> <Badge tone="info">Express</Badge></>}</Td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </Table>
-
-        )}
+          !current?.fetched_at ? <EmptyState icon="refresh" title="Not read from Meesho yet">Press Refresh to read the orders now.</EmptyState>
+            : filtered ? <EmptyState icon="search" title="No order matches" action={<Button onClick={clear} size="sm">Clear filters</Button>} />
+              : <EmptyState icon="inventory" title={`No ${word} orders right now`} />
+        ) : isMobile ? <List>{list(rows.slice(0, shown))}</List>
+          : <Columns rows={rows.slice(0, shown)} rowKey={keyOf} cols={cols} rowActive={(r) => picked.has(keyOf(r))} />}
         {rows.length > shown && (
-          <div style={{ padding: 10, textAlign: "center", borderTop: `1px solid ${C.sunken}` }}>
-            <Button onClick={() => setShown((n) => n + PAGE)} size="sm">Show {Math.min(PAGE, rows.length - shown)} more of {rows.length - shown}</Button>
+          <div className="ui-foot">
+            <Button onClick={() => setShown((n) => n + PAGE)} size="sm">Show {num(Math.min(PAGE, rows.length - shown))} more of {num(rows.length - shown)}</Button>
           </div>
         )}
       </Card>
 
       {/* The step's action, always in reach while orders are ticked */}
-      {canAct && pickedNow.length > 0 && (
-        <div role="region" aria-label="Selected orders"
-          style={{ position: "sticky", bottom: 12, zIndex: 30, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap",
-            padding: "12px 16px", borderRadius: R.lg, background: C.ink, color: C.onBrand, boxShadow: SHADOW.pop }}>
-          <b>{pickedNow.length} selected</b>
-          {pickedBiz > 1 && <span style={{ fontSize: 13, opacity: 0.8 }}>across {pickedBiz} businesses</span>}
-          <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
-            <Button onClick={() => setPicked(new Set())} disabled={working} size="sm">Clear</Button>
-            {view.action === "labels" ? (
-              <Button icon="tag" onClick={generateLabels} disabled={working || busy} variant="primary">
-                Make {pickedNow.length} label{pickedNow.length === 1 ? "" : "s"}
-              </Button>
-            ) : (
-              <Button icon="check" onClick={() => setConfirming(true)} disabled={working} variant="primary">
-                Accept {pickedNow.length} order{pickedNow.length === 1 ? "" : "s"}
-              </Button>
-            )}
-          </span>
-        </div>
+      {canAct && (
+        <SelectionBar count={pickedNow.length} note={pickedBiz > 1 && `across ${pickedBiz} businesses`} onClear={() => setPicked(new Set())} disabled={working}>
+          {view.action === "labels"
+            ? <Button icon="tag" onClick={generateLabels} disabled={working || busy} variant="primary">Make {plural(pickedNow.length, "label")}</Button>
+            : <Button icon="check" onClick={() => setConfirming(true)} disabled={working} variant="primary">Accept {plural(pickedNow.length, "order")}</Button>}
+        </SelectionBar>
       )}
     </Stack>
   );

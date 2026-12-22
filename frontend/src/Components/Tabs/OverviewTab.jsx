@@ -74,7 +74,7 @@ function PackagingCard({ profit, settings, onSave, saving }) {
           <p className="ui-muted" style={{ fontSize: 13 }}>Which outcomes should carry the cost of their box? Only you can say; the data can't.</p>
           <Stack gap={8} style={{ marginTop: 10 }}>
             {statuses.map((s) => <Checkbox key={s.value} checked={current.includes(s.value)} onChange={() => toggle(s.value)} label={s.label} />)}
-            <Checkbox checked={!!settings?.exchange_uses_two_packets} onChange={(e) => onSave({ exchange_uses_two_packets: e.target.checked })}
+            <Checkbox checked={!!settings?.exchange_uses_two_packets} onChange={(on) => onSave({ exchange_uses_two_packets: on })}
               label="An exchange uses two boxes" hint="It ships out twice. Saved straight away." />
           </Stack>
           <Row style={{ marginTop: 12 }}>
@@ -107,7 +107,7 @@ function TaxCard({ profit, settings, onSave, saving }) {
         { sign: "=", label: owing ? 'To pay the government' : 'Credit carried forward', value: fmt(Math.abs(due)), tone: Number(due) ? (owing ? "bad" : "good") : undefined, total: true },
       ]} />
       <div className="ui-inset" style={{ marginTop: 12 }}>
-        <Checkbox checked={!!settings?.sale_price_includes_gst} disabled={saving} onChange={(e) => onSave({ sale_price_includes_gst: e.target.checked })}
+        <Checkbox checked={!!settings?.sale_price_includes_gst} disabled={saving} onChange={(on) => onSave({ sale_price_includes_gst: on })}
           label="My Meesho prices already include GST"
           hint="On: a ₹340 sale at 5% has ₹16.19 of tax inside it. Off: ₹17.00 is added on top. Meesho's own field is “listing price incl. taxes”, so on is almost always right." />
       </div>
@@ -801,7 +801,8 @@ function MeeshoOverviewSections() {
 
 // Flipkart, as Meesho: profit & sales, and Seller Hub as it is now (?section=panel) — accounts, today's numbers,
 // what's waiting to accept / print / dispatch, orders and payments.
-const FlipkartSellerPanel = FlipkartLive("FlipkartSellerTab");
+const FlipkartSellerPage = FlipkartLive("FlipkartSellerTab");
+const FlipkartSellerPanel = () => <FlipkartSellerPage embedded />;
 // Every labels run, its PDF to print / download again, and Reprint (?section=labels).
 const FlipkartLabelsDashboard = React.lazy(() => import("../Flipkart/FlipkartLabelsDashboard").then((m) => ({ default: m.FlipkartLabelsDashboard })));
 function FlipkartOverviewSections() {

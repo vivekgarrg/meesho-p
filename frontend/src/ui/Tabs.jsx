@@ -73,9 +73,9 @@ export function Chip({ active = false, onClick, count, tone, icon, title, disabl
 }
 
 /** Search on the left, filters after it, actions at the right end; wraps on a phone. */
-export function Toolbar({ children, right, style }) {
+export function Toolbar({ children, right, inCard = false, style }) {
   return (
-    <div className="ui-toolbar" style={style}>
+    <div className={`ui-toolbar${inCard ? " ui-toolbar--card" : ""}`} style={style}>
       {children}
       {right && <div className="ui-actions ui-actions--end ui-toolbar__right">{right}</div>}
     </div>
