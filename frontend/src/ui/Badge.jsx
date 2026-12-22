@@ -1,5 +1,6 @@
 import React from "react";
 import { Icon } from "./Icon";
+import { toast } from "./Feedback";
 import { toneOf } from "./tokens";
 import { words } from "./format";
 
@@ -41,9 +42,13 @@ export function Code({ children, muted = false, copy = false, title, style, wrap
   const cls = `ui-code${muted ? " ui-code--muted" : ""}${wrap ? " ui-code--wrap" : ""}`;
   if (!copy) return <span className={cls} title={title} style={style}>{children}</span>;
   const text = copy === true ? String(children) : copy;
+  const press = async (e) => {
+    e.stopPropagation();
+    try { await navigator.clipboard.writeText(text); toast("Copied."); } catch { toast("Couldn't copy it. Select the text and copy it by hand.", "bad"); }
+  };
   return (
     <button type="button" className={`${cls} ui-code--copy`} style={style} title={title || "Copy"}
-      onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(text); }}>
+      onClick={press}>
       {children}<Icon name="copy" size={13} />
     </button>
   );

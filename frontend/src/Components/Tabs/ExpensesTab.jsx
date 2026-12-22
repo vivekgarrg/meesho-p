@@ -70,7 +70,7 @@ function InvoiceDialog({ open, initial, onClose, onSaved }) {
   const amount = (i, k) => ({ type: "number", inputMode: "decimal", value: form.items[i][k], onChange: (e) => setItem(i, k, e.target.value), style: { textAlign: "right" } });
 
   return (
-    <Modal open={open} onClose={onClose} title={initial && initial.id ? "Edit invoice" : "New expense invoice"} size="lg"
+    <Modal open={open} onClose={onClose} title={initial && initial.id ? "Edit invoice" : "New expense invoice"} size="xl"
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save} loading={saving}>Save invoice</Button></>}>
       <Stack>
         <FieldGrid min={180}>
@@ -79,7 +79,7 @@ function InvoiceDialog({ open, initial, onClose, onSaved }) {
           <Field label="Invoice no." optional><Input value={form.invoice_no} onChange={(e) => setField("invoice_no", e.target.value)} /></Field>
           <Field label="Title" optional><Input value={form.title} onChange={(e) => setField("title", e.target.value)} /></Field>
         </FieldGrid>
-        <Table dense minWidth={720}>
+        <Table dense minWidth={820}>
           <thead>
             <tr>
               <Th>Description</Th>

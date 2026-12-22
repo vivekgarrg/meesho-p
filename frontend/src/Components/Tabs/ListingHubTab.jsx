@@ -40,7 +40,7 @@ async function copyText(text, what = "Copied") {
     await navigator.clipboard.writeText(text);
     toast(what);
   } catch {
-    toast("Couldn't copy. Select the text and copy it by hand.", false);
+    toast("Couldn't copy. Select the text and copy it by hand.", "bad");
   }
 }
 
@@ -49,7 +49,7 @@ async function download(url, fallbackName) {
     const res = await fetch(url);
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
-      toast(d.error || `Download failed (${res.status}).`, false);
+      toast(d.error || `Download failed (${res.status}).`, "bad");
       return null;
     }
     const blob = await res.blob();
@@ -64,7 +64,7 @@ async function download(url, fallbackName) {
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     return res;
   } catch {
-    toast("The download failed. Check your connection.", false);
+    toast("The download failed. Check your connection.", "bad");
     return null;
   }
 }
@@ -146,7 +146,7 @@ function LinkPanel({ forItem, onClose, onLinked }) {
       const res = await fetch(`${API}/listing-hub/link/`, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kind: row.kind, object_id: row.object_id, id: item }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.error || "Couldn't link it.", false); return; }
+      if (!res.ok) { toast(d.error || "Couldn't link it.", "bad"); return; }
       toast(`Linked to ${d.linked}`);
       setRows((rs) => rs.filter((r) => !(r.kind === row.kind && r.object_id === row.object_id)));
       onLinked?.();
@@ -387,7 +387,7 @@ function PricePlatform({ platform, entry, item, onSaved, unitCost }) {
       const res = await fetch(`${API}/listing-hub/price/`, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: item, platform, price, mrp }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.error || "Couldn't save the price.", false); return; }
+      if (!res.ok) { toast(d.error || "Couldn't save the price.", "bad"); return; }
       toast(`${meta.label} price saved`);
       setPrice(""); setMrp("");
       onSaved();
@@ -446,7 +446,7 @@ function PriceSection({ data, target, setTarget, reload }) {
   if (!pr.priced) {
     return <Alert tone="bad" title="This product has no cost price yet">A selling price can't be worked out without it. Ask an admin to add the cost in SKU pricing. Don't list it until then.</Alert>;
   }
-  const recalculate = (e) => { e.preventDefault(); const v = Number(draft); if (Number.isFinite(v) && v >= 0) setTarget(v); else toast("Enter a number", false); };
+  const recalculate = (e) => { e.preventDefault(); const v = Number(draft); if (Number.isFinite(v) && v >= 0) setTarget(v); else toast("Enter a number", "bad"); };
   return (
     <Stack>
       <Card>
@@ -529,7 +529,7 @@ function ListingsSection({ data, goCreate, reload }) {
   const unlink = async (l) => {
     const res = await fetch(`${API}/listing-hub/link/`, { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind: l.kind, object_id: l.id, id: null }) });
-    if (res.ok) { toast("Unlinked"); reload(); } else toast("Couldn't unlink it.", false);
+    if (res.ok) { toast("Unlinked"); reload(); } else toast("Couldn't unlink it.", "bad");
   };
 
   return (
@@ -596,7 +596,7 @@ function PauseControl({ data, reload, onCancel }) {
       const res = await fetch(`${API}/listing-hub/pause/`, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: data.parent.item_id, paused, note }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.error || "Couldn't change it.", false); return; }
+      if (!res.ok) { toast(d.error || "Couldn't change it.", "bad"); return; }
       toast(paused ? "Paused. Listing managers won't see it now." : "Resumed. Listing managers can see it again.");
       setNote(""); reload();
     } finally {

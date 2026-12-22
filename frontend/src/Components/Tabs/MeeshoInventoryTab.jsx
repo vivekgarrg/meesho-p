@@ -5,6 +5,7 @@ import {
 } from "../../ui";
 import { Link } from "react-router-dom";
 import { API } from "../../lib/apiBase";
+import { downloadFrom } from "../shared/MeeshoCatalog";
 
 /*
  * Meesho inventory → Stock sheets: every product's stock on Meesho beside the
@@ -18,6 +19,7 @@ const STOCK_TYPE = { IN_STOCK: ["good", "In stock"], OUT_OF_STOCK: ["bad", "Out 
 
 export function MeeshoInventoryTab() {
   const [items, setItems]           = useState([]);
+  const [downloading, setDownloading] = useState(false);
   const [total, setTotal]           = useState(0);
   const [lowCount, setLowCount]     = useState(0);
   const [loading, setLoading]       = useState(false);
@@ -122,7 +124,9 @@ export function MeeshoInventoryTab() {
   };
 
   const handleDownload = () => {
-    window.location.href = `${API}/meesho-inventory/download/`;
+    // Fetched, not opened as an address: the server only gives it to a signed-in request.
+    setDownloading(true);
+    downloadFrom("/meesho-inventory/download/", "meesho-stock.xlsx").catch((e) => toast(e.message, "bad")).finally(() => setDownloading(false));
   };
 
   // Pagination slice
@@ -157,7 +161,7 @@ export function MeeshoInventoryTab() {
       </StatGrid>
 
       <Card pad={false}>
-        <Toolbar inCard right={<Button size="sm" icon="download" onClick={handleDownload}>Download Excel</Button>}>
+        <Toolbar inCard right={<Button size="sm" icon="download" onClick={handleDownload} loading={downloading}>Download Excel</Button>}>
           <SearchInput value={search} onChange={setSearch} placeholder="Search catalog, product or style" />
           <FilterChips value={activeTab} onChange={setActiveTab} options={[{ value: "low", label: "Low stock", count: lowCount }, { value: "all", label: "All products", count: total }]} />
         </Toolbar>

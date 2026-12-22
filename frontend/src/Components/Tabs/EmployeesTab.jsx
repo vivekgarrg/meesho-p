@@ -153,7 +153,7 @@ function Fields({ fields, values, onChange }) {
   );
 }
 
-const FormSection = ({ title, hint, children }) => <section><SectionTitle small desc={hint}>{title}</SectionTitle>{children}</section>;
+const FormSection = ({ title, hint, children }) => <section className="ui-formsection"><SectionTitle small desc={hint}>{title}</SectionTitle>{children}</section>;
 
 const MonthPicker = ({ value, onChange, months = 12, ...rest }) => (
   <Select aria-label="Month" value={value} onChange={(e) => onChange(e.target.value)} style={{ width: 180 }} {...rest}>

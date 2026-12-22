@@ -527,4 +527,6 @@ button.ui-badge:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .ui-modal__body .ui-search { max-width: none; }
 .ui-stack > .ui-search { flex: none; width: 100%; }   /* in a column its row width must not become its height */
 .ui-section + .ui-frame { margin-top: 8px; }
+/* A long form's groups: the heading stands clear of its fields, a line parts it from the group above. */
+.ui-formsection > .ui-section { margin-bottom: 12px; } .ui-formsection h3 { font-size: 14px; color: var(--c-ink); } .ui-formsection + .ui-formsection { border-top: 1px solid var(--c-line); padding-top: 16px; }
 .ui-steps-list { margin: 0; padding-left: 20px; color: var(--c-ink-2); font-size: 13px; line-height: 1.7; }   /* how-to steps in a form */
