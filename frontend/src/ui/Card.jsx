@@ -1,4 +1,5 @@
 import React from "react";
+import { Code } from "./Badge";
 import { Icon } from "./Icon";
 import { toneOf } from "./tokens";
 
@@ -109,4 +110,32 @@ export function Row({ gap = 8, align = "center", justify, wrap = true, children,
 /** Equal columns at least `min` wide, as many as fit. */
 export function Grid({ min = 280, gap = 16, children, className, style }) {
   return <div className={cx("ui-grid", className)} style={{ "--grid-min": `${min}px`, gap, ...style }}>{children}</div>;
+}
+
+/** One setting: what it does, its switch or button at the right, and any fields under it. Several in a row are ruled apart. */
+export function Setting({ title, desc, control, children }) {
+  return (
+    <div className="ui-setting">
+      <div className="ui-setting__text"><strong>{title}</strong>{desc && <p>{desc}</p>}</div>
+      {control && <div className="ui-setting__control">{control}</div>}
+      {children && <div className="ui-setting__more">{children}</div>}
+    </div>
+  );
+}
+
+/** Labelled values — items [[label, value, isCode]]. Empty ones are left out, or shown as a dash with `keepEmpty`. */
+export function Facts({ items, keepEmpty = false }) {
+  const shown = items.filter((it) => it && (keepEmpty || (it[1] != null && it[1] !== "")));
+  return <dl className="ui-facts">{shown.map(([k, v, code]) => <div key={k}><dt>{k}</dt><dd>{v == null || v === "" ? "—" : code ? <Code wrap>{v}</Code> : v}</dd></div>)}</dl>;
+}
+
+/** One numbered step of a job; a tick once it's `done`. */
+export function Step({ n, title, done = false, children }) {
+  return (
+    <section className={cx("ui-step", done && "is-done")}>
+      <span className="ui-step__n" aria-hidden>{done ? <Icon name="check" size={16} /> : n}</span>
+      <div className="ui-step__title">{title}</div>
+      {children && <div className="ui-step__body">{children}</div>}
+    </section>
+  );
 }

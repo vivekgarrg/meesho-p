@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Badge, Button, C, Icon, Input, MONO, R, SHADOW, Spinner, Stack } from "../../ui";
-import FlashlightOnIcon from "@mui/icons-material/FlashlightOn";
-import CameraswitchIcon from "@mui/icons-material/Cameraswitch";
+import { Button, Code, Icon, Input, Meter, Spinner } from "../../ui";
+import { ScanResult } from "./ScanDesk";
+import "./barcodescanner.css";
 
 // Formats actually printed on Meesho / courier return labels. Restricting the
 // list matters: every extra format is another decode attempt per frame, and on
@@ -82,29 +82,23 @@ function beep() {
   } catch { /* audio blocked — the visual flash still confirms */ }
 }
 
-// How each scan outcome reads in the live feed. Kept here so every caller
-// describes success and trouble the same way.
-const FEED_META = {
-  ok:   { bg: "rgba(5,150,105,0.28)",  border: C.good, mark: "✓" },
-  warn: { bg: "rgba(217,119,6,0.28)",  border: C.warn, mark: "!" },
-  err:  { bg: "rgba(225,29,72,0.28)",  border: C.bad,   mark: "✕" },
-};
-
 /**
- * Full-screen camera barcode scanner.
+ * Full-screen camera barcode scanner: the camera on top, and a white panel under
+ * it with what the last scan was, a box to type a code, and Done.
  *
  * onDetected(code) fires once per accepted scan. It closes on a hit by default:
  * the point of scanning is to then *read* the return's details, and a
  * full-screen camera would sit on top of them. Pass continuous to keep the
  * camera up, which is what you want when working through a stack of parcels.
  *
- * In continuous mode the caller should also pass `results` — the outcome of each
- * scan so far, newest first — because the whole point of not closing is that the
- * operator never has to look anywhere else. Without it they'd be scanning blind,
- * with no idea whether a parcel was recorded, already scanned, or rejected.
+ * In continuous mode pass `latest` ({kind: "ok"|"warn"|"err", title, lines, code,
+ * image_url} | null) — the outcome of the most recent scan — so nobody has to look
+ * anywhere else. It changes in place, so the screen never jumps.
  *
- *   results: [{ id, code, kind: "ok"|"warn"|"err", title, lines?: string[] }]
- *   busy:    true while the caller is still resolving the most recent scan
+ *   progress      {done, total, label}: a bar under the title
+ *   latestAction  buttons under the last scan (e.g. "Packet damaged"), so it can be
+ *                 acted on without closing the camera
+ *   busy          the most recent scan is still being looked up
  */
 export function BarcodeScanner({
   onDetected,
@@ -112,16 +106,9 @@ export function BarcodeScanner({
   continuous = false,
   title = "Scan barcode",
   hint,
-  results = [],
   busy = false,
-  // Delivery-app style session: `progress` ({done, total, label}) is a bar under the
-  // title, and `latest` ({kind, title, lines, code, image_url} | null) is ONE fixed
-  // panel for the most recent scan — it changes in place instead of a feed that
-  // scrolls, so the screen never jumps. Passing `latest` (even null) selects it.
   progress,
   latest,
-  // Optional buttons under the latest-scan panel (e.g. "Packet damaged") — so a
-  // scan can be acted on without closing the camera.
   latestAction,
 }) {
   const videoRef    = useRef(null);
@@ -133,7 +120,6 @@ export function BarcodeScanner({
 
   const [starting, setStarting]   = useState(true);
   const [error, setError]         = useState(null);
-  const [engine, setEngine]       = useState(null);      // "native" | "zxing"
   const [facing, setFacing]       = useState("environment");
   const [torchOn, setTorchOn]     = useState(false);
   const [torchable, setTorchable] = useState(false);
@@ -214,7 +200,6 @@ export function BarcodeScanner({
 
           const track = stream.getVideoTracks()[0];
           setTorchable(!!track?.getCapabilities?.().torch);
-          setEngine("native");
           setStarting(false);
 
           const tick = async () => {
@@ -256,7 +241,6 @@ export function BarcodeScanner({
         if (dead) { controls.stop(); return; }
         controlsRef.current = controls;
         setTorchable(typeof controls.switchTorch === "function");
-        setEngine("zxing");
         setStarting(false);
       } catch (err) {
         if (dead) return;
@@ -311,251 +295,45 @@ export function BarcodeScanner({
 
   const unavailable = blocked || error;
 
+  const useTyped = (e) => { e.preventDefault(); if (manual.trim()) { accept(manual.trim()); setManual(""); } };
+
   return (
-    <Stack gap={0} style={{ position: "fixed", inset: 0, zIndex: 4000, background: "#000" }}>
-      {/* ── Top bar ── */}
-      <div style={{
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        padding: "14px 18px", background: "rgba(0,0,0,0.75)", color: C.onBrand,
-        flexShrink: 0,
-      }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
-            {title}
-            {/* A running tally, so the operator can reconcile against the
-                physical pile without closing the camera to count rows. */}
-            {continuous && results.length > 0 && (
-              <Badge tone="good">{results.length}</Badge>
-            )}
-          </div>
-          <div style={{ fontSize: 11, opacity: 0.7 }}>
-            {starting ? "Starting camera…"
-              : unavailable ? "Camera unavailable"
-              : hint || `Point at the barcode · ${engine === "native" ? "device scanner" : "ZXing"}`}
-          </div>
+    <div className="cam" role="dialog" aria-modal="true" aria-label={title}>
+      <header className="cam__bar">
+        <div className="cam__title">
+          <strong>{title}</strong>
+          <span>{starting ? "Starting the camera…" : unavailable ? "The camera isn't available" : hint || "Point at the barcode"}</span>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          {torchable && !unavailable && (
-            <button onClick={toggleTorch} aria-label="Toggle torch" style={{
-              background: torchOn ? C.warn : "rgba(255,255,255,0.15)", color: C.onBrand,
-              border: "none", borderRadius: R.md, padding: 9, cursor: "pointer", lineHeight: 0,
-            }}>
-              <FlashlightOnIcon style={{ fontSize: 20 }} />
-            </button>
-          )}
-          {!unavailable && (
-            <button
-              onClick={() => setFacing(f => (f === "environment" ? "user" : "environment"))}
-              aria-label="Switch camera"
-              style={{
-                background: "rgba(255,255,255,0.15)", color: C.onBrand,
-                border: "none", borderRadius: R.md, padding: 9, cursor: "pointer", lineHeight: 0,
-              }}>
-              <CameraswitchIcon style={{ fontSize: 20 }} />
-            </button>
-          )}
-          <button onClick={stopAndClose} aria-label="Close scanner" style={{
-            background: "rgba(255,255,255,0.15)", color: C.onBrand,
-            border: "none", borderRadius: R.md, padding: 9, cursor: "pointer", lineHeight: 0,
-          }}>
-            <Icon name="close" size={20} />
-          </button>
-        </div>
+        {torchable && !unavailable && <button type="button" className="cam__btn" onClick={toggleTorch} aria-label="Torch" aria-pressed={torchOn}><Icon name="torch" size={22} /></button>}
+        {!unavailable && <button type="button" className="cam__btn" onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))} aria-label="Switch camera"><Icon name="cameraSwitch" size={22} /></button>}
+        <button type="button" className="cam__btn" onClick={stopAndClose} aria-label="Close the scanner"><Icon name="close" size={22} /></button>
+      </header>
+
+      <div className="cam__view">
+        <video ref={videoRef} muted playsInline autoPlay hidden={!!unavailable} />
+        {starting && !unavailable && <div className="cam__note"><Spinner size={26} /><span>Opening the camera…</span></div>}
+        {/* A wide, short guide: courier barcodes are wide, and framing one fully is what makes it read. */}
+        {!starting && !unavailable && <div className={`cam__guide${flash ? " is-hit" : ""}`} aria-hidden />}
+        {unavailable && <div className="cam__note"><strong>{unavailable.title}</strong><span>{unavailable.detail}</span></div>}
       </div>
 
-      {progress && progress.total > 0 && (
-        <div style={{ background: "rgba(0,0,0,0.75)", padding: "0 18px 10px", flexShrink: 0 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", color: C.onBrand, fontSize: 12, fontWeight: 600, marginBottom: 5 }}>
-            <span>{progress.label || "Done"}</span>
-            <span >{progress.done} / {progress.total}</span>
-          </div>
-          <div style={{ height: 7, borderRadius: R.full, background: "rgba(255,255,255,0.18)", overflow: "hidden" }}>
-            <div style={{
-              height: "100%", borderRadius: R.full, background: C.good,
-              width: `${Math.min(100, (progress.done / progress.total) * 100)}%`,
-            }} />
-          </div>
-        </div>
-      )}
-
-      {/* ── Viewfinder ── */}
-      <div style={{ flex: 1, position: "relative", overflow: "hidden", minHeight: 0 }}>
-        <video
-          ref={videoRef}
-          muted
-          playsInline
-          autoPlay
-          style={{
-            width: "100%", height: "100%", objectFit: "cover",
-            display: unavailable ? "none" : "block",
-            background: "#000",
-          }}
- />
-
-        {starting && !unavailable && (
-          <div style={{
-            position: "absolute", inset: 0, display: "flex", flexDirection: "column",
-            alignItems: "center", justifyContent: "center", gap: 12, color: C.onBrand,
-          }}>
-            <Spinner />
-            <span style={{ fontSize: 13, opacity: 0.8 }}>Opening camera…</span>
+      <div className="cam__panel">
+        {progress && progress.total > 0 && (
+          <div className="cam__progress">
+            <span>{progress.label || "Done"}</span><span>{progress.done} of {progress.total}</span>
+            <Meter value={(100 * progress.done) / progress.total} label={progress.label || "Done"} tone={progress.done >= progress.total ? "good" : "brand"} />
           </div>
         )}
-
-        {/* Aiming guide — a wide, short box, because courier AWB barcodes are
-            wide 1D codes and framing them fully is what makes them decode. */}
-        {!starting && !unavailable && (
-          <>
-            <div style={{
-              position: "absolute", top: "50%", left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: "84%", maxWidth: 520, height: 150,
-              border: `3px solid ${flash ? C.good : "rgba(255,255,255,0.85)"}`,
-              borderRadius: R.lg,
-              boxShadow: SHADOW.pop,
-            }} />
-            <div style={{
-              position: "absolute", top: "50%", left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: "84%", maxWidth: 520, height: 2,
-              background: flash ? C.good : "rgba(225,29,72,0.8)",
-            }} />
-          </>
-        )}
-
-        {/* Unavailable / error state */}
-        {unavailable && (
-          <div style={{
-            position: "absolute", inset: 0, padding: 26,
-            display: "flex", flexDirection: "column", alignItems: "center",
-            justifyContent: "center", gap: 12, textAlign: "center", color: C.onBrand,
-          }}>
-            <div style={{ fontSize: 16, fontWeight: 600 }}>{unavailable.title}</div>
-            <div style={{ fontSize: 13, opacity: 0.8, maxWidth: 460, lineHeight: 1.55 }}>
-              {unavailable.detail}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ── Bottom bar: last hit + typed fallback ── */}
-      <Stack gap={10} style={{ padding: "14px 18px", background: "rgba(0,0,0,0.8)", color: C.onBrand, flexShrink: 0 }}>
-        {/* Live outcome feed — what each scan actually did. Scrollable and
-            capped in height so a long session can't push the manual-entry box
-            and the close button off a phone screen. */}
         {latest !== undefined ? (
-          <div style={{
-            minHeight: 118, borderRadius: R.lg, padding: "11px 13px", display: "flex", gap: 12, alignItems: "center",
-            background: latest ? (FEED_META[latest.kind] || FEED_META.ok).bg : "rgba(255,255,255,0.08)",
-            border: `2px solid ${latest ? (FEED_META[latest.kind] || FEED_META.ok).border : "rgba(255,255,255,0.18)"}`,
-          }}>
-            {busy ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 600 }}>
-                <Spinner size={18} /> Checking…
-              </div>
-            ) : latest ? (
-              <>
-                {latest.image_url && (
-                  <img src={latest.image_url} alt="" style={{ width: 84, height: 84, objectFit: "cover", borderRadius: R.md, flexShrink: 0, background: C.surface }} />
-                )}
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 20, fontWeight: 600, lineHeight: 1.2 }}>
-                    {(FEED_META[latest.kind] || FEED_META.ok).mark} {latest.title}
-                  </div>
-                  {(latest.lines || []).map((line, i) => (
-                    <div key={i} style={{ fontSize: 13, opacity: 0.92, marginTop: 3, wordBreak: "break-word", fontWeight: i === 0 ? 600 : 400 }}>{line}</div>
-                  ))}
-                  {latest.code && <div style={{ fontSize: 11, opacity: 0.6, marginTop: 4, fontFamily: MONO, wordBreak: "break-all" }}>{latest.code}</div>}
-                </div>
-              </>
-            ) : (
-              <div style={{ fontSize: 14, opacity: 0.75, fontWeight: 500 }}>Scan the first parcel — the result shows here.</div>
-            )}
-          </div>
-        ) : null}
-        {latest !== undefined && latestAction ? latestAction : null}
-        {latest !== undefined ? null : results.length > 0 ? (
-          <Stack gap={6} style={{ maxHeight: 168, overflowY: "auto" }}>
-            {busy && (
-              <div style={{
-                display: "flex", alignItems: "center", gap: 9,
-                background: "rgba(255,255,255,0.12)", borderRadius: R.md, padding: "9px 13px",
-                fontSize: 13, fontWeight: 500,
-              }}>
-                <Spinner size={14} />
-                Checking…
-              </div>
-            )}
-            {results.map((r) => {
-              const meta = FEED_META[r.kind] || FEED_META.ok;
-              return (
-                <div key={r.id} style={{
-                  background: meta.bg, border: `1px solid ${meta.border}`,
-                  borderRadius: R.md, padding: "8px 12px",
-                }}>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                    <span style={{ fontWeight: 600, fontSize: 13 }}>{meta.mark}</span>
-                    <span style={{ fontSize: 13, fontWeight: 600, flex: 1, minWidth: 0 }}>
-                      {r.title}
-                    </span>
-                  </div>
-                  {(r.lines || []).map((line, i) => (
-                    <div key={i} style={{
-                      fontSize: 12, opacity: 0.85, marginTop: 2, marginLeft: 21,
-                      wordBreak: "break-word",
-                    }}>{line}</div>
-                  ))}
-                  {r.code && (
-                    <div style={{
-                      fontSize: 11, opacity: 0.6, marginTop: 3, marginLeft: 21,
-                      fontFamily: MONO, wordBreak: "break-all",
-                    }}>{r.code}</div>
-                  )}
-                </div>
-              );
-            })}
-          </Stack>
-        ) : lastHit ? (
-          <div style={{
-            background: "rgba(5,150,105,0.25)", border: `1px solid ${C.good}`,
-            borderRadius: R.md, padding: "9px 13px",
-            fontSize: 16, fontWeight: 600,
-            wordBreak: "break-all",
-          }}>
-            {lastHit}
-          </div>
-        ) : null}
-        <div style={{ display: "flex", gap: 8 }}>
-          <Input
-            value={manual}
-            onChange={e => setManual(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === "Enter" && manual.trim()) { accept(manual.trim()); setManual(""); }
-            }}
-            placeholder="…or type / paste the code"
-            autoComplete="off"
-            spellCheck={false}
- mono style={{ flex: 1, minWidth: 0 }}
- />
-          <Button
-            onClick={() => { if (manual.trim()) { accept(manual.trim()); setManual(""); } }}
-            disabled={!manual.trim()}
- variant="primary"
- >
-            Use
-          </Button>
-        </div>
-        {continuous && !unavailable && (
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontSize: 11, opacity: 0.6, flex: 1 }}>
-              Camera stays on — keep scanning, results appear above.
-            </span>
-            <Button onClick={stopAndClose} size="sm">
-              Done
-            </Button>
-          </div>
-        )}
-      </Stack>
-    </Stack>
+          <ScanResult latest={latest} busy={busy} minHeight={112} idle="Scan the first parcel. The result shows here.">{latest?.code && <Code muted wrap>{latest.code}</Code>}</ScanResult>
+        ) : lastHit && <Code wrap>{lastHit}</Code>}
+        {latest !== undefined && latestAction}
+        <form className="ui-inline" onSubmit={useTyped}>
+          <Input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Or type the code" aria-label="Type the code" autoComplete="off" spellCheck={false} mono />
+          <Button type="submit" disabled={!manual.trim()}>Use</Button>
+          {continuous && <Button variant="primary" onClick={stopAndClose}>Done</Button>}
+        </form>
+      </div>
+    </div>
   );
 }

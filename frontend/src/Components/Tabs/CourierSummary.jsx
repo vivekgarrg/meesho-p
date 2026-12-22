@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Button, C, Card, Input, Loading, Row, Stack, Table, Td, Th } from "../../ui";
-import { API } from "../../lib/apiBase";
+import { Button, Card, Columns, EmptyState, IconButton, Input, Loading, Stack, Stat, StatGrid, Toolbar } from "../../ui";
 import { createPortal } from "react-dom";
+import { API } from "../../lib/apiBase";
+import { Courier } from "../shared/ScanDesk";
 
 /**
  * Packed count per courier for a packing day — what goes out with each
@@ -52,17 +53,17 @@ function SummaryLabel({ data }) {
         <div className="cs-sub"><b>Packing day {fmtDay(data.date)}</b> (12 pm – 12 pm) · {platformName(data.platform)}</div>
         <div className="cs-sub">{data.businesses.map((b) => b.name).join(", ")}</div>
       </div>
-      <Table className="cs-table">
-        <thead><tr><Th>Courier</Th><Th className="n">Packed</Th><Th className="n">Pcs</Th></tr></thead>
+      <table className="cs-table">
+        <thead><tr><th>Courier</th><th className="n">Packed</th><th className="n">Pcs</th></tr></thead>
         <tbody>
           {data.couriers.map((c) => (
-            <tr key={c.courier}><Td>{c.courier}</Td><Td className="n">{c.packed}</Td><Td className="n">{c.pieces}</Td></tr>
+            <tr key={c.courier}><td>{c.courier}</td><td className="n">{c.packed}</td><td className="n">{c.pieces}</td></tr>
           ))}
         </tbody>
-      </Table>
+      </table>
       <div className="cs-total">
-        <span style={{ fontSize: 16, fontWeight: 700 }}>TOTAL PACKED</span>
-        <span style={{ fontSize: 40, fontWeight: 700 }}>{data.total.packed}</span>
+        <span style={{ fontSize: 16, fontWeight: 900 }}>TOTAL PACKED</span>
+        <span style={{ fontSize: 40, fontWeight: 900 }}>{data.total.packed}</span>
       </div>
       <div className="cs-foot">{data.total.pieces} pieces · {data.total.dispatched} marked dispatched · printed {nowText()} by {data.printed_by}</div>
     </div>
@@ -77,12 +78,12 @@ function CourierLabel({ data, c }) {
       </div>
       <div className="cs-courier">{c.courier}</div>
       <div className="cs-big">{c.packed}</div>
-      <div style={{ textAlign: "center", fontSize: 16, fontWeight: 600 }}>PARCELS PACKED</div>
+      <div style={{ textAlign: "center", fontSize: 15, fontWeight: 800 }}>PARCELS PACKED</div>
       <div style={{ textAlign: "center", fontSize: 12, marginTop: 4 }}>{c.pieces} pieces · {c.dispatched} dispatched</div>
       {c.by_business.length > 1 && (
-        <Table className="cs-table" style={{ marginTop: 10 }}>
-          <tbody>{c.by_business.map((b) => <tr key={b.business}><Td>{b.business}</Td><Td className="n">{b.packed}</Td></tr>)}</tbody>
-        </Table>
+        <table className="cs-table" style={{ marginTop: 10 }}>
+          <tbody>{c.by_business.map((b) => <tr key={b.business}><td>{b.business}</td><td className="n">{b.packed}</td></tr>)}</tbody>
+        </table>
       )}
       {c.by_business.length === 1 && <div style={{ textAlign: "center", fontSize: 12, marginTop: 6 }}>{c.by_business[0].business}</div>}
       <div className="cs-sign">
@@ -95,7 +96,9 @@ function CourierLabel({ data, c }) {
   );
 }
 
-export function CourierSummary({ platform, day, compact }) {
+// ── On screen ────────────────────────────────────────────────────────────────
+
+export function CourierSummary({ platform, day }) {
   const [date, setDate] = useState(day || "");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -141,57 +144,40 @@ export function CourierSummary({ platform, day, compact }) {
   );
 
   return (
-    <Stack gap={16}>
+    <Stack>
       <style>{PRINT_CSS}</style>
       {createPortal(<div id="courier-print">{pages}</div>, document.body)}
-
-      <Row gap={10}>
-        <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-          <div style={{ fontSize: compact ? 16 : 20, fontWeight: 700, color: C.ink }}>Packed by courier</div>
-          <div style={{ fontSize: 13, color: C.muted }}>Packing day runs 12 pm to 12 pm · {platformName(platform)}{data?.businesses?.length > 1 ? ` · ${data.businesses.length} businesses` : ""}</div>
-        </div>
-        <Input type="date" value={date} max={data?.current_day} onChange={(e) => setDate(e.target.value)} style={{ width: "auto" }} />
-        <Button onClick={load} size="sm">Refresh</Button>
-      </Row>
-
-      {loading && !data ? (
-        <Loading />
-      ) : !couriers.length ? (
-        <Card style={{ textAlign: "center", padding: 36, color: C.faint, fontSize: 13 }}>Nothing packed on {fmtDay(date)} yet.</Card>
-      ) : (
-        <>
-          <Card style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>Total packed · {fmtDay(data.date)}</div>
-              <div style={{ fontSize: 40, fontWeight: 700, color: C.ink, lineHeight: 1.1 }}>{data.total.packed}</div>
-              <div style={{ fontSize: 13, color: C.muted }}>{data.total.pieces} pieces · {data.total.dispatched} dispatched</div>
-            </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
-              <Button icon="printer" onClick={() => print("all")} variant="primary">Print all (4×6)</Button>
-              <Button onClick={() => print("summary")} >Summary label</Button>
-              <Button onClick={() => print("couriers")} >One label per courier</Button>
-            </div>
-          </Card>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 230px), 1fr))", gap: 12 }}>
-            {couriers.map((c) => (
-              <Card key={c.courier} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>{c.courier}</div>
-                <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                  <span style={{ fontSize: 34, fontWeight: 700, color: C.ink, lineHeight: 1 }}>{c.packed}</span>
-                  <span style={{ fontSize: 13, color: C.muted }}>packed · {c.pieces} pcs</span>
-                </div>
-                <div style={{ fontSize: 12, color: C.muted }}>
-                  {c.dispatched} dispatched · scanned {fmtTime(c.first)} – {fmtTime(c.last)}
-                </div>
-                {c.by_business.length > 1 && (
-                  <div style={{ fontSize: 12, color: C.ink2 }}>{c.by_business.map((b) => `${b.business} ${b.packed}`).join(" · ")}</div>
-                )}
-                <Button icon="printer" onClick={() => print(`c:${c.courier}`)} size="sm" style={{ alignSelf: "flex-start", marginTop: 4 }}>Print label</Button>
-              </Card>
-            ))}
-          </div>
-        </>
-      )}
+      <Card pad={false} title="Packed by courier" desc={`${[platformName(platform), data?.businesses?.length > 1 && `${data.businesses.length} businesses together`].filter(Boolean).join(", ")}. Labels print on a 4 × 6 inch page.`}
+        actions={(
+          <>
+            <Input type="date" value={date} max={data?.current_day} onChange={(e) => setDate(e.target.value)} aria-label="Packing day" />
+            <IconButton icon="refresh" label="Count again" onClick={load} />
+          </>
+        )}>
+        {loading && !data ? <Loading /> : !couriers.length ? <EmptyState compact icon="truck" title={`Nothing packed on ${fmtDay(date)} yet`} /> : (
+          <>
+            <StatGrid className="ui-stats--in">
+              <Stat label="Packed" value={data.total.packed} />
+              <Stat label="Pieces" value={data.total.pieces} />
+              <Stat label="Marked dispatched" value={data.total.dispatched} />
+            </StatGrid>
+            <Toolbar inCard>
+              <Button icon="printer" variant="primary" onClick={() => print("all")}>Print all labels</Button>
+              <Button onClick={() => print("summary")}>Summary label only</Button>
+              <Button onClick={() => print("couriers")}>Courier labels only</Button>
+            </Toolbar>
+            <Columns rows={couriers} rowKey={(c) => c.courier}
+              cols={[
+                { label: "Courier", render: (c) => <span className="ui-twoline"><Courier name={c.courier} />{c.by_business.length > 1 && <small>{c.by_business.map((b) => `${b.business} ${b.packed}`).join(" · ")}</small>}</span> },
+                { label: "Packed", num: true, strong: true, render: (c) => c.packed },
+                { label: "Pieces", num: true, render: (c) => c.pieces },
+                { label: "Dispatched", num: true, render: (c) => c.dispatched },
+                { label: "Scanned", nowrap: true, muted: true, render: (c) => `${fmtTime(c.first)} to ${fmtTime(c.last)}` },
+                { label: "", num: true, render: (c) => <Button icon="printer" size="sm" onClick={() => print(`c:${c.courier}`)}>Print label</Button> },
+              ]} />
+          </>
+        )}
+      </Card>
     </Stack>
   );
 }

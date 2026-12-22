@@ -4,7 +4,7 @@ export { fmt, inr, inrShort, num, ago, at, dayLabel, words, axisLabel } from "./
 export { BP, useIsMobile, useIsTablet } from "./responsive";
 export { Icon, ICONS } from "./Icon";
 export { Button, IconButton, Actions } from "./Button";
-export { Card, CardHeader, SectionTitle, Count, StatGrid, Stat, Headline, Stack, Row, Grid } from "./Card";
+export { Card, CardHeader, SectionTitle, Setting, Facts, Step, Count, StatGrid, Stat, Headline, Stack, Row, Grid } from "./Card";
 export { Badge, StatusDot, OrderStatus, Code } from "./Badge";
 export { List, ListRow } from "./List";
 export { Table, Columns, Th, Td, EmptyRow, Pagination, Thumb, ProductCell, SelectionBar } from "./Table";

@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Badge, Button, C, Card, Input, Loading, MONO, R, Row, Select, Spinner, Stack } from "../../ui";
+import {
+  Alert, Badge, Button, Card, Checkbox, Chip, Code, EmptyState, ErrorState, Field, IconButton, Input, List, ListRow, Loading, Modal, Row,
+  SearchInput, SectionTitle, Segmented, Select, Setting, Stack, StatusDot, Switch, Toolbar,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 import { AcceptMode } from "../shared/AcceptMode";
-import { S } from "../../legacy";
+import { Photo } from "../shared/ScanDesk";
 import { ParentLinkButton } from "./ParentLink";
 
 /*
@@ -30,22 +33,11 @@ function SendLabels({ s, admin, busy, onToggle }) {
   const channels = s.send_channels || [];
   const names = channels.map((c) => CHANNEL[c] || c).join(", ");
   return (
-    <Row gap={12} style={{ justifyContent: "space-between", padding: "12px 14px", borderRadius: R.lg, background: C.subtle, border: `1px solid ${C.line}` }}>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>Send the labels {names ? `to ${names}` : ""}</div>
-        <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
-          {channels.length
-            ? "After each automatic labels run, the sorted PDF is sent straight away."
-            : "No channel set up yet — add the WhatsApp settings to the server's .env (WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TEMPLATE, WHATSAPP_TO)."}
-        </div>
-      </div>
-      {admin ? (
-        <Button onClick={onToggle} disabled={busy || (!channels.length && !s.send_labels)}
- variant={s.send_labels ? "secondary" : "primary"} size="sm" style={{ ...(s.send_labels ? { color: C.bad } : {}), minWidth: 110 }}>
-          {s.send_labels ? "Stop sending" : "Start sending"}
-        </Button>
-      ) : <Badge tone={s.send_labels ? "good" : "neutral"}>{s.send_labels ? "Sending" : "Not sending"}</Badge>}
-    </Row>
+    <Setting title={`Send the labels ${names ? `to ${names}` : ""}`}
+      desc={channels.length ? "After each automatic labels run, the sorted PDF is sent straight away."
+        : "No channel is set up yet. Add the WhatsApp settings to the server's .env (WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TEMPLATE, WHATSAPP_TO)."}
+      control={admin ? <Switch checked={s.send_labels} onChange={onToggle} disabled={busy || (!channels.length && !s.send_labels)} aria-label="Send the labels" />
+        : <Badge tone={s.send_labels ? "good" : "neutral"}>{s.send_labels ? "Sending" : "Not sending"}</Badge>} />
   );
 }
 
@@ -56,34 +48,18 @@ function NightlyStock({ s, admin, busy, save }) {
   useEffect(() => { setTime(s.stock_refill_time || "21:00"); setQty(String(s.stock_refill_qty ?? 5000)); }, [s.stock_refill_time, s.stock_refill_qty]);
   const changed = time !== s.stock_refill_time || Number(qty) !== s.stock_refill_qty;
   return (
-    <Stack gap={8} style={{ padding: "12px 14px", borderRadius: R.lg, background: C.subtle, border: `1px solid ${C.line}` }}>
-      <Row gap={12} style={{ justifyContent: "space-between" }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>Nightly stock</div>
-          <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
-            Every night at {timeLabel(s.stock_refill_time || "21:00")}, every <b>live</b> SKU of every business is set to {s.stock_refill_qty} on Meesho —
-            one SKU after another; paused ones are left alone.{s.last_stock_refill_at ? ` Last: ${when(s.last_stock_refill_at)}.` : ""}
-          </div>
-        </div>
-        {admin ? (
-          <Button onClick={() => save({ stock_refill_enabled: !s.stock_refill_enabled })} disabled={busy}
- variant={s.stock_refill_enabled ? "secondary" : "primary"} size="sm" style={{ ...(s.stock_refill_enabled ? { color: C.bad } : {}), minWidth: 110 }}>
-            {s.stock_refill_enabled ? "Switch off" : "Switch on"}
-          </Button>
-        ) : <Badge tone={s.stock_refill_enabled ? "good" : "neutral"}>{s.stock_refill_enabled ? "On" : "Off"}</Badge>}
-      </Row>
+    <Setting title="Nightly stock"
+      desc={<>Every night at {timeLabel(s.stock_refill_time || "21:00")}, every live SKU of every business is set to {s.stock_refill_qty} on Meesho, one after another. Paused ones are left alone.{s.last_stock_refill_at ? ` Last done ${when(s.last_stock_refill_at)}.` : ""}</>}
+      control={admin ? <Switch checked={s.stock_refill_enabled} onChange={(on) => save({ stock_refill_enabled: on })} disabled={busy} aria-label="Nightly stock" />
+        : <Badge tone={s.stock_refill_enabled ? "good" : "neutral"}>{s.stock_refill_enabled ? "On" : "Off"}</Badge>}>
       {admin && (
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
-          <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 12, fontWeight: 600, color: C.ink2 }}>
-            At (India time)<Input type="time" value={time} onChange={(e) => setTime(e.target.value)} style={{ width: 130 }} />
-          </label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 12, fontWeight: 600, color: C.ink2 }}>
-            Stock per SKU<Input type="number" min={1} max={99999} value={qty} onChange={(e) => setQty(e.target.value)} style={{ width: 120 }} />
-          </label>
-          {changed && <Button onClick={() => save({ stock_refill_time: time, stock_refill_qty: Number(qty) })} disabled={busy} variant="primary" size="sm">Save</Button>}
-        </div>
+        <Row gap={10} align="flex-end">
+          <Field label="At (India time)"><Input type="time" value={time} onChange={(e) => setTime(e.target.value)} style={{ width: 130 }} /></Field>
+          <Field label="Stock per SKU"><Input type="number" min={1} max={99999} value={qty} onChange={(e) => setQty(e.target.value)} style={{ width: 120 }} /></Field>
+          {changed && <Button variant="primary" onClick={() => save({ stock_refill_time: time, stock_refill_qty: Number(qty) })} disabled={busy}>Save</Button>}
+        </Row>
       )}
-    </Stack>
+    </Setting>
   );
 }
 
@@ -111,7 +87,7 @@ export function AutomationCard() {
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setMsg({ error: true, text: d.error || "Couldn't save." }); return; }
-      setS(d); setDraft(d); setMsg({ error: false, text: "Saved — the worker follows it from the next minute." });
+      setS(d); setDraft(d); setMsg({ error: false, text: "Saved. The worker follows it from the next minute." });
     } catch { setMsg({ error: true, text: "Network error." }); }
     finally { setBusy(false); }
   };
@@ -124,78 +100,49 @@ export function AutomationCard() {
   };
 
   return (
-    <Card style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <Row gap={10} style={{ justifyContent: "space-between" }}>
+    <Card title="Automation" desc="For every connected business: pending orders are accepted, and at set times the labels of every ready-to-ship order not downloaded yet are made, ready to print under Latest labels."
+      actions={admin ? <Switch checked={s.enabled} onChange={(on) => save({ enabled: on })} disabled={busy} label={s.enabled ? "On" : "Off"} />
+        : <Badge tone={s.enabled ? "good" : "neutral"}>{s.enabled ? "On" : "Off"}</Badge>}>
+      <Stack>
+        {!s.enabled && <Alert tone="info" compact>Switched off: nothing is accepted or labelled by itself. Each copy of the app has its own switch, so a test copy stays off.</Alert>}
         <div>
-          <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>Automation</div>
-          <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
-            For every connected business: accept pending orders — on an interval, or together with the labels — and at set
-            times make the labels of every ready-to-ship order not downloaded yet, ready to print under “Latest labels”.
-          </div>
+          <AcceptMode every={draft.accept_every_minutes} choices={s.accept_choices} disabled={!admin} labelTimes={draft.label_times}
+            onChange={(m) => setDraft({ ...draft, accept_every_minutes: m })} />
+          {s.enabled && <p className="ui-small ui-muted" style={{ marginTop: 8 }}>
+            Last accepted {when(s.last_accept_at)}{s.accept_every_minutes ? (s.next_accept_at ? `, next ${when(s.next_accept_at)}` : "") : ", next with the next labels"}</p>}
         </div>
-        {admin ? (
-          <Button onClick={() => save({ enabled: !s.enabled })} disabled={busy}
- variant={s.enabled ? "secondary" : "primary"} style={{ ...(s.enabled ? { color: C.bad } : {}), minWidth: 140 }}>
-            {s.enabled ? "Switch off" : "Switch on"}
-          </Button>
-        ) : <Badge tone={s.enabled ? "good" : "neutral"}>{s.enabled ? "On" : "Off"}</Badge>}
-      </Row>
 
-      <AcceptMode every={draft.accept_every_minutes} choices={s.accept_choices} disabled={!admin} labelTimes={draft.label_times}
-        onChange={(m) => setDraft({ ...draft, accept_every_minutes: m })} />
-      {s.enabled && <span style={{ fontSize: 12, color: C.muted, marginTop: -6 }}>
-        Last accepted: {when(s.last_accept_at)}
-        {s.accept_every_minutes ? (s.next_accept_at ? ` · next: ${when(s.next_accept_at)}` : "") : " · next: with the next labels"}
-      </span>}
-
-      <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
-
-        <Stack gap={6}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>
-            {draft.accept_every_minutes ? "Labels ready at (India time)" : "Accept & labels ready at (India time)"}</span>
-          <Row gap={6}>
-            {draft.label_times.length === 0 && <span style={{ fontSize: 13, color: C.faint }}>No label times — labels by hand only.</span>}
-            {draft.label_times.map((t) => (
-              <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: R.full,
-                background: C.brandSoft, border: `1px solid ${C.brandLine}`, fontWeight: 600, fontSize: 13 }}>
-                {timeLabel(t)}
-                {admin && <button aria-label={`Remove ${timeLabel(t)}`} onClick={() => setDraft({ ...draft, label_times: draft.label_times.filter((x) => x !== t) })}
-                  style={{ border: "none", background: "none", cursor: "pointer", color: C.muted, fontSize: 16, lineHeight: 1, padding: 0 }}>×</button>}
-              </span>
-            ))}
-          </Row>
+        <div>
+          <SectionTitle small desc={draft.label_times.length > 0 ? "At each time every business's orders are accepted and its labels asked of Meesho once, then sent merged. Labels Meesho doesn't make then are made at the next time, or Generate them on Meesho orders." : undefined}>
+            {draft.accept_every_minutes ? "Labels ready at (India time)" : "Accept and labels ready at (India time)"}</SectionTitle>
+          <div className="ui-chips">
+            {draft.label_times.length === 0 && <span className="ui-small ui-muted">No label times: labels by hand only.</span>}
+            {draft.label_times.map((t) => admin
+              ? <Chip key={t} onRemove={() => setDraft({ ...draft, label_times: draft.label_times.filter((x) => x !== t) })} title={`Remove ${timeLabel(t)}`}>{timeLabel(t)}</Chip>
+              : <Badge key={t}>{timeLabel(t)}</Badge>)}
+          </div>
           {admin && (
-            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <Input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} style={{ width: 130 }} />
-              <Button icon="add" onClick={addTime} size="sm">Add time</Button>
-            </div>
+            <Row gap={8} style={{ marginTop: 10 }}>
+              <Input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} aria-label="New label time" style={{ width: 130 }} />
+              <Button icon="add" onClick={addTime}>Add time</Button>
+            </Row>
           )}
-          {draft.label_times.length > 0 && <span style={{ fontSize: 12, color: C.muted }}>
-            At each time every business's orders are accepted and its labels asked of Meesho once — never again and again — then
-            sent merged. Labels Meesho doesn't make then are made at the next time (or Generate them on Meesho Orders).
-          </span>}
-          {s.enabled && <span style={{ fontSize: 12, color: C.muted }}>
-            Last run started: {when(s.last_labels_at)}{s.next_labels_at ? ` · next: ${when(s.next_labels_at)}` : ""}
-          </span>}
-        </Stack>
-      </div>
+          {s.enabled && <p className="ui-small ui-muted" style={{ marginTop: 8 }}>Last run started {when(s.last_labels_at)}{s.next_labels_at ? `, next ${when(s.next_labels_at)}` : ""}</p>}
+        </div>
 
-      <SendLabels s={s} admin={admin} busy={busy} onToggle={() => save({ send_labels: !s.send_labels })} />
-      <NightlyStock s={s} admin={admin} busy={busy} save={save} />
+        {admin && (
+          <div className="ui-actions">
+            <Button variant="primary" onClick={() => save({ accept_every_minutes: draft.accept_every_minutes, label_times: draft.label_times })} disabled={!changed || busy} loading={busy}>Save schedule</Button>
+            {changed && <Button onClick={() => setDraft(s)}>Undo</Button>}
+            {msg && <StatusDot tone={msg.error ? "bad" : "good"}>{msg.text}</StatusDot>}
+          </div>
+        )}
 
-      {admin && (
-        <Row gap={10}>
-          <Button onClick={() => save({ accept_every_minutes: draft.accept_every_minutes, label_times: draft.label_times })}
-            disabled={!changed || busy} variant="primary">
-            {busy ? "Saving…" : "Save schedule"}
-          </Button>
-          {changed && <Button onClick={() => setDraft(s)} >Undo</Button>}
-          {msg && <span style={{ fontSize: 13, fontWeight: 600, color: msg.error ? C.bad : C.good }}>{msg.text}</span>}
-        </Row>
-      )}
-      {!s.enabled && <div style={{ fontSize: 12, color: C.muted }}>
-        Switched off — nothing is accepted or labelled by itself. Each copy of the app has its own switch, so a test copy stays off.
-      </div>}
+        <div>
+          <SendLabels s={s} admin={admin} busy={busy} onToggle={() => save({ send_labels: !s.send_labels })} />
+          <NightlyStock s={s} admin={admin} busy={busy} save={save} />
+        </div>
+      </Stack>
     </Card>
   );
 }
@@ -265,70 +212,58 @@ export function LatestLabels({ emptyHint = false, platform = "meesho" }) {
       const res = await fetch(`${API}/meesho-orders/label-files/${f.id}/send/`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setError(d.error || Object.values(d.sent || {}).join("; ") || "Couldn't send it."); return; }
-      setSent(`Sent ${f.labels} labels and their list of items — ${Object.entries(d.sent).map(([k, v]) => `${k}: ${v}`).join(", ")}`);
+      setSent(`Sent ${f.labels} labels and their list of items: ${Object.entries(d.sent).map(([k, v]) => `${k}: ${v}`).join(", ")}`);
     } catch { setError("Network error."); }
     finally { setBusy(null); }
   };
   const canSend = meta.admin && meta.channels.length > 0;
   const sendLabel = meta.channels.includes("telegram") ? "Telegram" : meta.channels.map((c) => c[0].toUpperCase() + c.slice(1)).join(" / ");
 
-  if (!files || files.length === 0) {
-    if (!emptyHint || !files) return null;
-    return (
-      <Card style={{ display: "flex", flexDirection: "column", gap: 6, height: "100%", boxSizing: "border-box" }}>
-        <span style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>Latest labels</span>
-        <span style={{ fontSize: 13, color: C.muted }}>
-          {platform === "flipkart"
-            ? "No Flipkart labels yet. They're printed at the label times set under Business Settings → Flipkart setup → Automation & Telegram (or by its Run now) — kept here, sorted, to print again any time."
-            : "No labels yet. Generate them on Orders → Ready to ship, or set label times under Settings — they'll be here, sorted and ready to print."}</span>
-      </Card>
-    );
-  }
+  if (!files) return null;
+  if (!files.length && !emptyHint) return null;
   const [latest, ...older] = files;
-  const SettingRow = ({ f, big }) => (
-    <Row gap={10} style={{ padding: big ? 0 : "8px 0", borderTop: big ? "none" : `1px solid ${C.sunken}` }}>
-      <Stack gap={2} style={{ flex: 1, minWidth: 200 }}>
-        <span style={{ fontWeight: 600, fontSize: big ? 16 : 13, color: C.ink }}>
-          {f.labels} label{f.labels === 1 ? "" : "s"} · {when(f.created_at)}
-          {" "}<Badge tone={f.trigger === "AUTO" ? "info" : "neutral"}>{f.trigger === "AUTO" ? "Automatic" : "Generated"}</Badge>
-          {!f.sorted && <> <Badge tone="warn">Not sorted</Badge></>}
-        </span>
-        <span style={{ fontSize: 12, color: C.muted }}>{f.businesses.join(", ")}{f.sorted ? " · sorted by parent SKU" : ""}{f.pages ? ` · ${f.pages} pages` : ""}</span>
-      </Stack>
-      <Button icon="printer" onClick={() => print(f)} disabled={!!busy} variant={big ? "primary" : "secondary"} size={big ? "md" : "sm"} style={{ minWidth: big ? 110 : 0 }}>
-        {busy === `p${f.id}` ? <Spinner size={13} /> : "Print"}
-      </Button>
-      <Button icon="copy" onClick={() => setItemsOf(f)} title="What's on these labels — to pack from" variant={big ? "soft" : "secondary"} size={big ? "md" : "sm"}>
-        Items
-      </Button>
-      <Button icon="download" onClick={() => download(f)} disabled={!!busy} size={big ? "md" : "sm"}>
-        {busy === `d${f.id}` ? <Spinner size={13} /> : "Download"}
-      </Button>
-      {canSend && (
-        <Button onClick={() => send(f)} disabled={!!busy} title={`Send this PDF to ${sendLabel} now`} size={big ? "md" : "sm"}>
-          {busy === `s${f.id}` ? <Spinner size={13} /> : `📨 Send to ${sendLabel}`}
-        </Button>
-      )}
-    </Row>
+  const row = (f, i) => (
+    <LabelFileRow key={f.id} f={f} actions={(
+      <>
+        <Button icon="printer" size="sm" variant={i ? "secondary" : "primary"} onClick={() => print(f)} disabled={!!busy} loading={busy === `p${f.id}`}>Print</Button>
+        <Button icon="list" size="sm" onClick={() => setItemsOf(f)} title="What's on these labels, to pack from">Items</Button>
+        <IconButton icon="download" size="sm" label="Download the PDF" onClick={() => download(f)} disabled={!!busy} />
+        {canSend && <IconButton icon="send" size="sm" label={`Send this PDF to ${sendLabel} now`} onClick={() => send(f)} disabled={!!busy} />}
+      </>
+    )} />
   );
-
   return (
-    <Card style={{ display: "flex", flexDirection: "column", gap: 8, height: "100%", boxSizing: "border-box" }}>
-      <span style={{ fontSize: 12, fontWeight: 600, color: C.brand }}>Latest labels</span>
-      <SettingRow f={latest} big />
-      {error && <span style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>{error}</span>}
-      {sent && <span style={{ fontSize: 13, color: C.good, fontWeight: 600 }}>{sent}</span>}
-      {older.length > 0 && (
+    <Card pad={false} title="Latest labels" actions={older.length > 0 && <Button size="sm" variant="quiet" onClick={() => setShowAll((v) => !v)}>{showAll ? "Hide earlier" : `Earlier labels (${older.length})`}</Button>}>
+      {!files.length ? (
+        <EmptyState compact icon="printer" title={platform === "flipkart" ? "No Flipkart labels yet" : "No labels yet"}>
+          {platform === "flipkart"
+            ? "They're printed at the label times set in Business settings, under Flipkart setup, or by its Run now. They're kept here, sorted, to print again any time."
+            : "Generate them on Orders, under Ready to ship, or set label times in Settings. They'll be here, sorted and ready to print."}</EmptyState>
+      ) : (
         <>
-          <Button onClick={() => setShowAll((v) => !v)} size="sm" style={{ alignSelf: "flex-start" }}>
-            {showAll ? "Hide earlier" : `Earlier labels (${older.length})`}
-          </Button>
-          {showAll && older.map((f) => <SettingRow key={f.id} f={f} />)}
+          {(error || sent) && <div className="ui-pad"><Alert compact tone={error ? "bad" : "good"} onClose={() => { setError(null); setSent(null); }}>{error || sent}</Alert></div>}
+          <List>{[latest, ...(showAll ? older : [])].map(row)}</List>
+          {platform === "meesho" && <LabelLog refreshKey={latest.id} />}
         </>
       )}
-      {platform === "meesho" && <LabelLog refreshKey={latest.id} />}
       {itemsOf && <LabelItems file={itemsOf} onClose={() => setItemsOf(null)} />}
     </Card>
+  );
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** One labels PDF: how many labels, when, how it came about and for whom. */
+export function LabelFileRow({ f, badges, actions, ...row }) {
+  return (
+    <ListRow {...row} title={<b>{plural(f.labels, "label")}, {when(f.created_at)}</b>}
+      sub={[f.businesses.join(", "), f.sorted && "sorted by parent SKU", f.pages && `${f.pages} pages`].filter(Boolean).join(", ")} actions={actions}>
+      <div className="ui-chips" style={{ marginTop: 6 }}>
+        {badges}
+        <Badge tone={f.trigger === "AUTO" ? "info" : "neutral"}>{f.trigger === "AUTO" ? "Automatic" : f.platform === "flipkart" ? "Run by hand" : "Generated"}</Badge>
+        {!f.sorted && <Badge tone="warn">Not sorted</Badge>}
+      </div>
+    </ListRow>
   );
 }
 
@@ -339,7 +274,7 @@ const LOG_STATE = {
   waiting: { label: "Comes with the next labels", tone: "warn" },
   missing: { label: "Some not in Labels", tone: "bad" },
   not_made: { label: "Not made", tone: "neutral" },
-  running: { label: "Making…", tone: "info" },
+  running: { label: "Being made", tone: "info" },
   lost: { label: "Couldn't get them", tone: "bad" },
   superseded: { label: "Made again", tone: "neutral" },
 };
@@ -363,49 +298,36 @@ function LabelLog({ refreshKey }) {
   const gone = d.made_not_in_labels || [];
   const problems = (t.waiting || 0) + (t.missing || 0) + (t.lost || 0) + gone.length;
   return (
-    <Stack gap={6} style={{ borderTop: `1px solid ${C.sunken}`, paddingTop: 8 }}>
-      {(t.waiting > 0 || t.lost > 0 || t.missing > 0) && (
-        <span role="status" style={{ fontSize: 13, fontWeight: 600, color: t.lost || t.missing ? C.bad : C.warn }}>
-          {t.waiting > 0 && `⟳ ${t.waiting} label${t.waiting === 1 ? "" : "s"} made on Meesho not in Labels yet — they come with the next labels. `}
-          {t.lost > 0 && `⚠ ${t.lost} label${t.lost === 1 ? "" : "s"} couldn't be downloaded from Meesho — download them on the Meesho panel. `}
-          {t.missing > 0 && `⚠ ${t.missing} label${t.missing === 1 ? "" : "s"} printed but not in Labels — see the log.`}
-        </span>
-      )}
-      {gone.length > 0 && (
-        <span role="status" style={{ fontSize: 13, fontWeight: 600, color: C.bad }}>
-          {gone.length} order{gone.length === 1 ? "" : "s"} Meesho shows with the label made {gone.length === 1 ? "isn't" : "aren't"} in Labels:{" "}
-          <span style={{ fontFamily: MONO, fontWeight: 500 }}>{gone.slice(0, 6).map((g) => g.sub_order_no).join(", ")}{gone.length > 6 ? " …" : ""}</span>
-        </span>
-      )}
-      <Button onClick={() => setOpen((v) => !v)} size="sm" style={{ alignSelf: "flex-start" }}>
-        {open ? "Hide labels log" : `Labels log (${d.runs.length})`}{!open && problems === 0 && d.runs.length > 0 ? " · all in Labels ✓" : ""}
-      </Button>
+    <div className="ui-pad ui-pad--line">
+      <Stack gap={10}>
+        {t.waiting > 0 && <Alert compact tone="warn">{plural(t.waiting, "label")} made on Meesho {t.waiting === 1 ? "isn't" : "aren't"} in Labels yet. They come with the next labels.</Alert>}
+        {t.lost > 0 && <Alert compact tone="bad">{plural(t.lost, "label")} couldn't be downloaded from Meesho. Download them on the Meesho panel.</Alert>}
+        {t.missing > 0 && <Alert compact tone="bad">{plural(t.missing, "label")} printed but not in Labels. See the log.</Alert>}
+        {gone.length > 0 && (
+          <Alert compact tone="bad">
+            {plural(gone.length, "order")} Meesho shows with the label made {gone.length === 1 ? "isn't" : "aren't"} in Labels: <Code wrap>{gone.slice(0, 6).map((g) => g.sub_order_no).join(", ")}{gone.length > 6 ? " …" : ""}</Code>
+          </Alert>
+        )}
+        <div className="ui-actions">
+          <Button size="sm" variant="quiet" icon={open ? "down" : "right"} onClick={() => setOpen((v) => !v)} aria-expanded={open}>Labels log ({d.runs.length})</Button>
+          {problems === 0 && d.runs.length > 0 && <StatusDot tone="good">All in Labels</StatusDot>}
+        </div>
+      </Stack>
       {open && (
-        <Stack gap={0} style={{ maxHeight: 380, overflowY: "auto" }}>
+        <List maxHeight={380} style={{ margin: "10px -18px 0" }} empty="No labels asked for in the last two days.">
           {d.runs.map((r) => {
             const st = LOG_STATE[r.state] || { label: r.state, tone: "neutral" };
+            const said = [r.recovered && "Meesho finished it late.", r.state === "not_made" && r.message, r.keep_error && r.state !== "in_labels" && r.keep_error].filter(Boolean).join(" ");
             return (
-              <Stack key={r.id} gap={3} style={{ borderTop: `1px solid ${C.sunken}`, padding: "7px 2px", fontSize: 13 }}>
-                <Row gap={8}>
-                  <b style={{ color: C.ink }}>{r.business}</b>
-                  <span style={{ color: C.muted }}>{when(r.at)}</span>
-                  <span style={{ marginLeft: "auto", fontWeight: 600, color: C.ink, whiteSpace: "nowrap" }}>
-                    {r.made != null ? `${r.made} of ${r.asked ?? r.made}` : `${r.asked ?? 0}`} label{(r.made ?? r.asked) === 1 ? "" : "s"}
-                  </span>
-                </Row>
-                <Row gap={6}>
-                  <Badge tone={st.tone}>{st.label}</Badge>
-                  {r.recovered && <span style={{ color: C.muted }}>Meesho finished it late</span>}
-                </Row>
-                {r.state === "not_made" && r.message && <span style={{ color: C.muted }}>{r.message}</span>}
-                {r.keep_error && r.state !== "in_labels" && <span style={{ color: C.muted }}>{r.keep_error}</span>}
-                {r.missing.length > 0 && <span style={{ color: C.bad, wordBreak: "break-all" }}>{r.missing.join(", ")}</span>}
-              </Stack>
+              <ListRow key={r.id} title={r.business} sub={when(r.at)} right={<b>{r.made != null ? `${r.made} of ${r.asked ?? r.made}` : `${r.asked ?? 0}`} label{(r.made ?? r.asked) === 1 ? "" : "s"}</b>}>
+                <div className="ui-chips" style={{ marginTop: 4 }}><Badge tone={st.tone}>{st.label}</Badge>{said && <span className="ui-small ui-muted">{said}</span>}</div>
+                {r.missing.length > 0 && <Code wrap>{r.missing.join(", ")}</Code>}
+              </ListRow>
             );
           })}
-        </Stack>
+        </List>
       )}
-    </Stack>
+    </div>
   );
 }
 
@@ -413,12 +335,10 @@ function LabelLog({ refreshKey }) {
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-function Thumb({ url, fallback, size = 44 }) {
-  const [src, setSrc] = useState(url || fallback || "");
-  useEffect(() => { setSrc(url || fallback || ""); }, [url, fallback]);
-  if (!src) return <span style={{ width: size, height: size, borderRadius: R.md, background: C.sunken, flexShrink: 0, display: "inline-block" }} />;
-  return <img src={src} alt="" loading="lazy" onError={() => setSrc(src === url && fallback ? fallback : "")}
-    style={{ width: size, height: size, borderRadius: R.md, objectFit: "cover", flexShrink: 0, background: C.sunken }} />;
+/** How many pieces, and how many of them are packed. */
+function Pieces({ g }) {
+  const done = g.packed_qty >= g.qty;
+  return <><b className="ui-pieces">{g.qty}</b><div><StatusDot tone={done ? "good" : g.packed_qty ? "brand" : "neutral"}>{done ? "Packed" : g.packed_qty ? `${g.packed_qty} packed` : "To pack"}</StatusDot></div></>;
 }
 
 /**
@@ -441,12 +361,6 @@ export function LabelItems({ file, onClose, inline = false }) {
       .then(async (r) => { const d = await r.json().catch(() => ({})); if (r.ok) setData(d); else setErr(d.error || "Couldn't read the labels."); })
       .catch(() => setErr("Network error."));
   }, [file.id, reload]);
-  useEffect(() => {
-    if (inline || !onClose) return undefined;
-    const onKey = (e) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, inline]);
 
   const couriers = data ? [...new Set(data.orders.map((o) => o.courier))].sort() : [];
   const needle = q.trim().toLowerCase();
@@ -515,117 +429,59 @@ export function LabelItems({ file, onClose, inline = false }) {
     setTimeout(() => { try { w.print(); } catch { /* the window was closed */ } }, 800);
   };
 
-  const pill = (on) => ({ border: `1px solid ${on ? C.brand : C.line}`, background: on ? C.brandSoft : C.surface, color: on ? C.brand : C.ink2,
-    borderRadius: R.full, padding: "6px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer", minHeight: 36 });
-
-  // A pop-up from Latest labels, or part of the Labels Downloaded page.
-  const wrap = (content) => (inline ? content : (
-    <div role="dialog" aria-modal="true" aria-label={`${title} — items`} onClick={onClose}
-      style={{ position: "fixed", inset: 0, zIndex: 3500, background: "rgba(15,23,42,.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
-      {content}
-    </div>
-  ));
-  return wrap(
-      <div onClick={(e) => e.stopPropagation()} style={{ ...(inline ? {} : S.card), width: "100%", maxWidth: inline ? "none" : 1000,
-        maxHeight: inline ? "75vh" : "94dvh", display: "flex", flexDirection: "column",
-        padding: 0, overflow: "hidden", borderTop: inline ? `1px solid ${C.sunken}` : `5px solid ${C.brand}` }}>
-        <Stack gap={10} style={{ padding: "12px 14px", borderBottom: `1px solid ${C.sunken}` }}>
-          <Row gap={10}>
-            <div style={{ flex: 1, minWidth: 200 }}>
-              <div style={{ fontSize: 16, fontWeight: 700, color: C.ink }}>{title}</div>
-              <div style={{ fontSize: 13, color: C.muted }}>
-                {(file.businesses || []).join(", ")}{data ? ` · ${data.summary.orders} orders · ${data.summary.pieces} pieces · ${data.summary.skus} SKUs · ${data.summary.packed} packed` : ""}
-              </div>
-            </div>
-            <Button icon="printer" onClick={print} disabled={!data} size="sm">Print</Button>
-            <Button icon="download" onClick={csv} disabled={!data} size="sm">CSV</Button>
-            {onClose && <Button onClick={onClose} aria-label="Close" size="sm" style={{ minWidth: 36 }}>✕</Button>}
-          </Row>
-          {data && (
-            <Row gap={8}>
-              <button onClick={() => setView("parents")} style={pill(view === "parents")}>By parent ({parents.length})</button>
-              <button onClick={() => setView("skus")} style={pill(view === "skus")}>By SKU ({skus.length})</button>
-              <button onClick={() => setView("orders")} style={pill(view === "orders")}>Every order ({orders.length})</button>
-              <Select value={courier} onChange={(e) => setCourier(e.target.value)} aria-label="Courier" style={{ minHeight: 36 }}>
-                <option value="">All couriers</option>
-                {couriers.map((c) => <option key={c} value={c}>{c}</option>)}
-              </Select>
-              <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 13, fontWeight: 600 }}>
-                <input type="checkbox" checked={left} onChange={(e) => setLeft(e.target.checked)} /> Left to pack only
-              </label>
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, sub-order, AWB…" aria-label="Search"
- style={{ flex: 1, minWidth: 160 }} />
-            </Row>
-          )}
-        </Stack>
-        <div style={{ overflowY: "auto", flex: 1 }}>
-          {err ? <div style={{ padding: 20, color: C.bad, fontWeight: 600 }}>{err}</div>
-            : !data ? <Loading />
-              : data.orders.length === 0 ? <div style={{ padding: 20, color: C.muted }}>No orders could be read off these labels.</div>
-                : view === "parents" ? parents.map((g) => {
-                  const done = g.packed_qty >= g.qty;
-                  return (
-                    <Row key={`${g.parent ? "p" : "s"}|${g.name}`} gap={10} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`, background: done ? C.goodSoft : C.surface }}>
-                      <Thumb url={g.image_url} fallback={g.image_fallback_url} />
-                      <div style={{ flex: 1, minWidth: 160 }}>
-                        <div style={{ fontWeight: 600, fontSize: 14, color: C.ink, wordBreak: "break-all" }}>{g.name}
-                          {!g.parent && <span style={{ marginLeft: 6 }}><Badge tone="warn">No parent</Badge></span>}</div>
-                        <div style={{ fontSize: 12, color: C.muted, wordBreak: "break-word" }}>
-                          {g.orders} order{g.orders === 1 ? "" : "s"}{g.parent ? ` · ${Object.entries(g.skus).map(([k, n]) => `${k} ×${n}`).join(", ")}` : ""}
-                          {" · "}{Object.entries(g.couriers).map(([c, n]) => `${c} ${n}`).join(", ")}</div>
-                        {!g.parent && Object.entries(g.businesses).filter(([id]) => canLink.has(Number(id))).length > 0 && (
-                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-                            {Object.entries(g.businesses).filter(([id]) => canLink.has(Number(id))).map(([id, name]) => (
-                              <span key={id} style={{ display: "inline-flex", gap: 4, alignItems: "center", fontSize: 12, color: C.muted }}>
-                                <ParentLinkButton compact businessId={Number(id)} businessName={name} sku={g.name} onLinked={() => setReload((n) => n + 1)} />
-                                {Object.keys(g.businesses).length > 1 ? name : ""}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      <div style={{ textAlign: "right", flexShrink: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: 24, color: C.ink, lineHeight: 1 }}>×{g.qty}</div>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: done ? C.good : g.packed_qty ? C.brand : C.faint }}>
-                          {done ? "✓ packed" : g.packed_qty ? `${g.packed_qty} packed` : "to pack"}</div>
-                      </div>
-                    </Row>
-                  );
-                })
-                : view === "skus" ? skus.map((g) => {
-                  const done = g.packed_qty >= g.qty;
-                  return (
-                    <div key={`${g.sku}|${g.size}`} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`,
-                      background: done ? C.goodSoft : C.surface }}>
-                      <Thumb url={g.image_url} fallback={g.image_fallback_url} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 14, color: C.ink, wordBreak: "break-all" }}>{g.sku || "—"}
-                          {g.size && <span style={{ fontWeight: 600, fontSize: 12, color: C.muted }}> · {g.size}</span>}</div>
-                        <div style={{ fontSize: 12, color: C.muted }}>{g.orders} order{g.orders === 1 ? "" : "s"} · {Object.entries(g.couriers).map(([c, n]) => `${c} ${n}`).join(", ")}</div>
-                      </div>
-                      <div style={{ textAlign: "right", flexShrink: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: 24, color: C.ink, lineHeight: 1 }}>×{g.qty}</div>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: done ? C.good : g.packed_qty ? C.brand : C.faint }}>
-                          {done ? "✓ packed" : g.packed_qty ? `${g.packed_qty} packed` : "to pack"}</div>
-                      </div>
-                    </div>
-                  );
-                }) : orders.map((o, i) => (
-                  <div key={o.order_id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`,
-                    background: o.packed ? C.goodSoft : C.surface }}>
-                    <span style={{ width: 26, fontSize: 12, color: C.faint, textAlign: "right", flexShrink: 0 }}>{i + 1}</span>
-                    <Thumb url={o.image_url} fallback={o.image_fallback_url} size={40} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: C.ink, wordBreak: "break-all" }}>{o.sku || "—"}
-                        {o.size && <span style={{ fontWeight: 600, fontSize: 12, color: C.muted }}> · {o.size}</span>}
-                        {o.qty > 1 && <span style={{ marginLeft: 6, color: C.onBrand, background: C.bad, borderRadius: R.sm, padding: "0 6px" }}>×{o.qty}</span>}</div>
-                      <div style={{ fontSize: 12, color: C.muted, wordBreak: "break-all" }}>{[o.courier, o.awb, o.order_id, o.business_name].filter(Boolean).join(" · ")}</div>
-                    </div>
-                    <Badge tone={o.packed ? "good" : "neutral"}>{o.packed ? "Packed" : "To pack"}</Badge>
-                  </div>
-                ))}
-          {data?.summary.not_found > 0 && <div style={{ padding: "8px 14px", fontSize: 12, color: C.muted }}>{data.summary.not_found} label(s) on the PDF aren't in the labels table.</div>}
-        </div>
-      </div>
+  const byCourier = (g) => Object.entries(g.couriers).map(([c, n]) => `${c} ${n}`).join(", ");
+  const photo = (x, size = 44) => <Photo url={x.image_url} fallback={x.image_fallback_url} size={size} />;
+  const tools = (
+    <>
+      <Button size="sm" icon="printer" onClick={print} disabled={!data}>Print list</Button>
+      <Button size="sm" icon="download" onClick={csv} disabled={!data}>CSV</Button>
+    </>
+  );
+  const body = err ? <ErrorState compact message={err} onRetry={() => { setErr(null); setReload((n) => n + 1); }} /> : !data ? <Loading /> : (
+    <>
+      <Toolbar inCard right={inline ? tools : null}>
+        <Segmented size="sm" label="Show" value={view} onChange={setView} options={[
+          { value: "parents", label: `By parent (${parents.length})` }, { value: "skus", label: `By SKU (${skus.length})` }, { value: "orders", label: `Every order (${orders.length})` }]} />
+        <Select value={courier} onChange={(e) => setCourier(e.target.value)} aria-label="Courier">
+          <option value="">All couriers</option>
+          {couriers.map((c) => <option key={c} value={c}>{c}</option>)}
+        </Select>
+        <SearchInput value={q} onChange={setQ} placeholder="Search SKU, sub-order or AWB" />
+        <Checkbox checked={left} onChange={setLeft} label="Left to pack only" />
+      </Toolbar>
+      <List maxHeight={inline ? "65vh" : undefined} empty={data.orders.length ? "Nothing matches these filters." : "No orders could be read off these labels."}>
+        {view === "parents" ? parents.map((g) => {
+          const linkable = g.parent ? [] : Object.entries(g.businesses).filter(([id]) => canLink.has(Number(id)));
+          return (
+            <ListRow key={`${g.parent ? "p" : "s"}|${g.name}`} lead={photo(g)} title={<>{g.parent ? <b>{g.name}</b> : <Code wrap>{g.name}</Code>} {!g.parent && <Badge tone="warn">No parent</Badge>}</>} right={<Pieces g={g} />}
+              sub={<>{plural(g.orders, "order")}, {byCourier(g)}{g.parent && <div>{Object.entries(g.skus).map(([k, n]) => `${k} ×${n}`).join(", ")}</div>}</>}>
+              {linkable.length > 0 && (
+                <div className="ui-actions" style={{ marginTop: 6 }}>
+                  {linkable.map(([id, name]) => (
+                    <span key={id} className="ui-actions ui-small ui-muted">
+                      <ParentLinkButton compact businessId={Number(id)} businessName={name} sku={g.name} onLinked={() => setReload((n) => n + 1)} />
+                      {Object.keys(g.businesses).length > 1 ? name : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </ListRow>
+          );
+        }) : view === "skus" ? skus.map((g) => (
+          <ListRow key={`${g.sku}|${g.size}`} lead={photo(g)} title={<><Code wrap>{g.sku || "—"}</Code> {g.size && <span className="ui-small ui-muted">{g.size}</span>}</>} sub={`${plural(g.orders, "order")}, ${byCourier(g)}`} right={<Pieces g={g} />} />
+        )) : orders.map((o, i) => (
+          <ListRow key={o.order_id} lead={<><span className="ui-rownum">{i + 1}</span>{photo(o, 40)}</>}
+            title={<><Code wrap>{o.sku || "—"}</Code> {o.size && <span className="ui-small ui-muted">{o.size}</span>} {o.qty > 1 && <Badge tone="warn">{o.qty} pieces</Badge>}</>}
+            sub={[o.courier, o.awb, o.order_id, o.business_name].filter(Boolean).join(", ")} right={<Badge tone={o.packed ? "good" : "neutral"}>{o.packed ? "Packed" : "To pack"}</Badge>} />
+        ))}
+      </List>
+      {data.summary.not_found > 0 && <p className="ui-foot">{plural(data.summary.not_found, "label")} on the PDF {data.summary.not_found === 1 ? "isn't" : "aren't"} in the labels table.</p>}
+    </>
+  );
+  // A dialog from Latest labels, or part of the Labels downloaded page.
+  if (inline) return body;
+  return (
+    <Modal title={title} size="lg" pad={false} onClose={onClose} actions={tools}
+      desc={[(file.businesses || []).join(", "), data && `${data.summary.orders} orders, ${data.summary.pieces} pieces, ${data.summary.skus} SKUs, ${data.summary.packed} packed`].filter(Boolean).join(". ")}>{body}</Modal>
   );
 }

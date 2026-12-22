@@ -1,3 +1,7 @@
+import Fullscreen from "@mui/icons-material/FullscreenOutlined";
+import FullscreenExit from "@mui/icons-material/FullscreenExitOutlined";
+import FlashlightOn from "@mui/icons-material/FlashlightOnOutlined";
+import Cameraswitch from "@mui/icons-material/CameraswitchOutlined";
 import React from "react";
 import Add from "@mui/icons-material/AddOutlined";
 import Alert from "@mui/icons-material/WarningAmberOutlined";
@@ -105,11 +109,11 @@ import Zoom from "@mui/icons-material/ZoomInOutlined";
    name here rather than importing an icon in a screen, and never use an emoji. */
 export const ICONS = {
   add: Add, alert: Alert, back: ArrowBack, next: ArrowForward, bank: Bank, barcode: Barcode, leave: Beach, bell: Bell,
-  block: Block, bolt: Bolt, business: Business, calendar: Calendar, camera: Camera, campaign: Campaign, cart: Cart,
+  block: Block, bolt: Bolt, business: Business, calendar: Calendar, camera: Camera, cameraSwitch: Cameraswitch, torch: FlashlightOn, campaign: Campaign, cart: Cart,
   chart: Chart, chat: Chat, check: Check, checkCircle: CheckCircle, down: ChevronDown, left: ChevronLeft,
   right: ChevronRight, up: ChevronUp, clean: Clean, clock: Clock, close: Close, copy: Copy, crop: Crop,
   dashboard: Dashboard, doc: Doc, download: Download, edit: Edit, error: ErrorIcon, extension: Extension,
-  fileCheck: FileCheck, filter: Filter, folder: Folder, grid: Grid, group: Group, hand: Hand, hash: Hash, help: Help,
+  fileCheck: FileCheck, filter: Filter, folder: Folder, full: Fullscreen, fullExit: FullscreenExit, grid: Grid, group: Group, hand: Hand, hash: Hash, help: Help,
   history: History, hourglass: Hourglass, image: ImageIcon, inbox: Inbox, info: Info, inventory: Inventory, key: Key,
   kanban: Kanban, layers: Layers, link: LinkIcon, list: ListIcon, lock: Lock, lookup: Lookup, logout: Logout, mail: Mail,
   menu: MenuIcon, minus: Minus, more: More, open: OpenNew, pause: Pause, payments: Payments, percent: Percent,

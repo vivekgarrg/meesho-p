@@ -5,7 +5,7 @@ import {
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { Link } from "react-router-dom";
-import { Photo } from "./OrderScanTab";
+import { Photo } from "../shared/ScanDesk";
 
 /*
  * Meesho → Returns: every return by status, kept in the Returns & Claims table by

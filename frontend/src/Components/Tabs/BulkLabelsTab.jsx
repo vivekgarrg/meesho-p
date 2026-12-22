@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Badge, Button, C, Card, Chip, Icon, IconButton, Input, MONO, Spinner, StatGrid, Table, Td, Th, Tooltip, confirm, num, useIsMobile,
+  Alert, Badge, BarList, Button, Card, Chip, Code, Columns, EmptyState, Field, FileDrop, IconButton, Input, Loading, PageHeader, Row,
+  SearchInput, Stack, Stat, StatGrid, Tabs, Toolbar, confirm, dayLabel, num,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
-import { Tabs, Tab } from '@mui/material';
+import { Courier } from '../shared/ScanDesk';
 import { ParentSkuCell } from './ParentLinkInline';
 import { PlatformToggle, SkippedPagesNote, PLATFORMS, useLabelPlatform } from '../shared/Platform';
 
@@ -97,11 +98,11 @@ function drawDispatchLabelCanvas(todaySummary) {
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  const orange = C.brand;
-  const gray800 = C.ink;
-  const gray500 = C.muted;
-  const gray300 = C.lineStrong;
-  const orangeLight = C.brandSoft;
+  const orange = '#6D28D9';
+  const gray800 = '#1E293B';
+  const gray500 = '#64748B';
+  const gray300 = '#CBD5E1';
+  const orangeLight = '#F5F3FF';
 
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, W, H);
@@ -152,7 +153,7 @@ function drawDispatchLabelCanvas(todaySummary) {
   y += 150;
   ctx.fillStyle = orange;
   ctx.font = '900 220px monospace';
-  ctx.fillText(String(num(todaySummary?.total ?? 0)), W / 2, y);
+  ctx.fillText(String((todaySummary?.total ?? 0).toLocaleString('en-IN')), W / 2, y);
 
   if (todaySummary?.reset_at) {
     y += 44;
@@ -219,23 +220,7 @@ function whatsappSummaryText(todaySummary) {
   return lines.join('\n');
 }
 
-function Stat({ label, value, tone = C.ink }) {
-  return (
-    <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 11, fontWeight: 600, color: C.faint }}>
-        {label}
-      </div>
-      <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 20, color: tone, lineHeight: 1.15 }}>
-        {value}
-      </div>
-    </div>
-  );
-}
-
 export function BulkLabelsTab() {
-  const isMobile = useIsMobile();
-  const fileRef = useRef(null);
-
   const [pending, setPending] = useState([]); // File[] picked, not yet uploaded
   const [batchDate, setBatchDate] = useState(businessDateISO());
   const [loading, setLoading] = useState(false);
@@ -377,7 +362,7 @@ export function BulkLabelsTab() {
         loadTodaySummary();
       }
     } catch {
-      setError('Could not reach the server — is the backend running?');
+      setError("Couldn't reach the server. Try again.");
     }
     setLoading(false);
   };
@@ -500,477 +485,159 @@ export function BulkLabelsTab() {
     );
   }, [orderedDetails, pageDetails, awbSearch]);
 
+  const name = PLATFORMS[platform].label;
+  const today = todaySummary?.couriers || [];
+  const businesses = Object.entries(result?.per_business || {});
+  const ambiguous = result?.ambiguous_skus || [];
+  const askReset = async () => {
+    if (await confirm({ title: 'Reset today’s label count to 0?', body: 'Labels already processed stay saved. Only this counter starts again.', action: 'Reset count' })) resetTodayCount();
+  };
+  const DownloadPart = ({ id, what, onClick }) => (
+    <IconButton icon="download" size="sm" label={canDownloadSubsets ? `Download ${what}` : 'Not available for this batch'} onClick={onClick} disabled={!canDownloadSubsets || extracting === id} />
+  );
+  const noBatch = (what) => <EmptyState compact icon="printer" title="No batch yet">Upload a batch to see {what} here.</EmptyState>;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-          <Icon name="upload" size={20} style={{ color: C.brand }} />
-          <div style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Labels</div>
-          <PlatformToggle platform={platform} onChange={setPlatform} disabled={loading} />
-        </div>
-        <div style={{ fontSize: 12, color: C.faint, marginTop: '3px' }}>
-          Upload several {PLATFORMS[platform].label} labels PDFs at once (e.g. one export per account) — they're merged
-          into one batch and sorted by business the same way a single upload already is. {PLATFORMS[platform].label}{' '}
-          labels are kept apart from {platform === 'meesho' ? 'Flipkart' : 'Meesho'} ones.
-        </div>
-      </div>
+    <Stack>
+      <PageHeader title="Labels" desc={`Add one or more ${name} labels PDFs. They're merged into one batch, sorted by product, and each label is filed under its business.`}
+        actions={<PlatformToggle platform={platform} onChange={setPlatform} disabled={loading} />} />
 
-      {/* Always-visible KPI — the CURRENT business day only (noon cutoff,
-          falls back to the last non-empty day), not the lifetime total —
-          "how many will the courier collect today". Lifetime figures live
-          in the Processing History tab instead. */}
-      <Card tone="brand" style={{ display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ fontSize: 11, fontWeight: 600, color: C.brand }}>
-            Labels processed today{todaySummary?.business_date ? ` (${todaySummary.business_date})` : ''}
-          </div>
-          <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 32, color: C.brand, lineHeight: 1.1 }}>
-            {todayLoading && !todaySummary ? '…' : num(todaySummary?.total ?? 0)}
-          </div>
-          {todaySummary?.reset_at && (
-            <div style={{ fontSize: 11, color: C.muted, marginTop: '2px' }}>
-              Counting fresh since {new Date(todaySummary.reset_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </div>
-          )}
-        </div>
-        {!!todaySummary?.couriers?.length && (
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {todaySummary.couriers.map((c) => (
-              <Badge key={c.courier_name}>{`${c.courier_name}: ${c.count.toLocaleString()}`}</Badge>
-            ))}
-          </div>
-        )}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginLeft: 'auto' }}>
-          <Tooltip title="Share today's count as a WhatsApp message — with the label image attached where your device supports it">
-            <span>
-              <Button variant="quiet" icon="chat" onClick={shareOnWhatsApp} disabled={labelBusy || todayLoading}>
-                Share
-              </Button>
-            </span>
-          </Tooltip>
-          <Tooltip title="Download today's count as a 4×6in label, sized to print on the same media as your shipping labels">
-            <span>
-              <Button variant="quiet" icon="printer" onClick={downloadDispatchLabel} disabled={labelBusy || todayLoading}>
-                {labelBusy ? 'Preparing…' : '4×6 label'}
-              </Button>
-            </span>
-          </Tooltip>
-          <Tooltip title="Mark everything processed so far as handed to the courier — the count above starts fresh from 0 for the rest of today">
-            <span>
-              <Button variant="quiet" onClick={async () => {
-                  if (await confirm('Reset today\u2019s label count to 0? Already-processed labels stay saved — this only resets the counter.')) resetTodayCount();
-                }} disabled={resetting}>
-                {resetting ? 'Resetting…' : 'Reset count'}
-              </Button>
-            </span>
-          </Tooltip>
-        </div>
+      {/* The current business day only (from 1 pm), not the lifetime total: how many the courier collects today. */}
+      <Card title="Processed today" desc={[todaySummary?.business_date && dayLabel(todaySummary.business_date), todaySummary?.reset_at && `counting since ${new Date(todaySummary.reset_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`].filter(Boolean).join(', ') || undefined}
+        actions={(
+          <>
+            <Button size="sm" icon="chat" onClick={shareOnWhatsApp} disabled={labelBusy || todayLoading} title="Share today's count on WhatsApp, with the label image where your device can attach it">Share</Button>
+            <Button size="sm" icon="printer" onClick={downloadDispatchLabel} loading={labelBusy} disabled={todayLoading} title="Today's count as a 4×6 inch label, for the same printer as your shipping labels">4×6 label</Button>
+            <Button size="sm" variant="quiet" icon="undo" onClick={askReset} loading={resetting} title="Everything so far is handed to the courier: count from 0 for the rest of today">Reset count</Button>
+          </>
+        )}>
+        <StatGrid className="ui-stats--in" min={130}>
+          <Stat label="Labels" value={num(todaySummary?.total ?? 0)} loading={todayLoading && !todaySummary} />
+          {today.map((c) => <Stat key={c.courier_name} label={<Courier name={c.courier_name} />} value={num(c.count)} />)}
+        </StatGrid>
       </Card>
 
-      <input
-        ref={fileRef}
-        type="file"
-        accept="application/pdf"
-        multiple
-        style={{ display: 'none' }}
-        onChange={(e) => {
-          addFiles(e.target.files);
-          e.target.value = '';
-        }}
- />
-
-      <Card>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <Button variant="quiet" onClick={() => fileRef.current?.click()} disabled={loading}>
-            <Icon name="upload" size={20} style={{ mr: '6px' }} />
-            Add PDFs
-          </Button>
-          <Input
-            type="date"
-            value={batchDate}
-            onChange={(e) => setBatchDate(e.target.value)}
- />
-          <Button variant="quiet" onClick={upload} disabled={loading || !pending.length}>
-            {loading ? 'Merging & parsing…' : `Merge & upload ${pending.length ? `(${pending.length})` : ''}`}
-          </Button>
-          {result?.sorted_pdf_b64 && (
-            <Tooltip title={platform === 'flipkart' ? 'Flipkart labels only (tax invoice cropped off), merged and sorted most-dispatched-first' : 'Full pages, merged and sorted most-dispatched-first — ready to print as-is'}>
-              <Button variant="quiet" onClick={() => downloadSortedPDF(result.sorted_pdf_b64, batchDate)}>
-                <Icon name="download" size={16} style={{ mr: '5px' }} />
-                Sorted PDF
-              </Button>
-            </Tooltip>
-          )}
-        </div>
-
-        {pending.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '12px' }}>
-            {pending.map((f, i) => (
-              <Chip key={i} onRemove={() => removePending(i)}>{f.name}</Chip>
-            ))}
-          </div>
-        )}
+      <Card title="New batch" desc="Nothing is uploaded until you press Merge and upload.">
+        <Stack gap={14}>
+          <FileDrop accept="application/pdf" multiple icon="printer" onFiles={addFiles} busy={loading} busyText="Merging and reading your files. A large batch takes a few seconds." compact={!!result || pending.length > 0}
+            title={`Drop ${name} labels PDFs here, or choose them`} hint={pending.length || result ? undefined : 'Several at once, for example one export per account.'} />
+          {pending.length > 0 && <div className="ui-chips">{pending.map((f, i) => <Chip key={i} onRemove={() => removePending(i)} title={`Remove ${f.name}`}>{f.name}</Chip>)}</div>}
+          <Row gap={10} align="flex-end">
+            <Field label="Batch date"><Input type="date" value={batchDate} onChange={(e) => setBatchDate(e.target.value)} style={{ width: 170 }} /></Field>
+            <Button variant="primary" icon="upload" onClick={upload} disabled={!pending.length} loading={loading}>Merge and upload{pending.length ? ` (${pending.length})` : ''}</Button>
+            {result?.sorted_pdf_b64 && (
+              <Button icon="download" onClick={() => downloadSortedPDF(result.sorted_pdf_b64, batchDate)}
+                title={platform === 'flipkart' ? 'Flipkart labels only (tax invoice cropped off), merged and sorted most-dispatched-first' : 'Full pages, merged and sorted most-dispatched-first'}>Sorted PDF</Button>
+            )}
+          </Row>
+        </Stack>
       </Card>
 
-      {error && (
-        <Alert tone="bad">
-          {error}
-        </Alert>
-      )}
+      {error && <Alert tone="bad" onClose={() => setError('')}>{error}</Alert>}
+      {extractError && <Alert tone="bad" onClose={() => setExtractError('')}>{extractError}</Alert>}
       {result && <SkippedPagesNote skipped={result.skipped_pages} />}
 
-      {loading && (
-        <Card style={{ textAlign: 'center' }}>
-          <Spinner />
-          <div style={{ fontSize: 14, fontWeight: 600, color: C.ink2 }}>
-            Merging and reading your files
-          </div>
-          <div style={{ fontSize: 12, color: C.faint, marginTop: '3px' }}>
-            A large combined batch takes a few seconds
-          </div>
-        </Card>
-      )}
+      <Tabs value={activeTab} onChange={setActiveTab} label="This batch" tabs={[
+        { key: 'overview', label: 'This batch', icon: 'dashboard' },
+        { key: 'sku', label: 'By SKU', icon: 'tag', count: skuGroups.length || null },
+        { key: 'courier', label: 'By courier', icon: 'truck', count: courierGroups.length || null },
+        { key: 'all', label: 'All labels', icon: 'list', count: pageDetails.length || null },
+        { key: 'history', label: 'History', icon: 'history' },
+      ]} />
 
-      {!result && !loading && !pending.length && (
-        <Card onClick={() => fileRef.current?.click()} style={{ textAlign: 'center', cursor: 'pointer' }}>
-          <Icon name="upload" size={40} style={{ color: C.lineStrong }} />
-          <div style={{ fontSize: 16, fontWeight: 600, color: C.ink2, marginTop: '8px' }}>
-            Add two or more labels PDFs
-          </div>
-          <div style={{ fontSize: 12, color: C.faint, marginTop: '4px' }}>
-            They'll be merged into one sorted batch — nothing uploaded yet
-          </div>
-        </Card>
-      )}
+      {activeTab === 'overview' && (!result ? <Card>{noBatch('its numbers')}</Card> : (
+        <>
+          <StatGrid min={130}>
+            <Stat label="Files merged" value={result.files_merged ?? '—'} />
+            <Stat label="Pages" value={num(result.total_pages ?? 0)} />
+            <Stat label="Labels" value={num(labels)} />
+            <Stat label="Products" value={num(result.total_unique_skus ?? skuTable.length)} />
+            <Stat label="Pieces" value={num(units)} />
+            {multiQty > 0 && <Stat label="Orders with 2 or more" value={num(multiQty)} tone="warn" sub="check before packing" />}
+            <Stat label="New labels" value={num(result.db_saved ?? 0)} sub={`${num(result.db_updated ?? 0)} updated`} />
+          </StatGrid>
+          {businesses.length > 1 && (
+            <Card title={`This batch covers ${businesses.length} businesses`} desc="Each label is filed under the business whose catalog prices its SKU.">
+              <BarList rows={businesses.map(([label, value]) => ({ key: label, label, value }))} format={(v) => `${num(v)} ${v === 1 ? 'label' : 'labels'}`} />
+            </Card>
+          )}
+          {ambiguous.length > 0 && (
+            <Alert tone="warn" title={`${ambiguous.length} SKU${ambiguous.length > 1 ? 's are' : ' is'} priced by more than one business`}>
+              There's no way to tell which business these belong to, so they're filed under the one you have selected.
+              <ul className="ui-notes">{ambiguous.map((a) => <li key={a.sku}><Code wrap>{a.sku}</Code> {a.businesses.join(', ')}</li>)}</ul>
+            </Alert>
+          )}
+        </>
+      ))}
 
-      {!loading && (
+      {activeTab === 'sku' && (
         <Card pad={false}>
-          <Tabs
-            value={activeTab}
-            onChange={(_, v) => setActiveTab(v)}
-            variant="scrollable"
-            scrollButtons="auto"
-            sx={{
-              borderBottom: `1px solid ${C.sunken}`,
-              minHeight: 42,
-              '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: 13, minHeight: 42, py: '8px' },
-            }}
- >
-            <Tab value="overview" label="Overview" />
-            <Tab value="sku" label={`By SKU${skuGroups.length ? ` (${skuGroups.length})` : ''}`} />
-            <Tab
-              value="courier"
-              label={`By Delivery Partner${courierGroups.length ? ` (${courierGroups.length})` : ''}`}
- />
-            <Tab value="all" label={`All Labels${pageDetails.length ? ` (${pageDetails.length})` : ''}`} />
-            <Tab value="history" label="Processing History" />
-          </Tabs>
-
-          {/* ── Overview ─────────────────────────────────────────────────── */}
-          {activeTab === 'overview' && (
-            <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {!result ? (
-                <div style={{ fontSize: 12, color: C.faint }}>Upload a batch to see its stats here.</div>
-              ) : (
-                <>
-                  {Object.keys(result.per_business || {}).length > 1 && (
-                    <Alert tone="info">
-                      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: '4px' }}>
-                        This batch covers {Object.keys(result.per_business).length} businesses
-                      </div>
-                      {Object.entries(result.per_business).map(([name, n]) => (
-                        <div key={name} style={{ fontSize: 13 }}>
-                          <strong>{name}</strong> — {n} label{n === 1 ? '' : 's'}
-                        </div>
-                      ))}
-                      <div style={{ fontSize: 12, marginTop: '5px', opacity: 0.85 }}>
-                        Each label was filed against the business whose catalogue prices its SKU.
-                      </div>
-                    </Alert>
-                  )}
-
-                  {(result.ambiguous_skus || []).length > 0 && (
-                    <Alert tone="warn">
-                      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: '4px' }}>
-                        {result.ambiguous_skus.length} SKU{result.ambiguous_skus.length > 1 ? 's are' : ' is'} priced by
-                        more than one business
-                      </div>
-                      {result.ambiguous_skus.map((a) => (
-                        <div key={a.sku} style={{ fontSize: 13, fontFamily: MONO }}>
-                          {a.sku} — {a.businesses.join(' · ')}
-                        </div>
-                      ))}
-                      <div style={{ fontSize: 12, marginTop: '5px', opacity: 0.85 }}>
-                        There's no way to tell which one these belong to, so they were filed under the business you have
-                        selected.
-                      </div>
-                    </Alert>
-                  )}
-
-                  <StatGrid>
-                    <Stat label="Files merged" value={result.files_merged ?? '—'} />
-                    <Stat label="Pages" value={result.total_pages ?? 0} />
-                    <Stat label="Labels" value={labels} />
-                    <Stat label="Products" value={result.total_unique_skus ?? skuTable.length} />
-                    <Stat label="Units" value={units} />
-                    {multiQty > 0 && <Stat label="Multi-qty" value={multiQty} tone="warn" />}
-                    <Stat label="Saved / Updated" value={`${result.db_saved ?? 0} / ${result.db_updated ?? 0}`} />
-                  </StatGrid>
-
-                  {extractError && (
-                    <Alert tone="bad" onClose={() => setExtractError('')}>
-                      {extractError}
-                    </Alert>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-
-          {/* ── By SKU ───────────────────────────────────────────────────── */}
-          {activeTab === 'sku' && (
-            <div style={{ overflowX: 'auto' }}>
-              <Table dense>
-                <thead>
-                  <tr>
-                    <Th>Parent / SKU</Th>
-                    <Th num>Labels</Th>
-                    <Th num>Units</Th>
-                    <Th num>Max qty</Th>
-                    <Th num>Download</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {skuGroups.length === 0 ? (
-                    <tr>
-                      <Td colSpan={5} muted style={{ textAlign: "center" }}>
-                        Upload a batch to see products here.
-                      </Td>
-                    </tr>
-                  ) : (
-                    skuGroups.map((g) => {
-                      const firstSku = g.children[0]?.sku;
-                      const key = g.parent || firstSku;
-                      const nUnits = g.children.reduce((s, r) => s + (r.total_qty || 0), 0);
-                      const maxQ = g.children.reduce((s, r) => Math.max(s, r.max_qty || 0), 0);
-                      return (
-                        <tr key={key}>
-                          <Td>
-                            {g.parent ? (
-                              <>
-                                <div style={{ fontSize: 16, fontWeight: 600, color: C.brand, wordBreak: 'break-all', lineHeight: 1.3 }}>
-                                  {g.parent}
-                                </div>
-                                <div style={{ paddingLeft: '11px', marginLeft: '1px', marginTop: '3px', borderLeft: `2px solid ${C.brandLine}` }}>
-                                  {g.children.map((ch) => (
-                                    <div key={ch.sku} style={{ fontSize: 13, color: C.ink2, fontFamily: MONO, wordBreak: 'break-all', lineHeight: 1.5 }}>
-                                      {ch.sku} <span style={{ color: C.faint, fontWeight: 600 }}>×{ch.count}</span>
-                                    </div>
-                                  ))}
-                                </div>
-                              </>
-                            ) : (
-                              <ParentSkuCell sku={firstSku} parentSku={null} onParentAdded={onParentAdded} />
-                            )}
-                          </Td>
-                          <Td num>{g.count}</Td>
-                          <Td num style={{ fontFamily: MONO }}>
-                            {nUnits}
-                          </Td>
-                          <Td num tone={maxQ > 1 ? "warn" : "neutral"} style={{ fontFamily: MONO }}>
-                            {maxQ}
-                          </Td>
-                          <Td num>
-                            <Tooltip title={
-                                canDownloadSubsets
-                                  ? "Download just this group's labels, sorted"
-                                  : 'Not available for this batch'
-                              }>
-                              <span>
-                                <IconButton icon="download" label="Open" size="sm" onClick={() => downloadGroup(g)} disabled={!canDownloadSubsets || extracting === key} />
-                              </span>
-                            </Tooltip>
-                          </Td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </Table>
-            </div>
-          )}
-
-          {/* ── By Delivery Partner ──────────────────────────────────────── */}
-          {activeTab === 'courier' && (
-            <div style={{ overflowX: 'auto' }}>
-              <Table dense>
-                <thead>
-                  <tr>
-                    <Th>Delivery partner</Th>
-                    <Th num>Labels</Th>
-                    <Th num>Units</Th>
-                    <Th num>% of batch</Th>
-                    <Th num>Download</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {courierGroups.length === 0 ? (
-                    <tr>
-                      <Td colSpan={5} muted style={{ textAlign: "center" }}>
-                        Upload a batch to see delivery partners here.
-                      </Td>
-                    </tr>
-                  ) : (
-                    courierGroups.map((c) => {
-                      const key = `courier-${c.courier}`;
-                      return (
-                        <tr key={c.courier}>
-                          <Td strong>{c.courier}</Td>
-                          <Td num strong style={{ fontFamily: MONO }}>
-                            {c.count}
-                          </Td>
-                          <Td num style={{ fontFamily: MONO }}>
-                            {c.units}
-                          </Td>
-                          <Td num muted style={{ fontFamily: MONO }}>
-                            {pageDetails.length ? ((c.count / pageDetails.length) * 100).toFixed(0) : 0}%
-                          </Td>
-                          <Td num>
-                            <Tooltip title={
-                                canDownloadSubsets
-                                  ? "Download just this delivery partner's labels, sorted"
-                                  : 'Not available for this batch'
-                              }>
-                              <span>
-                                <IconButton icon="download" label="Open" size="sm" onClick={() => downloadCourier(c.courier)} disabled={!canDownloadSubsets || extracting === key} />
-                              </span>
-                            </Tooltip>
-                          </Td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </Table>
-            </div>
-          )}
-
-          {/* ── All Labels ───────────────────────────────────────────────── */}
-          {activeTab === 'all' && (
-            <div>
-              <div style={{ padding: '12px 16px', borderBottom: `1px solid ${C.sunken}`, display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                <div style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>
-                  {filteredDetails.length}
-                  {filteredDetails.length !== pageDetails.length ? ` of ${pageDetails.length}` : ''} label
-                  {filteredDetails.length === 1 ? '' : 's'}
-                </div>
-                <Input value={awbSearch} placeholder="Search AWB or order ID" onChange={(e) => setAwbSearch(e.target.value)} style={{ marginLeft: 'auto', minWidth: 220 }} />
-              </div>
-              <div style={{ overflowX: 'auto', maxHeight: 480 }}>
-                <Table dense>
-                  <thead>
-                    <tr>
-                      <Th>Page</Th>
-                      <Th>SKU</Th>
-                      <Th num>Qty</Th>
-                      <Th>Order ID</Th>
-                      <Th>AWB</Th>
-                      <Th>Courier</Th>
-                      <Th>Business</Th>
-                      <Th num>Download</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredDetails.length === 0 ? (
-                      <tr>
-                        <Td colSpan={8} muted style={{ textAlign: "center" }}>
-                          No labels found.
-                        </Td>
-                      </tr>
-                    ) : (
-                      filteredDetails.map((pd) => {
-                        const rowKey = `awb-${pd.sortedIndex}`;
-                        return (
-                          <tr key={`${pd.page}-${pd.sortedIndex}`}>
-                            <Td>{pd.page}</Td>
-                            <Td style={{ fontFamily: MONO }}>{pd.sku || '—'}</Td>
-                            <Td num tone={(pd.qty || 1) > 1 ? "warn" : "neutral"} style={{ fontFamily: MONO }}>
-                              {pd.qty || 1}
-                            </Td>
-                            <Td>{pd.order_id || '—'}</Td>
-                            <Td style={{ fontFamily: MONO }}>{pd.awb || '—'}</Td>
-                            <Td>{pd.courier || '—'}</Td>
-                            <Td>{pd.business_name || ''}</Td>
-                            <Td num>
-                              <Tooltip title={
-                                  canDownloadSubsets ? 'Download just this one label' : 'Not available for this batch'
-                                }>
-                                <span>
-                                  <IconButton icon="download" label="Open" size="sm" onClick={() => downloadSingle(pd)} disabled={!canDownloadSubsets || extracting === rowKey} />
-                                </span>
-                              </Tooltip>
-                            </Td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </Table>
-              </div>
-            </div>
-          )}
-
-          {/* ── Processing History ───────────────────────────────────────── */}
-          {activeTab === 'history' && (
-            <div style={{ padding: '12px 16px' }}>
-              {historyLoading && !history ? (
-                <div style={{ fontSize: 12, color: C.faint }}>Loading…</div>
-              ) : !history?.days?.length ? (
-                <div style={{ fontSize: 12, color: C.faint }}>No labels processed yet.</div>
-              ) : (
-                <>
-                  <div style={{ fontSize: 11, color: C.faint, marginBottom: '10px' }}>
-                    Every order processed so far, by date and delivery partner — {history.total_labels} labels total.
-                  </div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '14px' }}>
-                    {history.courier_totals.map((c) => (
-                      <Badge key={c.courier_name}>{`${c.courier_name}: ${c.count}`}</Badge>
-                    ))}
-                  </div>
-                  <div style={{ overflowX: 'auto', maxHeight: 420 }}>
-                    <Table dense>
-                      <thead>
-                        <tr>
-                          <Th>Date</Th>
-                          <Th num>Orders processed</Th>
-                          <Th>By delivery partner</Th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {history.days.map((d) => (
-                          <tr key={d.date}>
-                            <Td nowrap style={{ fontFamily: MONO }}>{d.date}</Td>
-                            <Td num strong style={{ fontFamily: MONO }}>
-                              {d.total}
-                            </Td>
-                            <Td>
-                              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                                {d.couriers.map((c) => (
-                                  <Badge key={c.courier_name} tone="brand">{`${c.courier_name} · ${c.count}`}</Badge>
-                                ))}
-                              </div>
-                            </Td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </Table>
-                  </div>
-                </>
-              )}
-            </div>
+          {!skuGroups.length ? noBatch('its products') : (
+            <Columns rows={skuGroups} rowKey={(g) => g.parent || g.children[0]?.sku} minWidth={560} cols={[
+              { label: 'Parent and SKUs', render: (g) => (g.parent
+                ? <span className="ui-twoline"><strong>{g.parent}</strong><span className="ui-tags">{g.children.map((ch) => <span key={ch.sku}><Code wrap muted>{ch.sku}</Code> ×{ch.count}</span>)}</span></span>
+                : <ParentSkuCell sku={g.children[0]?.sku} parentSku={null} onParentAdded={onParentAdded} />) },
+              { label: 'Labels', num: true, strong: true, render: (g) => num(g.count) },
+              { label: 'Pieces', num: true, render: (g) => num(g.children.reduce((s, r) => s + (r.total_qty || 0), 0)) },
+              { label: 'Most in one order', num: true, render: (g) => { const most = g.children.reduce((s, r) => Math.max(s, r.max_qty || 0), 0); return most > 1 ? <Badge tone="warn">{most}</Badge> : most; } },
+              { label: '', num: true, render: (g) => <DownloadPart id={g.parent || g.children[0]?.sku} what="this group's labels, sorted" onClick={() => downloadGroup(g)} /> },
+            ]} />
           )}
         </Card>
       )}
-    </div>
+
+      {activeTab === 'courier' && (
+        <Card pad={false}>
+          {!courierGroups.length ? noBatch('its couriers') : (
+            <Columns rows={courierGroups} rowKey={(c) => c.courier} cols={[
+              { label: 'Courier', render: (c) => <Courier name={c.courier} /> },
+              { label: 'Labels', num: true, strong: true, render: (c) => num(c.count) },
+              { label: 'Pieces', num: true, render: (c) => num(c.units) },
+              { label: 'Share', num: true, muted: true, render: (c) => `${pageDetails.length ? ((c.count / pageDetails.length) * 100).toFixed(0) : 0}%` },
+              { label: '', num: true, render: (c) => <DownloadPart id={`courier-${c.courier}`} what="this courier's labels, sorted" onClick={() => downloadCourier(c.courier)} /> },
+            ]} />
+          )}
+        </Card>
+      )}
+
+      {activeTab === 'all' && (
+        <Card pad={false}>
+          {!pageDetails.length ? noBatch('every label') : (
+            <>
+              <Toolbar inCard right={<span className="ui-small ui-muted">{num(filteredDetails.length)}{filteredDetails.length !== pageDetails.length ? ` of ${num(pageDetails.length)}` : ''} labels</span>}>
+                <SearchInput value={awbSearch} onChange={setAwbSearch} placeholder="Search AWB or order id" />
+              </Toolbar>
+              <Columns rows={filteredDetails} rowKey={(pd) => `${pd.page}-${pd.sortedIndex}`} empty="No labels match." maxHeight={520} minWidth={860} cols={[
+                { label: 'Page', render: (pd) => pd.page },
+                { label: 'SKU', render: (pd) => (pd.sku ? <Code>{pd.sku}</Code> : '—') },
+                { label: 'Pieces', num: true, render: (pd) => ((pd.qty || 1) > 1 ? <Badge tone="warn">{pd.qty}</Badge> : 1) },
+                { label: 'Order', render: (pd) => (pd.order_id ? <Code muted>{pd.order_id}</Code> : '—') },
+                { label: 'AWB', render: (pd) => (pd.awb ? <Code>{pd.awb}</Code> : '—') },
+                { label: 'Courier', nowrap: true, render: (pd) => (pd.courier ? <Courier name={pd.courier} /> : '—') },
+                { label: 'Business', nowrap: true, render: (pd) => pd.business_name || '' },
+                { label: '', num: true, render: (pd) => <DownloadPart id={`awb-${pd.sortedIndex}`} what="only this label" onClick={() => downloadSingle(pd)} /> },
+              ]} />
+            </>
+          )}
+        </Card>
+      )}
+
+      {activeTab === 'history' && (
+        <Card pad={false} title="Labels processed" desc={history?.days?.length ? `${num(history.total_labels)} so far, by day and courier` : undefined}>
+          {historyLoading && !history ? <Loading /> : !history?.days?.length ? <EmptyState compact icon="history" title="No labels processed yet" /> : (
+            <>
+              <StatGrid className="ui-stats--in" min={130}>
+                {history.courier_totals.map((c) => <Stat key={c.courier_name} label={<Courier name={c.courier_name} />} value={num(c.count)} />)}
+              </StatGrid>
+              <Columns rows={history.days} rowKey={(d) => d.date} maxHeight={480} cols={[
+                { label: 'Day', nowrap: true, render: (d) => dayLabel(d.date) },
+                { label: 'Labels', num: true, strong: true, render: (d) => num(d.total) },
+                { label: 'By courier', render: (d) => <span className="ui-chips">{d.couriers.map((c) => <span key={c.courier_name} className="ui-small"><Courier name={c.courier_name} /> {num(c.count)}</span>)}</span> },
+              ]} />
+            </>
+          )}
+        </Card>
+      )}
+    </Stack>
   );
 }
