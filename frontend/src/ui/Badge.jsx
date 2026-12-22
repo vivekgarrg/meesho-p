@@ -1,6 +1,7 @@
 import React from "react";
 import { Icon } from "./Icon";
 import { toneOf } from "./tokens";
+import { words } from "./format";
 
 /** A short state or category: <Badge tone="good">Delivered</Badge> */
 export function Badge({ tone = "neutral", icon, dot = false, title, children, style, onClick }) {
@@ -28,10 +29,6 @@ const ORDER_TONES = {
   DELIVERED: "good", SHIPPED: "info", READY_TO_SHIP: "info", PENDING: "warn", HOLD: "warn", ON_HOLD: "warn",
   RTO: "bad", RTO_COMPLETE: "bad", RETURN: "bad", RETURNED: "bad", PREMIUM_RETURN: "bad", RETURN_REQUESTED: "warn", EXCHANGE: "info",
   CANCELLED: "neutral", LOST: "bad", CLAIM: "brand",
-};
-const words = (s) => {
-  const t = String(s).replace(/_/g, " ").toLowerCase();
-  return t.length <= 3 ? t.toUpperCase() : (t.charAt(0).toUpperCase() + t.slice(1)).replace(/^Rto/, "RTO");
 };
 export function OrderStatus({ status, label }) {
   if (!status) return <span className="ui-faint">—</span>;

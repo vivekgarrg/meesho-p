@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Badge, Button, C, Card, Icon, Input, Loading, Stat, StatGrid, Table, Td, fmt, num } from "../../ui";
+import { Badge, Button, C, Card, Icon, Input, Loading, Row, Stack, Stat, StatGrid, Table, Td, Th, fmt, num } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 
@@ -62,24 +62,22 @@ function LowMarginProducts({ products, threshold }) {
         <Table>
           <thead>
             <tr>
-              {["SKU", "Product", "Orders", "Units", "Avg Margin / unit", "Expected Payout", "Est. Margin"].map((h) => (
-                <th key={h}>{h}</th>
-              ))}
+              <Th>SKU</Th><Th>Product</Th><Th style={{ textAlign: "center" }}>Orders</Th><Th style={{ textAlign: "center" }}>Units</Th><Th num>Avg Margin / unit</Th><Th num>Expected Payout</Th><Th num>Est. Margin</Th>
             </tr>
           </thead>
           <tbody>
             {flagged.map((p, i) => (
               <tr key={p.sku}>
-                <td>
+                <Td>
                   <Badge tone="brand">{p.sku}</Badge>
-                </td>
-                <td style={{ maxWidth: 260 }}>
+                </Td>
+                <Td style={{ maxWidth: 260 }}>
                   <div style={{ fontSize: 11, color: C.ink2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 250 }} title={p.product_name}>
                     {p.product_name || "—"}
                   </div>
-                </td>
-                <td style={{ textAlign: "center" }}><Badge tone="warn">{p.order_count}</Badge></td>
-                <td style={{ textAlign: "center" }}>{p.total_quantity}</td>
+                </Td>
+                <Td style={{ textAlign: "center" }}><Badge tone="warn">{p.order_count}</Badge></Td>
+                <Td style={{ textAlign: "center" }}>{p.total_quantity}</Td>
                 <Td num><MarginAmt value={p.avg_margin_per_unit} threshold={threshold} /></Td>
                 <Td num>{fmt2(p.total_expected)}</Td>
                 <Td num><MarginAmt value={p.total_margin} threshold={threshold} /></Td>
@@ -134,7 +132,7 @@ export function UnscheduledPaymentTab() {
   const threshold = query.threshold;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <Stack gap={16}>
       {/* Header */}
       <div>
         <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink, margin: 0 }}>Unscheduled Payment</h1>
@@ -154,7 +152,7 @@ export function UnscheduledPaymentTab() {
       )}
 
       {/* Threshold + search */}
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+      <Row gap={10}>
         <span style={{ fontSize: 12, fontWeight: 500, color: C.muted }}>Flag margin below:</span>
         {THRESHOLDS.map((t) => (
           <Button key={t} onClick={() => setThreshold(t)} variant={threshold === t ? "primary" : "secondary"} size="sm">
@@ -165,7 +163,7 @@ export function UnscheduledPaymentTab() {
           <Icon name="search" size={16} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: C.faint }} />
           <Input value={query.search} onChange={(e) => setSearch(e.target.value)} placeholder="Sub-order / SKU / product…" size="sm" />
         </div>
-      </div>
+      </Row>
 
       {/* Low-margin products panel */}
       {data && !loading && <LowMarginProducts products={products} threshold={threshold} />}
@@ -187,9 +185,7 @@ export function UnscheduledPaymentTab() {
             <Table>
               <thead>
                 <tr>
-                  {["Sub-Order No", "SKU / Product", "Order Date", "Qty", "Expected Payout", "Cost", "Est. Margin / unit"].map((h) => (
-                    <th key={h}>{h}</th>
-                  ))}
+                  <Th>Sub-Order No</Th><Th>SKU / Product</Th><Th>Order Date</Th><Th style={{ textAlign: "center" }}>Qty</Th><Th num>Expected Payout</Th><Th num>Cost</Th><Th num>Est. Margin / unit</Th>
                 </tr>
               </thead>
               <tbody>
@@ -199,15 +195,15 @@ export function UnscheduledPaymentTab() {
                   const low = r.is_low_margin;
                   return (
                     <tr key={r.sub_order_no}>
-                      <td>
+                      <Td>
                         <Badge tone="info">{r.sub_order_no}</Badge>
-                      </td>
-                      <td style={{ maxWidth: 240 }}>
+                      </Td>
+                      <Td style={{ maxWidth: 240 }}>
                         {r.sku && <Badge tone="brand" style={{ marginBottom: 3 }}>{r.sku}</Badge>}
                         <div style={{ fontSize: 11, color: C.ink2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 230 }} title={r.product_name}>{r.product_name || "—"}</div>
-                      </td>
+                      </Td>
                       <Td nowrap muted>{r.order_date || "—"}</Td>
-                      <td style={{ textAlign: "center" }}>{r.quantity}</td>
+                      <Td style={{ textAlign: "center" }}>{r.quantity}</Td>
                       <Td num>{fmt2(r.expected_payout)}</Td>
                       <Td num tone={undefined}>
                         {r.has_cost ? fmt2(r.cost) : "no price"}
@@ -237,6 +233,6 @@ export function UnscheduledPaymentTab() {
           </div>
         )}
       </Card>
-    </div>
+    </Stack>
   );
 }

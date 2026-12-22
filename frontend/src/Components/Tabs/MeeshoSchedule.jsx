@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Button, C, Card, Input, Select, StatusDot, ago } from "../../ui";
+import { Button, C, Card, Input, Select, Stack, StatusDot, ago } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -110,7 +110,7 @@ export function SyncScheduleCard({ isAdmin }) {
               <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{row.what}</div>
               <div style={{ marginTop: 6 }}><StatusDot tone={s.last_read[row.last] ? "good" : "neutral"}>last read {ago(s.last_read[row.last])}</StatusDot></div>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <Stack gap={8}>
               {row.fields.map((x) => (
                 <label key={x.f} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13, color: C.ink2, fontWeight: 600 }}>
                   <span style={{ minWidth: 150 }}>{x.label}</span>
@@ -119,7 +119,7 @@ export function SyncScheduleCard({ isAdmin }) {
                   {x.hint && <span style={{ flexBasis: "100%", fontWeight: 500, color: C.faint, fontSize: 12 }}>{x.hint}</span>}
                 </label>
               ))}
-            </div>
+            </Stack>
           </div>
         ))}
       </div>

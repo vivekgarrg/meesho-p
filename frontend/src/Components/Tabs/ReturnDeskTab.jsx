@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { Badge, Button, C, Card, Icon, Loading, MONO, R, confirm, toast, useIsMobile } from "../../ui";
+import { Badge, Button, C, Card, Icon, Loading, MONO, R, Row, Stack, confirm, toast, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { useNavigate } from "react-router-dom";
 import { S } from "../../legacy";
@@ -447,7 +447,7 @@ function MatchLine({ s }) {
   const pct = s.expected ? Math.min(100, (s.received / s.expected) * 100) : 0;
   const chip = (bg, fg, text) => <span style={{ background: bg, color: fg, borderRadius: R.full, padding: "2px 9px", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }}>{text}</span>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <Stack gap={10}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
         <span style={{ fontSize: 14, fontWeight: 600, color: C.ink, marginRight: 4 }}>
           <span style={{ fontSize: 24, color: C.ink }}>{s.scanned}</span>
@@ -473,7 +473,7 @@ function MatchLine({ s }) {
           <div style={{ height: "100%", width: `${pct}%`, background: C.good, borderRadius: R.full }} />
         </div>
       </div>
-    </div>
+    </Stack>
   );
 }
 
@@ -563,7 +563,7 @@ function MobileDesk({ desk, businesses, onScopeChanged, multi, platform, setPlat
         {latest?.scanId && !busy && <div style={{ marginTop: 8 }}><DamageLatest desk={desk} /></div>}
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-        <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 10 }}>
+        <Stack gap={10} style={{ padding: 10 }}>
           {loading && !queue ? (
             <Loading />
           ) : (
@@ -572,16 +572,16 @@ function MobileDesk({ desk, businesses, onScopeChanged, multi, platform, setPlat
               <UpcomingBanner s={s} onOpen={() => v.setTab("upcoming")} compact />
               <MissingBanner n={s?.missing} onOpen={() => v.setTab("missing")} compact />
               <CourierCards couriers={s?.by_courier} active={v.courier} onPick={v.setCourier} compact />
-              <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg, padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
+              <Stack gap={12} style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg, padding: 12 }}>
                 {s && <MatchLine s={s} />}
                 <StatTabs tabs={TABS} tab={v.tab} onPick={v.setTab} counts={v.counts} tones={TONES} compact columns={4} />
                 {v.courier && (
                   <Button icon="truck" onClick={() => v.setCourier(null)} className="os-btn" variant="soft" size="sm" style={{ alignSelf: "flex-start" }}>{v.courier} · all couriers ✕</Button>
                 )}
-              </div>
+              </Stack>
             </>
           )}
-        </div>
+        </Stack>
         <div style={{ background: C.surface, borderTop: `1px solid ${C.line}` }}>
           {v.shown.length === 0
             ? <div style={{ textAlign: "center", padding: 36, color: C.muted, fontSize: 14 }}>{(s?.expected || v.tab !== "pending") ? EMPTY[v.tab] : "No returns on the Delivered sheet for this day — upload it on Returns & Claims."}</div>
@@ -617,14 +617,14 @@ export function MobileTop({ desk, businesses, onScopeChanged, platform, setPlatf
 /** The phone desk's bottom: the camera scan button and a box to type a code. */
 export function MobileScanBar({ onCamera, typed, setTyped, submit, placeholder, label = "Scan return" }) {
   return (
-    <div style={{ flexShrink: 0, padding: "8px 10px calc(8px + env(safe-area-inset-bottom))", borderTop: `1px solid ${C.line}`, background: C.surface, display: "flex", flexDirection: "column", gap: 8 }}>
+    <Stack gap={8} style={{ flexShrink: 0, padding: "8px 10px calc(8px + env(safe-area-inset-bottom))", borderTop: `1px solid ${C.line}`, background: C.surface }}>
       <Button onClick={onCamera} className="os-btn" variant="primary" size="lg" block>
         <Icon name="scan" size={24} style={{ verticalAlign: "-7px" }} />&nbsp;{label}
       </Button>
       <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={placeholder} aria-label={placeholder}
         onKeyDown={(e) => { if (e.key === "Enter") submit(); }} enterKeyHint="go" autoComplete="off" className="os-in"
         style={{ ...S.inp, fontFamily: MONO, minHeight: 48, fontSize: 16 }} />
-    </div>
+    </Stack>
   );
 }
 
@@ -655,7 +655,7 @@ export function ScanPanel({ desk, input, scan, setScan, submit, refocus, placeho
         </>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>{box}<DamageLatest desk={desk} />{footer}</div>
+          <Stack gap={12}>{box}<DamageLatest desk={desk} />{footer}</Stack>
           <LatestPanel latest={latest} busy={busy} minHeight={120} idle={idle} />
         </div>
       )}
@@ -667,17 +667,17 @@ export function ScanPanel({ desk, input, scan, setScan, submit, refocus, placeho
 export function DeskHeader({ desk, businesses, onScopeChanged, platform, setPlatform, note, extra }) {
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+      <Row gap={12} style={{ justifyContent: "space-between" }}>
         <div style={{ minWidth: 0, flex: "1 1 320px" }}>
           <h1 style={{ fontSize: 24, fontWeight: 600, color: C.ink, margin: 0 }}>Return scan</h1>
           <p style={{ fontSize: 13, color: C.muted, marginTop: 3, maxWidth: 760 }}>{note}</p>
         </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <Row gap={10}>
           {extra}
           <DeskBusinesses desk={businesses} onChanged={onScopeChanged} />
           <DaySelect desk={desk} style={{ ...S.inp, width: "auto", fontWeight: 600 }} />
-        </div>
-      </div>
+        </Row>
+      </Row>
       <div style={{ maxWidth: 560 }}><PlatformTabs platform={platform} onPick={setPlatform} /></div>
     </>
   );
@@ -719,17 +719,17 @@ function DesktopDesk({ desk, businesses, onScopeChanged, multi, platform, setPla
   );
   const list = (
     <Card pad={false}>
-      <div style={{ padding: 14, borderBottom: `1px solid ${C.sunken}`, display: "flex", flexDirection: "column", gap: 10 }}>
+      <Stack gap={10} style={{ padding: 14, borderBottom: `1px solid ${C.sunken}` }}>
         <StatTabs tabs={TABS} tab={v.tab} onPick={(k) => { v.setTab(k); refocus(); }} counts={v.counts} tones={TONES} columns={wide ? 8 : 4} />
-        <div style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 32, flexWrap: "wrap" }}>
+        <Row gap={8} style={{ minHeight: 32 }}>
           {v.courier
             ? <Button icon="truck" onClick={() => v.setCourier(null)} className="os-btn" variant="soft" size="sm">{v.courier} · all couriers ✕</Button>
             : <span style={{ fontSize: 13, color: C.muted }}>Showing {v.shown.length} · all couriers</span>}
           <Button onClick={() => { reload(); refocus(); }} className="os-btn" size="sm" style={{ marginLeft: "auto" }}>
             <Icon name="refresh" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Refresh
           </Button>
-        </div>
-      </div>
+        </Row>
+      </Stack>
       {loading && !queue
         ? <Loading />
         : v.shown.length === 0
@@ -749,7 +749,7 @@ function DesktopDesk({ desk, businesses, onScopeChanged, multi, platform, setPla
       <MissingBanner n={s?.missing} onOpen={() => { v.setTab("missing"); refocus(); }} />
       {wide ? (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(360px, 420px)", gap: 20, alignItems: "start" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>{couriers}{list}</div>
+          <Stack gap={16} style={{ minWidth: 0 }}>{couriers}{list}</Stack>
           <div style={{ position: "sticky", top: 12 }}>{panel}</div>
         </div>
       ) : (

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { C, Card, Input, MONO, R } from "../../ui";
+import { C, Card, Input, MONO, R, Row, Stack } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -24,7 +24,7 @@ const ago = (iso, now) => {
   return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
 };
 
-function Row({ o, now, needle }) {
+function OtpRow({ o, now, needle }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const l = left(o.expires_at, now);
@@ -122,8 +122,8 @@ export function MeeshoOtps() {
   const total = d.otps.length;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 980 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+    <Stack gap={12} style={{ maxWidth: 980 }}>
+      <Row gap={10}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: busy ? C.muted : C.good }}>
           <span aria-hidden style={{ width: 8, height: 8, borderRadius: R.sm, background: busy ? C.lineStrong : C.good }} />
           {busy ? "Asking Meesho…" : `Live · next in ${nextIn}s`}
@@ -133,7 +133,7 @@ export function MeeshoOtps() {
           fontSize: 12, fontWeight: 600, cursor: busy ? "default" : "pointer", color: C.ink2 }}>Now</button>
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an AWB or courier…" aria-label="Find an AWB or courier"
  size="sm" style={{ width: 240, marginLeft: "auto" }} />
-      </div>
+      </Row>
       {err && <div role="alert" style={{ fontSize: 12, color: C.bad, fontWeight: 600 }}>{err} — showing the last OTPs read.</div>}
 
       {groups.map((g) => (
@@ -147,9 +147,9 @@ export function MeeshoOtps() {
             <div style={{ padding: "8px 12px", fontSize: 12, color: C.muted }}>
               {needle ? `No OTP here covers “${q}”.` : "No courier has returns to hand over right now."}
             </div>
-          ) : g.rows.map((o) => <Row key={`${o.courier}-${o.otp}`} o={o} now={now} needle={needle} />)}
+          ) : g.rows.map((o) => <OtpRow key={`${o.courier}-${o.otp}`} o={o} now={now} needle={needle} />)}
         </Card>
       ))}
-    </div>
+    </Stack>
   );
 }

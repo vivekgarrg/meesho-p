@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { C, Card, Input, MONO, R, Stat, StatGrid, Table, Td, Th, fmt, useIsMobile } from "../../ui";
+import { C, Card, Input, MONO, R, Row, Stack, Stat, StatGrid, Table, Td, Th, fmt, useIsMobile } from "../../ui";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 import { useFlipkartApi } from "./FlipkartShared";
 
@@ -72,7 +72,7 @@ export function FlipkartReturns() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0, opacity: loading ? 0.6 : 1 }}>
+    <Stack gap={16} style={{ minWidth: 0, opacity: loading ? 0.6 : 1 }}>
       <div style={{ fontSize: 13, color: C.muted }}>
         Flipkart orders placed in <b style={{ color: C.ink2 }}>{label}</b> · {n(t.items)} items. A return counts against the order's period; ones Flipkart is still bringing back are included.
       </div>
@@ -100,8 +100,8 @@ export function FlipkartReturns() {
               <Table>
                 <thead>
                   <tr>
-                    <th>SKU</th>
-                    <th style={{ minWidth: 140 }}>Kept · returned</th>
+                    <Th>SKU</Th>
+                    <Th style={{ minWidth: 140 }}>Kept · returned</Th>
                     <Th num>Return %</Th>
                     <Th num>Payments</Th>
                   </tr>
@@ -109,14 +109,14 @@ export function FlipkartReturns() {
                 <tbody>
                   {shownSkus.map((s) => (
                     <tr key={s.sku} style={{ opacity: s.enough ? 1 : 0.65 }}>
-                      <td style={{ maxWidth: 260 }}>
+                      <Td style={{ maxWidth: 260 }}>
                         <div style={{ fontFamily: MONO, fontWeight: 600, color: C.ink }}>{s.sku}</div>
                         <div style={{ fontSize: 12, color: C.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={s.title}>{s.title}</div>
-                      </td>
-                      <td>
+                      </Td>
+                      <Td>
                         <SplitBar kept={s.delivered} customer={s.customer} courier={s.returns - s.customer} />
                         <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>{s.delivered} kept · {s.customer} customer · {s.returns - s.customer} courier</div>
-                      </td>
+                      </Td>
                       <Td num strong style={{ color: rateColor(s.return_rate) }}>
                         {s.return_rate == null ? "—" : `${s.return_rate}%`}
                       </Td>
@@ -157,7 +157,7 @@ export function FlipkartReturns() {
 
       {/* Every returned item */}
       <Card pad={false}>
-        <div style={{ padding: "14px 16px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.sunken}` }}>
+        <Row gap={10} style={{ padding: "14px 16px", borderBottom: `1px solid ${C.sunken}` }}>
           <div style={{ fontWeight: 700, fontSize: 16, color: C.ink, marginRight: "auto" }}>Returned items</div>
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
             {chips.map(([k, l]) => (
@@ -168,32 +168,30 @@ export function FlipkartReturns() {
           </div>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, order, return id, tracking…" aria-label="Search returns"
  style={{ width: mobile ? "100%" : 280 }} />
-        </div>
+        </Row>
         {rows.length === 0 ? <div style={{ padding: 20, color: C.muted, fontSize: 13 }}>Nothing matches.</div> : (
           <div style={{ overflowX: "auto" }}>
             <Table>
               <thead>
                 <tr>
-                  {["Item", "Who", "Reason", "Ordered", "Delivered", "Return", "Courier", "Payments"].map((h, i) => (
-                    <th key={h}>{h}</th>
-                  ))}
+                  <Th>Item</Th><Th>Who</Th><Th>Reason</Th><Th>Ordered</Th><Th>Delivered</Th><Th>Return</Th><Th>Courier</Th><Th num>Payments</Th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.order_item_id}>
-                    <td style={{ maxWidth: 260 }}>
+                    <Td style={{ maxWidth: 260 }}>
                       <div style={{ fontFamily: MONO, fontWeight: 600 }}>{r.sku}{r.quantity > 1 ? ` × ${r.quantity}` : ""}</div>
                       <div style={{ fontSize: 11, color: C.muted, fontFamily: MONO }}>{r.order_id}</div>
-                    </td>
-                    <td>
+                    </Td>
+                    <Td>
                       <Kind kind={r.kind} />
                       {r.status === "RETURN_REQUESTED" && <div style={{ fontSize: 11, color: C.warn, fontWeight: 600, marginTop: 3 }}>on the way back</div>}
-                    </td>
-                    <td style={{ maxWidth: 220 }}>
+                    </Td>
+                    <Td style={{ maxWidth: 220 }}>
                       <div style={{ fontWeight: 600, color: r.reason ? C.ink : C.faint }}>{r.reason ? nice(r.reason) : "Not given"}</div>
                       {r.sub_reason && r.sub_reason !== r.reason && <div style={{ fontSize: 11, color: C.muted }}>{nice(r.sub_reason)}</div>}
-                    </td>
+                    </Td>
                     <Td nowrap>{day(r.order_date)}</Td>
                     <Td nowrap tone={undefined}>{r.delivery_date ? day(r.delivery_date) : "never"}</Td>
                     <Td nowrap>{day(r.return_date)}</Td>
@@ -212,6 +210,6 @@ export function FlipkartReturns() {
           </div>
         )}
       </Card>
-    </div>
+    </Stack>
   );
 }

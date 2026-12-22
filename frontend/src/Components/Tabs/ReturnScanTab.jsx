@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, createContext, useContext } from "react";
 import {
-  Alert, Badge, Button, C, Card, Field as UiField, Icon, Input, Loading, MONO, R, SHADOW, Spinner, Textarea, fmt, useIsMobile,
+  Alert, Badge, Button, C, Card, Field as UiField, Icon, Input, Loading, MONO, R, Row, SHADOW, Spinner, Stack, Textarea, fmt, useIsMobile,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { btn } from "../../legacy";
@@ -201,7 +201,7 @@ function ReturnSummary({ row, compact }) {
   const win = windowText(row);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
       <div style={{ display: "flex", gap: compact ? 14 : 20, alignItems: "flex-start", flexWrap: "wrap" }}>
         <Photo url={row.image_url} fallback={row.image_fallback_url} size={compact ? 118 : 150} radius={16} />
         <div style={{ minWidth: 0, flex: "1 1 200px" }}>
@@ -241,14 +241,14 @@ function ReturnSummary({ row, compact }) {
         )}
       </div>
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <Row gap={8}>
         {isFk(row) && <Badge tone="info">Flipkart</Badge>}
         <Badge tone={isRTO(row) ? "bad" : "brand"}>{isRTO(row) ? "RTO" : "Customer return"}</Badge>
         <Badge tone={CLAIM_TONE[row.claim_status]}>{CLAIM_LABELS[row.claim_status]}</Badge>
         {isTransit(row) && <Badge tone="info">In transit{row.transit_status ? ` · ${row.transit_status}` : ""}</Badge>}
         {row.business_name && <Badge tone="info">{row.business_name}</Badge>}
         {win && <span style={{ fontSize: 13, fontWeight: 600, color: URGENCY_COLOR[row.claim_urgency] || C.muted }}>{win}</span>}
-      </div>
+      </Row>
 
       {isFk(row) && row.received_damaged && (
         <Banner tone="amber">Marked damaged at Return Scan{row.damage_note ? ` — ${row.damage_note}` : ""}.</Banner>
@@ -275,7 +275,7 @@ function ReturnSummary({ row, compact }) {
           {qtyMismatch && <div>· shipped <strong>{shippedQty}</strong>, but <strong>{row.qty}</strong> came back</div>}
         </Banner>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -408,7 +408,7 @@ function ClaimPanel({ row, onPatch, saving, onScanPacket, justFlagged, onPacketD
     );
   } else if (cs === "REQUIRED") {
     decision = (
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <Stack gap={16}>
         <StepHead n={2} title="Claim required — fill in the details" hi="क्लेम ज़रूरी — जानकारी भरें" done />
         <PacketStep row={row} onPatch={onPatch} saving={saving} onScanPacket={onScanPacket}
           autoFocus={justFlagged} onDone={onPacketDone} touch={touch} />
@@ -439,11 +439,11 @@ function ClaimPanel({ row, onPatch, saving, onScanPacket, justFlagged, onPacketD
         </div>
         <Button onClick={() => onPatch(row.id, { claim_status: "NOT_REQUIRED" })} disabled={saving}
  style={{ alignSelf: "flex-start" }}>Actually, no claim</Button>
-      </div>
+      </Stack>
     );
   } else if (decided) {
     decision = (
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <Stack gap={16}>
         <StepHead n={2} title={CLAIM_LABELS[cs]} done />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12 }}>
           <Field label="Claim amount" value={row.claim_amount != null ? fmt(row.claim_amount) : null} mono />
@@ -464,7 +464,7 @@ function ClaimPanel({ row, onPatch, saving, onScanPacket, justFlagged, onPacketD
           )}
           <Button onClick={() => onPatch(row.id, { claim_status: "REQUIRED" })} disabled={saving} >Reopen</Button>
         </div>
-      </div>
+      </Stack>
     );
   } else {
     decision = (
@@ -478,10 +478,10 @@ function ClaimPanel({ row, onPatch, saving, onScanPacket, justFlagged, onPacketD
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+    <Stack gap={16}>
       {check}
       <div style={{ borderTop: `1px dashed ${C.line}`, paddingTop: 16 }}>{decision}</div>
-    </div>
+    </Stack>
   );
 }
 
@@ -531,7 +531,7 @@ function FlipkartDetails({ row }) {
   const shipped = row.order_context?.label;
   const proofs = row.proof_images || [];
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <Stack gap={12}>
       <Timeline row={row} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12 }}>
         <DetailCard title="Parcel">
@@ -573,7 +573,7 @@ function FlipkartDetails({ row }) {
           Track return <Icon name="open" size={14} style={{ verticalAlign: "-2px" }} />
         </Button>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -583,7 +583,7 @@ function FullDetails({ row }) {
   const shipped = ctx.label;
   const payments = ctx.payments;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <Stack gap={12}>
       <Timeline row={row} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12 }}>
         <DetailCard title="Parcel">
@@ -634,7 +634,7 @@ function FullDetails({ row }) {
           )}
         </div>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -652,7 +652,7 @@ function OtherBusinessBanner({ row }) {
 /** One return, in full — the phone result screen and the tablet/desktop detail view. */
 function ReturnDetail({ row, onPatch, saving, onScanPacket, justFlagged, onPacketDone, compact, touch, onClose }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <Stack gap={16}>
       <OtherBusinessBanner row={row} />
       <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit, minmax(min(100%, 360px), 1fr))", gap: 16, alignItems: "start" }}>
         <Card style={{ position: "relative" }}>
@@ -670,7 +670,7 @@ function ReturnDetail({ row, onPatch, saving, onScanPacket, justFlagged, onPacke
         </Card>
       </div>
       <FullDetails row={row} />
-    </div>
+    </Stack>
   );
 }
 
@@ -818,7 +818,7 @@ function MobileReturns({ desk }) {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16, paddingBottom: active ? 84 : 0 }}>
+    <Stack gap={16} style={{ paddingBottom: active ? 84 : 0 }}>
       {camera && (
         <BarcodeScanner title="Scan the return" hint="Scan the label on the returned parcel" busy={looking}
           onDetected={scanned} onClose={() => setCamera(false)} />
@@ -854,7 +854,7 @@ function MobileReturns({ desk }) {
           {recent.length > 0 && (
             <div>
               <Label>Scanned this session</Label>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
+              <Stack gap={8} style={{ marginTop: 6 }}>
                 {recent.map((r) => (
                   <Card key={keyOf(r)} onClick={() => open(r)}
  as="div" style={{ display: "flex", gap: 10, alignItems: "center", cursor: "pointer" }}>
@@ -866,7 +866,7 @@ function MobileReturns({ desk }) {
                     <Badge tone={CLAIM_TONE[r.claim_status]}>{CLAIM_LABELS[r.claim_status]}</Badge>
                   </Card>
                 ))}
-              </div>
+              </Stack>
             </div>
           )}
         </>
@@ -901,7 +901,7 @@ function MobileReturns({ desk }) {
           </div>
         </>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -985,13 +985,13 @@ function ReturnsList({ onPick, activeId, touch, platform }) {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
       <div style={{ position: "relative" }}>
         <Icon name="search" size={24} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: C.faint }} />
         <Input value={query} onChange={(e) => setQuery(e.target.value)} autoFocus={!touch}
           placeholder={platform === "flipkart" ? "Filter by SKU, AWB, order id, order item, return id or product…" : "Filter by SKU, sub-order, AWB, packet ID or product…"} autoComplete="off" spellCheck={false} />
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <Row gap={8}>
         {FILTERS.map((x) => {
           const on = filter === x.key;
           const n = counts[x.key];
@@ -1009,7 +1009,7 @@ function ReturnsList({ onPick, activeId, touch, platform }) {
         })}
         <span style={{ fontSize: 12, color: C.faint }}>{ignorePeriod ? "all time" : periodLabel}</span>
         {(stats?.expired ?? 0) > 0 && <span style={{ fontSize: 12, color: C.bad, fontWeight: 600 }}>{stats.expired} claim window(s) missed</span>}
-      </div>
+      </Row>
 
       {loading && !rows.length ? (
         <Loading />
@@ -1040,10 +1040,10 @@ function ReturnsList({ onPick, activeId, touch, platform }) {
                   <div style={{ fontSize: 13, color: C.muted, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {r.return_reason || "No reason on the sheet"}
                   </div>
-                  <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 5, flexWrap: "wrap" }}>
+                  <Row gap={6} style={{ marginTop: 5 }}>
                     <Badge tone={CLAIM_TONE[r.claim_status]}>{CLAIM_LABELS[r.claim_status]}</Badge>
                     {win && <span style={{ fontSize: 12, fontWeight: 600, color: URGENCY_COLOR[r.claim_urgency] || C.muted }}>{win}</span>}
-                  </div>
+                  </Row>
                 </div>
               </Card>
             );
@@ -1059,7 +1059,7 @@ function ReturnsList({ onPick, activeId, touch, platform }) {
           </div>
         </div>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -1163,7 +1163,7 @@ function DesktopReturns({ desk }) {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16, paddingBottom: active && tab === "scan" ? 90 : 0 }}>
+    <Stack gap={16} style={{ paddingBottom: active && tab === "scan" ? 90 : 0 }}>
       {camera && (
         <BarcodeScanner title="Scan the return" hint="Scan the label on the returned parcel" busy={looking}
           onDetected={(code) => { setCamera(false); onEnter(code); }} onClose={() => setCamera(false)} />
@@ -1176,12 +1176,12 @@ function DesktopReturns({ desk }) {
       <SavedToast at={savedAt} />
 
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+      <Row gap={12} style={{ justifyContent: "space-between" }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 700, color: C.ink }}>Returns &amp; Claims</h1>
           <p style={{ fontSize: 13, color: C.faint, marginTop: 3 }}>Scan a returned parcel to see everything about it and decide on the claim.</p>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <Row gap={8}>
           <DeskToolbar />
           {!full && fk && <FlipkartSyncButton onDone={() => setUploads((n) => n + 1)} />}
           {!full && !fk && (
@@ -1189,8 +1189,8 @@ function DesktopReturns({ desk }) {
               <Icon name="upload" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;{showUpload ? "Hide upload" : "Upload returns sheet"}
             </Button>
           )}
-        </div>
-      </div>
+        </Row>
+      </Row>
 
       {showUpload && !fk && (
         <div>
@@ -1224,10 +1224,10 @@ function DesktopReturns({ desk }) {
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+      <Row gap={10}>
         <PlatformSwitch />
         <SubTabs tab={tab} setTab={setTab} total={total} />
-      </div>
+      </Row>
 
       {tab === "list" ? (
         <ReturnsList onPick={pick} activeId={active ? keyOf(active) : null} touch={touch} platform={platform} />
@@ -1264,13 +1264,13 @@ function DesktopReturns({ desk }) {
           {active ? (
             <>
               {matches.length > 1 && (
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <Row gap={8}>
                   <span style={{ fontSize: 13, color: C.muted, fontWeight: 600 }}>{matches.length} returns match:</span>
                   {matches.map((m) => (
                     <Button key={keyOf(m)} onClick={() => setActive(m)}
  variant={keyOf(active) === keyOf(m) ? "primary" : "secondary"}>{m.sku} ×{m.qty}</Button>
                   ))}
-                </div>
+                </Row>
               )}
               <ReturnDetail row={active} saving={saving} onPatch={save} touch={touch}
                 onScanPacket={() => setPacketFor(active.id)} justFlagged={justFlagged === active.id}
@@ -1292,7 +1292,7 @@ function DesktopReturns({ desk }) {
           )}
         </>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -1361,21 +1361,19 @@ function DeskToolbar({ compact }) {
     border: `1px solid ${on ? C.brand : C.line}`, background: on ? C.brandSoft : C.surface, color: on ? C.brand : C.ink2,
   });
   return (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+    <Row gap={8}>
       <button onClick={() => d.setHindi(!d.hindi)} style={pill(d.hindi)} aria-pressed={d.hindi} title="Show Hindi with English">
-        अ हिंदी {d.hindi ? "" : ""}
-      </button>
+        अ हिंदी </button>
       <button onClick={() => d.setGun(!d.gun)} style={pill(d.gun)} aria-pressed={d.gun}
         title="Keep the cursor in the scan box so a scanner gun works without tapping">
-        <Icon name="scan" size={20} />{compact ? "Gun" : "Scanner gun"} {d.gun ? "" : ""}
-      </button>
+        <Icon name="scan" size={20} />{compact ? "Gun" : "Scanner gun"} </button>
       {/* In full screen the Exit button is pinned to the top corner instead. */}
       {!d.full && (
         <button onClick={d.enterFull} style={{ ...pill(false), color: C.ink2 }}>
           <FullscreenIcon style={{ fontSize: 20 }} />Full screen<Hi inline size={12}> · फ़ुल स्क्रीन</Hi>
         </button>
       )}
-    </div>
+    </Row>
   );
 }
 

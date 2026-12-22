@@ -86,19 +86,19 @@ export function MeeshoOverview({ summary, overview, go, onReconnect }) {
           </div>
         </Card>
 
-        <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+        <Stack gap={0} style={{ minWidth: 0 }}>
           <LatestLabels emptyHint />
-        </div>
+        </Stack>
 
         <Card title="Automation" desc={auto.enabled ? "Running for every connected business" : "Switched off"}
           actions={<Button onClick={() => go("settings")} size="sm">Settings</Button>}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13 }}>
+          <Stack gap={10} style={{ fontSize: 13 }}>
             <StatusDot tone={auto.enabled ? "good" : "neutral"}>{auto.enabled ? "On" : "Off — nothing is accepted or labelled by itself"}</StatusDot>
             <div><span style={{ color: C.muted }}>Accept pending: </span><b>{every(auto.accept_every_minutes)}</b>
               {auto.enabled && auto.next_accept_at ? <span style={{ color: C.muted }}> · next {at(auto.next_accept_at)}</span> : null}</div>
             <div><span style={{ color: C.muted }}>Labels ready: </span><b>{auto.label_times.length ? auto.label_times.map(clock).join(", ") : "by hand only"}</b>
               {auto.enabled && auto.next_labels_at ? <span style={{ color: C.muted }}> · next {at(auto.next_labels_at)}</span> : null}</div>
-          </div>
+          </Stack>
         </Card>
       </Grid>
 

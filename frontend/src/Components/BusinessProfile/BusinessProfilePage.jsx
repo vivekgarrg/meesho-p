@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { Button, C, CHART_COLORS, Card, Field, Input, R, SectionTitle, Table, Textarea, confirm } from "../../ui";
+import { Button, C, CHART_COLORS, Card, Field, Input, R, SectionTitle, Stack, Table, Textarea, confirm } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { btn } from "../../legacy";
 import { useAuth } from "../../contexts/AuthContext";
@@ -256,7 +256,7 @@ export default function BusinessProfilePage() {
   const color = hashColor(activeBusiness.name);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <Stack gap={16}>
       <Card style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <div
           style={{
@@ -498,6 +498,6 @@ export default function BusinessProfilePage() {
           )}
         </Card>
       )}
-    </div>
+    </Stack>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
-  Button, C, Card, Icon, Input, Loading, MONO, R, Select, Spinner, Stat, StatusDot, Table, Td, ago, dayLabel, num, useIsMobile,
+  Button, C, Card, Icon, Input, Loading, MONO, R, Select, Spinner, Stack, Stat, StatusDot, Table, Td, Th, ago, dayLabel, num, useIsMobile,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { Link } from "react-router-dom";
@@ -125,7 +125,7 @@ function ReturnsTable({ stage, accounts, multi }) {
       }>
       <div style={{ overflowX: "auto", opacity: loading ? 0.6 : 1, transition: "opacity .15s" }}>
         <Table>
-          <thead><tr>{cols.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <thead><tr>{cols.map((h) => <Th key={h}>{h}</Th>)}</tr></thead>
           <tbody>
             {data && data.returns.length === 0 && (
               <tr><Td colSpan={cols.length} muted style={{ textAlign: "center" }}>
@@ -141,8 +141,8 @@ function ReturnsTable({ stage, accounts, multi }) {
                       <div style={{ fontFamily: MONO, fontWeight: 600 }}>{x.suborder_no}</div>
                       <div style={{ fontSize: 12, color: C.muted }}>{x.type || "—"}{x.awb ? <> · <span style={{ fontFamily: MONO }}>{x.awb}</span></> : null}</div>
                     </Td>
-                    {multi && biz === "all" && <td>{x.business_name}</td>}
-                    <td style={{ maxWidth: 320 }}>
+                    {multi && biz === "all" && <Td>{x.business_name}</Td>}
+                    <Td style={{ maxWidth: 320 }}>
                       <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
                         <Photo url={x.image_url} fallback={x.image_fallback_url} size={40} />
                         <div style={{ minWidth: 0 }}>
@@ -150,7 +150,7 @@ function ReturnsTable({ stage, accounts, multi }) {
                           <div style={{ fontSize: 12, color: C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.product}</div>
                         </div>
                       </div>
-                    </td>
+                    </Td>
                     <Td nowrap>{x.courier || "—"}</Td>
                     <Td nowrap>
                       {x.meesho_status || "—"}{x.attempts ? <div style={{ fontSize: 12, color: C.muted }}>{typeof x.attempts === "number" ? `${x.attempts} attempt${x.attempts === 1 ? "" : "s"}` : x.attempts}</div> : null}
@@ -160,7 +160,7 @@ function ReturnsTable({ stage, accounts, multi }) {
                     <Td muted>{<Icon name={isOpen ? "down" : "right"} size={16} />}</Td>
                   </tr>
                   {isOpen && (
-                    <tr><td colSpan={cols.length}>
+                    <tr><Td colSpan={cols.length}>
                       <div style={{ display: "grid", gap: "8px 24px", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, minmax(0, 1fr))", fontSize: 13 }}>
                         {[
                           ["Order", x.order_no], ["Variation · qty", `${x.variation || "—"} · ${x.qty}`], ["Return type", `${x.type || "—"}${x.sub_type ? ` (${x.sub_type})` : ""}`],
@@ -178,7 +178,7 @@ function ReturnsTable({ stage, accounts, multi }) {
                         <Button to="/returns" size="sm">Claim in Returns &amp; Claims</Button>
                         {x.synced_at && <span style={{ fontSize: 12, color: C.faint, alignSelf: "center" }}>read from Meesho {ago(x.synced_at)}</span>}
                       </div>
-                    </td></tr>
+                    </Td></tr>
                   )}
                 </React.Fragment>
               );
@@ -237,7 +237,7 @@ export function MeeshoReturnsTab({ part = "both" }) {
   const r = data.returns;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <Stack gap={16}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <p style={{ fontSize: 13, color: C.muted, margin: 0, maxWidth: 760 }}>
           {part === "otps" ? "The OTP each courier needs to hand returns back to you, for every business — read from Meesho every 10 minutes."
@@ -291,16 +291,16 @@ export function MeeshoReturnsTab({ part = "both" }) {
         actions={<Button to="/returns" size="sm">Open Returns &amp; Claims</Button>}>
 
           <Table>
-            <thead><tr>{["Business", "Returns", "OTPs"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <thead><tr><Th>Business</Th><Th>Returns</Th><Th>OTPs</Th></tr></thead>
             <tbody>
               {data.accounts.map((a) => (
                 <tr key={a.business_id}>
                   <Td strong>{a.business_name}</Td>
-                  <td>
+                  <Td>
                     {a.last_run ? (["QUEUED", "RUNNING"].includes(a.last_run.status) ? <StatusDot tone="info">reading now…</StatusDot>
                       : <StatusDot tone={a.last_run.status === "OK" ? "good" : "bad"}>{ago(a.last_run.finished_at || a.last_run.queued_at)} — {a.last_run.message}</StatusDot>)
                       : <StatusDot>not read yet</StatusDot>}
-                  </td>
+                  </Td>
                   <Td nowrap><StatusDot tone={a.otps_read_at ? "good" : "neutral"}>{ago(a.otps_read_at)}</StatusDot></Td>
                 </tr>
               ))}
@@ -308,6 +308,6 @@ export function MeeshoReturnsTab({ part = "both" }) {
           </Table>
 
       </Card>
-    </div>
+    </Stack>
   );
 }

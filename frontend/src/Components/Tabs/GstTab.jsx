@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Select, Spinner, Stat, StatGrid, Table, Td, Th, fmt, useIsMobile } from "../../ui";
+import {
+  Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Row, Select, Spinner, Stack, Stat, StatGrid, Table, Td, Th, fmt, useIsMobile,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 import { Tooltip } from "@mui/material";
 
@@ -16,17 +18,14 @@ const money = (v) => fmt(Number(v || 0));
 function Section({ title, count, hint, children, actions }) {
   return (
     <Card pad={false}>
-      <div style={{
-        padding: "12px 18px", borderBottom: `1px solid ${C.sunken}`,
-        display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
-      }}>
+      <Row gap={10} style={{ padding: "12px 18px", borderBottom: `1px solid ${C.sunken}` }}>
         <span style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>{title}</span>
         {count !== undefined && (
           <Badge>{count}</Badge>
         )}
         {hint && <span style={{ fontSize: 11, color: C.faint, flex: 1, minWidth: 120 }}>{hint}</span>}
         {actions}
-      </div>
+      </Row>
       {children}
     </Card>
   );
@@ -113,7 +112,7 @@ export function GstTab() {
   const loadedTypes = new Set(uploadLog.filter(l => l.type === "success").map(l => (/→ ([^:]+):/.exec(l.text) || [])[1]));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <Stack gap={16}>
 
       {/* ── Header ── */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
@@ -125,7 +124,7 @@ export function GstTab() {
             Monthly GST from Meesho's TCS exports — output tax on sales less returns, with rate and HSN checks.
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <Row gap={8}>
           {periods.length > 0 && (
             <Select
               value={period ? `${period.financial_year}-${period.month_number}` : ""}
@@ -145,7 +144,7 @@ export function GstTab() {
           <Button onClick={() => fileRef.current?.click()} disabled={uploading} variant="soft">
             <Icon name="upload" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Upload files
           </Button>
-        </div>
+        </Row>
       </div>
 
       {/* ── Upload ── */}
@@ -179,7 +178,7 @@ export function GstTab() {
                 <Tooltip key={f.key} title={f.why}>
                   <span>
                     <Badge tone={loadedTypes.has(f.key) ? "good" : "neutral"}>
-                      {loadedTypes.has(f.key) ? "" : ""}{f.label}
+                      {f.label}
                     </Badge>
                   </span>
                 </Tooltip>
@@ -193,7 +192,7 @@ export function GstTab() {
       </div>
 
       {uploadLog.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <Stack gap={8}>
           {uploadLog.map((l, i) => (
             <div key={i} style={{
               padding: "10px 16px", borderRadius: R.md, fontSize: 13, fontWeight: 500,
@@ -206,7 +205,7 @@ export function GstTab() {
               <span style={{ minWidth: 0 }}>{l.text}</span>
             </div>
           ))}
-        </div>
+        </Stack>
       )}
 
       {loading && (
@@ -269,7 +268,7 @@ export function GstTab() {
  size="sm" mono style={{ width: 78 }} />
               </div>
             }>
-            <div style={{ padding: 18, display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+            <Row gap={16} style={{ padding: 18 }}>
               <div style={{ fontSize: 24, fontWeight: 600, color: C.info }}>
                 {money(summary.tcs.estimated_credit)}
               </div>
@@ -280,7 +279,7 @@ export function GstTab() {
               }}>
                 <strong>Estimate only.</strong> {summary.tcs.note}
               </div>
-            </div>
+            </Row>
           </Section>
 
           {/* ── Rate-wise ── */}
@@ -289,7 +288,7 @@ export function GstTab() {
 
               <Table>
                 <thead><tr>
-                  <th>GST rate</th><Th num>Lines</Th>
+                  <Th>GST rate</Th><Th num>Lines</Th>
                   <Th num>Sale taxable</Th><Th num>Sale tax</Th>
                   <Th num>Return taxable</Th><Th num>Return tax</Th>
                   <Th num>Net taxable</Th><Th num>Net tax</Th>
@@ -297,7 +296,7 @@ export function GstTab() {
                 <tbody>
                   {summary.by_rate.map((r, i) => (
                     <tr key={r.gst_rate}>
-                      <td><Badge tone="info">{r.gst_rate}%</Badge></td>
+                      <Td><Badge tone="info">{r.gst_rate}%</Badge></Td>
                       <Td num>{r.lines}</Td>
                       <Td num>{money(r.sale_taxable)}</Td>
                       <Td num>{money(r.sale_tax)}</Td>
@@ -354,8 +353,8 @@ export function GstTab() {
 
                     <Table>
                       <thead><tr>
-                        <th>SKU</th><th>HSN</th>
-                        <th>Filed</th><th>Your rate</th>
+                        <Th>SKU</Th><Th>HSN</Th>
+                        <Th>Filed</Th><Th>Your rate</Th>
                         <Th num>Lines</Th><Th num>Net taxable</Th>
                         <Th num>Tax filed</Th><Th num>At your rate</Th>
                         <Th num>Difference</Th>
@@ -365,17 +364,17 @@ export function GstTab() {
                           const diff = Number(r.difference);
                           return (
                             <tr key={`${r.sku}-${r.filed_rate}-${r.configured_rate}`}>
-                              <td style={{ maxWidth: 230 }}>
+                              <Td style={{ maxWidth: 230 }}>
                                 <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 600, color: C.brand }}>{r.sku}</span>
                                 {!!r.sample_sub_orders?.length && (
                                   <div style={{ fontSize: 11, color: C.faint, fontFamily: MONO }}>
                                     e.g. {r.sample_sub_orders[0]}
                                   </div>
                                 )}
-                              </td>
-                              <td style={{ fontFamily: MONO }}>{r.hsn || "—"}</td>
-                              <td><Badge tone="bad">{r.filed_rate}%</Badge></td>
-                              <td><Badge tone="good">{r.configured_rate}%</Badge></td>
+                              </Td>
+                              <Td style={{ fontFamily: MONO }}>{r.hsn || "—"}</Td>
+                              <Td><Badge tone="bad">{r.filed_rate}%</Badge></Td>
+                              <Td><Badge tone="good">{r.configured_rate}%</Badge></Td>
                               <Td num>{r.lines}</Td>
                               <Td num>{money(r.net_taxable)}</Td>
                               <Td num>{money(r.tax_filed)}</Td>
@@ -402,13 +401,13 @@ export function GstTab() {
 
                 <Table>
                   <thead><tr>
-                    <th>HSN</th><th>Rates it was filed at</th><Th num>Total lines</Th>
+                    <Th>HSN</Th><Th>Rates it was filed at</Th><Th num>Total lines</Th>
                   </tr></thead>
                   <tbody>
                     {mm.hsn_rate_conflicts.map((h, i) => (
                       <tr key={h.hsn}>
                         <Td strong style={{ fontFamily: MONO }}>{h.hsn}</Td>
-                        <td>
+                        <Td>
                           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                             {h.rates.map(r => (
                               <Badge key={r.gst_rate} tone="warn">
@@ -416,7 +415,7 @@ export function GstTab() {
                               </Badge>
                             ))}
                           </div>
-                        </td>
+                        </Td>
                         <Td num>{h.total_lines}</Td>
                       </tr>
                     ))}
@@ -443,15 +442,15 @@ export function GstTab() {
 
                     <Table>
                       <thead><tr>
-                        <th>Sub-order</th><th>Kind</th><Th num>Rate</Th>
+                        <Th>Sub-order</Th><Th>Kind</Th><Th num>Rate</Th>
                         <Th num>Taxable</Th><Th num>Tax in file</Th>
                         <Th num>Recomputed</Th><Th num>Diff</Th>
                       </tr></thead>
                       <tbody>
                         {summary.file_arithmetic_issues.map((r, i) => (
                           <tr key={i}>
-                            <td style={{ fontFamily: MONO }}>{r.sub_order_num}</td>
-                            <td><Badge tone={r.kind === "RETURN" ? "bad" : "neutral"}>{r.kind}</Badge></td>
+                            <Td style={{ fontFamily: MONO }}>{r.sub_order_num}</Td>
+                            <Td><Badge tone={r.kind === "RETURN" ? "bad" : "neutral"}>{r.kind}</Badge></Td>
                             <Td num>{r.gst_rate}%</Td>
                             <Td num>{money(r.taxable)}</Td>
                             <Td num>{money(r.tax_in_file)}</Td>
@@ -472,18 +471,18 @@ export function GstTab() {
 
               <Table>
                 <thead><tr>
-                  <th>HSN</th><th>Rate(s)</th><Th num>Lines</Th>
+                  <Th>HSN</Th><Th>Rate(s)</Th><Th num>Lines</Th>
                   <Th num>Net qty</Th><Th num>Net taxable</Th><Th num>Net tax</Th>
                 </tr></thead>
                 <tbody>
                   {summary.by_hsn.map((h, i) => (
                     <tr key={h.hsn}>
                       <Td strong style={{ fontFamily: MONO }}>{h.hsn}</Td>
-                      <td>
+                      <Td>
                         {h.rates.map(r => (
                           <Badge key={r} tone={h.rates.length > 1 ? "warn" : "neutral"}>{r}%</Badge>
                         ))}
-                      </td>
+                      </Td>
                       <Td num>{h.lines}</Td>
                       <Td num>{h.qty}</Td>
                       <Td num>{money(h.net_taxable)}</Td>
@@ -500,13 +499,13 @@ export function GstTab() {
 
               <Table>
                 <thead><tr>
-                  <th>State</th><Th num>Lines</Th>
+                  <Th>State</Th><Th num>Lines</Th>
                   <Th num>Net taxable</Th><Th num>Net tax</Th>
                 </tr></thead>
                 <tbody>
                   {summary.by_state.map((s, i) => (
                     <tr key={s.state}>
-                      <td>{s.state}</td>
+                      <Td>{s.state}</Td>
                       <Td num>{s.lines}</Td>
                       <Td num>{money(s.net_taxable)}</Td>
                       <Td num>{money(s.net_tax)}</Td>
@@ -518,6 +517,6 @@ export function GstTab() {
           </Section>
         </>
       )}
-    </div>
+    </Stack>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Button, C, Card, Icon, Input, Loading, R, SHADOW, Stat, StatGrid, confirm, toast, useIsMobile } from "../../ui";
+import { Button, C, Card, Icon, Input, Loading, R, Row, SHADOW, Stack, Stat, StatGrid, confirm, toast, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { ParentLinkButton } from "./ParentLink";
 
@@ -91,7 +91,7 @@ function Action({ e, d, onDone, parentPaused, onChoose }) {
 }
 
 /** One product (or SKU) row: picture, name, returned of delivered, return %, flag, and the action beside the flag. */
-function Row({ e, d, onDone, mobile, open, onToggle, sub = false, parentPaused = false, onChoose }) {
+function SkuRow({ e, d, onDone, mobile, open, onToggle, sub = false, parentPaused = false, onChoose }) {
   const canOpen = !sub && e.skus?.length > 0;
   const rateColor = e.status === "over" ? C.bad : e.status === "high" ? C.warn : C.ink;
   return (
@@ -126,13 +126,13 @@ function Row({ e, d, onDone, mobile, open, onToggle, sub = false, parentPaused =
         </div>
       )}
       {mobile ? (
-        <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: 6 }}>
+        <Stack gap={6} style={{ gridColumn: "1 / -1" }}>
           <Bar e={e} />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <Row gap={8} style={{ justifyContent: "space-between" }}>
             <span style={{ fontSize: 12, color: C.ink2 }}><b>{n(e.returns)}</b> returned of <b>{n(e.orders)}</b> delivered{e.rto ? ` · ${n(e.rto)} RTO` : ""}</span>
             <span style={{ display: "flex", gap: 8, alignItems: "center" }}><Flag status={e.status} /><Action e={e} d={d} onDone={onDone} parentPaused={parentPaused} onChoose={onChoose} /></span>
-          </div>
-        </div>
+          </Row>
+        </Stack>
       ) : (
         <>
           <div style={{ fontSize: 20, fontWeight: 700, color: rateColor, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{e.rate == null ? "—" : `${e.rate}%`}</div>
@@ -185,10 +185,10 @@ function PauseChooser({ e, d, onDone, onClose }) {
               borderBottom: `1px solid ${C.sunken}`, background: x.paused ? C.subtle : C.surface }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 13, color: C.ink, wordBreak: "break-all" }}>{x.key}</div>
-                <div style={{ fontSize: 12, color: C.ink2, marginTop: 2, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <Row gap={8} style={{ fontSize: 12, color: C.ink2, marginTop: 2 }}>
                   <Flag status={x.status} />
                   {x.orders ? <span><b>{x.rate}%</b> · {n(x.returns)} returned of {n(x.orders)} delivered</span> : <span style={{ color: C.faint }}>no orders in this period</span>}
-                </div>
+                </Row>
               </div>
               <Button icon="play" disabled={!!busy} onClick={() => send(x.key, { sku: x.key, paused: !x.paused, note: why(x) })}
  variant={x.paused ? "secondary" : x.status === "over" ? "danger" : "secondary"} size="sm" style={{ minWidth: 116 }}>
@@ -290,9 +290,9 @@ export function MeeshoReturnAnalysis() {
     fontWeight: on ? 700 : 600, background: on ? C.surface : "transparent", color: on ? C.ink : C.ink2 });
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, opacity: loading ? 0.6 : 1, maxWidth: 1200, minWidth: 0 }}>
+    <Stack gap={16} style={{ opacity: loading ? 0.6 : 1, maxWidth: 1200, minWidth: 0 }}>
       {/* Period + what it covers */}
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      <Row gap={10} style={{ justifyContent: "space-between" }}>
         <div style={{ fontSize: 13, color: C.ink2, minWidth: 0, flex: "1 1 280px", lineHeight: 1.5 }}>
           Orders placed <b>{fmtDay(d.from)} – {fmtDay(d.to)}</b>{d.businesses.length > 1 ? ` · ${d.businesses.length} businesses` : ""}.
           <span style={{ color: C.faint }}> The last {d.settle_days} days are left out — customers can still return those.</span>
@@ -300,7 +300,7 @@ export function MeeshoReturnAnalysis() {
         <div role="tablist" aria-label="Period" style={{ display: "flex", gap: 4, padding: 4, background: C.sunken, borderRadius: R.lg }}>
           {[30, 60, 90].map((x) => <button key={x} role="tab" aria-selected={days === x} onClick={() => setDays(x)} style={seg(days === x)}>{x} days</button>)}
         </div>
-      </div>
+      </Row>
 
       {err && <div role="alert" style={{ color: C.bad, fontWeight: 600, fontSize: 13 }}>{err}</div>}
 
@@ -320,14 +320,14 @@ export function MeeshoReturnAnalysis() {
 
       {/* Products */}
       <Card pad={false} style={{ minWidth: 0 }}>
-        <div style={{ padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.sunken}` }}>
+        <Row gap={10} style={{ padding: "12px 14px", borderBottom: `1px solid ${C.sunken}` }}>
           <div style={{ fontWeight: 700, fontSize: 16, color: C.ink, flex: "1 1 160px" }}>Products</div>
           <div role="tablist" aria-label="Show" style={{ display: "flex", gap: 4, padding: 4, background: C.sunken, borderRadius: R.lg, overflowX: "auto", maxWidth: "100%" }}>
             {FILTERS.map(([k, l]) => <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} style={{ ...seg(filter === k), whiteSpace: "nowrap" }}>{l} · {counts[k]}</button>)}
           </div>
           <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product or SKU…" aria-label="Search"
  style={{ width: mobile ? "100%" : 220 }} />
-        </div>
+        </Row>
         <div style={{ padding: "8px 14px", fontSize: 13, color: C.muted, background: C.subtle }}>
           Return % = returned by customers ÷ delivered to customers (RTO not counted).
           <b style={{ color: STATUS.over.fg }}> Over limit</b> = above {r.return_pct}% with {r.min_orders}+ delivered ·
@@ -345,9 +345,9 @@ export function MeeshoReturnAnalysis() {
             const k = `${e.level}|${e.business}|${e.key}`;
             return (
               <React.Fragment key={k}>
-                <Row e={e} d={d} onDone={load} mobile={mobile} open={!!open[k]} onToggle={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
+                <SkuRow e={e} d={d} onDone={load} mobile={mobile} open={!!open[k]} onToggle={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
                   onChoose={(p) => setChoosing({ business: p.business, key: p.key })} />
-                {open[k] && e.skus.map((s) => <Row key={s.key} e={s} d={d} onDone={load} mobile={mobile} sub parentPaused={e.paused} />)}
+                {open[k] && e.skus.map((s) => <SkuRow key={s.key} e={s} d={d} onDone={load} mobile={mobile} sub parentPaused={e.paused} />)}
               </React.Fragment>
             );
           })}
@@ -357,7 +357,7 @@ export function MeeshoReturnAnalysis() {
       {d.reasons.length > 0 && (
         <Card>
           <div style={{ fontWeight: 700, fontSize: 16, color: C.ink, marginBottom: 10 }}>Why customers send things back</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <Stack gap={8}>
             {d.reasons.map((x) => (
               <div key={x.reason} style={{ display: "grid", gridTemplateColumns: mobile ? "minmax(0, 1fr) 40px" : "minmax(0, 320px) minmax(0, 1fr) 48px", gap: 10, alignItems: "center" }}>
                 <span style={{ fontSize: 13, color: C.ink2, fontWeight: 500 }}>{x.reason}</span>
@@ -365,9 +365,9 @@ export function MeeshoReturnAnalysis() {
                 <span style={{ fontSize: 13, fontWeight: 700, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{n(x.count)}</span>
               </div>
             ))}
-          </div>
+          </Stack>
         </Card>
       )}
-    </div>
+    </Stack>
   );
 }

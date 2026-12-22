@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Alert, C, Card, Loading, R, Stat, StatGrid, Table, Td, fmt } from "../../ui";
+import {
+  Alert, C, Card, Chip, EmptyState, Grid, Money, PageHeader, PageSkeleton, SectionTitle, Segmented, Stack, Stat, StatGrid, Table, Td, Th,
+  Toolbar, fmt, num,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 import { useBusiness } from "../../contexts/BusinessContext";
@@ -11,12 +14,12 @@ import { DailyFlowPanel } from "./DailyFlow";
 
 const BUCKET_META = [
   { key: "delivered_count", label: "Delivered", color: C.good },
-  { key: "return_count",    label: "Return",    color: C.brand },
-  { key: "rto_count",       label: "RTO",        color: C.bad },
-  { key: "exchange_count",  label: "Exchange",  color: C.info },
-  { key: "claim_count",     label: "Claim",      color: C.brand },
-  { key: "unknown_count",   label: "Unresolved", color: C.faint },
-  { key: "no_payment_count", label: "Awaiting Meesho data", color: C.line },
+  { key: "return_count", label: "Returned", color: C.bad },
+  { key: "rto_count", label: "RTO", color: C.warn },
+  { key: "exchange_count", label: "Exchanged", color: C.info },
+  { key: "claim_count", label: "Claim", color: C.brand },
+  { key: "unknown_count", label: "Unresolved", color: C.faint },
+  { key: "no_payment_count", label: "Awaiting data", color: C.line },
 ];
 
 function fmtDay(iso) {
@@ -74,182 +77,96 @@ export function DailyProfitTab() {
 
   const netPos = (totals?.net_profit ?? 0) >= 0;
 
+  const some = totals && totals.shipped_count > 0;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div>
-        <h1 style={{ marginBottom: 4 }}>
-          Daily Profit{combining ? <span style={{ fontSize: 13, fontWeight: 600, color: C.brand }}> · {ids.length} businesses combined</span> : null}
-        </h1>
-        <p style={{ fontSize: 12, color: C.faint, maxWidth: 720 }}>
-          Profit attributed to the day an order shipped, not the day it settles. A day's numbers start mostly
-          "awaiting Meesho data" and fill in as Delivered / RTO / Return outcomes and payments arrive over the
-          following days — no fixed settlement delay is assumed, this is real settlement data as it lands. · {periodLabel}
-        </p>
-        {many && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
-            <div role="tablist" aria-label="Businesses" style={{ display: "flex", background: C.sunken, borderRadius: R.md, padding: 3 }}>
-              {[["all", "All businesses"], ["one", "This business only"]].map(([v, l]) => (
-                <button key={v} role="tab" aria-selected={scope === v} onClick={() => setScope(v)}
-                  style={{ border: "none", borderRadius: R.md, padding: "6px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer",
-                    background: scope === v ? C.surface : "transparent", color: scope === v ? C.brand : C.ink2 }}>{l}</button>
-              ))}
-            </div>
-            {scope === "all" && businesses.map((b) => {
-              const on = combined.selected.has(b.id);
-              return (
-                <button key={b.id} onClick={() => combined.toggleBusiness(b.id)} aria-pressed={on}
-                  style={{ borderRadius: R.full, padding: "5px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer",
-                    border: `1px solid ${on ? C.brand : C.line}`, background: on ? C.brandSoft : C.surface, color: on ? C.brand : C.muted }}>
-                  {on ? "" : ""}{b.name}
-                </button>
-              );
-            })}
-            {scope === "all" && !combining && (
-              <span style={{ fontSize: 12, color: C.muted }}>Tick two or more businesses to combine them — showing the active business.</span>
-            )}
-          </div>
-        )}
-        {mode === "all" && !loading && data && (
-          <p style={{ fontSize: 12, color: C.warn, marginTop: 6 }}>
-            Showing the last 30 days (day-by-day view is capped at 92 days) — pick a month above for a specific period.
-          </p>
-        )}
-      </div>
-
-      <DailyFlowPanel />
-      <h3 style={{ fontSize: 16, fontWeight: 600, color: C.ink, margin: "4px 0 -8px" }}>Settled profit, by the day orders shipped</h3>
-
-      {error && (
-        <Alert tone="bad">{error}</Alert>
+    <Stack gap={16}>
+      <PageHeader title="Daily profit" desc="Orders in and returns back each day, and what they came to." />
+      {many && (
+        <Toolbar>
+          <Segmented label="Businesses" value={scope} onChange={setScope} options={[{ value: "all", label: "All businesses" }, { value: "one", label: "This business only" }]} />
+          {scope === "all" && businesses.map((b) => <Chip key={b.id} active={combined.selected.has(b.id)} onClick={() => combined.toggleBusiness(b.id)}>{b.name}</Chip>)}
+          {scope === "all" && !combining && <span className="ui-muted ui-small">Tick two or more to add them together. Showing the open business.</span>}
+        </Toolbar>
       )}
 
-      {loading ? (
-        <Loading />
-      ) : !totals || totals.shipped_count === 0 ? (
-        <div style={{ textAlign: "center", padding: 60, color: C.faint }}>
-          <p style={{ fontSize: 14 }}>No orders shipped in this period.</p>
-        </div>
-      ) : (
+      <DailyFlowPanel />
+
+      <SectionTitle desc={`A day here is the day an order shipped, not the day it was paid. Recent days start mostly as “awaiting data” and fill in as outcomes and payments arrive. ${mode === "all" ? "Showing the last 30 days; pick a month at the top for another period." : periodLabel}`}>
+        Settled profit by ship day{combining ? ` · ${ids.length} businesses` : ""}
+      </SectionTitle>
+
+      {error && <Alert tone="bad">{error}</Alert>}
+
+      {loading ? <PageSkeleton /> : !some ? (!error && (
+        <Card><EmptyState icon="calendar" title="No orders shipped in this period">Pick another month, or All time, at the top.</EmptyState></Card>
+      )) : (
         <>
-          {/* ── Summary row ── */}
-          <StatGrid>
-            <Stat label="Shipped" value={totals.shipped_count.toLocaleString()} sub={`across ${days.length} day(s)`} />
-            <Stat label="Delivered" value={totals.delivered_count.toLocaleString()} sub={`${pct(totals.delivered_count, totals.shipped_count)} of shipped`} tone="good" />
-            <Stat label="RTO" value={totals.rto_count.toLocaleString()} sub={`${pct(totals.rto_count, totals.shipped_count)} of shipped`} tone="bad" />
-            <Stat label="Return" value={totals.return_count.toLocaleString()} sub={`${pct(totals.return_count, totals.shipped_count)} of shipped`} />
-            <Stat label="Awaiting Meesho Data" value={totals.no_payment_count.toLocaleString()} sub={`${pct(totals.no_payment_count, totals.shipped_count)} of shipped — no sheet yet`} tone="warn" />
-            <Stat label="Net Profit" value={fmt(totals.net_profit)} sub={`from ${totals.settled_count.toLocaleString()} settled order(s)`} tone={netPos ? "good" : "bad"} />
-            <Stat label="Profit / Shipped Order" value={fmt(totals.shipped_count ? totals.net_profit / totals.shipped_count : 0)} sub="blended — includes orders still pending" tone={netPos ? "good" : "bad"} />
+          <StatGrid min={140}>
+            <Stat label="Net profit" value={fmt(totals.net_profit)} sub={`From ${num(totals.settled_count)} settled orders`} tone={netPos ? "good" : "bad"} />
+            <Stat label="Profit an order" value={fmt(totals.shipped_count ? totals.net_profit / totals.shipped_count : 0)} sub="Counting those still pending" tone={netPos ? "good" : "bad"} />
+            <Stat label="Shipped" value={num(totals.shipped_count)} sub={`Over ${days.length} day${days.length === 1 ? "" : "s"}`} />
+            <Stat label="Delivered" value={num(totals.delivered_count)} sub={`${pct(totals.delivered_count, totals.shipped_count)} of shipped`} />
+            <Stat label="RTO" value={num(totals.rto_count)} sub={`${pct(totals.rto_count, totals.shipped_count)} of shipped`} />
+            <Stat label="Returned" value={num(totals.return_count)} sub={`${pct(totals.return_count, totals.shipped_count)} of shipped`} />
+            <Stat label="Awaiting data" value={num(totals.no_payment_count)} sub={`${pct(totals.no_payment_count, totals.shipped_count)} not in a sheet yet`} tone={totals.no_payment_count ? "warn" : undefined} />
           </StatGrid>
 
-          {/* ── Each business's share, when combined ── */}
           {combining && perBusiness.length > 0 && (
-            <Card pad={false}>
-              <p style={{ fontSize: 11, fontWeight: 600, color: C.muted, padding: "12px 16px 4px" }}>
-                By business
-              </p>
-
-                <Table>
-                  <thead>
-                    <tr>{["Business", "Shipped", "Delivered", "RTO", "Return", "Awaiting data", "Net profit"].map((h, i) => (
-                      <th key={h}>{h}</th>))}</tr>
-                  </thead>
-                  <tbody>
-                    {perBusiness.map(({ business, totals: t }, idx) => (
-                      <tr key={business?.id ?? idx}>
-                        <Td strong>{business?.name || "—"}</Td>
-                        <Td num>{(t.shipped_count || 0).toLocaleString()}</Td>
-                        <Td num tone="good">{(t.delivered_count || 0).toLocaleString()}</Td>
-                        <Td num tone="bad">{(t.rto_count || 0).toLocaleString()}</Td>
-                        <Td num style={{ color: C.brand }}>{(t.return_count || 0).toLocaleString()}</Td>
-                        <Td num tone="warn">{(t.no_payment_count || 0).toLocaleString()}</Td>
-                        <Td num strong tone={(t.net_profit || 0) >= 0 ? "good" : "bad"}>
-                          {fmt(t.net_profit || 0)}</Td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-
+            <Card pad={false} title="By business">
+              <Table>
+                <thead><tr><Th>Business</Th><Th num>Shipped</Th><Th num>Delivered</Th><Th num>RTO</Th><Th num>Returned</Th><Th num>Awaiting data</Th><Th num>Net profit</Th></tr></thead>
+                <tbody>
+                  {perBusiness.map(({ business, totals: t }, idx) => (
+                    <tr key={business?.id ?? idx}>
+                      <Td strong>{business?.name || "—"}</Td>
+                      <Td num>{num(t.shipped_count || 0)}</Td>
+                      <Td num>{num(t.delivered_count || 0)}</Td>
+                      <Td num>{num(t.rto_count || 0)}</Td>
+                      <Td num>{num(t.return_count || 0)}</Td>
+                      <Td num muted>{num(t.no_payment_count || 0)}</Td>
+                      <Td num><Money value={t.net_profit || 0} /></Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
             </Card>
           )}
 
-          {/* ── Outcome mix per day ── */}
-          <Card>
-            <p style={{ fontSize: 11, fontWeight: 600, color: C.muted, marginBottom: 4 }}>
-              Shipped Orders — Outcome Mix by Ship Day
-            </p>
-            <p style={{ fontSize: 12, color: C.faint, marginBottom: 14 }}>
-              Each bar is everything shipped that day; the "awaiting Meesho data" slice shrinks as sheets are uploaded.
-            </p>
-            <AppBarChart
-              dataset={days}
-              indexKey="date"
-              series={barSeries}
-              stacked
-              indexFormatter={fmtDay}
-              maxTicks={15}
-              height={260}
- />
-          </Card>
+          <Grid min={440}>
+            <Card title="How each day's orders ended" desc="Each bar is everything shipped that day. “Awaiting data” shrinks as sheets are uploaded.">
+              <AppBarChart dataset={days} indexKey="date" series={barSeries} stacked indexFormatter={fmtDay} maxTicks={15} height={260} />
+            </Card>
+            <Card title="Net profit by ship day" desc="Recent days keep rising as their pending orders settle.">
+              <AppLineChart dataset={days} indexKey="date" series={[{ dataKey: "net_profit", label: "Net profit", color: C.good }]}
+                indexFormatter={fmtDay} valueFormatter={fmt} maxTicks={15} height={260} />
+            </Card>
+          </Grid>
 
-          {/* ── Net profit trend ── */}
-          <Card>
-            <p style={{ fontSize: 11, fontWeight: 600, color: C.muted, marginBottom: 4 }}>
-              Net Profit by Ship Day
-            </p>
-            <p style={{ fontSize: 12, color: C.faint, marginBottom: 14 }}>
-              Settlement-based — a recent day's line will keep rising as its still-pending orders settle.
-            </p>
-            <AppLineChart
-              dataset={days}
-              indexKey="date"
-              series={[{ dataKey: "net_profit", label: "Net Profit", color: C.brand }]}
-              indexFormatter={fmtDay}
-              valueFormatter={fmt}
-              maxTicks={15}
-              height={220}
- />
-          </Card>
-
-          {/* ── Day-by-day table ── */}
-          <Card pad={false}>
-
-              <Table>
-                <thead>
-                  <tr>
-                    {["Date", "Shipped", "Delivered", "RTO", "Return", "Exchange", "Claim", "Unresolved", "Awaiting data", "Net profit"].map((h, i) => (
-                      <th key={h}>{h}</th>
-                    ))}
+          <Card pad={false} title="Every day">
+            <Table minWidth={860} maxHeight={560}>
+              <thead>
+                <tr><Th>Date</Th><Th num>Shipped</Th><Th num>Delivered</Th><Th num>RTO</Th><Th num>Returned</Th><Th num>Exchanged</Th><Th num>Claim</Th><Th num>Unresolved</Th><Th num>Awaiting data</Th><Th num>Net profit</Th></tr>
+              </thead>
+              <tbody>
+                {days.map((d) => (
+                  <tr key={d.date}>
+                    <Td strong nowrap>{fmtDay(d.date)}</Td>
+                    <Td num>{d.shipped_count}</Td>
+                    <Td num>{d.delivered_count || "—"}</Td>
+                    <Td num>{d.rto_count || "—"}</Td>
+                    <Td num>{d.return_count || "—"}</Td>
+                    <Td num>{d.exchange_count || "—"}</Td>
+                    <Td num>{d.claim_count || "—"}</Td>
+                    <Td num muted>{d.unknown_count || "—"}</Td>
+                    <Td num muted>{d.no_payment_count || "—"}</Td>
+                    <Td num><Money value={d.net_profit} /></Td>
                   </tr>
-                </thead>
-                <tbody>
-                  {days.map((d, idx) => {
-                    const pos = d.net_profit >= 0;
-                    return (
-                      <tr key={d.date}>
-                        <Td strong>{fmtDay(d.date)}</Td>
-                        <Td num>{d.shipped_count}</Td>
-                        <Td num tone="good">{d.delivered_count || "—"}</Td>
-                        <Td num tone="bad">{d.rto_count || "—"}</Td>
-                        <Td num style={{ color: C.brand }}>{d.return_count || "—"}</Td>
-                        <Td num tone="info">{d.exchange_count || "—"}</Td>
-                        <Td num style={{ color: C.brand }}>{d.claim_count || "—"}</Td>
-                        <Td num muted>{d.unknown_count || "—"}</Td>
-                        <Td num tone={d.no_payment_count ? "warn" : undefined}>
-                          {d.no_payment_count || "—"}
-                        </Td>
-                        <Td num strong tone={pos ? "good" : "bad"}>
-                          {fmt(d.net_profit)}
-                        </Td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </Table>
-
+                ))}
+              </tbody>
+            </Table>
           </Card>
         </>
       )}
-    </div>
+    </Stack>
   );
 }

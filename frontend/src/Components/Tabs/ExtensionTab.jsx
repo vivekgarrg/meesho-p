@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Badge, Button, C, Card, Icon, Loading, MONO, R, Table, Td, confirm, useIsMobile } from "../../ui";
+import { Badge, Button, C, Card, Icon, Loading, MONO, R, Row, Stack, Table, Td, Th, confirm, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 // The download/info endpoints are not business-scoped — the client is the same
@@ -151,7 +151,7 @@ export function ExtensionTab() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+    <Stack gap={16}>
       {/* ── Header ── */}
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -183,11 +183,11 @@ export function ExtensionTab() {
             alignItems: isMobile ? "stretch" : "center",
           }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+              <Row gap={8} style={{ marginBottom: 6 }}>
                 <span style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>{info.name}</span>
                 <Badge tone="info">v{info.version}</Badge>
                 <Badge>{fmtBytes(info.size_bytes)}</Badge>
-              </div>
+              </Row>
               <p style={{ fontSize: 12, color: C.muted, lineHeight: 1.6 }}>{info.description}</p>
               <p style={{ fontSize: 11, color: C.faint, marginTop: 6 }}>
                 Pre-configured to sync with <strong >{info.api_base}</strong> —
@@ -206,7 +206,7 @@ export function ExtensionTab() {
 
       {/* ── Install steps ── */}
       <Card title="Install it in Chrome, Edge or Brave">
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <Stack gap={16}>
           <Step n={1} title="Unzip the download">
             You'll get a folder called <code>{info?.zip_root || "meesho-lister-extension"}</code>. Keep it
             somewhere permanent — the browser loads it from that path every time it starts.
@@ -227,15 +227,12 @@ export function ExtensionTab() {
             Open a Meesho listing form → <strong>Scan page</strong> → edit anything you like →
             <strong> Prefill all</strong>, or apply a saved template in one click.
           </Step>
-        </div>
+        </Stack>
       </Card>
 
       {/* ── Templates saved on this business ── */}
       <Card pad={false}>
-        <div style={{
-          padding: "14px 20px", borderBottom: `1px solid ${C.line}`,
-          display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
-        }}>
+        <Row gap={10} style={{ padding: "14px 20px", borderBottom: `1px solid ${C.line}` }}>
           <h3 className="ui-card__title">
             Saved templates {templates.length ? `(${templates.length})` : ""}
           </h3>
@@ -253,7 +250,7 @@ export function ExtensionTab() {
             <input ref={fileRef} type="file" accept="application/json" style={{ display: "none" }}
               onChange={(e) => { importTemplates(e.target.files[0]); e.target.value = ""; }} />
           </div>
-        </div>
+        </Row>
 
         {msg && (
           <div style={{
@@ -282,31 +279,29 @@ export function ExtensionTab() {
             <Table>
               <thead>
                 <tr>
-                  {["Template", "Fields", "Saved from", "Updated", "By", ""].map((h) => (
-                    <th key={h}>{h}</th>
-                  ))}
+                  <Th>Template</Th><Th num>Fields</Th><Th>Saved from</Th><Th>Updated</Th><Th>By</Th><Th aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
                 {templates.map((t, idx) => (
                   <tr key={t.id}>
                     <Td strong>{t.name}</Td>
-                    <Td strong style={{ fontFamily: MONO }}>{t.field_count}</Td>
+                    <Td num strong style={{ fontFamily: MONO }}>{t.field_count}</Td>
                     <Td muted style={{ maxWidth: 240 }}>
                       <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 230 }}
                         title={t.source_url}>{t.source_url || "—"}</div>
                     </Td>
                     <Td nowrap>{fmtWhen(t.updated_at)}</Td>
-                    <td>
+                    <Td>
                       {t.updated_by_name || t.created_by_name || "—"}
-                    </td>
-                    <td>
+                    </Td>
+                    <Td>
                       <button onClick={() => deleteTemplate(t)} disabled={busy}
                         title="Delete this template"
                         style={{ background: "none", border: "none", cursor: "pointer", color: C.lineStrong, padding: 2 }}>
                         <Icon name="trash" size={20} />
                       </button>
-                    </td>
+                    </Td>
                   </tr>
                 ))}
               </tbody>
@@ -326,6 +321,6 @@ export function ExtensionTab() {
             image provider you choose, never to this server.</li>
         </ul>
       </Card>
-    </div>
+    </Stack>
   );
 }

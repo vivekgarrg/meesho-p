@@ -5,7 +5,7 @@ const none = (v) => v === null || v === undefined || v === "" || Number.isNaN(Nu
 
 /** ₹1,234.50 — exact money. */
 export const fmt = (v) => (none(v) ? DASH
-  : `₹${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+  : `${Number(v) < 0 ? "−" : ""}₹${Math.abs(Number(v)).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
 /** ₹1,235 — money where paise don't matter. */
 export const inr = (v, digits = 0) => (none(v) ? DASH
@@ -31,3 +31,20 @@ export const ago = (iso) => {
 };
 export const at = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { weekday: "short", hour: "numeric", minute: "2-digit" }) : DASH);
 export const dayLabel = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) : DASH);
+
+const KEEP = /\b(rto|cod|sla|gst|tds|tcs|sku|awb|neft)\b/gi;
+/** READY_TO_SHIP → Ready to ship, rto_complete → RTO complete, "On hold" stays. */
+export const words = (s) => {
+  const t = String(s ?? "").replace(/_/g, " ").trim();
+  if (!t || (t !== t.toUpperCase() && t !== t.toLowerCase())) return t;
+  if (t.length <= 3 && t === t.toUpperCase()) return t;
+  return (t[0].toUpperCase() + t.slice(1).toLowerCase()).replace(KEEP, (w) => w.toUpperCase());
+};
+
+/** What a chart axis says for a raw value: 2026-11-04 → 4 Nov, 2026-11 → Nov 26, READY_TO_SHIP → Ready to ship. */
+export const axisLabel = (v) => {
+  const t = String(v ?? "");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return new Date(`${t}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  if (/^\d{4}-\d{2}$/.test(t)) return new Date(`${t}-01T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
+  return /^[A-Z][A-Z_ ]+$/.test(t) ? words(t) : t;
+};

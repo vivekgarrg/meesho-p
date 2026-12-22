@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
-import { C } from "../../ui";
+import { C, axisLabel, inrShort } from "../../ui";
 import { ResponsiveLine } from "@nivo/line";
-import { nivoTheme, ANIMATE, colorForKey } from "./nivoTheme";
+import { nivoTheme, ANIMATE, colorForKey, fillOf } from "./nivoTheme";
 import { ChartLegend } from "./AppBarChart";
 
 /**
@@ -10,11 +10,12 @@ import { ChartLegend } from "./AppBarChart";
  * reshaping that into Nivo's per-series `{id, data:[{x,y}]}` format is
  * exactly what this wrapper is for, so no caller needs to know Nivo's shape.
  */
-export function AppLineChart({ dataset, indexKey, series, height = 260, valueFormatter, margin, indexFormatter, maxTicks }) {
+export function AppLineChart({ dataset, indexKey, series, height = 260, valueFormatter, margin, indexFormatter = axisLabel, maxTicks }) {
+  const onAxis = valueFormatter && /₹/.test(String(valueFormatter(1))) ? inrShort : valueFormatter;
   const lines = useMemo(() => series.map((s) => ({
     id: s.label || s.dataKey,
-    color: s.color || colorForKey(s.dataKey),
-    data: dataset.map((row) => ({ x: row[indexKey], y: row[s.dataKey] })),
+    color: fillOf(s.color) || colorForKey(s.dataKey),
+    data: dataset.map((row) => ({ x: row[indexKey], y: typeof row[s.dataKey] === "string" ? Number(row[s.dataKey]) : row[s.dataKey] })),
   })), [dataset, indexKey, series]);
 
   const colorMap = useMemo(() => Object.fromEntries(lines.map((l) => [l.id, l.color])), [lines]);
@@ -48,7 +49,7 @@ export function AppLineChart({ dataset, indexKey, series, height = 260, valueFor
         useMesh
         {...ANIMATE}
         axisBottom={{ tickSize: 0, tickPadding: 8, tickRotation: manyPoints ? -32 : 0, format: indexFormatter, tickValues }}
-        axisLeft={{ tickSize: 0, tickPadding: 8, format: valueFormatter }}
+        axisLeft={{ tickSize: 0, tickPadding: 8, format: onAxis, tickValues: 5 }}
         tooltip={({ point }) => (
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <div style={{ fontWeight: 600, color: C.ink }}>{indexFormatter ? indexFormatter(point.data.x) : String(point.data.x)}</div>

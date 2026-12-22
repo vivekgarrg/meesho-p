@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { Badge, Button, C, Card, Icon, Loading, MONO, R } from "../../ui";
+import { Badge, Button, C, Card, Icon, Loading, MONO, R, Row, Stack } from "../../ui";
 import { useNavigate } from "react-router-dom";
 import { BarcodeScanner } from "../shared/BarcodeScanner";
 import { Photo, LatestPanel, DESK_CSS, courierTone, cleanCourier, fmtDay, fmtTime } from "./OrderScanTab";
@@ -295,7 +295,7 @@ function FlipkartRow({ r, desk, compact, showBusiness }) {
       background: r.bucket === "missing" ? C.badSoft : r.damaged && r.bucket !== "damaged" ? C.warnSoft : C.surface }}>
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
         <Photo url={r.image_url} fallback={r.image_fallback_url} size={compact ? 60 : 72} />
-        <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
+        <Stack gap={3} style={{ minWidth: 0, flex: 1 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
             <span style={{ fontFamily: MONO, fontWeight: 600, fontSize: 14, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {r.sku || r.suborder_no || "—"}
@@ -316,7 +316,7 @@ function FlipkartRow({ r, desk, compact, showBusiness }) {
           {r.return_reason && <div style={{ fontSize: 12, color: C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.return_reason}</div>}
           {r.damaged && r.damage_note && <div style={{ fontSize: 13, color: C.warn, fontWeight: 600 }}>{r.damage_note}</div>}
           {compact && <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 3 }}>{tags}</div>}
-        </div>
+        </Stack>
         {!compact && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end", flexShrink: 0, maxWidth: "42%" }}>
             <div style={{ display: "flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>{tags}</div>
@@ -385,14 +385,14 @@ export function FlipkartDesktop({ desk, businesses, onScopeChanged, multi, platf
     <Card style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <Tiles s={s} tab={v.tab} onPick={pick} />
       <Progress s={s} />
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      <Row gap={10}>
         <FlipkartSync desk={desk} />
-      </div>
+      </Row>
     </Card>
   );
   const list = (
     <Card pad={false}>
-      <div style={{ padding: "12px 16px", borderBottom: `1px solid ${C.sunken}`, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <Row gap={8} style={{ padding: "12px 16px", borderBottom: `1px solid ${C.sunken}` }}>
         <span style={{ fontSize: 14, fontWeight: 700, color: C.ink }}>
           {v.tab === "damaged" ? "Damaged packets" : TILES.find((t) => t.key === v.tab)?.label}
         </span>
@@ -401,7 +401,7 @@ export function FlipkartDesktop({ desk, businesses, onScopeChanged, multi, platf
         <Button onClick={() => { reload(); refocus(); }} className="os-btn" size="sm" style={{ marginLeft: "auto" }}>
           <Icon name="refresh" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Refresh
         </Button>
-      </div>
+      </Row>
       <Rows v={v} desk={desk} multi={multi} loading={loading} queue={v.queue} />
     </Card>
   );
@@ -415,7 +415,7 @@ export function FlipkartDesktop({ desk, businesses, onScopeChanged, multi, platf
       <Banners s={s} setTab={v.setTab} refocus={refocus} />
       {wide ? (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(360px, 420px)", gap: 20, alignItems: "start" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>{day}{list}</div>
+          <Stack gap={16} style={{ minWidth: 0 }}>{day}{list}</Stack>
           <div style={{ position: "sticky", top: 12 }}>{panel}</div>
         </div>
       ) : (
@@ -457,14 +457,14 @@ export function FlipkartMobile({ desk, businesses, onScopeChanged, multi, platfo
         {latest?.scanId && !busy && <div style={{ marginTop: 8 }}><DamageLatest desk={desk} /></div>}
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-        <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 10 }}>
+        <Stack gap={10} style={{ padding: 10 }}>
           <Banners s={s} setTab={v.setTab} />
-          <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg, padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
+          <Stack gap={12} style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg, padding: 12 }}>
             <Tiles s={s} tab={v.tab} onPick={v.setTab} compact />
             <Progress s={s} />
             <FlipkartSync desk={desk} />
-          </div>
-        </div>
+          </Stack>
+        </Stack>
         <div style={{ background: C.surface, borderTop: `1px solid ${C.line}` }}>
           {v.tab === "damaged" && (
             <div style={{ padding: "8px 12px" }}><Button icon="back" onClick={() => v.setTab("pending")} className="os-btn" size="sm">Back to the day</Button></div>

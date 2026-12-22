@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Badge, Button, C, Card as UiCard, Icon, MONO, R, Spinner } from "../../ui";
+import { Badge, Button, C, Card as UiCard, Icon, MONO, R, Row, Spinner, Stack } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { S } from "../../legacy";
 import { BarcodeScanner } from "../shared/BarcodeScanner";
@@ -182,7 +182,7 @@ function MeeshoMatches({ sku, onPhoto }) {
               <div key={`${p.catalog_id}-${p.product_id}`} style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "8px 0",
                 opacity: p.exact ? 1 : 0.75 }}>
                 <Picture url={p.image_url} size={64} />
-                <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
+                <Stack gap={3} style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: C.ink, lineHeight: 1.3 }}>{p.name || "—"}</div>
                   <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 600, color: C.ink2, wordBreak: "break-all" }}>
                     {p.sku}{p.variation ? ` · ${p.variation}` : ""}{!p.exact && <span style={{ color: C.warn }}> · similar, not this SKU</span>}
@@ -195,7 +195,7 @@ function MeeshoMatches({ sku, onPhoto }) {
                     {p.stock != null && <Badge tone={p.stock > 0 ? "good" : "bad"}>Stock {Number(p.stock).toLocaleString("en-IN")}</Badge>}
                     {p.status && <Badge tone={p.status === "Active" ? "good" : "neutral"}>{p.status}{p.archived_at ? ` · ${p.archived_at}` : ""}</Badge>}
                   </div>
-                </div>
+                </Stack>
               </div>
             ))}
           </div>
@@ -217,11 +217,11 @@ function Result({ data, onSku }) {
   const move = useCallback((d) => setZoom((z) => (z == null ? z : (z + d + gallery.length) % gallery.length)), [gallery.length]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
       {/* Who is this — the first thing to read */}
       <UiCard style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
         <Picture url={hero} size={132} radius={14} onClick={gallery.length ? () => setZoom(0) : undefined} />
-        <div style={{ flex: "1 1 240px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+        <Stack gap={8} style={{ flex: "1 1 240px", minWidth: 0 }}>
           <div>
             <div style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>Parent SKU</div>
             <div style={{ fontSize: 24, fontWeight: 700, color: C.ink, lineHeight: 1.2, wordBreak: "break-word" }}>
@@ -241,14 +241,14 @@ function Result({ data, onSku }) {
             {order.platform && <Badge>{order.platform === "flipkart" ? "Flipkart" : "Meesho"}</Badge>}
             {!data.sku_row_found && data.sku && <Badge tone="warn">SKU not in pricing</Badge>}
           </div>
-        </div>
+        </Stack>
       </UiCard>
 
       {!parent && data.sku && <MeeshoMatches sku={data.sku} onPhoto={setMeeshoPhoto} />}
 
       {/* Details — one column on a phone, two when there is room */}
       <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))", alignItems: "start" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <Stack gap={16} style={{ minWidth: 0 }}>
           {components.length > 0
             ? <BillOfMaterials components={components} pricing={pricing} />
             : <Card title="Bill of materials">
@@ -269,9 +269,9 @@ function Result({ data, onSku }) {
               </div>
             </Card>
           )}
-        </div>
+        </Stack>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <Stack gap={16} style={{ minWidth: 0 }}>
           <Card title="Order">
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
               <Fact label="Order no" value={order.order_id} mono />
@@ -303,10 +303,10 @@ function Result({ data, onSku }) {
               </div>
             </Card>
           )}
-        </div>
+        </Stack>
       </div>
       {zoom != null && <Lightbox photos={gallery} index={zoom} onClose={() => setZoom(null)} onMove={move} />}
-    </div>
+    </Stack>
   );
 }
 
@@ -342,19 +342,19 @@ export function ScanLookupTab() {
   useEffect(() => { input.current?.focus(); }, []);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 1100, margin: "0 auto", paddingBottom: 24 }}>
+    <Stack gap={16} style={{ maxWidth: 1100, margin: "0 auto", paddingBottom: 24 }}>
       <style>{`.sl-btn:focus-visible, .sl-in:focus-visible { outline: 3px solid #2563EB; outline-offset: 2px; }`}</style>
       {camera && (
         <BarcodeScanner title="Scan AWB" hint="Point at the parcel's barcode"
           onDetected={(code) => { setCamera(false); lookup(code); }} onClose={() => setCamera(false)} />
       )}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+      <Row gap={12} style={{ justifyContent: "space-between" }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 600, color: C.ink, margin: 0 }}>Listing lookup</h1>
           <p style={{ fontSize: 13, color: C.muted, marginTop: 3 }}>Scan a parcel's AWB to see the listing behind it — photo, parent, bill of materials and price.</p>
         </div>
         <PlatformToggle platform={platform} onChange={setPlatform} />
-      </div>
+      </Row>
 
       <UiCard style={{ display: "flex", flexDirection: "column", gap: 10, position: "sticky", top: 8, zIndex: 5 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -407,6 +407,6 @@ export function ScanLookupTab() {
         )}
         {state.kind === "found" && <Result data={state.data} />}
       </div>
-    </div>
+    </Stack>
   );
 }

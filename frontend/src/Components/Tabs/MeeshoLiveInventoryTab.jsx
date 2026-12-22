@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Alert, Badge, Button, C, Card, Icon, Input, Loading, MONO, R, SHADOW, Select, Spinner, Table, Td, confirm, useIsMobile } from "../../ui";
+import {
+  Alert, Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Row, SHADOW, Select, Spinner, Stack, Table, Td, Th, confirm, useIsMobile,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 import { Link } from "react-router-dom";
 import { btn } from "../../legacy";
@@ -159,12 +161,12 @@ function ListingRow({ l, view, admin, picked, onPick, isMobile, onStock, busy })
         background: picked ? C.brandSoft : "transparent", cursor: selectable ? "pointer" : "default", fontSize: 13 }}>
       {selectable && <Check checked={picked} onChange={onPick} label={`Select ${l.catalog_name}`} />}
       <Thumb src={l.image} size={32} />
-      <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 1 }}>
+      <Stack gap={1} style={{ minWidth: 0, flex: 1 }}>
         <span style={{ fontWeight: 600, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name || l.catalog_name}</span>
         <span style={{ color: C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           Catalog <span style={{ fontFamily: MONO }}>{l.catalog_id}</span>{l.variation && l.variation !== "Free Size" ? ` · ${l.variation}` : ""}{!isMobile && l.category ? ` · ${l.category}` : ""}
         </span>
-      </div>
+      </Stack>
       <span style={{ minWidth: 54, textAlign: "right" }} title="Stock on Meesho"><StockTag n={l.inventory} /></span>
       {!isMobile && <span style={{ minWidth: 64, textAlign: "right", color: C.ink2 }}>{money(l.price)}</span>}
       <span style={{ minWidth: isMobile ? 0 : 92, textAlign: "right" }}>
@@ -224,7 +226,7 @@ function ParentCard({ g, view, admin, picked, toggle, onPause, onStock, showBiz,
       <div onClick={() => setOpen((v) => !v)} style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 14px", cursor: "pointer", flexWrap: isMobile ? "wrap" : "nowrap" }}>
         {selectable && <Check checked={on === ids.length} partial={on > 0} onChange={() => toggle(ids, on !== ids.length)} label={`Select ${title}`} />}
         <Thumb src={g.image} size={44} />
-        <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
+        <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
           <span style={{ fontWeight: 600, fontSize: 14, color: g.parent ? C.ink : C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {title}{!g.parent && <span style={{ fontWeight: 500, fontSize: 12 }}> — link these on <Link to="/pricing" onClick={(e) => e.stopPropagation()} style={{ color: C.brand }}>SKU Pricing</Link></span>}
           </span>
@@ -232,7 +234,7 @@ function ParentCard({ g, view, admin, picked, toggle, onPause, onStock, showBiz,
             {showBiz && <Badge>{g.business_name}</Badge>}
             {plural(g.skus.length, "SKU")} · {plural(ids.length, "listing")} · stock <StockTag n={sum(g.skus.flatMap((s) => s.listings), (l) => l.inventory)} />
           </span>
-        </div>
+        </Stack>
         {admin && (
           <button onClick={(e) => { e.stopPropagation(); onStock(ids, g.parent ? `parent ${g.parent}` : plural(g.skus.length, "unlinked SKU"), paused); }}
             disabled={busy} style={{ ...stockBtn(busy), fontWeight: 600 }}>{paused ? "Unpause parent" : "Set stock"}</button>
@@ -303,7 +305,7 @@ function IdlePause({ isMobile, onSent }) {
         Live SKUs without a single order in the chosen days (from the orders table). SKUs listed within those days are left alone, and nothing is
         paused for a business whose order data isn't current.
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <Row gap={8}>
         <label style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>No orders in the last{" "}
           <Select value={days} onChange={(e) => { setDays(Number(e.target.value)); setRes(null); }} size="sm">
             {[7, 15, 30, 45, 60, 90, 120, 180].map((d) => <option key={d} value={d}>{d} days</option>)}
@@ -312,10 +314,10 @@ function IdlePause({ isMobile, onSent }) {
           <input type="checkbox" checked={perCatalog} onChange={(e) => { setPerCatalog(e.target.checked); setRes(null); }} />
           per catalog (a SKU's copy in a catalog that gets no orders counts as idle)</label>
         <Button onClick={find} disabled={busy} size="sm">{busy && !res ? "Finding…" : "Find SKUs"}</Button>
-      </div>
-      {msg && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: msg.bad ? C.bad : C.good }}>{msg.bad ? "" : ""} {msg.text}</div>}
+      </Row>
+      {msg && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: msg.bad ? C.bad : C.good }}>{msg.text}</div>}
       {res && res.businesses.map((b) => (
-        <div key={b.business_id} style={{ border: `1px solid ${C.line}`, borderRadius: R.md, padding: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+        <Stack key={b.business_id} gap={6} style={{ border: `1px solid ${C.line}`, borderRadius: R.md, padding: 10 }}>
           <div style={{ fontSize: 13, color: C.ink2 }}>
             <b>{b.business_name}</b> · {b.count} idle since {day(b.since)} · kept: {b.kept_ordered} with orders, {b.kept_new} listed too recently · newest order {day(b.newest_order)}
           </div>
@@ -335,7 +337,7 @@ function IdlePause({ isMobile, onSent }) {
               ))}
             </div>
           )}
-        </div>
+        </Stack>
       ))}
       {res && chosen.length > 0 && (
         <Button onClick={pause} disabled={busy} variant="primary" style={{ alignSelf: isMobile ? "stretch" : "flex-start" }}>
@@ -386,18 +388,18 @@ function StockHold({ isMobile, onSent }) {
         Every live SKU's stock is read from Meesho and saved here first, then set to 0. Restore gives each exactly its saved stock — only SKUs still
         live and still at 0; paused SKUs and other catalogs are never touched.
       </div>
-      {msg && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: msg.bad ? C.bad : C.good }}>{msg.bad ? "" : ""} {msg.text}</div>}
+      {msg && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: msg.bad ? C.bad : C.good }}>{msg.text}</div>}
       {!d ? <Spinner size={20} /> : d.businesses.map((b) => {
         const h = b.hold;
         return (
-          <div key={b.business_id} style={{ border: `1px solid ${C.line}`, borderRadius: R.md, padding: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <Stack key={b.business_id} gap={6} style={{ border: `1px solid ${C.line}`, borderRadius: R.md, padding: 10 }}>
+            <Row gap={8}>
               <b style={{ flex: 1, minWidth: 0, color: C.ink }}>{b.business_name}</b>
               <span style={{ fontSize: 13, color: C.muted }}>{b.live} live SKUs · {b.with_stock} with stock</span>
-            </div>
+            </Row>
             {b.problem && <div style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>{b.problem}</div>}
             {h && (
-              <div style={{ fontSize: 13, color: C.ink2, display: "flex", flexDirection: "column", gap: 4 }}>
+              <Stack gap={4} style={{ fontSize: 13, color: C.ink2 }}>
                 <span><b>{HOLD_STATUS[h.status] || h.status}</b>{h.working && <Spinner size={11} />} · started {when(h.created_at)}{h.created_by ? ` by ${h.created_by}` : ""}{h.restored_at ? ` · restored ${when(h.restored_at)}` : ""}</span>
                 {h.message && <span style={{ color: C.muted }}>{h.message}</span>}
                 <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -418,13 +420,13 @@ function StockHold({ isMobile, onSent }) {
                     ))}
                   </div>
                 )}
-              </div>
+              </Stack>
             )}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {!b.open && !b.problem && <Button onClick={() => start(b)} disabled={busy} variant="danger" size="sm">Set all live stock to 0…</Button>}
               {h?.can_restore && <Button onClick={() => restore(b)} disabled={busy} variant="primary" size="sm">Restore saved stock</Button>}
             </div>
-          </div>
+          </Stack>
         );
       })}
     </Card>
@@ -436,7 +438,7 @@ function BulkActions({ isMobile, onSent }) {
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <Button icon="down" onClick={() => setOpen(!open)} aria-expanded={open} size="sm" style={{ alignSelf: "flex-start" }}>
-        {open ? "" : ""} Whole-account actions — pause SKUs with no orders · stock to 0 and back</Button>
+        Whole-account actions — pause SKUs with no orders · stock to 0 and back</Button>
       {open && (
         <div style={{ display: "grid", gap: 12, gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))", alignItems: "start" }}>
           <IdlePause isMobile={isMobile} onSent={onSent} />
@@ -553,7 +555,7 @@ export function MeeshoLiveInventoryTab({ embedded = false }) {
       (l) => (k === "paused" ? l.archived : !l.archived) ? 1 : 0));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1200, paddingBottom: pickedLive.length ? 80 : 0 }}>
+    <Stack gap={16} style={{ maxWidth: 1200, paddingBottom: pickedLive.length ? 80 : 0 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <div>
           {!embedded && <h1 style={{ fontSize: 24, fontWeight: 600, color: C.ink, margin: 0 }}>Meesho Inventory</h1>}
@@ -590,7 +592,7 @@ export function MeeshoLiveInventoryTab({ embedded = false }) {
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: C.muted }}>
+      <Stack gap={4} style={{ fontSize: 13, color: C.muted }}>
         {accounts.map((a) => (
           <span key={a.business_id}>
             {multi && <b style={{ color: C.ink2 }}>{a.business_name}: </b>}
@@ -600,9 +602,9 @@ export function MeeshoLiveInventoryTab({ embedded = false }) {
           </span>
         ))}
         {waiting > 0 && <span style={{ color: C.warn, fontWeight: 600 }}>SKUs of {plural(waiting, "catalog")} are still loading — Meesho hands them over one catalog at a time, so a first load takes a few runs.</span>}
-      </div>
+      </Stack>
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <Row gap={8}>
         {VIEWS.map((v) => (
           <Button key={v.key} onClick={() => setView(v.key)} aria-pressed={view === v.key}
  variant={view === v.key ? "primary" : "secondary"} size="sm" style={view === v.key ? { background: v.tone, borderColor: v.tone } : {}}>
@@ -617,19 +619,19 @@ export function MeeshoLiveInventoryTab({ embedded = false }) {
         )}
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search parent, SKU, product, catalog ID…"
  style={{ flex: 1, minWidth: 200 }} />
-      </div>
+      </Row>
 
       {view === "pending" ? (
         <Card pad={false} style={{ overflowX: "auto" }}>
           <Table>
-            <thead><tr>{["Catalog", ...(multi ? ["Business"] : []), "Category", "Expected live"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <thead><tr>{["Catalog", ...(multi ? ["Business"] : []), "Category", "Expected live"].map((h) => <Th key={h}>{h}</Th>)}</tr></thead>
             <tbody>
               {pending.length === 0 && <tr><Td colSpan={4} muted style={{ textAlign: "center" }}>Nothing waiting for activation.</Td></tr>}
               {pending.map((c) => (
                 <tr key={`${c.business_id}-${c.catalog_id}`}>
-                  <td><b>{c.name || "—"}</b><div style={{ fontFamily: MONO, fontSize: 12, color: C.muted }}>{c.catalog_id}</div></td>
-                  {multi && <td>{c.business_name}</td>}
-                  <td>{c.category}</td>
+                  <Td><b>{c.name || "—"}</b><div style={{ fontFamily: MONO, fontSize: 12, color: C.muted }}>{c.catalog_id}</div></Td>
+                  {multi && <Td>{c.business_name}</Td>}
+                  <Td>{c.category}</Td>
                   <Td nowrap>{when(c.expected_live_at)}{c.delayed && <> <Badge tone="bad">Delayed</Badge></>}</Td>
                 </tr>
               ))}
@@ -637,7 +639,7 @@ export function MeeshoLiveInventoryTab({ embedded = false }) {
           </Table>
         </Card>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <Stack gap={10}>
           {groups.length === 0 && (
             <Card style={{ textAlign: "center", color: C.faint, fontSize: 13 }}>
               {q ? "Nothing matches that search." : view === "paused" ? "Nothing paused." : waiting ? "SKUs are still loading…" : "Nothing here yet."}
@@ -652,13 +654,13 @@ export function MeeshoLiveInventoryTab({ embedded = false }) {
               Show more ({groups.length - shown} more parents)
             </Button>
           )}
-        </div>
+        </Stack>
       )}
 
       {admin && pickedAll.length > 0 && (
         <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 50, display: "flex", justifyContent: "center", padding: "10px 16px",
           background: C.surface, borderTop: `1px solid ${C.line}`, boxShadow: SHADOW.pop }}>
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", maxWidth: 1200, width: "100%" }}>
+          <Row gap={10} style={{ maxWidth: 1200, width: "100%" }}>
             <span style={{ fontWeight: 600, fontSize: 13, flex: 1 }}>
               {plural(pickedAll.length, "SKU")} selected in {plural(new Set(pickedAll.map((id) => listingById.get(id).catalog_id)).size, "catalog")}
             </span>
@@ -671,9 +673,9 @@ export function MeeshoLiveInventoryTab({ embedded = false }) {
  variant="primary">
               {busy ? "Pausing…" : `Pause ${plural(pickedLive.length, "SKU")}`}
             </Button>}
-          </div>
+          </Row>
         </div>
       )}
-    </div>
+    </Stack>
   );
 }

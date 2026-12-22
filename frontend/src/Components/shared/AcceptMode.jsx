@@ -1,5 +1,5 @@
 import React from "react";
-import { C, R, Select } from "../../ui";
+import { C, R, Select, Stack } from "../../ui";
 
 /*
  * How an automation accepts orders, as a plain choice (Meesho's and Flipkart's
@@ -22,7 +22,7 @@ export function AcceptMode({ every, choices, onChange, disabled, labelTimes = []
     </label>
   );
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <Stack gap={8}>
       <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>How orders are accepted</span>
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))" }}>
         {option(together, "Accept & print together",
@@ -41,6 +41,6 @@ export function AcceptMode({ every, choices, onChange, disabled, labelTimes = []
       {together && labelTimes.length === 0 && (
         <span style={{ fontSize: 12, fontWeight: 600, color: C.bad }}>Add a label time below — until then nothing is accepted by itself.</span>
       )}
-    </div>
+    </Stack>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
-  Badge, Button, C, Card, Icon, Input, Loading, MONO, R, SHADOW, Select, Spinner, Stat, StatGrid, Table, Td, confirm, useIsMobile,
+  Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Row, SHADOW, Select, Spinner, Stack, Stat, StatGrid, Table, Td, Th, confirm,
+  useIsMobile,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 // Order Scan → Flipkart scan → Ready to dispatch (loaded when opened).
@@ -378,7 +379,7 @@ function ItemRow({ item, compact, showBusiness, admin, selecting, selected, onTo
           {[showBusiness && item.business_name, item.customer_city, item.awb].filter(Boolean).join(" · ")}
         </div>
         {item.shifted_from && (
-          <div style={{ marginTop: 3, display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          <Row gap={6} style={{ marginTop: 3 }}>
             <Badge tone="warn">Moved from {fmtDay(item.shifted_from)}</Badge>
             {admin && !selecting && onMoveBack && (
               <button onClick={(e) => { e.stopPropagation(); onMoveBack(); }}
@@ -386,7 +387,7 @@ function ItemRow({ item, compact, showBusiness, admin, selecting, selected, onTo
                 Move back
               </button>
             )}
-          </div>
+          </Row>
         )}
       </div>
       <div style={{ textAlign: "right", flexShrink: 0, display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
@@ -442,15 +443,14 @@ function AdminBar({ sel, shownCount, compact }) {
   if (!sel.admin) return null;
   if (!sel.selecting) {
     return (
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <Row gap={8}>
         <Button icon="edit" onClick={sel.start} variant="soft" size="sm">Change status{compact ? "" : " (admin)"}</Button>
         {sel.note && <span style={{ fontSize: 12, fontWeight: 600, color: sel.note.startsWith("⚠") ? C.bad : C.good }}>{sel.note.startsWith("⚠") ? "" : ""}{sel.note}</span>}
-      </div>
+      </Row>
     );
   }
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "8px 10px", borderRadius: R.md,
-      background: C.brandSoft, border: `1px solid ${C.brand}` }}>
+    <Row gap={8} style={{ padding: "8px 10px", borderRadius: R.md, background: C.brandSoft, border: `1px solid ${C.brand}` }}>
       <span style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{sel.count} selected</span>
       <Button onClick={sel.allShown} size="sm">Select all {shownCount}</Button>
       <Select value={status} onChange={(e) => setStatus(e.target.value)} size="sm">
@@ -458,7 +458,7 @@ function AdminBar({ sel, shownCount, compact }) {
       </Select>
       <Button onClick={() => sel.applyPicked(status)} disabled={!sel.count} variant="primary" size="sm">Apply</Button>
       <Button onClick={sel.stop} size="sm">Cancel</Button>
-    </div>
+    </Row>
   );
 }
 
@@ -596,13 +596,12 @@ function DayNotice({ desk, compact }) {
   if (!date) return null;
   if (following && queue?.carried_over) {
     return (
-      <div style={{ background: C.infoSoft, border: `1px solid ${C.infoLine}`, borderRadius: R.lg, padding: compact ? "8px 12px" : "10px 14px",
-        display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+      <Row gap={10} style={{ background: C.infoSoft, border: `1px solid ${C.infoLine}`, borderRadius: R.lg, padding: compact ? "8px 12px" : "10px 14px", justifyContent: "space-between" }}>
         <span style={{ fontSize: compact ? 13 : 13, fontWeight: 600, color: C.info }}>
           Showing {fmtDay(date)}'s counts{compact ? " until today's first scan" : ` — they stay up until today has work (a scan, a link on Order linking, or its labels downloaded — from 1 pm), then today's list takes over.`}
         </span>
         <Button onClick={startToday} size="sm">Start today's list</Button>
-      </div>
+      </Row>
     );
   }
   if (date === currentDay) {
@@ -614,14 +613,13 @@ function DayNotice({ desk, compact }) {
     );
   }
   return (
-    <div style={{ background: C.warnSoft, border: `1px solid ${C.warnLine}`, borderRadius: R.lg, padding: compact ? "8px 12px" : "10px 14px",
-      display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+    <Row gap={10} style={{ background: C.warnSoft, border: `1px solid ${C.warnLine}`, borderRadius: R.lg, padding: compact ? "8px 12px" : "10px 14px", justifyContent: "space-between" }}>
       <span style={{ fontSize: compact ? 13 : 13, fontWeight: 600, color: C.warn }}>
         Scanning for {dayLabel(date, currentDay).toLowerCase().startsWith("previous") ? "the previous day" : "an earlier day"}, {fmtDay(date)}
         {compact ? "" : " — scans count toward that day's list."}
       </span>
       <Button onClick={backToToday} variant="primary" size="sm">Back to today</Button>
-    </div>
+    </Row>
   );
 }
 
@@ -676,15 +674,12 @@ export function DeskBusinesses({ desk, onChanged, compact }) {
           border: `1px solid ${C.brandLine}`, background: C.brandSoft, color: C.brand, fontWeight: 600,
           fontSize: compact ? 12 : 13, cursor: info.is_admin ? "pointer" : "default",
           maxWidth: compact ? 170 : 360, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-        {compact ? `${names.length} businesses` : `Combining: ${label}`}{info.is_admin ? "" : ""}
-      </button>
+        {compact ? `${names.length} businesses` : `Combining: ${label}`}</button>
       {open && (
-        <div style={{ position: compact ? "fixed" : "absolute", top: compact ? 60 : "calc(100% + 6px)", right: compact ? 12 : 0,
-          left: compact ? 12 : "auto", zIndex: 3200, minWidth: 260, background: C.surface, border: `1px solid ${C.line}`,
-          borderRadius: R.lg, boxShadow: SHADOW.pop, padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+        <Stack gap={10} style={{ position: compact ? "fixed" : "absolute", top: compact ? 60 : "calc(100% + 6px)", right: compact ? 12 : 0, left: compact ? 12 : "auto", zIndex: 3200, minWidth: 260, background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg, boxShadow: SHADOW.pop, padding: 14 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>Combine these businesses</div>
           <div style={{ fontSize: 12, color: C.muted }}>Saved to your account — the same on every device.</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 260, overflowY: "auto" }}>
+          <Stack gap={6} style={{ maxHeight: 260, overflowY: "auto" }}>
             {info.available.map((b) => (
               <label key={b.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: C.ink2, cursor: "pointer" }}>
                 <input type="checkbox" checked={picked.has(b.id)}
@@ -692,7 +687,7 @@ export function DeskBusinesses({ desk, onChanged, compact }) {
                 {b.name}
               </label>
             ))}
-          </div>
+          </Stack>
           {err && <div style={{ fontSize: 12, color: C.bad, fontWeight: 500 }}>{err}</div>}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <Button onClick={() => setPicked(new Set(info.available.map((b) => b.id)))} size="sm">All</Button>
@@ -701,7 +696,7 @@ export function DeskBusinesses({ desk, onChanged, compact }) {
               {busy ? "Saving…" : "Save"}
             </Button>
           </div>
-        </div>
+        </Stack>
       )}
     </div>
   );
@@ -790,17 +785,16 @@ function CourierSection({ desk, items, sum, active, onPick, compact }) {
     if (desk.loading && !desk.queue) return null;
     const msg = `No labels uploaded for ${fmtDay(desk.date)} yet — courier-wise counts appear once that day's labels are uploaded on Labels.`;
     return (
-      <div style={{ border: `1px dashed ${C.line}`, borderRadius: R.lg, padding: compact ? "8px 12px" : "12px 16px",
-        background: C.subtle, display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+      <Row gap={10} style={{ border: `1px dashed ${C.line}`, borderRadius: R.lg, padding: compact ? "8px 12px" : "12px 16px", background: C.subtle, justifyContent: "space-between" }}>
         <span style={{ fontSize: compact ? 12 : 13, color: C.ink2, fontWeight: 500 }}>{msg}</span>
         {latest && latest !== desk.date && (
           <Button onClick={() => desk.setDate(latest)} variant="soft" size="sm">Open {fmtDay(latest)} (latest labels)</Button>
         )}
-      </div>
+      </Row>
     );
   }
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <Stack gap={8}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
         <span style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>Packed by courier · {fmtDay(desk.date)}</span>
         <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>
@@ -810,7 +804,7 @@ function CourierSection({ desk, items, sum, active, onPick, compact }) {
       {tiles.length > 0
         ? <CourierTiles couriers={tiles} active={active} onPick={onPick} compact={compact} />
         : <div style={{ fontSize: 13, fontWeight: 600, color: C.good }}>Nothing packed or left to pack for this day.</div>}
-    </div>
+    </Stack>
   );
 }
 
@@ -938,15 +932,14 @@ function MovedInBar({ desk, compact, onDone }) {
     onDone?.();
   };
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: C.warnSoft, border: `1px solid ${C.warnLine}`,
-      borderRadius: R.lg, padding: compact ? "8px 12px" : "10px 14px" }}>
+    <Row gap={10} style={{ background: C.warnSoft, border: `1px solid ${C.warnLine}`, borderRadius: R.lg, padding: compact ? "8px 12px" : "10px 14px" }}>
       <span style={{ flex: "1 1 200px", fontSize: compact ? 13 : 13, fontWeight: 600, color: C.warn }}>
         {moved.length} order{moved.length === 1 ? "" : "s"} here came from earlier days
       </span>
       <Button onClick={back} disabled={busy} className="os-btn" variant="soft" size="sm">
         {busy ? "Moving…" : `Move all ${moved.length} back`}
       </Button>
-    </div>
+    </Row>
   );
 }
 
@@ -976,11 +969,11 @@ function ShiftPanel({ desk, onClose }) {
             cancelled ones you scanned (still in the bag) are included. The ones you move join {fmtDay(desk.date)}'s
             list and courier counts; the rest stay where they are.
           </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <Row gap={8} style={{ marginTop: 10 }}>
             <Button onClick={() => setPicked(new Set(u.items.map(key)))} size="sm">Select all</Button>
             <Button onClick={() => setPicked(new Set())} size="sm">Clear</Button>
             <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>{picked.size} of {u.items.length} selected</span>
-          </div>
+          </Row>
         </div>
         <div style={{ overflowY: "auto", flex: 1 }}>
           {days.map((day) => (
@@ -1008,13 +1001,13 @@ function ShiftPanel({ desk, onClose }) {
             </div>
           ))}
         </div>
-        <div style={{ padding: "12px 16px", borderTop: `1px solid ${C.sunken}`, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <Row gap={8} style={{ padding: "12px 16px", borderTop: `1px solid ${C.sunken}` }}>
           {error && <span style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>{error}</span>}
           <Button onClick={() => onClose()} style={{ marginLeft: "auto" }}>Cancel</Button>
           <Button onClick={move} disabled={!picked.size || busy} variant="primary">
             {busy ? "Moving…" : `Move ${picked.size} to ${fmtDay(desk.date)}`}
           </Button>
-        </div>
+        </Row>
       </Card>
     </div>
   );
@@ -1043,7 +1036,7 @@ function EarlierAskDialog({ desk }) {
         <div style={{ fontSize: 20, fontWeight: 700, color: C.info, lineHeight: 1.3 }}>
           {asks.length === 1 ? "This order is" : `${asks.length} orders are`} from an earlier day
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 220, overflowY: "auto" }}>
+        <Stack gap={6} style={{ maxHeight: 220, overflowY: "auto" }}>
           {asks.map((a) => (
             <div key={`${a.business_id}-${a.order_id}`} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "8px 10px", borderRadius: R.md, background: C.infoSoft }}>
               <span style={{ minWidth: 0 }}>
@@ -1053,7 +1046,7 @@ function EarlierAskDialog({ desk }) {
               <span style={{ fontSize: 13, fontWeight: 600, color: C.info, whiteSpace: "nowrap" }}>{fmtDay(a.day)}</span>
             </div>
           ))}
-        </div>
+        </Stack>
         <div style={{ fontSize: 13, color: C.ink2, lineHeight: 1.5 }}>
           Add {asks.length === 1 ? "it" : "them"} to {today} scanning batch? Then {asks.length === 1 ? "it counts" : "they count"} in {today} courier totals.
           Otherwise {asks.length === 1 ? "it stays" : "they stay"} on {asks.length === 1 ? "its" : "their"} own day.
@@ -1123,7 +1116,7 @@ function UnrecognisedPanel({ desk, onClose }) {
         {list.length === 0 ? (
           <div style={{ padding: 32, textAlign: "center", color: C.good, fontWeight: 600 }}>All filed.</div>
         ) : list.map((u) => (
-          <div key={u.id} style={{ padding: "12px 16px", borderTop: `1px solid ${C.sunken}`, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <Row key={u.id} gap={10} style={{ padding: "12px 16px", borderTop: `1px solid ${C.sunken}` }}>
             <div style={{ flex: "1 1 200px", minWidth: 0 }}>
               <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 14, wordBreak: "break-all" }}>{u.code}</div>
               <div style={{ fontSize: 12, color: C.muted }}>{fmtTime(u.scanned_at)}{u.scan_count > 1 ? ` · scanned ${u.scan_count}×` : ""}</div>
@@ -1141,7 +1134,7 @@ function UnrecognisedPanel({ desk, onClose }) {
                 </Button>
               </>
             )}
-          </div>
+          </Row>
         ))}
       </Card>
     </div>
@@ -1251,7 +1244,7 @@ function ModeSwitch({ mode, setMode, onChanged, showHelp }) {
   );
 }
 
-function Notice({ children }) { return <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{children}</div>; }
+function Notice({ children }) { return <Stack gap={8}>{children}</Stack>; }
 
 // ── Phone: full screen, stable ────────────────────────────────────────────────
 
@@ -1384,7 +1377,7 @@ function MobilePack({ desk, platform, businesses, onScopeChanged, scopeTick, mul
 
       {/* Everything else scrolls as one */}
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-        <div style={{ padding: "10px", display: "flex", flexDirection: "column", gap: 10 }}>
+        <Stack gap={10} style={{ padding: "10px" }}>
           {loading && !queue ? (
             <Loading />
           ) : (
@@ -1394,7 +1387,7 @@ function MobilePack({ desk, platform, businesses, onScopeChanged, scopeTick, mul
                 onUnrec={() => setShowUnrec(true)} onMovedBack={moveBackAll} />
               <HiddenNotDownloaded sum={sum} />
               <CourierSection desk={desk} items={items} sum={sum} active={courier} onPick={setCourier} compact />
-              <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg, padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
+              <Stack gap={12} style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg, padding: 12 }}>
                 <DayProgress items={items} counts={allCounts} pieces={sum ? { packed: sum.pieces_packed ?? 0, total: sum.pieces ?? 0 } : null} />
                 <StatTabs tabs={tabs} tab={tab} onPick={setTab} counts={counts} compact />
                 {courier && (
@@ -1402,12 +1395,12 @@ function MobilePack({ desk, platform, businesses, onScopeChanged, scopeTick, mul
                     {courier} · show all couriers ✕
                   </Button>
                 )}
-              </div>
+              </Stack>
               {showUnrec && <UnrecognisedPanel desk={desk} onClose={() => setShowUnrec(false)} />}
               {showShift && <ShiftPanel desk={desk} onClose={(moved) => { setShowShift(false); if (moved) reloadAlerts(); }} />}
             </>
           )}
-        </div>
+        </Stack>
 
         {showAlerts && alerts && (
           <div style={{ position: "fixed", inset: 0, zIndex: 3100, background: "rgba(0,0,0,.35)", padding: 12, overflowY: "auto" }}>
@@ -1431,7 +1424,7 @@ function MobilePack({ desk, platform, businesses, onScopeChanged, scopeTick, mul
       </div>
 
       {/* Bottom bar — in thumb reach: the big action, then the mode and a typed fallback */}
-      <div style={{ flexShrink: 0, padding: "8px 10px calc(8px + env(safe-area-inset-bottom))", borderTop: `1px solid ${C.line}`, background: C.surface, display: "flex", flexDirection: "column", gap: 8 }}>
+      <Stack gap={8} style={{ flexShrink: 0, padding: "8px 10px calc(8px + env(safe-area-inset-bottom))", borderTop: `1px solid ${C.line}`, background: C.surface }}>
         <Button onClick={() => setCamera(true)} className="os-btn"
  variant="primary" size="lg" block>
           <Icon name="scan" size={24} style={{ verticalAlign: "-7px" }} />&nbsp;Scan parcel
@@ -1442,7 +1435,7 @@ function MobilePack({ desk, platform, businesses, onScopeChanged, scopeTick, mul
             onKeyDown={(e) => { if (e.key === "Enter") submitTyped(); }} enterKeyHint="go"
             autoComplete="off" className="os-in" style={{ ...S.inp, flex: 1, fontFamily: MONO, minWidth: 0, minHeight: 48, fontSize: 16 }} />
         </div>
-      </div>
+      </Stack>
     </div>
   );
 }
@@ -1498,7 +1491,7 @@ function ScanRecord({ platform, multi }) {
 
   const SHIPS = [["", "All"], ["PROBLEM", "Cancelled / not shipped"], ["SHIPPED", "Shipped"], ["NOT_SHIPPED", "Not shipped yet"], ["RETURNED", "Returned (RTO)"], ["CANCELLED", "Cancelled"], ["UNKNOWN", "No status"], ["UNMATCHED", "Not recognised"]];
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
       {stats && (
         <StatGrid>
           <Stat label="Scanned in total" value={stats.total} />
@@ -1511,7 +1504,7 @@ function ScanRecord({ platform, multi }) {
           <Stat label="On hold / problem" value={stats.needs_attention} tone="bad" />
         </StatGrid>
       )}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <Row gap={8}>
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search order / AWB / SKU…" style={{ maxWidth: 280 }} />
         {SHIPS.map(([k, l]) => (
           <button key={k} onClick={() => setShip(k)}
@@ -1521,14 +1514,14 @@ function ScanRecord({ platform, multi }) {
         <Button onClick={recheck} disabled={busy} size="sm" style={{ marginLeft: "auto" }}>
           <Icon name="refresh" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Re-check with uploaded sheets
         </Button>
-      </div>
+      </Row>
       {note && <div style={{ fontSize: 13, color: C.good, fontWeight: 600 }}>{note}</div>}
       <Card pad={false}>
         {loading && !rows.length ? (
           <Loading />
         ) : (
           <Table>
-            <thead><tr>{["Scanned", "Order", "Item", "Our status", "Marketplace says", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <thead><tr><Th>Scanned</Th><Th>Order</Th><Th>Item</Th><Th>Our status</Th><Th>Marketplace says</Th><Th aria-label="Actions" /></tr></thead>
             <tbody>
               {rows.length === 0 && <tr><Td colSpan={6} muted style={{ textAlign: "center" }}>Nothing scanned yet.</Td></tr>}
               {rows.map((r, idx) => {
@@ -1536,17 +1529,17 @@ function ScanRecord({ platform, multi }) {
                 return (
                   <tr key={r.id}>
                     <Td nowrap muted>{fmtTime(r.last_scanned_at)}{r.scan_count > 1 ? ` · ${r.scan_count}×` : ""}</Td>
-                    <td style={{ fontFamily: MONO }}>{r.sub_order_no}
+                    <Td style={{ fontFamily: MONO }}>{r.sub_order_no}
                       <div style={{ color: C.faint, fontSize: 11 }}>{[multi && r.business_name, r.awb_number, r.courier_name].filter(Boolean).join(" · ")}</div>
-                      {r.matched_from === "NONE" && <Badge tone="warn">Not recognised</Badge>}</td>
-                    <td><span style={{ fontFamily: MONO, fontWeight: 600, fontSize: 13 }}>{r.sku || "—"}</span> <span style={{ color: C.brand, fontWeight: 600 }}>×{r.qty}</span></td>
-                    <td>
+                      {r.matched_from === "NONE" && <Badge tone="warn">Not recognised</Badge>}</Td>
+                    <Td><span style={{ fontFamily: MONO, fontWeight: 600, fontSize: 13 }}>{r.sku || "—"}</span> <span style={{ color: C.brand, fontWeight: 600 }}>×{r.qty}</span></Td>
+                    <Td>
                       <Select value={r.status} onChange={(e) => setStatus(r.id, e.target.value)} size="sm">
                         {Object.entries(STATE_META).filter(([k]) => k !== "PENDING").map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
                       </Select>
-                    </td>
-                    <td><Badge tone={ship.tone}>{ship.label}</Badge>{r.ship_status_raw && <div style={{ fontSize: 11, color: C.faint, marginTop: 2 }}>{r.ship_status_raw}</div>}</td>
-                    <td><button onClick={() => remove(r.id)} title="Remove scan" style={{ background: "none", border: "none", cursor: "pointer", color: C.faint }}><Icon name="trash" size={20} /></button></td>
+                    </Td>
+                    <Td><Badge tone={ship.tone}>{ship.label}</Badge>{r.ship_status_raw && <div style={{ fontSize: 11, color: C.faint, marginTop: 2 }}>{r.ship_status_raw}</div>}</Td>
+                    <Td><button onClick={() => remove(r.id)} title="Remove scan" style={{ background: "none", border: "none", cursor: "pointer", color: C.faint }}><Icon name="trash" size={20} /></button></Td>
                   </tr>
                 );
               })}
@@ -1563,7 +1556,7 @@ function ScanRecord({ platform, multi }) {
           </div>
         )}
       </Card>
-    </div>
+    </Stack>
   );
 }
 
@@ -1603,7 +1596,7 @@ function DesktopPack({ desk, platform, setPlatform, businesses, onScopeChanged, 
     <div className="os-desk" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <style>{DESK_CSS}</style>
       {switcher}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+      <Row gap={12} style={{ justifyContent: "space-between" }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 600, color: C.ink, margin: 0 }}>{platform === "flipkart" ? "Flipkart scan" : "Meesho scan"}</h1>
           <p style={{ fontSize: 13, color: C.muted, marginTop: 3 }}>
@@ -1612,7 +1605,7 @@ function DesktopPack({ desk, platform, setPlatform, businesses, onScopeChanged, 
           </p>
           {setShow && <div style={{ marginTop: 8 }}><ModeToggle mode="scanned" setMode={setShow} /></div>}
         </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <Row gap={10}>
           <DeskBusinesses desk={businesses} onChanged={onScopeChanged} />
           <Select value={date} onChange={(e) => setDate(e.target.value)} aria-label="Packing day" className="os-in">
             {[...new Set([date, ...(queue?.dates || [])])].filter(Boolean).sort().reverse().map((d) => <option key={d} value={d}>{dayLabel(d, desk.currentDay)}</option>)}
@@ -1626,8 +1619,8 @@ function DesktopPack({ desk, platform, setPlatform, businesses, onScopeChanged, 
               </button>
             ))}
           </div>
-        </div>
-      </div>
+        </Row>
+      </Row>
 
       {view === "summary" ? <CourierSummary key={scopeTick} platform={platform} day={date} /> :
        view === "record" ? <ScanRecord key={scopeTick} platform={platform} multi={multi} /> : (
@@ -1645,7 +1638,7 @@ function DesktopPack({ desk, platform, setPlatform, businesses, onScopeChanged, 
 
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(360px, 420px)", gap: 20, alignItems: "start" }}>
             {/* Left: where every courier stands, then the list */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+            <Stack gap={16} style={{ minWidth: 0 }}>
               <Card style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                 <HiddenNotDownloaded sum={sum} />
                 <CourierSection desk={desk} items={items} sum={sum} active={courier} onPick={(c) => { setCourier(c); setTab(c ? "packed" : tab); refocus(); }} />
@@ -1653,7 +1646,7 @@ function DesktopPack({ desk, platform, setPlatform, businesses, onScopeChanged, 
               </Card>
 
               <Card pad={false}>
-                <div style={{ padding: 14, borderBottom: `1px solid ${C.sunken}`, display: "flex", flexDirection: "column", gap: 10 }}>
+                <Stack gap={10} style={{ padding: 14, borderBottom: `1px solid ${C.sunken}` }}>
                   <StatTabs tabs={tabs} tab={tab} onPick={(k) => { setTab(k); refocus(); }} counts={counts} />
                   <div style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 32 }}>
                     {courier
@@ -1664,7 +1657,7 @@ function DesktopPack({ desk, platform, setPlatform, businesses, onScopeChanged, 
                       <Icon name="refresh" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Refresh
                     </Button>
                   </div>
-                </div>
+                </Stack>
                 {sel.admin && <div style={{ padding: "10px 16px", borderBottom: `1px solid ${C.sunken}` }}><AdminBar sel={sel} shownCount={shown.length} /></div>}
                 {loading && !queue ? (
                   <Loading />
@@ -1677,7 +1670,7 @@ function DesktopPack({ desk, platform, setPlatform, businesses, onScopeChanged, 
                   onMoveBack={async () => { await desk.shiftOrders([i], { undo: true }); reloadAlerts(); }}
                   maxDay={desk.currentDay} onMoveTo={async (d) => { await desk.shiftOrders([i], { toDay: d }); reloadAlerts(); }} />)}
               </Card>
-            </div>
+            </Stack>
 
             {/* Right: the scan desk — always in view */}
             <div style={{ position: "sticky", top: 12 }}>
@@ -1733,7 +1726,7 @@ function ScanSwitch({ platform, setPlatform, link, setLink, fkView, setFkView })
     );
   };
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+    <Row gap={10}>
       <div role="tablist" aria-label="Marketplace" style={{ display: "flex", gap: 3, background: C.sunken, borderRadius: R.md, padding: 3 }}>
         {opt("meesho", "Meesho scan", "#9F2089")}
         {opt("flipkart", "Flipkart scan", "#2874F0")}
@@ -1765,7 +1758,7 @@ function ScanSwitch({ platform, setPlatform, link, setLink, fkView, setFkView })
           </span>
         </label>
       )}
-    </div>
+    </Row>
   );
 }
 
@@ -1777,22 +1770,22 @@ export function OrderScanTab() {
   const switcher = <ScanSwitch platform={platform} setPlatform={setPlatform} link={link} setLink={setLink} fkView={fkView} setFkView={setFkView} />;
   if (platform === "flipkart" && fkView === "rtd") {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 1200 }}>
+      <Stack gap={12} style={{ maxWidth: 1200 }}>
         {switcher}
         <React.Suspense fallback={<Loading />}>
           <FlipkartRtdBoard />
         </React.Suspense>
-      </div>
+      </Stack>
     );
   }
   if (platform === "meesho" && link) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 1440 }}>
+      <Stack gap={12} style={{ maxWidth: 1440 }}>
         {switcher}
         <React.Suspense fallback={<Loading />}>
           <MeeshoLinkingTab />
         </React.Suspense>
-      </div>
+      </Stack>
     );
   }
   return <ScanDesk key={platform} platform={platform} setPlatform={setPlatform} switcher={switcher} />;
@@ -1815,10 +1808,10 @@ function ScanDesk({ platform, setPlatform, switcher }) {
     multi: (businesses.info?.selected?.length || 0) > 1 };
   if (platform === "meesho" && (show === "unshipped" || show === "linked")) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <Stack gap={12}>
         {switcher}
         <UnshippedOrders isMobile={isMobile} setMode={setShow} businesses={businesses} onScopeChanged={onScopeChanged} />
-      </div>
+      </Stack>
     );
   }
   return isMobile ? <MobilePack {...props} /> : <DesktopPack {...props} />;
@@ -1893,7 +1886,7 @@ function UnshippedOrders({ isMobile, setMode, businesses, onScopeChanged }) {
   const stale = !readAt || Date.now() - readAt.getTime() > 45000;
 
   const body = (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: isMobile ? 10 : 0 }}>
+    <Stack gap={12} style={{ padding: isMobile ? 10 : 0 }}>
       {!data ? <Loading /> : (
         <>
           <Card style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
@@ -1976,12 +1969,12 @@ function UnshippedOrders({ isMobile, setMode, businesses, onScopeChanged }) {
           <div style={{ fontSize: 12, color: C.faint }}>Meesho parcels scanned in the last {data.days} days. A parcel leaves this list once Meesho shows it shipped; shipped ones stay under “Shipped · gone” for {data.gone_hours} hours.</div>
         </>
       )}
-    </div>
+    </Stack>
   );
 
   if (!isMobile) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <Stack gap={16}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div>
             <h1 style={{ fontSize: 24, fontWeight: 600, color: C.ink, margin: 0 }}>Order scan · unshipped</h1>
@@ -1994,7 +1987,7 @@ function UnshippedOrders({ isMobile, setMode, businesses, onScopeChanged }) {
           </div>
         </div>
         {body}
-      </div>
+      </Stack>
     );
   }
   return (

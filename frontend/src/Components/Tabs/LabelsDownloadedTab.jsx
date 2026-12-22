@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Badge, Button, C, Card, Icon, Loading, R, Spinner, useIsMobile } from "../../ui";
+import { Badge, Button, C, Card, Icon, Loading, R, Row, Spinner, Stack, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { LabelItems, fetchPdf } from "./MeeshoAutomation";
 
@@ -69,7 +69,7 @@ export function LabelsDownloadedTab() {
   const where = meta.channels.includes("telegram") ? "Telegram" : meta.channels.map((c) => c[0].toUpperCase() + c.slice(1)).join(" / ");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1100 }}>
+    <Stack gap={16} style={{ maxWidth: 1100 }}>
       <div>
         <h1 style={{ fontSize: 24, fontWeight: 700, color: C.ink, margin: 0 }}>Labels downloaded</h1>
         <p style={{ fontSize: 13, color: C.muted, margin: "4px 0 0" }}>
@@ -86,7 +86,7 @@ export function LabelsDownloadedTab() {
         ))}
       </div>
       {err && <div role="alert" style={{ color: C.bad, fontWeight: 600, fontSize: 13 }}>{err}</div>}
-      {note && <div role="status" style={{ color: note.ok ? C.good : C.bad, fontWeight: 600, fontSize: 13 }}>{note.ok ? "" : ""}{note.text}</div>}
+      {note && <div role="status" style={{ color: note.ok ? C.good : C.bad, fontWeight: 600, fontSize: 13 }}>{note.text}</div>}
       {meta.admin && !meta.channels.length && files?.length > 0 && (
         <div style={{ fontSize: 13, color: C.muted }}>To send these to Telegram, add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to the server's .env.</div>
       )}
@@ -99,7 +99,7 @@ export function LabelsDownloadedTab() {
           const isOpen = open === f.id;
           return (
             <Card key={f.id} pad={false}>
-              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: isMobile ? "10px 12px" : "12px 16px" }}>
+              <Row gap={10} style={{ padding: isMobile ? "10px 12px" : "12px 16px" }}>
                 <button onClick={() => setOpen(isOpen ? null : f.id)} aria-expanded={isOpen}
                   style={{ flex: 1, minWidth: 200, textAlign: "left", background: "none", border: "none", padding: 0, cursor: "pointer" }}>
                   <div style={{ fontWeight: 700, fontSize: 16, color: C.ink }}>
@@ -125,11 +125,11 @@ export function LabelsDownloadedTab() {
                       {busy === `sitems${f.id}` ? <Spinner size={13} /> : `📋 Items only to ${where}`}</Button>
                   </>
                 )}
-              </div>
+              </Row>
               {isOpen && <LabelItems file={f} inline />}
             </Card>
           );
         })}
-    </div>
+    </Stack>
   );
 }

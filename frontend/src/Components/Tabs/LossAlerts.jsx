@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Badge, Button, C, Card, R, ago, confirm, inr, num } from "../../ui";
+import { Badge, Button, C, Card, R, Row, Stack, ago, confirm, inr, num } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -72,7 +72,7 @@ export function LossAlerts({ emptyHint = false }) {
           Pause on Meesho by itself
         </label>
       ) : (d.auto_pause ? <span style={{ fontSize: 12, color: C.muted }}>Auto-pause on</span> : null)}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <Stack gap={8}>
         {error && <div role="alert" style={{ fontSize: 13, fontWeight: 600, color: C.bad }}>{error}</div>}
         {!active.length && (
           <div style={{ fontSize: 13, color: C.muted }}>
@@ -90,7 +90,7 @@ export function LossAlerts({ emptyHint = false }) {
             {showClosed && closed.map((a) => <Alert key={a.id} a={a} canAct={d.can_act} busy={busy} post={post} />)}
           </>
         )}
-      </div>
+      </Stack>
     </Card>
   );
 }
@@ -105,12 +105,12 @@ function Alert({ a, canAct, busy, post }) {
       {a.image
         ? <img src={a.image} alt="" loading="lazy" style={{ width: 44, height: 44, borderRadius: R.md, objectFit: "cover", flexShrink: 0, background: C.sunken }} />
         : <span style={{ width: 44, height: 44, borderRadius: R.md, background: C.sunken, flexShrink: 0 }} />}
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: 1, fontSize: 13 }}>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <Stack gap={4} style={{ minWidth: 0, flex: 1, fontSize: 13 }}>
+        <Row gap={8}>
           <b style={{ color: C.ink, wordBreak: "break-all" }}>{a.sku}</b>
           <Badge tone={st.tone}>{st.label}</Badge>
           <span style={{ color: C.muted }}>{a.business_name}{a.parent ? ` · ${a.parent}` : ""}</span>
-        </div>
+        </Row>
         <div style={{ color: C.ink }}>
           Meesho price <b>{inr(a.price)}</b>{listings.length > 1 ? ` (lowest of ${listings.length} listings)` : ""} → Meesho pays ~<b>{inr(a.payout)}</b>
           {" · "}costs <b>{inr(a.cost, a.cost % 1 ? 2 : 0)}</b>
@@ -138,7 +138,7 @@ function Alert({ a, canAct, busy, post }) {
             </Button>
           </div>
         )}
-      </div>
+      </Stack>
     </div>
   );
 }

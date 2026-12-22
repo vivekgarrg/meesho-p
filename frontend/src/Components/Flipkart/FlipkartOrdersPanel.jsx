@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
-  Badge, C, Card, EmptyState, ErrorState, FilterChips, Loading, MONO, OrderStatus, Pagination, SearchInput, Stat, StatGrid, Table, Td,
+  Badge, C, Card, EmptyState, ErrorState, FilterChips, Loading, MONO, OrderStatus, Pagination, Row, SearchInput, Stack, Stat, StatGrid,
+  Table, Td, Th,
 } from "../../ui";
 import { useSearchParams } from 'react-router-dom';
 import { useBusiness } from '../../contexts/BusinessContext';
@@ -53,7 +54,7 @@ export function FlipkartOrdersPanel() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <Stack gap={16}>
 
       <StatGrid>
         <Stat label="Order items" value={count(a.total_items)} sub={`${count(a.total_units)} units`} />
@@ -65,22 +66,20 @@ export function FlipkartOrdersPanel() {
         <Stat label="Returned after payout" value={count(a.returned_after_settlement)} sub="clawback expected" tone={a.returned_after_settlement ? "bad" : undefined} />
       </StatGrid>
 
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+      <Row gap={14}>
         <FilterChips options={STATUS_FILTERS} value={status} onChange={reset(setStatus)} />
         <FilterChips options={SETTLED_FILTERS} value={settled} onChange={reset(setSettled)} />
         <div style={{ marginLeft: 'auto' }}>
           <SearchInput value={search} onChange={reset(setSearch)} placeholder="Order id / SKU / product…" />
         </div>
-      </div>
+      </Row>
 
       <Card pad={false} style={{ opacity: loading ? 0.6 : 1 }}>
 
           <Table minWidth={1100}>
             <thead>
               <tr>
-                {['Order', 'Date', 'Status', 'SKU / product', 'Qty', 'Courier', 'Dispatched', 'Delivered', 'Reason', 'Payment'].map((h) => (
-                  <th key={h}>{h}</th>
-                ))}
+                <Th>Order</Th><Th>Date</Th><Th>Status</Th><Th>SKU / product</Th><Th style={{ textAlign: "center" }}>Qty</Th><Th>Courier</Th><Th>Dispatched</Th><Th>Delivered</Th><Th>Reason</Th><Th>Payment</Th>
               </tr>
             </thead>
             <tbody>
@@ -93,26 +92,26 @@ export function FlipkartOrdersPanel() {
               )}
               {data.results.map((o, idx) => (
                 <tr key={o.id}>
-                  <td>
+                  <Td>
                     <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 12, color: C.info }}>{o.order_id}</div>
                     <div style={{ fontSize: 11, color: C.faint }}>item {o.order_item_id}</div>
-                  </td>
+                  </Td>
                   <Td nowrap muted>{o.order_date || '—'}</Td>
-                  <td>
+                  <Td>
                     <OrderStatus status={o.status} />
                     {(o.dispatch_sla_breached || o.delivery_sla_breached) && (
                       <div style={{ fontSize: 11, color: C.warn, marginTop: 3 }}>
                         {o.dispatch_sla_breached ? 'dispatch' : 'delivery'} SLA missed
                       </div>
                     )}
-                  </td>
-                  <td style={{ maxWidth: 240 }}>
+                  </Td>
+                  <Td style={{ maxWidth: 240 }}>
                     <Badge tone="brand">{o.sku || '—'}</Badge>
                     <div style={{ fontSize: 11, color: C.ink2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 3 }} title={o.product_title}>
                       {o.product_title}
                     </div>
-                  </td>
-                  <td style={{ textAlign: 'center' }}>{o.quantity}</td>
+                  </Td>
+                  <Td style={{ textAlign: 'center' }}>{o.quantity}</Td>
                   <Td muted>
                     {o.logistics_partner || '—'}
                     {o.delivery_tracking_id && <div style={{ fontFamily: MONO, fontSize: 11, color: C.faint }}>{o.delivery_tracking_id}</div>}
@@ -141,6 +140,6 @@ export function FlipkartOrdersPanel() {
 
         <Pagination page={page} pageSize={PAGE_SIZE} total={data.total} onChange={setPage} />
       </Card>
-    </div>
+    </Stack>
   );
 }

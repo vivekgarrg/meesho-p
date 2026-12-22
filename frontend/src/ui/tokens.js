@@ -84,11 +84,8 @@ export const SHADOW = {
   modal: "0 2px 6px rgba(25,27,34,.08), 0 24px 64px rgba(25,27,34,.22)",
 };
 
-/** Charts: distinct on white, in this order; C.good / C.bad for profit and loss. */
-export const CHART_COLORS = [
-  "#6D28D9", "#0E8F6E", "#2468D8", "#D98A00", "#C2417C", "#0E8CA8", "#7A8B1F", "#9B6BE8",
-  "#C4203B", "#4A90D9", "#B8901A", "#23A08E", "#D66A1F", "#A24BC4", "#5E9A2E", "#2F6F8F",
-];
+/** Charts: told apart on white, colour-blind included, in this order. Profit and loss are C.good / C.bad. */
+export const CHART_COLORS = ["#2563EB", "#0D9488", "#D97706", "#7C3AED", "#DB2777", "#65A30D", "#0891B2", "#B45309"];
 
 const kebab = (k) => k.replace(/[A-Z0-9]+/g, (m) => `-${m.toLowerCase()}`);
 

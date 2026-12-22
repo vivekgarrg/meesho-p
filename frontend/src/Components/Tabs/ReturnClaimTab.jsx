@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Alert, Badge, Button, C, Card, Icon, Input, MONO, R, Select, Spinner, Textarea, toast, useIsMobile } from "../../ui";
+import { Alert, Badge, Button, C, Card, Icon, Input, MONO, R, Row, Select, Spinner, Stack, Textarea, toast, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { useSearchParams } from "react-router-dom";
 import { Photo } from "./OrderScanTab";
@@ -391,7 +391,7 @@ export function ReturnClaimTab() {
   const grid = { display: "grid", gap: 10, gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))" };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 980 }}>
+    <Stack gap={16} style={{ maxWidth: 980 }}>
       <div>
         <h1 style={{ fontSize: 24, fontWeight: 700, color: C.ink, margin: 0 }}>Raise return claim</h1>
         <p style={{ fontSize: 13, color: C.muted, margin: "4px 0 0" }}>
@@ -425,11 +425,11 @@ export function ReturnClaimTab() {
             {finding ? <Spinner size={16} /> : "Find"}
           </Button>
         </form>
-        {findMsg && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: findMsg.ok ? C.good : C.bad }}>{findMsg.ok ? "" : ""}{findMsg.text}</div>}
+        {findMsg && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: findMsg.ok ? C.good : C.bad }}>{findMsg.text}</div>}
         {ret && (
           <div style={{ display: "flex", gap: 12, alignItems: "flex-start", background: C.subtle, borderRadius: R.lg, padding: 10 }}>
             <Photo url={ret.image_url} fallback={ret.image_fallback_url} size={64} />
-            <div style={{ minWidth: 0, flex: 1, fontSize: 13, color: C.ink2, display: "flex", flexDirection: "column", gap: 2 }}>
+            <Stack gap={2} style={{ minWidth: 0, flex: 1, fontSize: 13, color: C.ink2 }}>
               <div><Badge tone="info">{ret.business_name}</Badge>{" "}{ret.type_of_return && <Badge tone={/rto/i.test(ret.type_of_return) ? "bad" : "warn"}>{ret.type_of_return}</Badge>}</div>
               <b style={{ fontFamily: MONO, color: C.ink, wordBreak: "break-all" }}>{ret.sku}{ret.variation ? ` · ${ret.variation}` : ""} ×{ret.qty || 1}</b>
               {ret.product_name && <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ret.product_name}</span>}
@@ -440,7 +440,7 @@ export function ReturnClaimTab() {
                 <span role="alert" style={{ color: C.onBrand, background: C.bad, borderRadius: R.md, padding: "6px 10px", fontWeight: 600, marginTop: 4 }}>
                   Duplicate — {ret.duplicate.why} To raise it again, tick "Raise anyway" below and say why.</span>
               )}
-            </div>
+            </Stack>
           </div>
         )}
         {ret && (
@@ -532,14 +532,12 @@ export function ReturnClaimTab() {
       )}
 
       {!result?.ok && ret && (
-        <div style={{ position: isMobile ? "sticky" : "static", bottom: 0, background: isMobile ? C.subtle : "transparent",
-          padding: isMobile ? "8px 0 calc(8px + env(safe-area-inset-bottom))" : 0, display: "flex", flexDirection: "column", gap: 6 }}>
+        <Stack gap={6} style={{ position: isMobile ? "sticky" : "static", bottom: 0, background: isMobile ? C.subtle : "transparent", padding: isMobile ? "8px 0 calc(8px + env(safe-area-inset-bottom))" : 0 }}>
           {missing.length > 0 && fields && <div style={{ fontSize: 13, color: C.ink2 }}>Still needed: {missing.join(", ")}</div>}
           {busyUploads && <div style={{ fontSize: 13, color: C.ink2 }}>Reading the photos…</div>}
           {failedUpload && <div style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>A file didn't get through — press Try again on it.</div>}
           {(duplicate || flagged.length > 0) && (
-            <div style={{ border: `1px solid ${force.on ? C.bad : C.line}`, background: force.on ? C.badSoft : C.surface, borderRadius: R.lg,
-              padding: "8px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
+            <Stack gap={6} style={{ border: `1px solid ${force.on ? C.bad : C.line}`, background: force.on ? C.badSoft : C.surface, borderRadius: R.lg, padding: "8px 12px" }}>
               <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, fontWeight: 600, color: force.on ? C.bad : C.ink2, cursor: "pointer" }}>
                 <input type="checkbox" checked={force.on} onChange={(e) => setForce((f) => ({ ...f, on: e.target.checked }))} style={{ width: 18, height: 18 }} />
                 Raise anyway — {duplicate ? "a claim already exists for this return" : "Meesho flagged a field"}
@@ -549,22 +547,21 @@ export function ReturnClaimTab() {
                   placeholder="Why raise it again? (kept with the claim)" aria-label="Why raise it again" />
               )}
               {force.on && <span style={{ fontSize: 12, color: C.ink2 }}>Meesho may still refuse a second ticket for the same issue.</span>}
-            </div>
+            </Stack>
           )}
           {flagged.length > 0 && <div style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>Meesho won't take it yet: {flagged.map((c) => c.message).filter(Boolean).join(" ")}</div>}
           <Button onClick={raise} disabled={!ready} variant="primary" size="lg">
             {sending ? <><Spinner size={16} />Queuing the claim…</>
               : forcing && (duplicate || flagged.length) ? `⚠ Raise anyway on ${ret.business_name}'s Meesho` : `📨 Raise claim on ${ret.business_name}'s Meesho`}
           </Button>
-        </div>
+        </Stack>
       )}
 
       {claims.length > 0 && (
         <Card pad={false}>
           <div style={{ padding: "10px 14px", fontWeight: 600, fontSize: 14, borderBottom: `1px solid ${C.sunken}` }}>Claims</div>
           {claims.slice(0, 50).map((c) => (
-            <div key={c.id} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13,
-              background: c.status === "FAILED" ? C.badSoft : C.surface }}>
+            <Row key={c.id} gap={8} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`, fontSize: 13, background: c.status === "FAILED" ? C.badSoft : C.surface }}>
               <Badge tone={{ OK: "good", FAILED: "bad", RETRYING: "warn" }[c.status] || "info"}>
                 {{ OK: c.ticket ? `✓ Ticket ${c.ticket}` : "✓ Raised", FAILED: "✕ Failed", QUEUED: "Queued", WORKING: "Raising…",
                   RETRYING: `Retrying (try ${c.attempts + 1})`, SENDING: "Sending" }[c.status] || c.status}
@@ -577,11 +574,11 @@ export function ReturnClaimTab() {
               {c.status !== "OK" && c.message && <span style={{ color: c.status === "FAILED" ? C.bad : C.ink2, flexBasis: "100%" }}>{c.message}</span>}
               {c.status === "FAILED" && <Button icon="refresh" onClick={() => retry(c)} variant="soft" size="sm">Retry</Button>}
               <span style={{ color: C.faint, marginLeft: "auto" }}>{new Date(c.at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}{c.by ? ` · ${c.by}` : ""}</span>
-            </div>
+            </Row>
           ))}
         </Card>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -625,7 +622,7 @@ function ExtraFiles({ business, ids, onChange, live, hint }) {
   const sending = ids.filter((id) => live.get(id)?.state === "sending").length;
   const failed = ids.filter((id) => live.get(id)?.state === "error").length;
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+    <Row gap={8}>
       <label className="ui-btn ui-btn--secondary ui-btn--sm">
         Add photos
         <input type="file" accept="image/*" multiple hidden onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) add(f); }} />
@@ -635,6 +632,6 @@ function ExtraFiles({ business, ids, onChange, live, hint }) {
       {ids.length > 0 && <Button onClick={() => onChange([])} size="sm">Clear</Button>}
       {hint && <span style={{ fontSize: 12, color: C.muted }}>{hint}</span>}
       {err && <span style={{ fontSize: 12, color: C.bad }}>{err}</span>}
-    </div>
+    </Row>
   );
 }

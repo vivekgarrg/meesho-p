@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Alert, Badge, Button, C, Card, Input, Loading, Select, Spinner, Textarea } from "../../ui";
+import { Alert, Badge, Button, C, Card, Input, Loading, Row, Select, Spinner, Textarea } from "../../ui";
 
 /*
  * Send a price change straight to Meesho — the sheet the Download button gives,
@@ -123,13 +123,13 @@ export function PriceTicketLog({ base, refreshKey = 0 }) {
     <Card pad={false}>
       <div style={{ padding: "10px 14px", fontWeight: 600, fontSize: 14, borderBottom: `1px solid ${C.sunken}` }}>Price changes sent to Meesho</div>
       {tickets.map((t) => (
-        <div key={t.id} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+        <Row key={t.id} gap={10} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`, fontSize: 13 }}>
           <Badge tone={t.status === "OK" ? "good" : t.status === "FAILED" ? "bad" : "info"}>{t.status === "OK" ? (t.ticket ? `Ticket ${t.ticket}` : "Sent") : t.status === "FAILED" ? "Refused" : "Sending"}</Badge>
           <b>{t.business_name}</b>
           <span style={{ color: C.ink2 }}>{t.what} · {t.rows} rows</span>
           <span style={{ color: C.muted, flex: 1, minWidth: 200 }}>{t.status === "OK" ? "" : t.message}</span>
           <span style={{ color: C.faint, whiteSpace: "nowrap" }}>{t.at ? new Date(t.at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}{t.by ? ` · ${t.by}` : ""}</span>
-        </div>
+        </Row>
       ))}
     </Card>
   );

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Badge, C, Icon, MONO, R, Table, fmt } from "../../ui";
+import { Badge, C, Icon, MONO, R, Table, Th, fmt } from "../../ui";
 import { API } from "../../lib/apiBase";
 import {
   Box, Button, Card, CardContent, Chip, Paper,
@@ -163,9 +163,9 @@ function OrderRow({ item }) {
               <Table>
                 <thead>
                   <tr>
-                    <th style={{ width: 40 }} />
+                    <Th style={{ width: 40 }} />
                     {["Date", "Status", "Settlement", "Sale Amount", "Commission", "TCS", "TDS", "Claims", "Shipping", "Reason"].map((h) => (
-                      <th key={h}>{h}</th>
+                      <Th key={h}>{h}</Th>
                     ))}
                   </tr>
                 </thead>
@@ -390,15 +390,15 @@ export function ReturnClaimsTab() {
             <Table>
               <thead>
                 <tr>
-                  <th style={{ width: 40 }} />
+                  <Th style={{ width: 40 }} />
                   {[
                     ["Date", "left"], ["Sub Order No", "left"], ["SKU", "left"],
                     ["Product", "left"], ["Status", "left"], ["Rows", "center"],
                     ["Net Settlement", "right"], ["Claims", "right"], ["Commission", "right"],
                   ].map(([h, align]) => (
-                    <th key={h} style={{ textAlign: align }}>
+                    <Th key={h} style={{ textAlign: align }}>
                       {h}
-                    </th>
+                    </Th>
                   ))}
                 </tr>
               </thead>

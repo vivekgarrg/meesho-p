@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Badge, Button, C, Card, Icon, Input, Loading, R, Stat, StatGrid, Table, Td } from "../../ui";
+import { Badge, Button, C, Card, Icon, Input, Loading, R, Row, Stack, Stat, StatGrid, Table, Td, Th } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 const STATUS_META = {
@@ -40,7 +40,7 @@ export function TaxCheckTab() {
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <Stack gap={16}>
       <div>
         <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink, margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
           <Icon name="receipt" style={{ color: C.brand }} /> Tax Check
@@ -60,7 +60,7 @@ export function TaxCheckTab() {
       </StatGrid>
 
       {/* Filter chips + search */}
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+      <Row gap={10}>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {FILTERS.map(([id, label, count]) => (
             <Button key={id} onClick={() => setFilter(id)} variant={filter === id ? "primary" : "secondary"} size="sm">
@@ -72,7 +72,7 @@ export function TaxCheckTab() {
           <Icon name="search" size={16} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: C.faint }} />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="SKU / parent…" size="sm" />
         </div>
-      </div>
+      </Row>
 
       <Card pad={false}>
         {loading ? (
@@ -80,8 +80,7 @@ export function TaxCheckTab() {
         ) : (
 
             <Table>
-              <thead><tr>{["SKU", "Parent", "Your Tax %", "Meesho GST %", "Diff", "Orders", "Status"].map((h) => (
-                <th key={h}>{h}</th>))}</tr></thead>
+              <thead><tr><Th>SKU</Th><Th>Parent</Th><Th style={{ textAlign: "center" }}>Your Tax %</Th><Th style={{ textAlign: "center" }}>Meesho GST %</Th><Th style={{ textAlign: "center" }}>Diff</Th><Th style={{ textAlign: "center" }}>Orders</Th><Th>Status</Th></tr></thead>
               <tbody>
                 {rows.length === 0 ? (
                   <tr><Td colSpan={7} muted style={{ textAlign: "center" }}>No SKUs in this view.</Td></tr>
@@ -89,22 +88,22 @@ export function TaxCheckTab() {
                   const m = STATUS_META[r.status] || STATUS_META.no_data;
                   return (
                     <tr key={r.sku_id}>
-                      <td>
+                      <Td>
                         <Badge tone="brand">{r.sku_id}</Badge>
-                      </td>
+                      </Td>
                       <Td nowrap muted style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis" }} title={r.parent || ""}>{r.parent || "—"}</Td>
                       <Td strong style={{ textAlign: "center" }}>{pctTax(r.set_tax)}</Td>
-                      <td style={{ textAlign: "center" }}>
+                      <Td style={{ textAlign: "center" }}>
                         {pctTax(r.meesho_gst)}
                         {r.multiple_meesho && <span style={{ fontSize: 11, color: C.warn, marginLeft: 4 }} title={`Meesho GST varies across orders: ${r.meesho_values.join("%, ")}%`}>[{r.meesho_values.join(", ")}]</span>}
-                      </td>
+                      </Td>
                       <Td strong tone={r.diff ? "bad" : undefined} style={{ textAlign: "center" }}>
                         {r.diff === null || r.diff === undefined ? "—" : `${r.diff > 0 ? "+" : ""}${r.diff}`}
                       </Td>
                       <Td muted style={{ textAlign: "center" }}>{r.order_count}</Td>
-                      <td>
+                      <Td>
                         <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: R.full, background: m.bg, color: m.fg, border: `1px solid ${m.border}` }}>{m.label}</span>
-                      </td>
+                      </Td>
                     </tr>
                   );
                 })}
@@ -119,6 +118,6 @@ export function TaxCheckTab() {
         reports for that SKU across its payment rows. A <b></b> means Meesho used more than one GST rate for the same SKU. Use this to
         correct the tax on mismatched SKUs so your cost/profit math matches what Meesho actually deducts.
       </div>
-    </div>
+    </Stack>
   );
 }

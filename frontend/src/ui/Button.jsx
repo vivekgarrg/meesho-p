@@ -11,9 +11,10 @@ const cx = (...c) => c.filter(Boolean).join(" ");
  *   icon / iconRight   names from Icon.jsx
  *   loading  shows a spinner, keeps its width, can't be pressed again
  *   to / href  the same look as a link (route / outside address)
+ *   as="label"  around a hidden file input
  */
 export const Button = React.forwardRef(function Button(
-  { variant = "secondary", size = "md", icon, iconRight, loading = false, block = false, active = false, to, href, className, children, disabled, type, ...rest }, ref,
+  { variant = "secondary", size = "md", icon, iconRight, loading = false, block = false, active = false, to, href, as, className, children, disabled, type, ...rest }, ref,
 ) {
   const cls = cx("ui-btn", `ui-btn--${variant}`, `ui-btn--${size}`, block && "ui-btn--block", active && "is-active",
     loading && "is-loading", !children && children !== 0 && "ui-btn--icon", className);
@@ -28,6 +29,7 @@ export const Button = React.forwardRef(function Button(
   );
   if (to && !disabled) return <Link ref={ref} to={to} className={cls} {...rest}>{inner}</Link>;
   if (href && !disabled) return <a ref={ref} href={href} className={cls} {...rest}>{inner}</a>;
+  if (as) { const Tag = as; return <Tag ref={ref} className={cls} aria-disabled={disabled || undefined} {...rest}>{inner}</Tag>; }
   return (
     <button ref={ref} type={type || "button"} className={cls} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
       {inner}

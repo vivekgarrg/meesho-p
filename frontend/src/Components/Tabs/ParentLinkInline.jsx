@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { C, MONO, R } from "../../ui";
+import { Button, C, Input, MONO, R, Select } from "../../ui";
 import { API } from "../../lib/apiBase";
-import { Box, Button, TextField, Typography } from "@mui/material";
 import { ParentImageInput, emptyImage, imageFields, imageProblem, uploadParentImage } from "../shared/ParentImagePicker";
 
 /*
@@ -99,70 +98,50 @@ export function ParentLinkInline({ sku, currentParent, onDone }) {
   if (!open) {
     const relink = !!currentParent;
     return (
-      <Button size="small" onClick={(e) => { e.stopPropagation(); setOpen(true); }}
-        sx={{ fontSize: 11, textTransform: "none", py: "1px", px: "8px", minWidth: 0,
-              color: relink ? C.muted : C.info, fontWeight: 500,
-              border: `1px dashed ${relink ? C.lineStrong : C.info}`, borderRadius: R.sm }}>
+      <Button variant="quiet" size="sm" onClick={(e) => { e.stopPropagation(); setOpen(true); }} style={{ minWidth: 0 }}>
         {relink ? "change parent" : "link to parent"}
       </Button>
     );
   }
 
   return (
-    <Box onClick={(e) => e.stopPropagation()}
-      sx={{ display: "flex", flexDirection: "column", gap: "5px", mt: "3px",
-            p: "7px", borderRadius: R.md, background: C.subtle, border: `1px solid ${C.line}` }}>
-      <Box sx={{ display: "flex", gap: "4px" }}>
+    <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", flexDirection: "column", gap: "5px", marginTop: "3px", padding: "7px", borderRadius: R.md, background: C.subtle, border: `1px solid ${C.line}` }}>
+      <div style={{ display: "flex", gap: "4px" }}>
         {["link", "create"].map((m) => (
-          <Button key={m} size="small" onClick={() => { setMode(m); setErr(""); }}
-            sx={{
-              fontSize: 11, textTransform: "none", py: 0, px: "8px", minWidth: 0, fontWeight: 600,
-              color: mode === m ? C.surface : C.muted,
-              background: mode === m ? C.brand : "transparent",
-              borderRadius: R.sm, "&:hover": { background: mode === m ? C.brand : C.sunken },
-            }}>
+          <Button key={m} variant="quiet" size="sm" onClick={() => { setMode(m); setErr(""); }} style={{ minWidth: 0 }}>
             {m === "link" ? "Existing" : "New"}
           </Button>
         ))}
-      </Box>
+      </div>
 
       {mode === "link" ? (
         parents === null ? (
-          <Typography sx={{ fontSize: 11, color: C.faint }}>Loading parents…</Typography>
+          <div style={{ fontSize: 11, color: C.faint }}>Loading parents…</div>
         ) : (
-          <TextField select value={choice} onChange={(e) => setChoice(e.target.value)}
-            size="small" slotProps={{ select: { native: true } }}
-            sx={{ minWidth: 170, "& select": { fontSize: 12, py: "5px" } }}>
+          <Select value={choice} onChange={(e) => setChoice(e.target.value)} style={{ minWidth: 170 }}>
             <option value="">Pick a parent…</option>
             {parents.map((p) => <option key={p} value={p}>{p}</option>)}
-          </TextField>
+          </Select>
         )
       ) : (
-        <TextField value={name} onChange={(e) => setName(e.target.value)} size="small" autoFocus
-          placeholder="New parent name"
-          onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setOpen(false); }}
-          sx={{ minWidth: 170, "& input": { fontSize: 12, py: "5px" } }} />
+        <Input value={name} placeholder="New parent name" autoFocus onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setOpen(false); }} onChange={(e) => setName(e.target.value)} style={{ minWidth: 170 }} />
       )}
       {mode === "create" && (
-        <Box sx={{ minWidth: 230 }}>
+        <div style={{ minWidth: 230 }}>
           <ParentImageInput value={img} onChange={(v) => { setImg(v); setErr(""); }} />
-        </Box>
+        </div>
       )}
 
-      <Box sx={{ display: "flex", gap: "4px", alignItems: "center" }}>
-        <Button size="small" disabled={busy} onClick={save}
-          sx={{ fontSize: 11, textTransform: "none", py: 0, px: "10px", minWidth: 0,
-                color: C.surface, background: C.good, fontWeight: 600, borderRadius: R.sm,
-                "&:hover": { background: C.good } }}>
+      <div style={{ display: "flex", gap: "4px", alignItems: "center" }}>
+        <Button variant="quiet" size="sm" onClick={save} disabled={busy} style={{ minWidth: 0 }}>
           {busy ? "…" : mode === "link" ? "Link" : "Create"}
         </Button>
-        <Button size="small" onClick={() => { setOpen(false); setErr(""); }}
-          sx={{ fontSize: 11, textTransform: "none", py: 0, px: "6px", minWidth: 0, color: C.faint }}>
+        <Button variant="quiet" size="sm" onClick={() => { setOpen(false); setErr(""); }} style={{ minWidth: 0 }}>
           Cancel
         </Button>
-      </Box>
-      {err && <Typography sx={{ fontSize: 11, color: C.bad }}>{err}</Typography>}
-    </Box>
+      </div>
+      {err && <div style={{ fontSize: 11, color: C.bad }}>{err}</div>}
+    </div>
   );
 }
 
@@ -170,29 +149,26 @@ export function ParentLinkInline({ sku, currentParent, onDone }) {
 export function ParentSkuCell({ sku, parentSku, onParentAdded }) {
   const linked = parentSku && parentSku !== sku;
   return (
-    <Box sx={{ minWidth: 0 }}>
+    <div style={{ minWidth: 0 }}>
       {linked ? (
         <>
-          <Typography sx={{ fontSize: 14, fontWeight: 600, color: C.brand, wordBreak: "break-all", lineHeight: 1.3 }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.brand, wordBreak: "break-all", lineHeight: 1.3 }}>
             {parentSku}
-          </Typography>
-          <Typography sx={{ fontSize: 13, color: C.ink2, fontFamily: MONO,
-                            wordBreak: "break-all", lineHeight: 1.35, pl: "10px",
-                            borderLeft: `2px solid ${C.brandLine}`, ml: "1px", mt: "2px" }}>
+          </div>
+          <div style={{ fontSize: 13, color: C.ink2, fontFamily: MONO, wordBreak: "break-all", lineHeight: 1.35, paddingLeft: "10px", borderLeft: `2px solid ${C.brandLine}`, marginLeft: "1px", marginTop: "2px" }}>
             {sku || "—"}
-          </Typography>
+          </div>
         </>
       ) : (
-        <Typography sx={{ fontSize: 14, fontWeight: 600, color: C.ink, fontFamily: MONO,
-                          wordBreak: "break-all", lineHeight: 1.3 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, color: C.ink, fontFamily: MONO, wordBreak: "break-all", lineHeight: 1.3 }}>
           {sku || "—"}
-        </Typography>
+        </div>
       )}
       {sku && (
-        <Box sx={{ mt: "4px" }}>
+        <div style={{ marginTop: "4px" }}>
           <ParentLinkInline sku={sku} currentParent={linked ? parentSku : null} onDone={onParentAdded} />
-        </Box>
+        </div>
       )}
-    </Box>
+    </div>
   );
 }

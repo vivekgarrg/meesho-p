@@ -1,5 +1,5 @@
 import React,{ useState, useRef, useEffect } from "react";
-import { C, Icon, R, SHADOW } from "../../ui";
+import { C, Icon, R, Row, SHADOW } from "../../ui";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import "./datepicker.css";
@@ -156,24 +156,14 @@ export function DateRangePicker({ from, to, onChange }) {
           }}
  >
           {/* Preset strip */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "10px 14px",
-              borderBottom: `1px solid ${C.sunken}`,
-              background: C.subtle,
-              flexWrap: "wrap",
-            }}
- >
+          <Row gap={6} style={{ padding: "10px 14px", borderBottom: `1px solid ${C.sunken}`, background: C.subtle }}>
             <span style={{ fontSize: 11, fontWeight: 500, color: C.faint, marginRight: 2 }}>
               Quick:
             </span>
             {PRESETS.map((p) => (
               <PresetBtn key={p.label} label={p.label} onClick={() => applyPreset(p.days)} />
             ))}
-          </div>
+          </Row>
 
           {/* Calendar */}
           <div className="dp-orange" style={{ padding: "6px 8px 8px" }}>

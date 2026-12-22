@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Alert, Button, C, Card, Input, R, SHADOW, Spinner, Stat, StatGrid, StatusDot, Table as UiTable, Td, Th, ago, confirm, dayLabel, inr,
-  inrShort, num, useIsMobile,
+  Alert, Button, C, Card, Input, R, Row, SHADOW, Spinner, Stack, Stat, StatGrid, StatusDot, Table as UiTable, Td, Th, ago, confirm,
+  dayLabel, inr, inrShort, num, useIsMobile,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 
@@ -127,7 +127,7 @@ function RuleCard({ rule, admin, onSaved }) {
   return (
     <Card title="Auto-pause" desc={`Checked every ${rule.every || 5} minutes on each live campaign — today's figures (IST), read fresh each time`}
       actions={<StatusDot tone={rule.auto_pause ? "good" : "neutral"}>{rule.auto_pause ? "On" : "Off"}</StatusDot>}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", fontSize: 13, color: C.ink2 }}>
+      <Row gap={10} style={{ fontSize: 13, color: C.ink2 }}>
         <span>Pause a catalog in its campaign when today's spend is over</span>
         <Input type="number" min={5} step={1} value={spend} disabled={!admin || busy} onChange={(e) => setSpend(e.target.value)}
  style={{ width: 80 }} aria-label="Spend limit, ₹" />
@@ -141,7 +141,7 @@ function RuleCard({ rule, admin, onSaved }) {
           <Button variant={rule.auto_pause ? "secondary" : "primary"} size="sm" disabled={busy}
             onClick={() => save({ auto_pause: !rule.auto_pause, spend, orders })}>{rule.auto_pause ? "Turn off" : "Turn on"}</Button>
         </>}
-      </div>
+      </Row>
       <div style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>
         A catalog someone sets active again by hand is left alone for the rest of that day. Every pause is logged below with the figures it went by.
       </div>
@@ -153,12 +153,12 @@ function RuleCard({ rule, admin, onSaved }) {
 function Insights({ items }) {
   if (!items?.length) return null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <Stack gap={8}>
       {items.map((i, k) => {
         const tone = ["good", "bad"].includes(i.level) ? i.level : "warn";
         return <Alert key={k} tone={tone} title={i.title}>{i.detail}</Alert>;
       })}
-    </div>
+    </Stack>
   );
 }
 
@@ -173,28 +173,28 @@ function LiveToday({ b, rule, admin, onAct, acting }) {
             const share = Math.min(100, (100 * r.spend) / Math.max(rule.spend, 1));
             return (
               <tr key={`${r.campaign_id}-${r.catalog_id}`}>
-                <td style={td}><Name img={r.image} name={r.name} sub={`#${r.catalog_id}`} /></td>
-                <td style={td}><StatusDot tone={r.status === "ACTIVE" ? "good" : "neutral"}>{r.status === "ACTIVE" ? "Active" : "Paused"}</StatusDot></td>
-                <td style={tdR}>
+                <Td style={td}><Name img={r.image} name={r.name} sub={`#${r.catalog_id}`} /></Td>
+                <Td style={td}><StatusDot tone={r.status === "ACTIVE" ? "good" : "neutral"}>{r.status === "ACTIVE" ? "Active" : "Paused"}</StatusDot></Td>
+                <Td style={tdR}>
                   <div>{inr(r.spend, 2)}</div>
                   {r.status === "ACTIVE" && r.orders <= rule.orders && (
                     <div style={{ height: 4, background: C.sunken, borderRadius: 2, marginTop: 4, width: 90, marginLeft: "auto" }} title={`₹${rule.spend} limit`}>
                       <div style={{ height: "100%", width: `${share}%`, background: share >= 100 ? C.bad : share > 70 ? C.warn : C.info, borderRadius: 2 }} />
                     </div>
                   )}
-                </td>
-                <td style={tdR}>{r.orders}</td>
-                <td style={tdR}>{inr(r.revenue)}</td>
-                <td style={tdR}>{x2(r.roi)}</td>
-                <td style={tdR}>{num(r.clicks)}</td>
-                <td style={tdR}>{pct(r.ctr, 2)}</td>
-                <td style={td}>{r.over_limit ? <StatusDot tone="bad">Over — {rule.auto_pause ? "pausing" : "would pause"}</StatusDot>
+                </Td>
+                <Td num style={tdR}>{r.orders}</Td>
+                <Td num style={tdR}>{inr(r.revenue)}</Td>
+                <Td style={tdR}>{x2(r.roi)}</Td>
+                <Td num style={tdR}>{num(r.clicks)}</Td>
+                <Td style={tdR}>{pct(r.ctr, 2)}</Td>
+                <Td style={td}>{r.over_limit ? <StatusDot tone="bad">Over — {rule.auto_pause ? "pausing" : "would pause"}</StatusDot>
                   : r.left_before_pause !== null ? <span style={{ fontSize: 12, color: C.muted }}>{inr(r.left_before_pause, 2)} left</span>
-                  : <span style={{ fontSize: 12, color: C.faint }}>—</span>}</td>
-                <td style={tdR}>{admin && (
+                  : <span style={{ fontSize: 12, color: C.faint }}>—</span>}</Td>
+                <Td style={tdR}>{admin && (
                   <Button size="sm" disabled={acting}
                     onClick={() => onAct(b, r, r.status === "ACTIVE" ? "pause" : "resume")}>{r.status === "ACTIVE" ? "Pause" : "Resume"}</Button>
-                )}</td>
+                )}</Td>
               </tr>
             );
           })}
@@ -236,32 +236,32 @@ function Catalogs({ b }) {
   );
   return (
     <Card title="Catalogs — true ROI" desc="Every campaign each catalog has been in, together. Earns / order is from your own settled payments and SKU costs.">
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10, alignItems: "center" }}>
+      <Row gap={6} style={{ marginBottom: 10 }}>
         {chip("all", `All ${b.catalogs.length}`)}
         {chip("live", `In a live campaign ${b.catalogs.filter((c) => c.live_in.length).length}`)}
         {Object.entries(VERDICT).filter(([k]) => counts[k]).map(([k, v]) => chip(k, `${v.label} ${counts[k]}`))}
         <Input placeholder="Find a catalog" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 180, marginLeft: "auto" }} />
-      </div>
+      </Row>
       <Table head={CAT_COLS.map((c) => ({ ...c, onClick: c.v ? () => setSort((s) => ({ k: c.k, dir: s.k === c.k && s.dir === "desc" ? "asc" : "desc" })) : undefined,
         sorted: sort.k === c.k ? sort.dir : null }))}>
         {rows.map((c) => {
           const v = VERDICT[c.verdict] || VERDICT.no_cost;
           return (
             <tr key={c.catalog_id}>
-              <td style={td}><Name img={c.image} name={c.name}
-                sub={`#${c.catalog_id} · ${c.campaigns} campaign${c.campaigns === 1 ? "" : "s"}${c.live_in.length ? " · live" : ""}`} /></td>
-              <td style={tdR}>{inr(c.lifetime.spend)}</td>
-              <td style={tdR}>{c.lifetime.orders}</td>
-              <td style={tdR}>{inr(c.lifetime.revenue)}</td>
-              <td style={tdR}>{x2(c.lifetime.roi)}</td>
-              <td style={tdR}>{inr(c.lifetime.cpo)}</td>
-              <td style={tdR} title={`${c.economics.orders} orders judged${c.economics.unpriced ? `, ${c.economics.unpriced} without a cost price` : ""}`}>{inr(c.economics.net_per_order)}</td>
+              <Td style={td}><Name img={c.image} name={c.name}
+                sub={`#${c.catalog_id} · ${c.campaigns} campaign${c.campaigns === 1 ? "" : "s"}${c.live_in.length ? " · live" : ""}`} /></Td>
+              <Td num style={tdR}>{inr(c.lifetime.spend)}</Td>
+              <Td num style={tdR}>{c.lifetime.orders}</Td>
+              <Td num style={tdR}>{inr(c.lifetime.revenue)}</Td>
+              <Td style={tdR}>{x2(c.lifetime.roi)}</Td>
+              <Td num style={tdR}>{inr(c.lifetime.cpo)}</Td>
+              <Td num style={tdR} title={`${c.economics.orders} orders judged${c.economics.unpriced ? `, ${c.economics.unpriced} without a cost price` : ""}`}>{inr(c.economics.net_per_order)}</Td>
               <Td tone={c.breakeven_roi && c.lifetime.roi !== null ? c.lifetime.roi >= c.breakeven_roi ? "good" : "bad" : undefined} style={tdR}>{x2(c.breakeven_roi)}</Td>
-              <td style={tdR}>{pct(c.economics.return_pct, 0)}</td>
-              <Td strong tone={c.true_profit === null ? undefined : c.true_profit >= 0 ? "good" : "bad"} style={tdR}>{inr(c.true_profit)}</Td>
-              <td style={tdR}>{pct(c.true_roi_pct, 0)}</td>
-              <td style={{ ...td, minWidth: 220 }}><StatusDot tone={v.tone}>{v.label}</StatusDot>
-                <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{c.verdict_text}</div></td>
+              <Td style={tdR}>{pct(c.economics.return_pct, 0)}</Td>
+              <Td num strong tone={c.true_profit === null ? undefined : c.true_profit >= 0 ? "good" : "bad"} style={tdR}>{inr(c.true_profit)}</Td>
+              <Td style={tdR}>{pct(c.true_roi_pct, 0)}</Td>
+              <Td style={{ ...td, minWidth: 220 }}><StatusDot tone={v.tone}>{v.label}</StatusDot>
+                <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{c.verdict_text}</div></Td>
             </tr>
           );
         })}
@@ -280,17 +280,17 @@ function Campaigns({ b }) {
         { label: "Orders", r: true }, { label: "Revenue", r: true }, { label: "ROI", r: true }, { label: "Cost / order", r: true }, { label: "CTR", r: true }]}>
         {rows.map((c) => (
           <tr key={c.campaign_id}>
-            <td style={td}><Name img={c.image} name={c.name} sub={`#${c.campaign_id} · ${c.bid_type || c.type}${c.bid ? ` · bid ${c.bid}` : ""}`} /></td>
-            <td style={td}><StatusDot tone={c.status === "LIVE" ? "good" : "neutral"}>{c.status === "LIVE" ? `Live${c.feedback ? ` · ${c.feedback.toLowerCase()}` : ""}` : (c.reason || c.status).replace(/_/g, " ").toLowerCase()}</StatusDot></td>
+            <Td style={td}><Name img={c.image} name={c.name} sub={`#${c.campaign_id} · ${c.bid_type || c.type}${c.bid ? ` · bid ${c.bid}` : ""}`} /></Td>
+            <Td style={td}><StatusDot tone={c.status === "LIVE" ? "good" : "neutral"}>{c.status === "LIVE" ? `Live${c.feedback ? ` · ${c.feedback.toLowerCase()}` : ""}` : (c.reason || c.status).replace(/_/g, " ").toLowerCase()}</StatusDot></Td>
             <Td nowrap style={td}>{dayLabel(c.start)}{c.end ? ` → ${dayLabel(c.end)}` : ""}</Td>
-            <td style={tdR}>{c.catalog_count}</td>
-            <td style={tdR}>{inr(c.budget)}</td>
-            <td style={tdR}>{inr(c.spend)}</td>
-            <td style={tdR}>{c.orders}</td>
-            <td style={tdR}>{inr(c.revenue)}</td>
-            <td style={tdR}>{x2(c.roi)}</td>
-            <td style={tdR}>{inr(c.cpo)}</td>
-            <td style={tdR}>{pct(c.ctr, 2)}</td>
+            <Td num style={tdR}>{c.catalog_count}</Td>
+            <Td num style={tdR}>{inr(c.budget)}</Td>
+            <Td num style={tdR}>{inr(c.spend)}</Td>
+            <Td num style={tdR}>{c.orders}</Td>
+            <Td num style={tdR}>{inr(c.revenue)}</Td>
+            <Td style={tdR}>{x2(c.roi)}</Td>
+            <Td num style={tdR}>{inr(c.cpo)}</Td>
+            <Td style={tdR}>{pct(c.ctr, 2)}</Td>
           </tr>
         ))}
       </Table>
@@ -306,12 +306,12 @@ function PauseLog({ b }) {
         {b.pauses.map((p) => (
           <tr key={p.id}>
             <Td nowrap style={td}>{ago(p.at)}</Td>
-            <td style={td}>{p.name || p.catalog_id}<div style={{ fontSize: 12, color: C.muted }}>#{p.catalog_id} in #{p.campaign_id}</div></td>
-            <td style={td}>{p.action === "PAUSE" ? "Pause" : "Resume"} · {p.trigger === "AUTO" ? `rule (₹${p.limit})` : `by ${p.by || "hand"}`}</td>
-            <td style={tdR}>{inr(p.spend, 2)}</td>
-            <td style={tdR}>{p.orders}</td>
-            <td style={td}><StatusDot tone={PAUSE_TONE[p.status] || "neutral"}>{p.status.toLowerCase()}</StatusDot>
-              {p.status === "FAILED" && <div style={{ fontSize: 12, color: C.muted }}>{p.message}</div>}</td>
+            <Td style={td}>{p.name || p.catalog_id}<div style={{ fontSize: 12, color: C.muted }}>#{p.catalog_id} in #{p.campaign_id}</div></Td>
+            <Td style={td}>{p.action === "PAUSE" ? "Pause" : "Resume"} · {p.trigger === "AUTO" ? `rule (₹${p.limit})` : `by ${p.by || "hand"}`}</Td>
+            <Td num style={tdR}>{inr(p.spend, 2)}</Td>
+            <Td num style={tdR}>{p.orders}</Td>
+            <Td style={td}><StatusDot tone={PAUSE_TONE[p.status] || "neutral"}>{p.status.toLowerCase()}</StatusDot>
+              {p.status === "FAILED" && <div style={{ fontSize: 12, color: C.muted }}>{p.message}</div>}</Td>
           </tr>
         ))}
       </Table>
@@ -326,7 +326,7 @@ function Business({ b, rule, admin, onAct, acting, showName }) {
   const deductedOff = b.deducted.ads_cost !== null && b.deducted.panel_with_gst
     && Math.abs(b.deducted.ads_cost - b.deducted.panel_with_gst) > Math.max(50, b.deducted.panel_with_gst * 0.1);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
       {showName && <h2 style={{ margin: "8px 0 0", fontSize: 16, fontWeight: 700, color: C.ink }}>{b.business}</h2>}
       {!b.campaigns.length ? (
         <Card title="No ads read yet">
@@ -353,7 +353,7 @@ function Business({ b, rule, admin, onAct, acting, showName }) {
         <Campaigns b={b} />
         <PauseLog b={b} />
       </>}
-    </div>
+    </Stack>
   );
 }
 
@@ -399,19 +399,19 @@ export function MeeshoAdsTab() {
   const many = data.businesses.length > 1;
   const lastRead = data.businesses.map((b) => b.last_read).filter(Boolean).sort().pop();
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+    <Stack gap={16} style={{ minWidth: 0 }}>
+      <Row gap={8}>
         <div style={{ display: "flex", gap: 4 }}>
           {RANGES.map((n) => <Button key={n} variant={days === n ? "primary" : "secondary"} size="sm" onClick={() => setDays(n)}>{n} days</Button>)}
         </div>
         <span style={{ fontSize: 13, color: C.muted, marginLeft: isMobile ? 0 : "auto" }}>Read {ago(lastRead)}</span>
         <Button icon="refresh" size="sm" onClick={refresh}>Refresh</Button>
-      </div>
+      </Row>
       {msg && <div style={{ fontSize: 13, color: msg.bad ? C.bad : C.good }}>{msg.text}</div>}
       <RuleCard rule={data.rule} admin={data.admin} onSaved={(rule) => setData((d) => ({ ...d, rule }))} />
       {data.businesses.map((b) => (
         <Business key={b.business_id} b={b} rule={data.rule} admin={data.admin} onAct={act} acting={acting} showName={many} />
       ))}
-    </div>
+    </Stack>
   );
 }

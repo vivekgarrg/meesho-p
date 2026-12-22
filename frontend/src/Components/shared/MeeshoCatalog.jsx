@@ -7,7 +7,7 @@
  *   allTargets, confirmListing, sendSheet, saveBlob — the same steps for Bulk Listing's own buttons.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, C, Card, Input, R, confirm } from "../../ui";
+import { Button, C, Card, Input, R, Row, confirm } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 const box = { position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 1000,
@@ -215,7 +215,7 @@ export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings, canS
 
   return (
     <Card>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <Row gap={8}>
         <div style={{ fontSize: 14, fontWeight: 600, color: C.ink, marginRight: "auto" }}>Submit to Meesho</div>
         <Button onClick={download} disabled={downloading} size="sm">
           {downloading ? "Downloading…" : "Download sheet"}
@@ -226,7 +226,7 @@ export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings, canS
             {busy ? "Sending…" : `Upload to all ${left.length} business${left.length === 1 ? "" : "es"}`}
           </Button>
         )}
-      </div>
+      </Row>
       <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
         {canSubmit ? "Upload it to every business at once, or tick some" : "An admin can list this sheet"}{categoryLabel ? <> — <b>{categoryLabel}</b></> : null}. Each gets it on its own Meesho account.
       </div>

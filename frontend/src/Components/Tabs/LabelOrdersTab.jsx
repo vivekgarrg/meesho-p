@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, C, Card, Icon, Input, MONO, Pagination, R, SectionTitle, Table, Td, fmt } from "../../ui";
+import { Badge, C, Card, Icon, Input, MONO, Pagination, R, Row, SectionTitle, Stack, Table, Td, Th, fmt } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { PAGE_SIZE } from "../../lib/helper";
 
@@ -190,7 +190,7 @@ function CustomerHistoryDrawer({ query, onClose }) {
                         "Courier", "Payment", "Delivery Status",
                         "Settlement", "Settled Date",
                       ].map((h) => (
-                        <th key={h}>{h}</th>
+                        <Th key={h}>{h}</Th>
                       ))}
                     </tr>
                   </thead>
@@ -213,46 +213,46 @@ function CustomerHistoryDrawer({ query, onClose }) {
                           </Td>
 
                           {/* SKU */}
-                          <td>
+                          <Td>
                             {r.sku
                               ? <Badge tone="brand">{r.sku}</Badge>
                               : <span style={{ color: C.lineStrong }}>—</span>}
-                          </td>
+                          </Td>
 
                           {/* Qty */}
-                          <td style={{ textAlign: "center" }}>
+                          <Td style={{ textAlign: "center" }}>
                             {r.qty > 1
                               ? <Tag bg={C.warnSoft} fg={C.warn} border={C.warnLine}>×{r.qty}</Tag>
                               : <span style={{ color: C.faint, fontSize: 12 }}>1</span>}
-                          </td>
+                          </Td>
 
                           {/* Courier */}
-                          <td>
+                          <Td>
                             {r.courier_name
                               ? <Tag bg={cs(r.courier_name).bg} fg={cs(r.courier_name).fg} border={cs(r.courier_name).border}>{r.courier_name}</Tag>
                               : <span style={{ color: C.lineStrong }}>—</span>}
-                          </td>
+                          </Td>
 
                           {/* Payment type */}
-                          <td>
+                          <Td>
                             {r.payment_type === "Prepaid"
                               ? <Tag bg={C.goodSoft} fg={C.good} border={C.goodLine}>Prepaid</Tag>
                               : r.payment_type === "COD"
                               ? <Tag bg={C.warnSoft} fg={C.warn} border={C.warnLine}>COD</Tag>
                               : <span style={{ color: C.lineStrong }}>—</span>}
-                          </td>
+                          </Td>
 
                           {/* Delivery status */}
-                          <td>
+                          <Td>
                             {r.delivery_status
                               ? <Tag bg={dlStyle.bg} fg={dlStyle.fg} border={dlStyle.border}>{r.delivery_status}</Tag>
                               : r.live_order_status
                               ? <Tag bg={C.infoSoft} fg={C.info} border={C.infoLine}>{r.live_order_status}</Tag>
                               : <Tag bg={C.sunken} fg={C.muted} border={C.line}>Pending</Tag>}
-                          </td>
+                          </Td>
 
                           {/* Settlement amount */}
-                          <Td tone={settled ? r.settlement_amount >= 0 ? "good" : "bad" : undefined} style={{ fontWeight: settled ? 600 : 400 }}>
+                          <Td num tone={settled ? r.settlement_amount >= 0 ? "good" : "bad" : undefined} style={{ fontWeight: settled ? 600 : 400 }}>
                             {settled ? fmt(r.settlement_amount) : "—"}
                           </Td>
 
@@ -304,7 +304,7 @@ function RepeatCustomers({ onSelect }) {
   return (
     <Card tone="warn">
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
+      <Row gap={10} style={{ justifyContent: "space-between", marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <Icon name="alert" size={20} />
           <h3 style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>Repeat Customers</h3>
@@ -328,7 +328,7 @@ function RepeatCustomers({ onSelect }) {
  >{t.label}</button>
           ))}
         </div>
-      </div>
+      </Row>
 
       {/* Table */}
 
@@ -337,9 +337,9 @@ function RepeatCustomers({ onSelect }) {
             <tr>
               {tab === "name"
                 ? ["Customer", "City / State", "Orders", "SKUs", "Date Range", "Action"]
-                    .map((h) => <th key={h}>{h}</th>)
+                    .map((h) => <Th key={h}>{h}</Th>)
                 : ["Pincode", "City / State", "Orders", "Distinct Names", "Customers", "SKUs", "Action"]
-                    .map((h) => <th key={h}>{h}</th>)}
+                    .map((h) => <Th key={h}>{h}</Th>)}
             </tr>
           </thead>
           <tbody>
@@ -354,12 +354,12 @@ function RepeatCustomers({ onSelect }) {
                       <Td nowrap muted>
                         {[row.customer_city, row.customer_state].filter(Boolean).join(", ") || "—"}
                       </Td>
-                      <td>
+                      <Td>
                         <span style={{ fontSize: 20, fontWeight: 600, color: C.warn }}>
                           {row.order_count}
                         </span>
-                      </td>
-                      <td>
+                      </Td>
+                      <Td>
                         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                           {(row.skus || []).slice(0, 3).map((sku) => (
                             <Badge key={sku} tone="brand">
@@ -370,13 +370,13 @@ function RepeatCustomers({ onSelect }) {
                             <span style={{ fontSize: 11, color: C.faint }}>+{row.skus.length - 3}</span>
                           )}
                         </div>
-                      </td>
+                      </Td>
                       <Td nowrap muted>
                         {row.first_ordered === row.last_ordered
                           ? row.first_ordered
                           : `${row.first_ordered} → ${row.last_ordered}`}
                       </Td>
-                      <td>
+                      <Td>
                         <button
                           onClick={() => onSelect({ name: row.customer_name, pincode: row.customer_pincode })}
                           style={{
@@ -387,7 +387,7 @@ function RepeatCustomers({ onSelect }) {
  >
                           View History →
                         </button>
-                      </td>
+                      </Td>
                     </>
                   ) : (
                     <>
@@ -397,15 +397,15 @@ function RepeatCustomers({ onSelect }) {
                       <Td nowrap muted>
                         {[row.customer_city, row.customer_state].filter(Boolean).join(", ") || "—"}
                       </Td>
-                      <td>
+                      <Td>
                         <span style={{ fontSize: 20, fontWeight: 600, color: C.warn }}>
                           {row.order_count}
                         </span>
-                      </td>
+                      </Td>
                       <Td strong tone="info" style={{ textAlign: "center" }}>
                         {row.distinct_names}
                       </Td>
-                      <td>
+                      <Td>
                         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                           {(row.customer_names || []).slice(0, 3).map((n) => (
                             <Badge key={n}>
@@ -416,8 +416,8 @@ function RepeatCustomers({ onSelect }) {
                             <span style={{ fontSize: 11, color: C.faint }}>+{row.customer_names.length - 3}</span>
                           )}
                         </div>
-                      </td>
-                      <td>
+                      </Td>
+                      <Td>
                         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                           {(row.skus || []).slice(0, 2).map((sku) => (
                             <Badge key={sku} tone="brand">
@@ -425,8 +425,8 @@ function RepeatCustomers({ onSelect }) {
                             </Badge>
                           ))}
                         </div>
-                      </td>
-                      <td>
+                      </Td>
+                      <Td>
                         <button
                           onClick={() => onSelect({ pincode: row.customer_pincode })}
                           style={{
@@ -437,7 +437,7 @@ function RepeatCustomers({ onSelect }) {
  >
                           View History →
                         </button>
-                      </td>
+                      </Td>
                     </>
                   )}
                 </tr>
@@ -515,7 +515,7 @@ export function LabelOrdersTab() {
   const totalOrders = summary?.total ?? 0;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+    <Stack gap={16}>
 
       {/* History drawer (slide-over) */}
       {historyQuery && (
@@ -640,9 +640,7 @@ export function LabelOrdersTab() {
               <Table>
                 <thead>
                   <tr>
-                    {["#", "SKU", "Orders", "Total Items"].map((h, i) => (
-                      <th key={h}>{h}</th>
-                    ))}
+                    <Th>#</Th><Th>SKU</Th><Th num>Orders</Th><Th num>Total Items</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -650,11 +648,11 @@ export function LabelOrdersTab() {
                     <tr key={row.sku || i}
  >
                       <Td muted style={{ width: 36 }}>{i + 1}</Td>
-                      <td>
+                      <Td>
                         <Badge tone="brand">
                           {row.sku || "—"}
                         </Badge>
-                      </td>
+                      </Td>
                       <Td num strong>{row.count}</Td>
                       <Td num tone="info">{row.total_items}</Td>
                     </tr>
@@ -679,9 +677,7 @@ export function LabelOrdersTab() {
                   <Table>
                     <thead>
                       <tr>
-                        {["Order ID", "Customer", "City / State", "Courier", "AWB", "Payment", "SKU", "Qty", "Order Date", "Packed"].map((h) => (
-                          <th key={h}>{h}</th>
-                        ))}
+                        <Th>Order ID</Th><Th>Customer</Th><Th>City / State</Th><Th>Courier</Th><Th>AWB</Th><Th>Payment</Th><Th>SKU</Th><Th style={{ textAlign: "center" }}>Qty</Th><Th>Order Date</Th><Th>Packed</Th>
                       </tr>
                     </thead>
                     <tbody>
@@ -697,8 +693,8 @@ export function LabelOrdersTab() {
                             <Td muted style={{ fontFamily: MONO }}>
                               …{r.order_id.slice(-14)}
                             </Td>
-                            <td style={{ maxWidth: 160 }}>
-                              <div style={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 140 }}>
+                            <Td style={{ maxWidth: 160 }}>
+                              <Stack gap={2} style={{ maxWidth: 140 }}>
                                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                   {r.customer_name || "—"}
                                 </span>
@@ -707,39 +703,39 @@ export function LabelOrdersTab() {
                                     BLOCKED
                                   </Badge>
                                 )}
-                              </div>
-                            </td>
+                              </Stack>
+                            </Td>
                             <Td nowrap>
                               <span style={{ color: C.ink2 }}>{r.customer_city || "—"}</span>
                               {r.customer_state && <span style={{ color: C.faint }}>, {r.customer_state}</span>}
                             </Td>
-                            <td>
+                            <Td>
                               <Tag bg={style.bg} fg={style.fg} border={style.border}>{r.courier_name || "—"}</Tag>
-                            </td>
+                            </Td>
                             <Td nowrap muted style={{ fontFamily: MONO }}>
                               {r.awb_number || "—"}
                             </Td>
-                            <td>
+                            <Td>
                               {r.payment_type === "Prepaid"
                                 ? <Tag bg={C.goodSoft} fg={C.good} border={C.goodLine}>Prepaid</Tag>
                                 : r.payment_type === "COD"
                                 ? <Tag bg={C.warnSoft} fg={C.warn} border={C.warnLine}>COD</Tag>
                                 : <span style={{ color: C.lineStrong }}>—</span>}
-                            </td>
-                            <td>
+                            </Td>
+                            <Td>
                               {r.sku
                                 ? <Badge tone="brand">{r.sku}</Badge>
                                 : <span style={{ color: C.lineStrong }}>—</span>}
-                            </td>
-                            <td style={{ textAlign: "center" }}>
+                            </Td>
+                            <Td style={{ textAlign: "center" }}>
                               {r.qty > 1
                                 ? <Tag bg={C.warnSoft} fg={C.warn} border={C.warnLine}>×{r.qty}</Tag>
                                 : <span style={{ color: C.faint, fontSize: 12 }}>1</span>}
-                            </td>
+                            </Td>
                             <Td nowrap muted>
                               {r.order_date || "—"}
                             </Td>
-                            <td onClick={(e) => handleTogglePacked(e, r.order_id, r.is_packed)}>
+                            <Td onClick={(e) => handleTogglePacked(e, r.order_id, r.is_packed)}>
                               <button style={{
                                 padding: "3px 10px", borderRadius: R.full, fontSize: 11,
                                 cursor: "pointer", fontWeight: 500,
@@ -749,7 +745,7 @@ export function LabelOrdersTab() {
                               }}>
                                 {r.is_packed ? "Packed" : "Not Packed"}
                               </button>
-                            </td>
+                            </Td>
                           </tr>
                         );
                       })}
@@ -769,6 +765,6 @@ export function LabelOrdersTab() {
           </Card>
         </>
       )}
-    </div>
+    </Stack>
   );
 }

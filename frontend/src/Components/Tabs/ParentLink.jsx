@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Button, C, Card, Input, Loading, MONO, R } from "../../ui";
+import { Button, C, Card, Input, Loading, MONO, R, Stack } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -70,7 +70,7 @@ function ParentLinkDialog({ businessId, businessName, sku, onClose, onLinked }) 
         {d && (
           <>
             {d.suggestions.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <Stack gap={6}>
                 <span style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>Looks like</span>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {d.suggestions.map((s) => (
@@ -80,7 +80,7 @@ function ParentLinkDialog({ businessId, businessName, sku, onClose, onLinked }) 
                         color: pick === s.item_id ? C.brand : C.ink2 }}>{s.item_id}</button>
                   ))}
                 </div>
-              </div>
+              </Stack>
             )}
             <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12, fontWeight: 600, color: C.muted }}>
               Parent on SKU Pricing ({d.parents.length})

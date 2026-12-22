@@ -1,4 +1,4 @@
-import { C, CHART_COLORS, Card, R, Table, Td, Th, fmt } from "../../ui";
+import { C, CHART_COLORS, Card, R, Stack, Table, Td, Th, Tooltip, fmt } from "../../ui";
 export function AdsTab() {
     const [data, setData] = useState(null);
     useEffect(() => { fetch(`${API}/ads/summary/`).then(r => r.json()).then(setData); }, []);
@@ -22,7 +22,7 @@ export function AdsTab() {
     const pieData = items.filter(i => Math.abs(Number(i.value || 0)) > 0.01).map(i => ({ name: i.label, value: Math.abs(Number(i.value || 0)) }));
 
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <Stack gap={16}>
         {/* Hero */}
         <div style={{
           background: `linear-gradient(135deg, ${C.badSoft} 0%, ${C.surface} 70%)`,
@@ -72,15 +72,15 @@ export function AdsTab() {
               <Table>
                 <thead>
                   <tr>
-                    <th>Campaign ID</th>
-                    <th>Date</th>
+                    <Th>Campaign ID</Th>
+                    <Th>Date</Th>
                     <Th num>Total Cost</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {(data.ads_by_campaign || []).map((r, i) => (
                     <tr key={i}>
-                      <td>{r.campaign_id || "—"}</td>
+                      <Td>{r.campaign_id || "—"}</Td>
                       <Td muted>{r.deduction_date || "—"}</Td>
                       <Td num tone="bad">{fmt(r.cost)}</Td>
                     </tr>
@@ -93,6 +93,6 @@ export function AdsTab() {
 
           </Card>
         </div>
-      </div>
+      </Stack>
     );
   }

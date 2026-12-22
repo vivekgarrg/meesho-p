@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  Alert, Badge as UiBadge, Button, C, Card, EmptyState, Input, Loading, MONO, R, Select, Stat, StatGrid, confirm, useIsMobile,
+  Alert, Badge as UiBadge, Button, C, Card, EmptyState, Input, Loading, MONO, R, Row, Select, Stack, Stat, StatGrid, confirm, num,
+  useIsMobile,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { LatestLabels } from "./MeeshoAutomation";
@@ -116,7 +117,7 @@ const LOGIN_OUTCOME = {
 /** The last logins and what Flipkart answered each — so an OTP that never came shows why. */
 function LoginLog({ log }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 13 }}>
+    <Stack gap={2} style={{ fontSize: 13 }}>
       <div style={{ fontWeight: 600, color: C.ink2 }}>Logins</div>
       {log.slice(0, 10).map((e, i) => {
         const [label, color] = LOGIN_OUTCOME[e.outcome] || [e.outcome, C.ink2];
@@ -129,7 +130,7 @@ function LoginLog({ log }) {
           </div>
         );
       })}
-    </div>
+    </Stack>
   );
 }
 
@@ -309,10 +310,10 @@ function FlipkartActions({ accounts, mobile, onState }) {
 
   return (
     <Card style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      <Row gap={10}>
         <span style={{ fontWeight: 700, fontSize: 16, color: C.ink, flex: 1 }}>Accept & mark RTD</span>
         <Button icon="refresh" onClick={check} disabled={!!busy} size="sm">{busy === "check" ? "Reading Seller Hub…" : "Check Seller Hub"}</Button>
-      </div>
+      </Row>
       {accounts.length > 1 && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {accounts.map((a) => (
@@ -321,14 +322,14 @@ function FlipkartActions({ accounts, mobile, onState }) {
           ))}
         </div>
       )}
-      {msg && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: msg.bad ? C.bad : C.good }}>{msg.bad ? "" : ""} {msg.text}</div>}
+      {msg && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: msg.bad ? C.bad : C.good }}>{msg.text}</div>}
       {!w ? (busy === "check" && <Loading />) : (
         <div style={{ display: "grid", gap: 12, gridTemplateColumns: mobile ? "1fr" : "repeat(3, minmax(0, 1fr))" }}>
           {Object.entries(STAGE_INFO).map(([stage, info]) => {
             const list = w[stage] || [];
             const n = list.reduce((t, g) => t + g.shipments, 0);
             return (
-              <div key={stage} style={{ border: `1px solid ${C.line}`, borderRadius: R.lg, padding: 10, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+              <Stack key={stage} gap={8} style={{ border: `1px solid ${C.line}`, borderRadius: R.lg, padding: 10, minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                   <span style={{ fontWeight: 700, color: C.ink, flex: 1 }}>{info.title}</span>
                   <span style={{ fontSize: 20, fontWeight: 700, color: info.tone, fontVariantNumeric: "tabular-nums" }}>{n}</span>
@@ -351,7 +352,7 @@ function FlipkartActions({ accounts, mobile, onState }) {
                   <Button onClick={() => act(stage)} disabled={!!busy} variant="primary" size="sm">
                     {busy === stage ? "Working…" : `${info.verb} all ${n}`}</Button>
                 )}
-              </div>
+              </Stack>
             );
           })}
         </div>
@@ -424,7 +425,7 @@ function FlipkartPayments({ accounts, mobile }) {
               Order items since {day(mine.since)} · {mine.orders_total}</div>
             <StatGrid>
               {ORDER_STATES.map(([k, label, tone]) => (
-                <Stat key={k} label={label} value={(mine.orders[k]?.count || 0).toLocaleString("en-IN")} sub={mine.orders[k]?.amount ? rupees(mine.orders[k].amount) : null} tone={tone} />
+                <Stat key={k} label={label} value={num(mine.orders[k]?.count || 0)} sub={mine.orders[k]?.amount ? rupees(mine.orders[k].amount) : null} tone={tone} />
               ))}
             </StatGrid>
           </div>
@@ -541,14 +542,14 @@ function AccountCard({ d, isAdmin, mobile, onState }) {
 
   return (
     <Card style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      <Row gap={10}>
         <span style={{ fontWeight: 700, fontSize: 16, color: C.ink, flex: "1 1 200px", minWidth: 0 }}>
           {d.business_name}
           {d.username && <span style={{ fontWeight: 500, fontSize: 13, color: C.muted }}> · {d.username}</span>}
         </span>
         <Badge status={d.status} />
         {d.status && <Button icon="down" onClick={() => setOpen(!open)} aria-expanded={open} size="sm">{open ? "Less" : "More"}</Button>}
-      </div>
+      </Row>
       {d.connected && groups.length > 0 && (
         <div style={{ display: "grid", gap: 8, gridTemplateColumns: mobile ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fill, minmax(150px, 1fr))" }}>
           {groups.flatMap(([k]) => d.summary[k]).map((t) => (
@@ -689,7 +690,7 @@ export function FlipkartLiveOrders() {
   const withOrders = d.accounts.filter((a) => a.connected || a.orders_at);
   if (!withOrders.length) return <NotConnected />;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+    <Stack gap={16} style={{ minWidth: 0 }}>
       {err && <div role="alert" style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>{err}</div>}
       <FlipkartOtc accounts={withOrders} mobile={mobile} />
       <FlipkartAutoStatus />
@@ -697,7 +698,7 @@ export function FlipkartLiveOrders() {
       {/* The labels printed (automatically or by Run now) — print again, download, send, see what's on them. */}
       <LatestLabels platform="flipkart" emptyHint />
       <FlipkartOrders accounts={withOrders} mobile={mobile} />
-    </div>
+    </Stack>
   );
 }
 
@@ -745,7 +746,7 @@ function RtdModes({ accounts, isAdmin }) {
   const withLogin = accounts.filter((a) => a.status);
   if (!withLogin.length) return null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <Stack gap={6}>
       <span style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>Mark Ready to Dispatch</span>
       {withLogin.map((a) => {
         const m = RTD_MODES.find(([k]) => k === modes[a.business]) || RTD_MODES[0];
@@ -760,7 +761,7 @@ function RtdModes({ accounts, isAdmin }) {
         );
       })}
       {err && <span style={{ fontSize: 12, color: C.bad, fontWeight: 600 }}>{err}</span>}
-    </div>
+    </Stack>
   );
 }
 
@@ -794,7 +795,7 @@ export function FlipkartRtdBoard() {
   if (!d) return <Waiting err={err} />;
   if (!connected.length) return <NotConnected />;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
       {connected.map((a) => {
         const b = boards[a.business];
         const mode = RTD_MODES.find(([k]) => k === (b?.rtd_mode || a.rtd_mode)) || RTD_MODES[0];
@@ -802,7 +803,7 @@ export function FlipkartRtdBoard() {
         const toPack = groups.reduce((n, g) => n + g.shipments - g.packed, 0);
         return (
           <Card key={a.business} pad={false}>
-            <div style={{ padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.sunken}` }}>
+            <Row gap={10} style={{ padding: "12px 14px", borderBottom: `1px solid ${C.sunken}` }}>
               <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 16, color: C.ink }}>{a.business_name}</div>
                 <div style={{ fontSize: 12, color: C.muted }}>RTD: <b style={{ color: C.ink2 }}>{mode[1]}</b> — {mode[2]}</div>
@@ -812,7 +813,7 @@ export function FlipkartRtdBoard() {
               <Button onClick={() => markNow(a.business)} disabled={busy === a.business || !(b?.ready || []).length}
  variant="primary" size="sm">
                 {busy === a.business ? "Marking…" : `🚚 Mark RTD now${(b?.ready || []).length ? ` · ${(b.ready || []).reduce((n, g) => n + g.shipments, 0)}` : ""}`}</Button>
-            </div>
+            </Row>
             {b?.note && <div role="status" style={{ padding: "6px 14px", fontSize: 13, fontWeight: 600, color: C.good }}>{b.note}</div>}
             {b?.error ? <div role="alert" style={{ padding: 14, color: C.bad, fontWeight: 600, fontSize: 13 }}>{b.error}</div>
               : !b || b.loading && !groups.length ? <div style={{ padding: 18, color: C.faint, fontSize: 13 }}>Reading Seller Hub…</div>
@@ -840,7 +841,7 @@ export function FlipkartRtdBoard() {
           </Card>
         );
       })}
-    </div>
+    </Stack>
   );
 }
 
@@ -903,9 +904,9 @@ export function FlipkartAutomation({ accounts, isAdmin }) {
       <span style={{ fontSize: 12, color: C.muted, marginTop: -8 }}>Last accepted: {fmtAt(d.last_accept_at)}</span>
 
       <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <Stack gap={6}>
           <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>{d.accept_every ? "Print labels at (India time)" : "Accept & print at (India time)"}</span>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          <Row gap={6}>
             {d.label_times.length === 0 && <span style={{ fontSize: 13, color: C.faint }}>No times yet</span>}
             {d.label_times.map((t) => (
               <UiBadge key={t} tone="info">
@@ -913,7 +914,7 @@ export function FlipkartAutomation({ accounts, isAdmin }) {
                   style={{ border: "none", background: "none", color: C.info, cursor: "pointer", padding: 0, fontSize: 14, minHeight: 0 }}>×</button>}
               </UiBadge>
             ))}
-          </div>
+          </Row>
           {isAdmin && (
             <div style={{ display: "flex", gap: 6 }}>
               <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} style={{ width: 130 }} />
@@ -921,55 +922,55 @@ export function FlipkartAutomation({ accounts, isAdmin }) {
             </div>
           )}
           <span style={{ fontSize: 12, color: C.muted }}>Last: {fmtAt(d.last_labels_at)}</span>
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        </Stack>
+        <Stack gap={10}>
           <Switch on={d.send_labels} disabled={!isAdmin} onChange={(v) => save({ send_labels: v })} label="Send the labels to Telegram" />
           <RtdModes accounts={accounts} isAdmin={isAdmin} />
-        </div>
+        </Stack>
       </div>
 
       <LabelRetry r={d.label_retry} />
       {last && (
-        <div style={{ background: C.subtle, borderRadius: R.md, padding: "8px 12px", display: "flex", flexDirection: "column", gap: 3 }}>
+        <Stack gap={3} style={{ background: C.subtle, borderRadius: R.md, padding: "8px 12px" }}>
           <span style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>Last {RUN_KIND[d.last_result.kind] || "accept"} · {fmtAt(d.last_result.at)}</span>
           {Object.entries(last).map(([n, r]) => <RunLine key={n} name={n} r={r} />)}
-        </div>
+        </Stack>
       )}
 
       {isAdmin && connected.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: `1px solid ${C.sunken}`, paddingTop: 12 }}>
+        <Stack gap={8} style={{ borderTop: `1px solid ${C.sunken}`, paddingTop: 12 }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>Run now</span>
           {connected.map((a) => (
-            <div key={a.business} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <Row key={a.business} gap={8}>
               <span style={{ fontWeight: 600, fontSize: 13, minWidth: 120 }}>{a.business_name}</span>
               <Button icon="sparkle" onClick={() => runNow(a.business, a.business_name, 1)} disabled={!!running} size="sm">
                 {running === `${a.business}-1` ? "Testing…" : "Test with one order"}</Button>
               <Button onClick={() => runNow(a.business, a.business_name, null)} disabled={!!running} size="sm">
                 {running === `${a.business}-all` ? "Running…" : "Accept & print everything"}</Button>
-            </div>
+            </Row>
           ))}
           {running && <span style={{ fontSize: 13, color: C.muted }}>Working on Flipkart — accepting waits about a minute for Seller Hub to make the labels…</span>}
           {result?.error && <div role="alert" style={{ color: C.bad, fontWeight: 600, fontSize: 13 }}>{result.error}</div>}
           {result?.results && Object.entries(result.results).map(([n, r]) => (
-            <div key={n} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <Row key={n} gap={8}>
               <RunLine name={n} r={r} />
               {r.file_id && <Button icon="printer" onClick={() => openPdf(r.file_id)} variant="primary" size="sm">Print the labels</Button>}
-            </div>
+            </Row>
           ))}
-        </div>
+        </Stack>
       )}
 
       {d.files.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: `1px solid ${C.sunken}`, paddingTop: 12 }}>
+        <Stack gap={6} style={{ borderTop: `1px solid ${C.sunken}`, paddingTop: 12 }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>Labels printed — print again <a href="/label-items" style={{ color: C.flipkart, fontWeight: 600, marginLeft: 6 }}>All in Labels Downloaded →</a></span>
           {d.files.map((f) => (
-            <div key={f.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+            <Row key={f.id} gap={8} style={{ fontSize: 13 }}>
               <span style={{ minWidth: 0, flex: 1 }}><b>{f.labels} label{f.labels === 1 ? "" : "s"}</b> · {fmtAt(f.created_at)} · {f.businesses.join(", ")}
                 <span style={{ color: C.muted }}> · {f.trigger === "AUTO" ? "automatic" : "run by hand"}</span></span>
               <Button icon="printer" onClick={() => openPdf(f.id)} size="sm">Reprint</Button>
-            </div>
+            </Row>
           ))}
-        </div>
+        </Stack>
       )}
     </Card>
   );
@@ -995,7 +996,7 @@ export function FlipkartAccounts() {
   const without = d.accounts.filter((a) => !a.status);
   const cards = showAll || withLogin.length === 0 ? [...withLogin, ...without] : withLogin;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1100 }}>
+    <Stack gap={16} style={{ maxWidth: 1100 }}>
       <p style={{ fontSize: 13, color: C.muted, margin: 0 }}>
         Each business's own Flipkart Seller Hub login — Flipkart asks for an OTP at every login. Once in, it's kept alive and read every 10 minutes.
       </p>
@@ -1006,7 +1007,7 @@ export function FlipkartAccounts() {
           {showAll ? "Hide businesses without Flipkart" : `+ Connect Flipkart for another business (${without.length})`}
         </Button>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -1051,7 +1052,7 @@ export function FlipkartSellerTab() {
   const cards = showAll || withLogin.length === 0 ? [...withLogin, ...without] : withLogin;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1100, minWidth: 0 }}>
+    <Stack gap={16} style={{ maxWidth: 1100, minWidth: 0 }}>
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 320px", minWidth: 0 }}>
           <h1 style={{ fontSize: 24, fontWeight: 700, color: C.ink, margin: 0 }}>Flipkart Seller Hub</h1>
@@ -1085,6 +1086,6 @@ export function FlipkartSellerTab() {
           <b style={{ color: C.ink }}>Printing labels and the manifest</b> come next, once their Seller Hub requests are added — until then print labels in Seller Hub.
         </Card>
       )}
-    </div>
+    </Stack>
   );
 }

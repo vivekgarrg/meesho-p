@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Button, C, Card, Input, Loading, Table } from "../../ui";
+import { Button, C, Card, Input, Loading, Row, Stack, Table, Td, Th } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { createPortal } from "react-dom";
 
@@ -53,10 +53,10 @@ function SummaryLabel({ data }) {
         <div className="cs-sub">{data.businesses.map((b) => b.name).join(", ")}</div>
       </div>
       <Table className="cs-table">
-        <thead><tr><th>Courier</th><th className="n">Packed</th><th className="n">Pcs</th></tr></thead>
+        <thead><tr><Th>Courier</Th><Th className="n">Packed</Th><Th className="n">Pcs</Th></tr></thead>
         <tbody>
           {data.couriers.map((c) => (
-            <tr key={c.courier}><td>{c.courier}</td><td className="n">{c.packed}</td><td className="n">{c.pieces}</td></tr>
+            <tr key={c.courier}><Td>{c.courier}</Td><Td className="n">{c.packed}</Td><Td className="n">{c.pieces}</Td></tr>
           ))}
         </tbody>
       </Table>
@@ -81,7 +81,7 @@ function CourierLabel({ data, c }) {
       <div style={{ textAlign: "center", fontSize: 12, marginTop: 4 }}>{c.pieces} pieces · {c.dispatched} dispatched</div>
       {c.by_business.length > 1 && (
         <Table className="cs-table" style={{ marginTop: 10 }}>
-          <tbody>{c.by_business.map((b) => <tr key={b.business}><td>{b.business}</td><td className="n">{b.packed}</td></tr>)}</tbody>
+          <tbody>{c.by_business.map((b) => <tr key={b.business}><Td>{b.business}</Td><Td className="n">{b.packed}</Td></tr>)}</tbody>
         </Table>
       )}
       {c.by_business.length === 1 && <div style={{ textAlign: "center", fontSize: 12, marginTop: 6 }}>{c.by_business[0].business}</div>}
@@ -141,18 +141,18 @@ export function CourierSummary({ platform, day, compact }) {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
       <style>{PRINT_CSS}</style>
       {createPortal(<div id="courier-print">{pages}</div>, document.body)}
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+      <Row gap={10}>
         <div style={{ flex: "1 1 220px", minWidth: 0 }}>
           <div style={{ fontSize: compact ? 16 : 20, fontWeight: 700, color: C.ink }}>Packed by courier</div>
           <div style={{ fontSize: 13, color: C.muted }}>Packing day runs 12 pm to 12 pm · {platformName(platform)}{data?.businesses?.length > 1 ? ` · ${data.businesses.length} businesses` : ""}</div>
         </div>
         <Input type="date" value={date} max={data?.current_day} onChange={(e) => setDate(e.target.value)} style={{ width: "auto" }} />
         <Button onClick={load} size="sm">Refresh</Button>
-      </div>
+      </Row>
 
       {loading && !data ? (
         <Loading />
@@ -192,6 +192,6 @@ export function CourierSummary({ platform, day, compact }) {
           </div>
         </>
       )}
-    </div>
+    </Stack>
   );
 }

@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Badge, C, Icon, MONO, R, Spinner, confirm } from "../../ui";
+import {
+  Alert, Badge, Button, C, Card, Code, Field, Icon, MONO, Modal, R, SearchInput, Spinner, Table, Td, Textarea, Th, Tooltip, confirm,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
-import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, InputAdornment, InputLabel, MenuItem, Paper, Select, Table, TableBody, TableCell, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
+import { FormControl, InputLabel, Select, ToggleButton, ToggleButtonGroup } from "@mui/material";
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 const STATUS_STYLE = {
@@ -15,10 +17,7 @@ const STATUS_STYLE = {
 function StatusChip({ status, small }) {
   const s = STATUS_STYLE[status] || STATUS_STYLE.PENDING;
   return (
-    <Chip label={s.label} size="small"
-      sx={{ fontSize: small ? 11 : 11, fontWeight: 600, height: small ? 18 : 22,
-            background: s.bg, color: s.color, border: `1px solid ${s.border}`,
-            "& .MuiChip-label": { px: small ? "5px" : "8px" } }} />
+    <Badge>{s.label}</Badge>
   );
 }
 
@@ -26,12 +25,12 @@ function ReturnMeter({ rate }) {
   const pct   = Math.round(rate * 100);
   const color = rate >= 0.5 ? C.bad : rate >= 0.25 ? C.warn : C.good;
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 120 }}>
-      <Box sx={{ flex: 1, height: 6, borderRadius: 3, background: C.line, overflow: "hidden" }}>
-        <Box sx={{ width: `${pct}%`, height: "100%", borderRadius: 3, background: color }} />
-      </Box>
-      <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 12, color, minWidth: 34, textAlign: "right" }}>{pct}%</Typography>
-    </Box>
+    <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 120 }}>
+      <div style={{ flex: 1, height: 6, borderRadius: R.lg, background: C.line, overflow: "hidden" }}>
+        <div style={{ width: `${pct}%`, height: "100%", borderRadius: R.lg, background: color }} />
+      </div>
+      <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 12, color, minWidth: 34, textAlign: "right" }}>{pct}%</div>
+    </div>
   );
 }
 
@@ -43,8 +42,7 @@ function RiskChip({ level }) {
   };
   const s = MAP[level] || MAP.low;
   return (
-    <Chip label={s.label} size="small"
-      sx={{ fontWeight: 600, fontSize: 11, background: s.bg, color: s.color, border: `1px solid ${s.border}`, "& .MuiChip-label": { px: "8px" } }} />
+    <Badge>{s.label}</Badge>
   );
 }
 
@@ -56,140 +54,123 @@ function BlockModal({ customer, onConfirm, onClose }) {
 
   if (!customer) return null;
   return (
-    <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ background: C.badSoft, color: C.bad, fontWeight: 600, borderBottom: `1px solid ${C.badLine}` }}>
-        Block Customer
-      </DialogTitle>
-      <DialogContent sx={{ pt: "20px !important" }}>
-        <Box sx={{ display: "flex", gap: "16px", mb: "16px", flexWrap: "wrap" }}>
-          <Box>
-            <Typography sx={{ fontWeight: 600, fontSize: 16, color: C.ink }}>{customer.customer_name}</Typography>
-            <Typography sx={{ fontSize: 12, color: C.muted }}>
+    <Modal open onClose={onClose} title="Block Customer" size="md"
+        footer={<><Button onClick={onClose}>Cancel</Button>
+        <Button variant="dangerSolid" icon="block" onClick={handleConfirm} disabled={saving}>
+          {saving ? "Blocking…" : "Confirm Block"}
+        </Button></>}>
+<>
+        <div style={{ display: "flex", gap: "16px", marginBottom: "16px", flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 16, color: C.ink }}>{customer.customer_name}</div>
+            <div style={{ fontSize: 12, color: C.muted }}>
               {[customer.customer_address, customer.customer_city, customer.customer_state, customer.customer_pincode].filter(Boolean).join(", ")}
-            </Typography>
-          </Box>
-          <Box sx={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <Chip label={`${customer.returned} Returns`} size="small"
-              sx={{ background: C.badSoft, color: C.bad, border: `1px solid ${C.badLine}`, fontWeight: 600 }} />
-            <Chip label={`${customer.total_orders} Total Orders`} size="small"
-              sx={{ background: C.sunken, color: C.ink2, fontWeight: 500 }} />
-            <Chip label={`${Math.round(customer.return_rate * 100)}% Return Rate`} size="small"
-              sx={{ background: C.warnLine, color: C.warn, border: `1px solid ${C.warnLine}`, fontWeight: 600 }} />
-          </Box>
-        </Box>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <Badge tone="bad">{`${customer.returned} Returns`}</Badge>
+            <Badge>{`${customer.total_orders} Total Orders`}</Badge>
+            <Badge tone="warn">{`${Math.round(customer.return_rate * 100)}% Return Rate`}</Badge>
+          </div>
+        </div>
 
-        <Alert severity="warning" sx={{ mb: "14px", fontSize: 12 }}>
+        <Alert tone="warn" style={{ marginBottom: "14px" }}>
           This customer will be flagged on every future label parse. Block is based on <strong>return behaviour</strong>, not RTO.
         </Alert>
 
-        <TextField
-          label="Reason for blocking (optional)"
-          multiline rows={3} fullWidth size="small"
-          value={reason} onChange={e => setReason(e.target.value)}
-          placeholder={`e.g. ${customer.returned} returns out of ${customer.total_orders} orders — suspected serial returner`}
- />
-      </DialogContent>
-      <DialogActions sx={{ px: "24px", pb: "16px", gap: "8px" }}>
-        <Button onClick={onClose} variant="outlined" color="inherit">Cancel</Button>
-        <Button onClick={handleConfirm} disabled={saving} variant="contained" color="error" startIcon={<Icon name="block" />}>
-          {saving ? "Blocking…" : "Confirm Block"}
-        </Button>
-      </DialogActions>
-    </Dialog>
+        <Field label="Reason for blocking (optional)"><Textarea value={reason} placeholder={`e.g. ${customer.returned} returns out of ${customer.total_orders} orders — suspected serial returner`} onChange={e => setReason(e.target.value)} rows={3} /></Field>
+      </>
+      </Modal>
   );
 }
 
 // ── Expanded customer detail ──────────────────────────────────────────────────
 function CustomerDetail({ customer }) {
   return (
-    <Box sx={{ p: "16px 24px", background: C.warnSoft, borderTop: `2px solid ${C.warnLine}` }}>
-      <Box sx={{ display: "flex", gap: "24px", flexWrap: "wrap" }}>
+    <div style={{ padding: "16px 24px", background: C.warnSoft, borderTop: `2px solid ${C.warnLine}` }}>
+      <div style={{ display: "flex", gap: "24px", flexWrap: "wrap" }}>
 
         {/* Address */}
-        <Box sx={{ minWidth: 200 }}>
-          <Typography sx={{ fontSize: 11, fontWeight: 600, color: C.faint, mb: "4px" }}>Address</Typography>
-          <Typography sx={{ fontSize: 12, color: C.ink2 }}>{customer.customer_address || "—"}</Typography>
-          <Typography sx={{ fontSize: 11, color: C.muted }}>{[customer.customer_city, customer.customer_state].filter(Boolean).join(", ")} {customer.customer_pincode}</Typography>
-        </Box>
+        <div style={{ minWidth: 200 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: "4px" }}>Address</div>
+          <div style={{ fontSize: 12, color: C.ink2 }}>{customer.customer_address || "—"}</div>
+          <div style={{ fontSize: 11, color: C.muted }}>{[customer.customer_city, customer.customer_state].filter(Boolean).join(", ")} {customer.customer_pincode}</div>
+        </div>
 
         {/* SKU Breakdown */}
-        <Box sx={{ flex: 1, minWidth: 320 }}>
-          <Typography sx={{ fontSize: 11, fontWeight: 600, color: C.faint, mb: "8px" }}>
+        <div style={{ flex: 1, minWidth: 320 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: "8px" }}>
             SKU Breakdown ({customer.sku_breakdown?.length || 0} SKUs)
-          </Typography>
-          <Box sx={{ borderRadius: R.md, overflow: "hidden", border: `1px solid ${C.line}` }}>
-            <Table size="small" sx={{ width: "100%", borderCollapse: "collapse" }}>
-              <TableHead>
-                <TableRow sx={{ background: C.subtle }}>
-                  {["SKU", "Qty", "Orders", "Delivered", "Returned", "RTO"].map(h => (
-                    <TableCell key={h} sx={{ fontSize: 11, fontWeight: 600, color: C.muted, py: "6px", px: "10px", whiteSpace: "nowrap" }}>{h}</TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
+          </div>
+          <div style={{ borderRadius: R.md, overflow: "hidden", border: `1px solid ${C.line}` }}>
+            <Table dense>
+              <thead>
+                <tr>
+                  <Th>SKU</Th><Th>Qty</Th><Th num>Orders</Th><Th>Delivered</Th><Th>Returned</Th><Th>RTO</Th>
+                </tr>
+              </thead>
+              <tbody>
                 {(customer.sku_breakdown || []).map(row => (
-                  <TableRow key={row.sku} sx={{ background: C.surface, "&:hover": { background: C.subtle } }}>
-                    <TableCell sx={{ py: "6px", px: "10px" }}>
+                  <tr key={row.sku} style={{ background: C.surface }}>
+                    <Td>
                       <Badge tone="brand">{row.sku || "—"}</Badge>
-                    </TableCell>
-                    <TableCell sx={{ py: "6px", px: "10px", fontFamily: MONO, fontWeight: 600, fontSize: 13 }}>{row.qty}</TableCell>
-                    <TableCell sx={{ py: "6px", px: "10px", fontFamily: MONO, fontSize: 12 }}>{row.orders}</TableCell>
-                    <TableCell sx={{ py: "6px", px: "10px" }}>
-                      {row.delivered > 0 ? <Chip label={row.delivered} size="small" sx={{ background: C.goodLine, color: C.good, fontWeight: 600, height: 18, "& .MuiChip-label": { px: "6px", fontSize: 11 } }} /> : <span style={{ color: C.lineStrong }}>—</span>}
-                    </TableCell>
-                    <TableCell sx={{ py: "6px", px: "10px" }}>
-                      {row.returned > 0 ? <Chip label={row.returned} size="small" sx={{ background: C.badSoft, color: C.bad, fontWeight: 600, height: 18, "& .MuiChip-label": { px: "6px", fontSize: 11 } }} /> : <span style={{ color: C.lineStrong }}>—</span>}
-                    </TableCell>
-                    <TableCell sx={{ py: "6px", px: "10px" }}>
-                      {row.rto > 0 ? <Chip label={row.rto} size="small" sx={{ background: C.warnLine, color: C.warn, fontWeight: 600, height: 18, "& .MuiChip-label": { px: "6px", fontSize: 11 } }} /> : <span style={{ color: C.lineStrong }}>—</span>}
-                    </TableCell>
-                  </TableRow>
+                    </Td>
+                    <Td strong style={{ fontFamily: MONO }}>{row.qty}</Td>
+                    <Td num style={{ fontFamily: MONO }}>{row.orders}</Td>
+                    <Td>
+                      {row.delivered > 0 ? <Badge tone="good">{row.delivered}</Badge> : <span style={{ color: C.lineStrong }}>—</span>}
+                    </Td>
+                    <Td>
+                      {row.returned > 0 ? <Badge tone="bad">{row.returned}</Badge> : <span style={{ color: C.lineStrong }}>—</span>}
+                    </Td>
+                    <Td>
+                      {row.rto > 0 ? <Badge tone="warn">{row.rto}</Badge> : <span style={{ color: C.lineStrong }}>—</span>}
+                    </Td>
+                  </tr>
                 ))}
-              </TableBody>
+              </tbody>
             </Table>
-          </Box>
-        </Box>
+          </div>
+        </div>
 
         {/* Order History */}
-        <Box sx={{ flex: 1, minWidth: 340 }}>
-          <Typography sx={{ fontSize: 11, fontWeight: 600, color: C.faint, mb: "8px" }}>
+        <div style={{ flex: 1, minWidth: 340 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: "8px" }}>
             Order History ({customer.orders?.length || 0} orders)
-          </Typography>
-          <Box sx={{ maxHeight: 260, overflowY: "auto", borderRadius: R.md, border: `1px solid ${C.line}` }}>
-            <Table size="small" sx={{ width: "100%", borderCollapse: "collapse" }}>
-              <TableHead>
-                <TableRow sx={{ background: C.subtle, position: "sticky", top: 0, zIndex: 1 }}>
-                  {["Date", "Order ID", "SKU", "Qty", "Status"].map(h => (
-                    <TableCell key={h} sx={{ fontSize: 11, fontWeight: 600, color: C.muted, py: "6px", px: "10px", whiteSpace: "nowrap" }}>{h}</TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
+          </div>
+          <div style={{ maxHeight: 260, overflowY: "auto", borderRadius: R.md, border: `1px solid ${C.line}` }}>
+            <Table dense>
+              <thead>
+                <tr>
+                  <Th>Date</Th><Th>Order ID</Th><Th>SKU</Th><Th style={{ textAlign: "center" }}>Qty</Th><Th>Status</Th>
+                </tr>
+              </thead>
+              <tbody>
                 {(customer.orders || []).map((o, i) => (
-                  <TableRow key={`${o.order_id}-${i}`} sx={{ background: o.status === "RETURN" ? C.badSoft : C.surface, "&:hover": { background: C.subtle } }}>
-                    <TableCell sx={{ py: "5px", px: "10px", fontFamily: MONO, fontSize: 11, color: C.muted, whiteSpace: "nowrap" }}>
+                  <tr key={`${o.order_id}-${i}`} style={{ background: o.status === "RETURN" ? C.badSoft : C.surface }}>
+                    <Td nowrap muted style={{ fontFamily: MONO }}>
                       {o.order_date ? o.order_date.slice(0, 10) : "—"}
-                    </TableCell>
-                    <TableCell sx={{ py: "5px", px: "10px" }}>
-                      <Tooltip title={o.order_id} placement="top">
+                    </Td>
+                    <Td>
+                      <Tooltip title={o.order_id}>
                         <span style={{ fontFamily: MONO, fontSize: 11, color: C.faint }}>…{(o.order_id || "").slice(-10)}</span>
                       </Tooltip>
-                    </TableCell>
-                    <TableCell sx={{ py: "5px", px: "10px" }}>
+                    </Td>
+                    <Td>
                       <span style={{ fontFamily: MONO, fontSize: 11, color: C.brand, fontWeight: 500 }}>{o.sku || "—"}</span>
-                    </TableCell>
-                    <TableCell sx={{ py: "5px", px: "10px", fontFamily: MONO, fontSize: 12, textAlign: "center" }}>{o.qty}</TableCell>
-                    <TableCell sx={{ py: "5px", px: "10px" }}>
+                    </Td>
+                    <Td style={{ fontFamily: MONO, textAlign: "center" }}>{o.qty}</Td>
+                    <Td>
                       <StatusChip status={o.status} small />
-                    </TableCell>
-                  </TableRow>
+                    </Td>
+                  </tr>
                 ))}
-              </TableBody>
+              </tbody>
             </Table>
-          </Box>
-        </Box>
-      </Box>
-    </Box>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -200,103 +181,92 @@ function CustomerRow({ customer, onBlock, expandedKey, setExpandedKey }) {
 
   return (
     <>
-      <TableRow
-        sx={{
-          background: customer.is_blocked ? C.badSoft
+      <tr onClick={() => setExpandedKey(expanded ? null : key)} style={{ background: customer.is_blocked ? C.badSoft
             : customer.risk_level === "high" ? C.badSoft
             : customer.risk_level === "medium" ? C.warnSoft
-            : C.surface,
-          cursor: "pointer",
-          "&:hover": { background: C.warnSoft },
-        }}
-        onClick={() => setExpandedKey(expanded ? null : key)}
- >
+            : C.surface, cursor: "pointer" }}>
         {/* Expand toggle */}
-        <TableCell sx={{ py: "10px", px: "10px", width: 36 }}>
+        <Td style={{ width: 36 }}>
           {expanded ? <Icon name="up" size={20} style={{ color: C.faint }} /> : <Icon name="down" size={20} style={{ color: C.faint }} />}
-        </TableCell>
+        </Td>
 
         {/* Customer */}
-        <TableCell sx={{ py: "10px", px: "12px", minWidth: 180 }}>
-          <Box>
-            <Box sx={{ display: "flex", alignItems: "center", gap: "6px", mb: "2px" }}>
-              <Typography sx={{ fontWeight: 600, fontSize: 13, color: C.ink }}>{customer.customer_name}</Typography>
-              {customer.is_blocked && <Chip label="BLOCKED" size="small" sx={{ height: 16, fontSize: 11, fontWeight: 600, background: C.badSoft, color: C.bad, "& .MuiChip-label": { px: "5px" } }} />}
-            </Box>
-            <Typography sx={{ fontSize: 11, color: C.muted }}>{[customer.customer_city, customer.customer_state].filter(Boolean).join(", ")} {customer.customer_pincode}</Typography>
-          </Box>
-        </TableCell>
+        <Td style={{ minWidth: 180 }}>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px" }}>
+              <div style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>{customer.customer_name}</div>
+              {customer.is_blocked && <Badge tone="bad">BLOCKED</Badge>}
+            </div>
+            <div style={{ fontSize: 11, color: C.muted }}>{[customer.customer_city, customer.customer_state].filter(Boolean).join(", ")} {customer.customer_pincode}</div>
+          </div>
+        </Td>
 
         {/* Order counts */}
-        <TableCell sx={{ textAlign: "center", py: "10px", px: "12px" }}>
+        <Td style={{ textAlign: "center" }}>
           <span style={{ fontWeight: 600, fontSize: 20, color: C.ink }}>{customer.total_orders}</span>
-        </TableCell>
-        <TableCell sx={{ textAlign: "center", py: "10px", px: "12px" }}>
+        </Td>
+        <Td style={{ textAlign: "center" }}>
           <span style={{ fontWeight: 600, fontSize: 16, color: C.good }}>{customer.delivered}</span>
-        </TableCell>
-        <TableCell sx={{ textAlign: "center", py: "10px", px: "12px" }}>
+        </Td>
+        <Td style={{ textAlign: "center" }}>
           {customer.returned > 0
-            ? <Chip label={customer.returned} size="small" sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 14, background: C.badSoft, color: C.bad, border: `1px solid ${C.badLine}`, "& .MuiChip-label": { px: "10px" } }} />
+            ? <Code>{customer.returned}</Code>
             : <span style={{ color: C.lineStrong, fontSize: 14 }}>0</span>}
-        </TableCell>
-        <TableCell sx={{ textAlign: "center", py: "10px", px: "12px" }}>
+        </Td>
+        <Td style={{ textAlign: "center" }}>
           {customer.rto > 0
-            ? <Chip label={customer.rto} size="small" sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, background: C.warnLine, color: C.warn, border: `1px solid ${C.warnLine}`, "& .MuiChip-label": { px: "8px" } }} />
+            ? <Code>{customer.rto}</Code>
             : <span style={{ color: C.lineStrong, fontSize: 13 }}>0</span>}
-        </TableCell>
+        </Td>
 
         {/* Return rate */}
-        <TableCell sx={{ py: "10px", px: "12px", minWidth: 140 }}>
+        <Td style={{ minWidth: 140 }}>
           <ReturnMeter rate={customer.return_rate} />
-        </TableCell>
+        </Td>
 
         {/* SKUs */}
-        <TableCell sx={{ py: "10px", px: "12px", maxWidth: 200 }}>
-          <Box sx={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+        <Td style={{ maxWidth: 200 }}>
+          <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
             {(customer.sku_breakdown || []).slice(0, 3).map(s => (
-              <Chip key={s.sku} label={s.sku || "?"} size="small"
-                sx={{ fontFamily: MONO, fontSize: 11, background: C.brandSoft, color: C.brand, border: `1px solid ${C.brandLine}`, height: 18, "& .MuiChip-label": { px: "5px" } }} />
+              <Code key={s.sku}>{s.sku || "?"}</Code>
             ))}
             {(customer.sku_breakdown || []).length > 3 && (
-              <Chip label={`+${customer.sku_breakdown.length - 3}`} size="small"
-                sx={{ fontSize: 11, background: C.sunken, color: C.muted, height: 18, "& .MuiChip-label": { px: "5px" } }} />
+              <Badge>{`+${customer.sku_breakdown.length - 3}`}</Badge>
             )}
-          </Box>
-        </TableCell>
+          </div>
+        </Td>
 
         {/* Risk */}
-        <TableCell sx={{ py: "10px", px: "12px" }}>
+        <Td>
           <RiskChip level={customer.risk_level} />
-        </TableCell>
+        </Td>
 
         {/* Last order */}
-        <TableCell sx={{ py: "10px", px: "12px" }}>
-          <Typography sx={{ fontSize: 11, color: C.muted, fontFamily: MONO }}>
+        <Td>
+          <div style={{ fontSize: 11, color: C.muted, fontFamily: MONO }}>
             {customer.last_order ? customer.last_order.slice(0, 10) : "—"}
-          </Typography>
-        </TableCell>
+          </div>
+        </Td>
 
         {/* Block action */}
-        <TableCell sx={{ py: "10px", px: "12px" }} onClick={e => e.stopPropagation()}>
+        <Td onClick={e => e.stopPropagation()}>
           {customer.is_blocked
-            ? <Chip label="Blocked" size="small" sx={{ background: C.badSoft, color: C.bad, fontWeight: 600, fontSize: 11 }} />
+            ? <Badge tone="bad">Blocked</Badge>
             : (
-              <Button size="small" variant="contained" color="error" startIcon={<Icon name="block" size={13} />}
-                onClick={() => onBlock(customer)}
-                sx={{ fontSize: 11, px: "10px", py: "3px", textTransform: "none", fontWeight: 600 }}>
+              <Button variant="dangerSolid" size="sm" icon="block" onClick={() => onBlock(customer)}>
                 Block
               </Button>
             )}
-        </TableCell>
-      </TableRow>
+        </Td>
+      </tr>
 
       {/* Expanded detail */}
       {expanded && (
-        <TableRow>
-          <TableCell colSpan={11} sx={{ p: 0, borderBottom: `2px solid ${C.warnLine}` }}>
+        <tr>
+          <Td colSpan={11}>
             <CustomerDetail customer={customer} />
-          </TableCell>
-        </TableRow>
+          </Td>
+        </tr>
       )}
     </>
   );
@@ -369,19 +339,19 @@ export function FraudCustomersTab() {
   const returnCount = suspects.reduce((s, c) => s + c.returned, 0);
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
       <BlockModal customer={blockTarget} onConfirm={reason => handleBlock(blockTarget, reason)} onClose={() => setBlockTarget(null)} />
 
       {/* Header */}
-      <Box>
-        <Typography sx={{ fontWeight: 600, fontSize: 20, color: C.ink, mb: "4px" }}>Fraud / Return Customers</Typography>
-        <Typography sx={{ fontSize: 13, color: C.faint }}>
+      <div>
+        <div style={{ fontWeight: 600, fontSize: 20, color: C.ink, marginBottom: "4px" }}>Fraud / Return Customers</div>
+        <div style={{ fontSize: 13, color: C.faint }}>
           Customers grouped by same name + same address. Risk is based on <strong>RETURN rate</strong> (not RTO). Block a customer to get a warning on future label uploads.
-        </Typography>
-      </Box>
+        </div>
+      </div>
 
       {/* KPI strip */}
-      <Box sx={{ display: "flex", gap: "14px", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: "14px", flexWrap: "wrap" }}>
         {[
           { label: "High Risk",      value: highCount,        color: C.bad, bg: C.badSoft },
           { label: "Medium Risk",    value: medCount,         color: C.warn, bg: C.warnLine },
@@ -389,12 +359,12 @@ export function FraudCustomersTab() {
           { label: "Total Returns",  value: returnCount,      color: C.bad, bg: C.badSoft },
           { label: "Blocked",        value: blocked.length,   color: C.ink2, bg: C.sunken },
         ].map(k => (
-          <Paper key={k.label} elevation={0} sx={{ border: `1px solid ${k.bg}`, borderRadius: 2, p: "12px 18px", minWidth: 130, flex: "1 1 130px" }}>
-            <Typography sx={{ fontSize: 11, fontWeight: 600, color: C.faint, mb: "4px" }}>{k.label}</Typography>
-            <Typography sx={{ fontSize: 24, fontWeight: 600, fontFamily: MONO, color: k.color }}>{k.value}</Typography>
-          </Paper>
+          <Card key={k.label} style={{ minWidth: 130, flex: "1 1 130px" }}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: "4px" }}>{k.label}</div>
+            <div style={{ fontSize: 24, fontWeight: 600, fontFamily: MONO, color: k.color }}>{k.value}</div>
+          </Card>
         ))}
-      </Box>
+      </div>
 
       {/* View toggle */}
       <ToggleButtonGroup value={activeView} exclusive onChange={(_, v) => v && setActiveView(v)} size="small">
@@ -404,63 +374,55 @@ export function FraudCustomersTab() {
 
       {/* ── Suspects view ── */}
       {activeView === "suspects" && (
-        <Box sx={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
 
           {/* Filter bar */}
-          <Paper variant="outlined" sx={{ p: "12px 18px", display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center", borderRadius: 2 }}>
-            <TextField
-              value={searchQ} onChange={e => setSearchQ(e.target.value)}
-              placeholder="Search name, pincode, city, address…" size="small" sx={{ width: 260 }}
-              InputProps={{ startAdornment: <InputAdornment position="start"><Icon name="search" size={18} style={{ color: "text.disabled" }} /></InputAdornment> }}
- />
-            <Box sx={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Typography sx={{ fontSize: 12, fontWeight: 600, color: C.muted }}>Risk:</Typography>
+          <Card style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
+            <SearchInput value={searchQ} onChange={setSearchQ} placeholder="Search name, pincode, city, address…" style={{ width: 260 }} />
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>Risk:</div>
               {["all","high","medium","low"].map(r => (
-                <Button key={r} size="small"
-                  variant={riskFilter === r ? "contained" : "outlined"}
-                  color={r === "high" ? "error" : r === "medium" ? "warning" : r === "low" ? "success" : "inherit"}
-                  onClick={() => setRiskFilter(r)}
-                  sx={{ textTransform: "capitalize", minWidth: 56, fontWeight: riskFilter === r ? 600 : 500 }}>
+                <Button key={r} variant={riskFilter === r ? "primary" : "secondary"} size="sm" onClick={() => setRiskFilter(r)} style={{ minWidth: 56 }}>
                   {r.charAt(0).toUpperCase() + r.slice(1)}
                 </Button>
               ))}
-            </Box>
+            </div>
             <FormControl size="small" sx={{ minWidth: 110 }}>
               <InputLabel>Min orders</InputLabel>
               <Select value={minOrders} label="Min orders" onChange={e => setMinOrders(Number(e.target.value))}>
-                {[1,2,3,5,10].map(n => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+                {[1,2,3,5,10].map(n => <option key={n} value={n}>{n}</option>)}
               </Select>
             </FormControl>
             {loading && <Spinner size={18} />}
-          </Paper>
+          </Card>
 
           {/* Risk legend */}
-          <Paper variant="outlined" sx={{ p: "10px 16px", background: C.warnSoft, borderColor: C.warnLine, borderRadius: 2 }}>
-            <Typography sx={{ fontSize: 11, fontWeight: 600, color: C.warn, mb: "6px" }}>How risk is calculated (based on RETURN, not RTO)</Typography>
-            <Box sx={{ display: "flex", gap: "20px", flexWrap: "wrap" }}>
-              <Typography sx={{ fontSize: 12, color: C.ink2 }}><strong style={{ color: C.bad }}>High Risk</strong> — Return rate ≥ 50% OR ≥ 3 returns</Typography>
-              <Typography sx={{ fontSize: 12, color: C.ink2 }}><strong style={{ color: C.warn }}>Medium</strong> — Return rate ≥ 25% OR ≥ 2 returns</Typography>
-              <Typography sx={{ fontSize: 12, color: C.ink2 }}><strong style={{ color: C.good }}>Low</strong> — below thresholds</Typography>
-              <Typography sx={{ fontSize: 11, color: C.faint }}>Only customers with ≥ {minOrders} orders shown · Click row to expand full history</Typography>
-            </Box>
-          </Paper>
+          <Card tone="warn">
+            <div style={{ fontSize: 11, fontWeight: 600, color: C.warn, marginBottom: "6px" }}>How risk is calculated (based on RETURN, not RTO)</div>
+            <div style={{ display: "flex", gap: "20px", flexWrap: "wrap" }}>
+              <div style={{ fontSize: 12, color: C.ink2 }}><strong style={{ color: C.bad }}>High Risk</strong> — Return rate ≥ 50% OR ≥ 3 returns</div>
+              <div style={{ fontSize: 12, color: C.ink2 }}><strong style={{ color: C.warn }}>Medium</strong> — Return rate ≥ 25% OR ≥ 2 returns</div>
+              <div style={{ fontSize: 12, color: C.ink2 }}><strong style={{ color: C.good }}>Low</strong> — below thresholds</div>
+              <div style={{ fontSize: 11, color: C.faint }}>Only customers with ≥ {minOrders} orders shown · Click row to expand full history</div>
+            </div>
+          </Card>
 
           {/* Table */}
           {!loading && filtered.length === 0 ? (
-            <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: 2, p: "40px 24px", textAlign: "center" }}>
-              <Typography sx={{ color: C.faint }}>No customers found matching the current filters.</Typography>
-            </Paper>
+            <Card style={{ textAlign: "center" }}>
+              <div style={{ color: C.faint }}>No customers found matching the current filters.</div>
+            </Card>
           ) : (
-            <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: 2, overflow: "hidden" }}>
-              <Box sx={{ p: "12px 18px 8px", display: "flex", alignItems: "center", gap: "10px" }}>
-                <Typography sx={{ fontWeight: 600, fontSize: 14, color: C.ink }}>Customer Risk Analysis</Typography>
-                <Chip label={`${filtered.length} customers`} size="small" sx={{ fontWeight: 600 }} />
-                <Typography sx={{ fontSize: 11, color: C.faint, ml: "auto" }}>Click any row to see full order history &amp; SKU breakdown</Typography>
-              </Box>
-              <Box sx={{ overflowX: "auto" }}>
-                <Table size="small" sx={{ width: "100%", borderCollapse: "collapse" }}>
-                  <TableHead>
-                    <TableRow>
+            <Card pad={false}>
+              <div style={{ padding: "12px 18px 8px", display: "flex", alignItems: "center", gap: "10px" }}>
+                <div style={{ fontWeight: 600, fontSize: 14, color: C.ink }}>Customer Risk Analysis</div>
+                <Badge>{`${filtered.length} customers`}</Badge>
+                <div style={{ fontSize: 11, color: C.faint, marginLeft: "auto" }}>Click any row to see full order history &amp; SKU breakdown</div>
+              </div>
+              <div style={{ overflowX: "auto" }}>
+                <Table dense>
+                  <thead>
+                    <tr>
                       {[
                         ["",         "center", 36 ],
                         ["Customer", "left",   200],
@@ -474,13 +436,13 @@ export function FraudCustomersTab() {
                         ["Last Order","left",  100],
                         ["Action",   "center", 90 ],
                       ].map(([h, a, w]) => (
-                        <TableCell key={h || "exp"} sx={{ textAlign: a, fontSize: 11, fontWeight: 600, color: C.muted, background: C.subtle, borderBottom: `1px solid ${C.line}`, py: "9px", px: "12px", minWidth: w, whiteSpace: "nowrap" }}>
+                        <Th key={h || "exp"} style={{ minWidth: w }}>
                           {h}
-                        </TableCell>
+                        </Th>
                       ))}
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
+                    </tr>
+                  </thead>
+                  <tbody>
                     {filtered.map(customer => (
                       <CustomerRow
                         key={`${customer.customer_name}|${customer.customer_pincode}`}
@@ -490,71 +452,70 @@ export function FraudCustomersTab() {
                         setExpandedKey={setExpandedKey}
  />
                     ))}
-                  </TableBody>
+                  </tbody>
                 </Table>
-              </Box>
-            </Paper>
+              </div>
+            </Card>
           )}
-        </Box>
+        </div>
       )}
 
       {/* ── Blocked customers view ── */}
       {activeView === "blocked" && (
-        <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: 2, overflow: "hidden" }}>
-          <Box sx={{ p: "12px 18px 8px", display: "flex", alignItems: "center", gap: "10px" }}>
-            <Typography sx={{ fontWeight: 600, fontSize: 14, color: C.ink }}>Blocked Customers</Typography>
-            <Chip label={blocked.length} size="small" sx={{ fontWeight: 600, background: C.badSoft, color: C.bad }} />
-          </Box>
-          <Box sx={{ overflowX: "auto" }}>
-            <Table size="small" sx={{ width: "100%", borderCollapse: "collapse" }}>
-              <TableHead>
-                <TableRow>
+        <Card pad={false}>
+          <div style={{ padding: "12px 18px 8px", display: "flex", alignItems: "center", gap: "10px" }}>
+            <div style={{ fontWeight: 600, fontSize: 14, color: C.ink }}>Blocked Customers</div>
+            <Badge tone="bad">{blocked.length}</Badge>
+          </div>
+          <div style={{ overflowX: "auto" }}>
+            <Table dense>
+              <thead>
+                <tr>
                   {[["Customer","left",180],["Address","left",200],["Pincode","left",90],["Reason","left",200],["Blocked On","left",110],["Action","center",100]].map(([h,a,w]) => (
-                    <TableCell key={h} sx={{ textAlign: a, fontSize: 11, fontWeight: 600, color: C.muted, background: C.subtle, borderBottom: `1px solid ${C.line}`, py: "9px", px: "14px", minWidth: w }}>{h}</TableCell>
+                    <Th key={h} style={{ minWidth: w }}>{h}</Th>
                   ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
+                </tr>
+              </thead>
+              <tbody>
                 {blocked.map(bc => (
-                  <TableRow key={bc.id} sx={{ background: C.surface, "&:hover": { background: C.badSoft } }}>
-                    <TableCell sx={{ py: "10px", px: "14px" }}>
-                      <Typography sx={{ fontWeight: 600, fontSize: 13, color: C.ink }}>{bc.customer_name}</Typography>
-                      <Typography sx={{ fontSize: 11, color: C.muted }}>{[bc.customer_city, bc.customer_state].filter(Boolean).join(", ")}</Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: "10px", px: "14px" }}>
-                      <Typography sx={{ fontSize: 12, color: C.ink2 }}>{bc.customer_address || "—"}</Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: "10px", px: "14px" }}>
+                  <tr key={bc.id} style={{ background: C.surface }}>
+                    <Td>
+                      <div style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>{bc.customer_name}</div>
+                      <div style={{ fontSize: 11, color: C.muted }}>{[bc.customer_city, bc.customer_state].filter(Boolean).join(", ")}</div>
+                    </Td>
+                    <Td>
+                      <div style={{ fontSize: 12, color: C.ink2 }}>{bc.customer_address || "—"}</div>
+                    </Td>
+                    <Td>
                       <span style={{ fontFamily: MONO, fontSize: 12, color: C.muted }}>{bc.customer_pincode}</span>
-                    </TableCell>
-                    <TableCell sx={{ py: "10px", px: "14px" }}>
-                      <Typography sx={{ fontSize: 12, color: C.muted, fontStyle: bc.reason ? "normal" : "italic" }}>
+                    </Td>
+                    <Td>
+                      <div style={{ fontSize: 12, color: C.muted, fontStyle: bc.reason ? "normal" : "italic" }}>
                         {bc.reason || "No reason given"}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: "10px", px: "14px" }}>
-                      <Typography sx={{ fontSize: 11, fontFamily: MONO, color: C.faint }}>
+                      </div>
+                    </Td>
+                    <Td>
+                      <div style={{ fontSize: 11, fontFamily: MONO, color: C.faint }}>
                         {new Date(bc.blocked_at).toLocaleDateString("en-IN")}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: "10px", px: "14px", textAlign: "center" }}>
-                      <Button size="small" variant="outlined" color="success" startIcon={<Icon name="checkCircle" />}
-                        onClick={() => handleUnblock(bc.id)} sx={{ fontSize: 11, px: "10px", py: "3px", textTransform: "none" }}>
+                      </div>
+                    </Td>
+                    <Td style={{ textAlign: "center" }}>
+                      <Button size="sm" icon="checkCircle" onClick={() => handleUnblock(bc.id)}>
                         Unblock
                       </Button>
-                    </TableCell>
-                  </TableRow>
+                    </Td>
+                  </tr>
                 ))}
                 {blocked.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={6} sx={{ textAlign: "center", py: "40px", color: C.faint }}>No blocked customers</TableCell>
-                  </TableRow>
+                  <tr>
+                    <Td colSpan={6} muted style={{ textAlign: "center" }}>No blocked customers</Td>
+                  </tr>
                 )}
-              </TableBody>
+              </tbody>
             </Table>
-          </Box>
-        </Paper>
+          </div>
+        </Card>
       )}
-    </Box>
+    </div>
   );
 }

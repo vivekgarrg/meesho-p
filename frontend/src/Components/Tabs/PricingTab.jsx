@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { Alert, Badge, Button, C, Card, Field, Icon, Input, MONO, R, SHADOW, Select, Table, Td, Th, confirm, fmt, useIsMobile } from "../../ui";
+import {
+  Alert, Badge, Button, C, Card, Field, Icon, Input, MONO, R, Row, SHADOW, Select, Stack, Table, Td, Th, confirm, fmt, num, useIsMobile,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 import useSWR, { mutate as globalMutate } from "swr";
 import { btn, S } from "../../legacy";
@@ -124,12 +126,12 @@ function PriceFields({ form, setForm, cols = "2fr 1fr 1fr 1fr", showNotes = fals
 function ActionPanel({ accent, icon, title, right, children }) {
   return (
     <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md, padding: "12px 14px" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, gap: 10, flexWrap: "wrap" }}>
+      <Row gap={10} style={{ justifyContent: "space-between", marginBottom: 10 }}>
         <p style={{ fontSize: 11, fontWeight: 600, color: accent, display: "flex", alignItems: "center", gap: 6, margin: 0 }}>
           <span style={{ fontSize: 12 }}>{icon}</span>{title}
         </p>
         {right}
-      </div>
+      </Row>
       {children}
     </div>
   );
@@ -138,12 +140,12 @@ function ActionPanel({ accent, icon, title, right, children }) {
 // ── price timeline visualization ──────────────────────────────────────────────
 function PriceTimeline({ histories, onDelete, onAdd }) {
   if (histories.length === 0) return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+    <Row gap={12}>
       <p style={{ fontSize: 12, color: C.faint, fontStyle: "italic" }}>
         No price history — add an entry to track price changes over time and enable date-accurate profit calculation.
       </p>
       <Button icon="add" onClick={onAdd} size="sm">Add First Entry</Button>
-    </div>
+    </Row>
   );
 
   return (
@@ -838,7 +840,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
         onClick={() => { setOpen(o => !o); if (!open) setPanel(null); }}>
 
         {/* Row 1 — chevron, photo, identity, price */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <Row gap={12}>
           <span style={{ fontSize: 12, color: C.faint, minWidth: 14 }}>{<Icon name={open ? "down" : "right"} size={16} />}</span>
 
           {/* Photo — pasted Meesho catalog image, or a badge saying there isn't one */}
@@ -884,13 +886,13 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
  variant="primary" size="sm">SKU</Button>
             </div>
           )}
-        </div>
+        </Row>
 
         {/* Row 2 — what this group has actually SOLD, then its catalogue
             status. Units delivered sits first and loudest: on a pricing
             screen, "how many of these have I actually sold" is the number
             every price decision hangs off, and it was missing entirely. */}
-        <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", marginTop: 9, paddingLeft: 26 }}>
+        <Row gap={14} style={{ marginTop: 9, paddingLeft: 26 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
             <span style={{ fontSize: 16, fontWeight: 700, color: unitsSold > 0 ? C.good : C.lineStrong, lineHeight: 1 }}>
               {unitsSold.toLocaleString("en-IN")}
@@ -939,7 +941,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
               {componentCount} ingredient{componentCount !== 1 ? "s" : ""}
             </Badge>
           )}
-        </div>
+        </Row>
       </div>
 
       {/* ── Expanded body ─────────────────────────────────────────────────────── */}
@@ -949,7 +951,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
           {/* Action bar — the common actions on the left, record-management
               (rename/edit/delete) set apart on the right by the flexible
               spacer, same grouping as before, just visually tidier. */}
-          <div style={{ display: "flex", gap: 6, padding: "10px 16px", background: C.subtle, flexWrap: "wrap", alignItems: "center" }}>
+          <Row gap={6} style={{ padding: "10px 16px", background: C.subtle }}>
             <Button icon="close" onClick={() => toggle("history")} variant={panel === "history" ? "secondary" : "secondary"} size="sm">
               {panel === "history" ? "Cancel" : "Add Price Entry"}
             </Button>
@@ -1008,7 +1010,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
               {panel === "merge" ? "Cancel" : "Merge"}
             </Button>
             <Button icon="trash" onClick={deleteParent} variant="danger" size="sm">Delete</Button>
-          </div>
+          </Row>
 
           {/* Panel area */}
           {panel && (
@@ -1042,10 +1044,10 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
               )}
               {panel === "link" && (
                 <ActionPanel accent={C.info} icon="link" title="Link Existing SKU">
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <Row gap={10}>
                     <p style={{ fontSize: 12, color: C.ink2, whiteSpace: "nowrap" }}>= name-match suggestions · or drag a SKU from the tray above</p>
                     <SkuDropdown parentId={parent.item_id} onSelect={linkSku} unlinked={unlinked} />
-                  </div>
+                  </Row>
                 </ActionPanel>
               )}
               {panel === "suggest" && (
@@ -1062,7 +1064,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                       Nothing unlinked looks like it belongs here.
                     </p>
                   ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <Stack gap={6}>
                       {suggestions.map(sg => (
                         <div key={sg.sku_id} style={{
                           display: "flex", alignItems: "center", gap: 9, padding: "7px 10px",
@@ -1091,7 +1093,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                           </Button>
                         </div>
                       ))}
-                    </div>
+                    </Stack>
                   )}
                 </ActionPanel>
               )}
@@ -1113,13 +1115,13 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                     ))}
                   </div>
 
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
+                  <Row gap={8} style={{ marginBottom: 10 }}>
                     <Button icon="refresh" onClick={syncMeesho} disabled={syncing} size="sm">
                       {syncing ? "Syncing with Meesho…" : "Sync with Meesho"}
                     </Button>
                     <Button onClick={() => setSheetPick({})} size="sm">Clear</Button>
                     <span style={{ fontSize: 11, color: C.faint }}>{Object.values(sheetPick).filter(Boolean).length} selected</span>
-                  </div>
+                  </Row>
 
                   {!everywhere ? (
                     <p style={{ fontSize: 12, color: C.faint }}>Loading every business's SKUs…</p>
@@ -1131,8 +1133,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                     const msp = Number(sheetPrice.msp) || null;
                     return (
                       <div key={b.business_id} style={{ border: `1px solid ${C.line}`, borderRadius: R.md, overflow: "hidden", marginBottom: 12 }}>
-                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "8px 10px", background: C.subtle,
-                          borderBottom: `1px solid ${C.line}` }}>
+                        <Row gap={8} style={{ padding: "8px 10px", background: C.subtle, borderBottom: `1px solid ${C.line}` }}>
                           <input type="checkbox" aria-label={`All of ${b.business_name}'s listed SKUs`}
                             checked={listed.length > 0 && picked === listed.length} disabled={!listed.length}
                             onChange={(e) => setSheetPick((p) => {
@@ -1153,7 +1154,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                           <Button icon="mail" onClick={() => openTicket(b)} disabled={!picked || !b.connected}
                             title={b.connected ? "" : "Connect this business's Meesho account first"}
  variant="soft" size="sm">Send to {b.business_name}…</Button>
-                        </div>
+                        </Row>
                         {b.rows.map((r, i) => {
                           const key = `${b.business_id}|${r.sku_id}`;
                           const ready = r.meesho.length > 0;
@@ -1214,7 +1215,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                       are filled in from your inventory upload.
                     </p>
 
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
+                    <Row gap={8} style={{ marginBottom: 10 }}>
                       <Button onClick={() => setStockMode("zero")}
  variant={zero ? "danger" : "secondary"} size="sm">
                         0 — stop selling
@@ -1230,7 +1231,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                           placeholder="e.g. 50"
  size="sm" style={{ width: 110 }} />
                       )}
-                    </div>
+                    </Row>
 
                     {children === null ? (
                       <p style={{ fontSize: 12, color: C.faint }}>Loading SKUs…</p>
@@ -1266,7 +1267,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                       </div>
                     )}
 
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <Row gap={8}>
                       <Button icon="download" onClick={downloadStockSheet} disabled={stockBusy}
  variant={zero ? "danger" : "primary"} size="sm">
                         {stockBusy ? "Building…" : zero ? "Download stop-sale sheet" : "Download stock sheet"}
@@ -1276,7 +1277,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                         {picked.length} SKU{picked.length === 1 ? "" : "s"} · {lines} sheet line{lines === 1 ? "" : "s"}
                         {lines > picked.length ? " (some have several variations)" : ""}
                       </span>
-                    </div>
+                    </Row>
                     <p style={{ fontSize: 11, color: C.muted, marginTop: 8 }}>
                       Nothing is sent to Meesho from here — upload the downloaded file on Meesho's
                       bulk inventory page.
@@ -1317,7 +1318,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                   </div>
                 }>
                   {/* Picture by link — alongside the upload button, so a parent can have either. */}
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+                  <Row gap={8} style={{ marginBottom: 12 }}>
                     <label className="ui-field__label" style={{ margin: 0 }}>Image link</label>
                     <Input value={photoLink} onChange={(e) => setPhotoLink(e.target.value)}
                       placeholder="https://images.meesho.com/images/products/…"
@@ -1328,7 +1329,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
  variant="primary" size="sm">
                       {savingLink ? "Saving…" : "Save link"}
                     </Button>
-                  </div>
+                  </Row>
                   {storageConfig && !storageConfig.enabled && (
                     <p style={{ fontSize: 12, color: storageConfig.problem ? C.bad : C.muted, marginBottom: 10 }}>
                       {storageConfig.problem
@@ -1592,25 +1593,25 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                 <Table>
                   <thead>
                     <tr>
-                      <th>SKU ID</th>
+                      <Th>SKU ID</Th>
                       <Th num title="Units delivered — the SKUs that actually sold">Sold</Th>
                       <Th num>Orders</Th>
                       <Th num>Item Price</Th>
                       <Th num>Tax %</Th>
                       <Th num>Final Price</Th>
-                      <th style={{ width: 60 }} />
+                      <Th style={{ width: 60 }} />
                     </tr>
                   </thead>
                   <tbody>
                     {(children || []).map((ch, i) => (
                       <tr key={ch.id ?? ch.sku_id}>
-                        <td>
+                        <Td>
                           <Badge tone="info">
                             ↳ {ch.sku_id}
                           </Badge>
-                        </td>
+                        </Td>
                         <Td num strong tone={ch.units_sold ? "good" : undefined}>
-                          {(ch.units_sold || 0).toLocaleString("en-IN")}
+                          {num(ch.units_sold || 0)}
                         </Td>
                         <Td num tone={undefined}>
                           {ch.order_count || 0}
@@ -1622,12 +1623,12 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                         <Td num>
                           <span style={{ fontWeight: 600, color: C.brand }}>{fmt(ch.final_price ?? parent.final_price)}</span>
                         </Td>
-                        <td style={{ textAlign: "center" }}>
+                        <Td style={{ textAlign: "center" }}>
                           <button onClick={() => unlinkSku(ch.sku_id)} style={{ background: "none", border: "none", cursor: "pointer", color: C.lineStrong, fontSize: 14, padding: "2px 6px", borderRadius: R.sm }}
                             onMouseEnter={e => e.target.style.color = C.bad}
                             onMouseLeave={e => e.target.style.color = C.lineStrong}
                             title="Unlink"></button>
-                        </td>
+                        </Td>
                       </tr>
                     ))}
                   </tbody>
@@ -1700,10 +1701,10 @@ function MergePanel({ parent, notify, onDone }) {
         Two parents for the same product? Pick the one to <b>keep</b>. Every SKU of <b >{parent.item_id}</b> moves
         under it at its price — with the stock, tasks, listings and pauses — and <b >{parent.item_id}</b> is removed.
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <Row gap={8}>
         <Input value={q} onChange={(e) => { setQ(e.target.value); setTarget(""); }} placeholder="Search the parent to keep…" autoFocus
  style={{ flex: "1 1 220px", minWidth: 0 }} />
-      </div>
+      </Row>
       {!target && term && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
           {options.length === 0 ? <span style={{ fontSize: 12, color: C.faint }}>{found ? "No other parent matches." : "Searching…"}</span>
@@ -1714,7 +1715,7 @@ function MergePanel({ parent, notify, onDone }) {
         </div>
       )}
       {target && (
-        <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+        <Stack gap={8} style={{ marginTop: 10 }}>
           {isLoading && <span style={{ fontSize: 12, color: C.faint }}>Checking…</span>}
           {pvErr && <span style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>Couldn't check this merge.</span>}
           {pv && (
@@ -1739,7 +1740,7 @@ function MergePanel({ parent, notify, onDone }) {
               </div>
             </>
           )}
-        </div>
+        </Stack>
       )}
     </ActionPanel>
   );
@@ -1820,7 +1821,7 @@ function AddParentForm({ onSaved, onCancel, notify }) {
 
   return (
     <div style={{ background: C.surface, border: `2px solid ${C.brand}`, borderRadius: R.lg, padding: "18px 20px" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
+      <Row gap={10} style={{ justifyContent: "space-between", marginBottom: 14 }}>
         <p style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>New Parent SKU</p>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ fontSize: 13, color: C.muted }}>Final price: <strong style={{ color: C.brand, fontSize: 16 }}>{ready ? fmt(preview) : "—"}</strong>
@@ -1830,7 +1831,7 @@ function AddParentForm({ onSaved, onCancel, notify }) {
             {saving ? "Creating…" : "Create Parent"}
           </Button>
         </div>
-      </div>
+      </Row>
       <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", gap: 12 }}>
         <div>
           <label className="ui-field__label">Parent ID *</label>
@@ -1994,7 +1995,7 @@ function CreateParentFromSkuModal({ sku, onSaved, onCancel }) {
         </div>
 
         {/* Footer */}
-        <div style={{ padding: "14px 20px", borderTop: `1px solid ${C.sunken}`, display: "flex", alignItems: "center", justifyContent: "space-between", background: C.subtle, flexWrap: "wrap", gap: 10 }}>
+        <Row gap={10} style={{ padding: "14px 20px", borderTop: `1px solid ${C.sunken}`, justifyContent: "space-between", background: C.subtle }}>
           <span style={{ fontSize: 13, color: C.muted }}>
             Final price: <strong style={{ color: C.good, fontSize: 16 }}>{fmt(preview)}</strong>
           </span>
@@ -2002,7 +2003,7 @@ function CreateParentFromSkuModal({ sku, onSaved, onCancel }) {
             <Button onClick={onCancel} >Cancel</Button>
             <Button onClick={save} disabled={saving} variant="primary">{saving ? "Creating…" : "Create & Link"}</Button>
           </div>
-        </div>
+        </Row>
       </div>
     </div>
   );
@@ -2377,7 +2378,7 @@ export function PricingTab() {
     <>
       {/* Everything that changes the catalogue as a whole lives on this
           tab's own action row, not in the page header. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <Row gap={8}>
         <div style={{ marginRight: "auto" }}>
           <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>Parent groups</div>
           <div style={{ fontSize: 12, color: C.faint }}>
@@ -2401,7 +2402,7 @@ export function PricingTab() {
         <button onClick={() => setShowAdd(o => !o)} style={actionBtn(true)}>
           {showAdd ? "Close" : "+ New Parent Group"}
         </button>
-      </div>
+      </Row>
 
       {showMissing && missingSkus.length > 0 && (
         <Alert tone="bad">
@@ -2425,7 +2426,7 @@ export function PricingTab() {
       {/* Search + sort + active filter. "Best selling" is the order someone
           making pricing decisions actually wants. */}
       <Card style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <Row gap={10}>
           <Input
             value={search}
             onChange={e => setSearch(e.target.value)}
@@ -2458,9 +2459,9 @@ export function PricingTab() {
               );
             })}
           </div>
-        </div>
+        </Row>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <Row gap={8}>
           <span style={{ fontSize: 12, color: C.muted }}>
             Showing <strong style={{ color: C.ink }}>{visibleParents.length}</strong> of {parents.length} group{parents.length === 1 ? "" : "s"}{search ? " matching" : ""}
           </span>
@@ -2480,7 +2481,7 @@ export function PricingTab() {
               {trueUnlinkedCount} SKU{trueUnlinkedCount === 1 ? "" : "s"} not linked yet → SKU Link
             </button>
           )}
-        </div>
+        </Row>
       </Card>
 
       {loading ? (
@@ -2492,13 +2493,13 @@ export function PricingTab() {
             : search ? "No results matching your search." : "No parent SKUs yet - create your first parent group."}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <Stack gap={8}>
           {visibleParents.map(p => (
             <ParentCard key={p.item_id} parent={p} notify={notify} onOptOut={setOptOut}
               onLink={linkSku} dragging={dragging} unlinked={unlinked} masterItems={masterItems}
               sales={sales[p.item_id]} />
           ))}
-        </div>
+        </Stack>
       )}
     </>
   );
@@ -2517,8 +2518,7 @@ export function PricingTab() {
       }}>
         {/* Unlinked SKUs */}
         <Card pad={false} style={{ minWidth: 0 }}>
-          <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.sunken}`,
-            display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <Row gap={10} style={{ padding: "14px 16px", borderBottom: `1px solid ${C.sunken}` }}>
             <div style={{ marginRight: "auto" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>
@@ -2540,10 +2540,9 @@ export function PricingTab() {
                 {showHidden ? "← Back to unlinked" : `Show ${hiddenCount} hidden`}
               </Button>
             )}
-          </div>
+          </Row>
 
-          <div style={{ padding: "10px 16px", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap",
-            borderBottom: `1px solid ${C.sunken}`, background: C.subtle }}>
+          <Row gap={8} style={{ padding: "10px 16px", borderBottom: `1px solid ${C.sunken}`, background: C.subtle }}>
             <Input
               value={linkQuery}
               onChange={e => setLinkQuery(e.target.value)}
@@ -2554,7 +2553,7 @@ export function PricingTab() {
             {selectedCount > 0 && (
               <Button onClick={clearSelectedUnlinked} size="sm">Clear ({selectedCount})</Button>
             )}
-          </div>
+          </Row>
 
           <div style={{ maxHeight: "62vh", overflowY: "auto" }}>
             {quickUnlinked.length === 0 ? (
@@ -2584,7 +2583,7 @@ export function PricingTab() {
                       <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 600, color: s.has_price ? C.brand : C.good, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {s.sku_id}
                       </div>
-                      <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 2, flexWrap: "wrap" }}>
+                      <Row gap={6} style={{ marginTop: 2 }}>
                         {s.has_price
                           ? <span style={{ fontSize: 11, color: C.faint }}>{fmt(s.final_price)}</span>
                           : <Badge>NEW</Badge>}
@@ -2603,7 +2602,7 @@ export function PricingTab() {
                             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{suggestedParentFor[s.sku_id]}</span>
                           </button>
                         )}
-                      </div>
+                      </Row>
                     </div>
                     {!showHidden && (
                       <Button icon="link"
@@ -2679,7 +2678,7 @@ export function PricingTab() {
                       background: over ? C.goodSoft : on ? C.brandSoft : C.surface,
                       outline: over ? `2px dashed ${C.good}` : "none", outlineOffset: -3,
                     }}>
-                    <span style={{ width: 16, color: C.brand, fontWeight: 700 }}>{on ? "" : ""}</span>
+                    <span style={{ width: 16, color: C.brand, fontWeight: 700 }}></span>
                     <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600,
                       color: on ? C.brand : C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {p.item_id}
@@ -2691,7 +2690,7 @@ export function PricingTab() {
                 );
               })}
             </div>
-            <div style={{ padding: 16, borderTop: `1px solid ${C.sunken}`, display: "flex", flexDirection: "column", gap: 8 }}>
+            <Stack gap={8} style={{ padding: 16, borderTop: `1px solid ${C.sunken}` }}>
               <Button
                 onClick={bulkLinkSelected}
                 disabled={!linkParentId || selectedCount === 0 || bulkLinking}
@@ -2708,7 +2707,7 @@ export function PricingTab() {
               <Button icon="close" onClick={() => setShowAdd(o => !o)} size="sm" block>
                 {showAdd ? "Close new parent form" : "New parent group"}
               </Button>
-            </div>
+            </Stack>
           </Card>
         )}
       </div>
@@ -2771,7 +2770,7 @@ export function PricingTab() {
                   <span style={{ fontSize: 11, fontWeight: 600, color: C.faint }}>total SKUs</span>
                 </div>
               </div>
-              <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 9 }}>
+              <Stack gap={9} style={{ width: "100%" }}>
                 {linkingChartData.map(d => {
                   const pct = Math.round((d.value / linkingTotal) * 100);
                   return (
@@ -2791,7 +2790,7 @@ export function PricingTab() {
                     </div>
                   );
                 })}
-              </div>
+              </Stack>
             </div>
           )}
         </Card>
@@ -2841,7 +2840,7 @@ export function PricingTab() {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
 
       {/* ── Studio header, with the sub-tabs as its bottom edge ── */}
       <div style={{
@@ -2925,6 +2924,6 @@ export function PricingTab() {
           }}
  />
       )}
-    </div>
+    </Stack>
   );
 }

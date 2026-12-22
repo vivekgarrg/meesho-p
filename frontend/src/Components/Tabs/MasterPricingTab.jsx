@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Badge, Button, C, Card, Field, Icon, Input, R, Table, Td, Th, confirm, fmt, useIsMobile } from "../../ui";
+import { Alert, Badge, Button, C, Card, Field, Icon, Input, R, Row, Stack, Table, Td, Th, confirm, fmt, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { ImageUrlPreview, ImageUrlThumb } from "../shared/ImageUrlPreview";
 
@@ -122,7 +122,7 @@ function PriceUpdatePanel({ item, onRecorded, onDeleted, notify }) {
   };
 
   return (
-    <div style={{ background: C.subtle, borderTop: `1px solid ${C.line}`, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16} style={{ background: C.subtle, borderTop: `1px solid ${C.line}`, padding: "14px 16px" }}>
       {/* ── the trail ── */}
       <div>
         <h3 className="ui-card__title" style={{ marginBottom: 8 }}>Price Updates</h3>
@@ -250,7 +250,7 @@ function PriceUpdatePanel({ item, onRecorded, onDeleted, notify }) {
           </div>
         )}
       </div>
-    </div>
+    </Stack>
   );
 }
 
@@ -371,7 +371,7 @@ export function MasterPricingTab() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <Stack gap={16}>
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
           <Icon name="inventory" size={24} />
@@ -392,23 +392,19 @@ export function MasterPricingTab() {
       )}
 
       {loadErr && (
-        <div style={{
-          padding: "10px 14px", borderRadius: R.md, fontSize: 13, fontWeight: 500,
-          background: C.badSoft, color: C.bad, border: `1px solid ${C.badLine}`,
-          display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
-        }}>
+        <Row gap={10} style={{ padding: "10px 14px", borderRadius: R.md, fontSize: 13, fontWeight: 500, background: C.badSoft, color: C.bad, border: `1px solid ${C.badLine}` }}>
           <span>{loadErr}</span>
           <Button onClick={() => load(search)} size="sm">Retry</Button>
-        </div>
+        </Row>
       )}
 
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <Row gap={8}>
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search master items…"
  style={{ flex: "1 1 220px", maxWidth: 320 }} />
         <Button icon="add" onClick={() => setShowAdd((s) => !s)} variant={showAdd ? "secondary" : "primary"}>
           {showAdd ? "Cancel" : "New Master Item"}
         </Button>
-      </div>
+      </Row>
 
       {showAdd && (
         <Card style={{ border: `2px solid ${C.brand}` }}>
@@ -455,14 +451,14 @@ export function MasterPricingTab() {
             <Table>
               <thead>
                 <tr>
-                  <th></th>
-                  <th></th>
-                  <th>Name</th>
+                  <Th></Th>
+                  <Th></Th>
+                  <Th>Name</Th>
                   <Th num>Unit Price</Th>
-                  <th>Last Change</th>
-                  <th>Notes</th>
+                  <Th>Last Change</Th>
+                  <Th>Notes</Th>
                   <Th num>Used In</Th>
-                  <th></th>
+                  <Th num></Th>
                 </tr>
               </thead>
               <tbody>
@@ -476,7 +472,7 @@ export function MasterPricingTab() {
                   return (
                     <React.Fragment key={item.id}>
                       <tr style={{ background: expanded ? C.brandSoft : zebra }}>
-                        <td style={{ width: 1 }}>
+                        <Td style={{ width: 1 }}>
                           <button
                             onClick={() => setOpenId((id) => (id === item.id ? null : item.id))}
                             title={expanded ? "Hide price updates" : "Show price updates"}
@@ -487,10 +483,10 @@ export function MasterPricingTab() {
                             }}>
                             {<Icon name={expanded ? "down" : "right"} size={16} />}
                           </button>
-                        </td>
-                        <td style={{ width: 1 }}>
+                        </Td>
+                        <Td style={{ width: 1 }}>
                           <ImageUrlThumb url={editing ? editDraft.image_url : item.image_url} />
-                        </td>
+                        </Td>
                         <Td strong>
                           {editing
                             ? <Input value={editDraft.name} onChange={(e) => setEditDraft((d) => ({ ...d, name: e.target.value }))}
@@ -525,12 +521,12 @@ export function MasterPricingTab() {
                         </Td>
                         <Td muted>
                           {editing ? (
-                            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                            <Stack gap={4}>
                               <Input value={editDraft.notes} onChange={(e) => setEditDraft((d) => ({ ...d, notes: e.target.value }))}
                                 placeholder="Notes" size="sm" />
                               <Input value={editDraft.image_url} onChange={(e) => setEditDraft((d) => ({ ...d, image_url: e.target.value }))}
                                 placeholder="Image URL" size="sm" mono />
-                            </div>
+                            </Stack>
                           ) : (item.notes || "—")}
                         </Td>
                         <Td num>
@@ -565,14 +561,14 @@ export function MasterPricingTab() {
                       </tr>
                       {expanded && (
                         <tr>
-                          <td colSpan={8}>
+                          <Td colSpan={8}>
                             <PriceUpdatePanel
                               item={item}
                               notify={notify}
                               onRecorded={() => load(search)}
                               onDeleted={() => load(search)}
  />
-                          </td>
+                          </Td>
                         </tr>
                       )}
                     </React.Fragment>
@@ -583,6 +579,6 @@ export function MasterPricingTab() {
 
         )}
       </Card>
-    </div>
+    </Stack>
   );
 }

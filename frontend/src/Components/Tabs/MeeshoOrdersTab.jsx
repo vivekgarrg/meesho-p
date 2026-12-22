@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Alert, Badge, Button, C, Card, Icon, Input, Loading, MONO, R, SHADOW, Select, Spinner, Table, Td, useIsMobile } from "../../ui";
+import {
+  Alert, Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Row, SHADOW, Select, Spinner, Stack, Table, Td, Th, useIsMobile,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 import { Link } from "react-router-dom";
 
@@ -95,7 +97,7 @@ function OrderCard({ r, cancelled, shipped, selectable, picked, onPick, showBiz 
       {selectable && <input type="checkbox" checked={picked} onChange={onPick} onClick={(e) => e.stopPropagation()} aria-label={`Select ${r.sub_order_num}`}
         style={{ width: 20, height: 20, accentColor: C.brand, flexShrink: 0, alignSelf: "center" }} />}
       <Img src={r.image} size={52} />
-      <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
+      <Stack gap={3} style={{ minWidth: 0, flex: 1 }}>
         <div style={{ display: "flex", gap: 6, alignItems: "baseline" }}>
           <span style={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.sku || "—"}</span>
           <span style={{ fontWeight: 700, fontSize: 12, color: C.brand }}>×{r.quantity ?? 1}</span>
@@ -103,15 +105,15 @@ function OrderCard({ r, cancelled, shipped, selectable, picked, onPick, showBiz 
         <span style={{ fontSize: 12, color: C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.product_name}{r.variation && r.variation !== "Free Size" ? ` · ${r.variation}` : ""}</span>
         <span style={{ fontSize: 12, color: C.muted, fontFamily: MONO }}>{r.sub_order_num}</span>
         <ShipIds r={r} compact />
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 2 }}>
+        <Row gap={6} style={{ marginTop: 2 }}>
           {showBiz && <Badge>{r.business_name}</Badge>}
           {cancelled
             ? <Badge tone="bad">{r.cancelled_message || "Cancelled"}</Badge>
             : shipped ? <Badge tone="good">Shipped</Badge>
               : <>{sla && <Badge tone={sla.tone}>{sla.label}</Badge>}<span style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>Dispatch by {day(r.dispatch_by)}</span></>}
           {r.is_express && <Badge tone="info">Express</Badge>}
-        </div>
-      </div>
+        </Row>
+      </Stack>
     </div>
   );
 }
@@ -339,7 +341,7 @@ function LinkDialog({ r, onClose, onDone }) {
           <Input autoFocus value={packet} onChange={(e) => setPacket(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
             placeholder="KP…" mono />
         </label>
-        {res && <div style={{ fontSize: 13, fontWeight: 600, color: res.ok ? C.good : C.bad }}>{res.ok ? "" : ""}{res.text}</div>}
+        {res && <div style={{ fontSize: 13, fontWeight: 600, color: res.ok ? C.good : C.bad }}>{res.text}</div>}
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
           <Button onClick={onClose} >{res?.ok ? "Done" : "Cancel"}</Button>
           {res?.canOverride && <Button onClick={() => submit(true)} disabled={busy} >Link anyway</Button>}
@@ -514,7 +516,7 @@ export function MeeshoOrdersTab({ status = "pending" }) {
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingBottom: pickedNow.length ? 72 : 0 }}>
+    <Stack gap={16} style={{ paddingBottom: pickedNow.length ? 72 : 0 }}>
       {/* What this tab is for, how fresh it is, and Refresh */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, maxWidth: 760 }}>
@@ -571,7 +573,7 @@ export function MeeshoOrdersTab({ status = "pending" }) {
           {showLink && <Pick label="Packet link" options={LINK_FILTERS} value={linkFilter} onChange={setLinkFilter} rows={byBiz} />}
           {filtered && <Button onClick={clear} size="sm" style={{ alignSelf: "flex-end" }}>Clear filters</Button>}
         </div>
-        <div style={{ padding: "8px 14px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.sunken}`, fontSize: 13, color: C.muted }}>
+        <Row gap={10} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`, fontSize: 13, color: C.muted }}>
           {canAct && rows.length > 0 && (
             <label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontWeight: 600, color: C.ink2, cursor: "pointer" }}>
               <input type="checkbox" checked={allShownPicked} onChange={pickAllShown} disabled={working} style={{ width: 17, height: 17, accentColor: C.brand }} />
@@ -579,7 +581,7 @@ export function MeeshoOrdersTab({ status = "pending" }) {
             </label>
           )}
           <span>{rows.length} of {byBiz.length} {view.title.toLowerCase()} order{byBiz.length === 1 ? "" : "s"}</span>
-        </div>
+        </Row>
 
         {rows.length === 0 ? (
           <div style={{ padding: 40, textAlign: "center", color: C.muted, fontSize: 14 }}>
@@ -596,7 +598,7 @@ export function MeeshoOrdersTab({ status = "pending" }) {
         ) : (
 
             <Table>
-              <thead><tr>{cols.map((h, i) => <th key={i} style={h === "" ? { width: 36 } : {}}>{h}</th>)}</tr></thead>
+              <thead><tr>{cols.map((h, i) => <Th key={i} style={h === "" ? { width: 36 } : {}}>{h}</Th>)}</tr></thead>
               <tbody>
                 {rows.slice(0, shown).map((r) => {
                   const sla = slaOf(r.sla_status);
@@ -604,12 +606,12 @@ export function MeeshoOrdersTab({ status = "pending" }) {
                   return (
                     <tr key={keyOf(r)} style={{ background: on ? C.brandSoft : undefined }}>
                       {canAct && (
-                        <td style={{ width: 36 }}>
+                        <Td style={{ width: 36 }}>
                           <input type="checkbox" checked={on} onChange={() => togglePick(keyOf(r))} disabled={working}
                             aria-label={`Select ${r.sub_order_num}`} style={{ width: 17, height: 17, accentColor: C.brand }} />
-                        </td>
+                        </Td>
                       )}
-                      <td>
+                      <Td>
                         <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 240 }}>
                           <Img src={r.image} />
                           <div style={{ minWidth: 0 }}>
@@ -619,23 +621,23 @@ export function MeeshoOrdersTab({ status = "pending" }) {
                             </div>
                           </div>
                         </div>
-                      </td>
+                      </Td>
                       {multi && <Td nowrap>{r.business_name}</Td>}
-                      <Td strong>{r.quantity ?? 1}</Td>
+                      <Td num strong>{r.quantity ?? 1}</Td>
                       <Td nowrap style={{ fontFamily: MONO }}>
                         {r.sub_order_num}
                         {status !== "shipped" && <div style={{ fontSize: 11, color: C.faint }}>{time(r.created_iso)}</div>}
                       </Td>
                       {showLink && <Td nowrap><ShipIds r={r} /></Td>}
-                      {showLink && <td><LinkCell r={r} onLink={data.is_admin ? setLinking : null} /></td>}
-                      {status === "ready_to_ship" && <td><Badge tone={labelDone(r) ? "good" : "warn"}>{labelDone(r) ? "Downloaded" : "To make"}</Badge></td>}
+                      {showLink && <Td><LinkCell r={r} onLink={data.is_admin ? setLinking : null} /></Td>}
+                      {status === "ready_to_ship" && <Td><Badge tone={labelDone(r) ? "good" : "warn"}>{labelDone(r) ? "Downloaded" : "To make"}</Badge></Td>}
                       {status === "cancelled"
-                        ? <td><Badge tone="bad">{r.cancelled_message || "Cancelled"}</Badge></td>
+                        ? <Td><Badge tone="bad">{r.cancelled_message || "Cancelled"}</Badge></Td>
                         : status === "shipped"
                           ? <Td nowrap>{time(r.created_iso)}</Td>
                           : <Td nowrap tone={undefined} style={{ fontWeight: today(r) ? 600 : 500 }}>{day(r.dispatch_by)}{today(r) ? " · today" : ""}</Td>}
                       {["pending", "ready_to_ship"].includes(status) && (
-                        <td>{sla && <Badge tone={sla.tone}>{sla.label}</Badge>}{r.is_express && <> <Badge tone="info">Express</Badge></>}</td>
+                        <Td>{sla && <Badge tone={sla.tone}>{sla.label}</Badge>}{r.is_express && <> <Badge tone="info">Express</Badge></>}</Td>
                       )}
                     </tr>
                   );
@@ -672,6 +674,6 @@ export function MeeshoOrdersTab({ status = "pending" }) {
           </span>
         </div>
       )}
-    </div>
+    </Stack>
   );
 }

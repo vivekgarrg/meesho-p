@@ -1,25 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { C, Icon, Input, MONO, R, StatGrid, confirm, useIsMobile } from "../../ui";
-import { API } from "../../lib/apiBase";
 import {
-  Alert,
-  Box,
-  Button,
-  LinearProgress,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
-  Tooltip,
-  Typography,
-  Chip,
-  IconButton,
-  Tabs,
-  Tab,
-} from '@mui/material';
+  Alert, Badge, Button, C, Card, Chip, Icon, IconButton, Input, MONO, Spinner, StatGrid, Table, Td, Th, Tooltip, confirm, num, useIsMobile,
+} from "../../ui";
+import { API } from "../../lib/apiBase";
+import { Tabs, Tab } from '@mui/material';
 import { ParentSkuCell } from './ParentLinkInline';
 import { PlatformToggle, SkippedPagesNote, PLATFORMS, useLabelPlatform } from '../shared/Platform';
 
@@ -168,7 +152,7 @@ function drawDispatchLabelCanvas(todaySummary) {
   y += 150;
   ctx.fillStyle = orange;
   ctx.font = '900 220px monospace';
-  ctx.fillText(String((todaySummary?.total ?? 0).toLocaleString('en-IN')), W / 2, y);
+  ctx.fillText(String(num(todaySummary?.total ?? 0)), W / 2, y);
 
   if (todaySummary?.reset_at) {
     y += 44;
@@ -227,7 +211,7 @@ function labelCanvasToBlob(canvas) {
 }
 
 function whatsappSummaryText(todaySummary) {
-  const total = (todaySummary?.total ?? 0).toLocaleString('en-IN');
+  const total = num(todaySummary?.total ?? 0);
   const dateLabel = todaySummary?.business_date || new Date().toLocaleDateString('en-IN');
   const lines = [`📦 Labels processed today (${dateLabel}): *${total}*`];
   (todaySummary?.couriers || []).forEach((c) => lines.push(`• ${c.courier_name}: ${c.count.toLocaleString('en-IN')}`));
@@ -237,16 +221,14 @@ function whatsappSummaryText(todaySummary) {
 
 function Stat({ label, value, tone = C.ink }) {
   return (
-    <Box sx={{ minWidth: 0 }}>
-      <Typography
-        sx={{ fontSize: 11, fontWeight: 600, color: C.faint }}
- >
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 11, fontWeight: 600, color: C.faint }}>
         {label}
-      </Typography>
-      <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 20, color: tone, lineHeight: 1.15 }}>
+      </div>
+      <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 20, color: tone, lineHeight: 1.15 }}>
         {value}
-      </Typography>
-    </Box>
+      </div>
+    </div>
   );
 }
 
@@ -519,122 +501,71 @@ export function BulkLabelsTab() {
   }, [orderedDetails, pageDetails, awbSearch]);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
           <Icon name="upload" size={20} style={{ color: C.brand }} />
-          <Typography sx={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Labels</Typography>
+          <div style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Labels</div>
           <PlatformToggle platform={platform} onChange={setPlatform} disabled={loading} />
-        </Box>
-        <Typography sx={{ fontSize: 12, color: C.faint, mt: '3px' }}>
+        </div>
+        <div style={{ fontSize: 12, color: C.faint, marginTop: '3px' }}>
           Upload several {PLATFORMS[platform].label} labels PDFs at once (e.g. one export per account) — they're merged
           into one batch and sorted by business the same way a single upload already is. {PLATFORMS[platform].label}{' '}
           labels are kept apart from {platform === 'meesho' ? 'Flipkart' : 'Meesho'} ones.
-        </Typography>
-      </Box>
+        </div>
+      </div>
 
       {/* Always-visible KPI — the CURRENT business day only (noon cutoff,
           falls back to the last non-empty day), not the lifetime total —
           "how many will the courier collect today". Lifetime figures live
           in the Processing History tab instead. */}
-      <Paper
-        elevation={0}
-        sx={{
-          border: `1px solid ${C.brandLine}`,
-          borderRadius: R.lg,
-          p: '16px 18px',
-          bgcolor: C.brandSoft,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '24px',
-          flexWrap: 'wrap',
-        }}
- >
-        <Box>
-          <Typography
-            sx={{ fontSize: 11, fontWeight: 600, color: C.brand }}
- >
+      <Card tone="brand" style={{ display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 600, color: C.brand }}>
             Labels processed today{todaySummary?.business_date ? ` (${todaySummary.business_date})` : ''}
-          </Typography>
-          <Typography sx={{ fontFamily: MONO, fontWeight: 700, fontSize: 32, color: C.brand, lineHeight: 1.1 }}>
-            {todayLoading && !todaySummary ? '…' : (todaySummary?.total ?? 0).toLocaleString()}
-          </Typography>
+          </div>
+          <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 32, color: C.brand, lineHeight: 1.1 }}>
+            {todayLoading && !todaySummary ? '…' : num(todaySummary?.total ?? 0)}
+          </div>
           {todaySummary?.reset_at && (
-            <Typography sx={{ fontSize: 11, color: C.muted, mt: '2px' }}>
+            <div style={{ fontSize: 11, color: C.muted, marginTop: '2px' }}>
               Counting fresh since {new Date(todaySummary.reset_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </Typography>
+            </div>
           )}
-        </Box>
+        </div>
         {!!todaySummary?.couriers?.length && (
-          <Box sx={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {todaySummary.couriers.map((c) => (
-              <Chip
-                key={c.courier_name}
-                label={`${c.courier_name}: ${c.count.toLocaleString()}`}
-                size="small"
-                sx={{
-                  bgcolor: C.surface,
-                  color: C.ink2,
-                  fontWeight: 600,
-                  fontSize: 13,
-                  border: `1px solid ${C.brandLine}`,
-                }}
- />
+              <Badge key={c.courier_name}>{`${c.courier_name}: ${c.count.toLocaleString()}`}</Badge>
             ))}
-          </Box>
+          </div>
         )}
-        <Box sx={{ display: 'flex', gap: '8px', flexWrap: 'wrap', ml: 'auto' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginLeft: 'auto' }}>
           <Tooltip title="Share today's count as a WhatsApp message — with the label image attached where your device supports it">
             <span>
-              <Button
-                onClick={shareOnWhatsApp}
-                disabled={labelBusy || todayLoading}
-                startIcon={<Icon name="chat" size={16} />}
-                sx={{
-                  textTransform: 'none', fontWeight: 600, fontSize: 13, color: '#25D366',
-                  border: '1px solid #25D366', bgcolor: C.surface, borderRadius: R.md, px: '12px',
-                  '&.Mui-disabled': { opacity: 0.6 },
-                }}
- >
+              <Button variant="quiet" icon="chat" onClick={shareOnWhatsApp} disabled={labelBusy || todayLoading}>
                 Share
               </Button>
             </span>
           </Tooltip>
           <Tooltip title="Download today's count as a 4×6in label, sized to print on the same media as your shipping labels">
             <span>
-              <Button
-                onClick={downloadDispatchLabel}
-                disabled={labelBusy || todayLoading}
-                startIcon={<Icon name="printer" size={16} />}
-                sx={{
-                  textTransform: 'none', fontWeight: 600, fontSize: 13, color: C.brand,
-                  border: `1px solid ${C.brandLine}`, bgcolor: C.surface, borderRadius: R.md, px: '12px',
-                  '&.Mui-disabled': { opacity: 0.6 },
-                }}
- >
+              <Button variant="quiet" icon="printer" onClick={downloadDispatchLabel} disabled={labelBusy || todayLoading}>
                 {labelBusy ? 'Preparing…' : '4×6 label'}
               </Button>
             </span>
           </Tooltip>
           <Tooltip title="Mark everything processed so far as handed to the courier — the count above starts fresh from 0 for the rest of today">
             <span>
-              <Button
-                onClick={async () => {
+              <Button variant="quiet" onClick={async () => {
                   if (await confirm('Reset today\u2019s label count to 0? Already-processed labels stay saved — this only resets the counter.')) resetTodayCount();
-                }}
-                disabled={resetting}
-                sx={{
-                  textTransform: 'none', fontWeight: 600, fontSize: 13, color: C.brand,
-                  border: `1px solid ${C.brandLine}`, bgcolor: C.surface, borderRadius: R.md, px: '12px',
-                  '&.Mui-disabled': { opacity: 0.6 },
-                }}
- >
+                }} disabled={resetting}>
                 {resetting ? 'Resetting…' : 'Reset count'}
               </Button>
             </span>
           </Tooltip>
-        </Box>
-      </Paper>
+        </div>
+      </Card>
 
       <input
         ref={fileRef}
@@ -648,24 +579,9 @@ export function BulkLabelsTab() {
         }}
  />
 
-      <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: '16px 18px' }}>
-        <Box sx={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <Button
-            onClick={() => fileRef.current?.click()}
-            disabled={loading}
-            sx={{
-              textTransform: 'none',
-              fontWeight: 600,
-              fontSize: 14,
-              px: '22px',
-              py: '10px',
-              color: C.onBrand,
-              bgcolor: C.brand,
-              borderRadius: R.md,
-              '&:hover': { bgcolor: C.brand, filter: 'brightness(0.94)' },
-              '&.Mui-disabled': { bgcolor: C.lineStrong, color: C.onBrand },
-            }}
- >
+      <Card>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <Button variant="quiet" onClick={() => fileRef.current?.click()} disabled={loading}>
             <Icon name="upload" size={20} style={{ mr: '6px' }} />
             Add PDFs
           </Button>
@@ -674,109 +590,61 @@ export function BulkLabelsTab() {
             value={batchDate}
             onChange={(e) => setBatchDate(e.target.value)}
  />
-          <Button
-            onClick={upload}
-            disabled={loading || !pending.length}
-            sx={{
-              textTransform: 'none',
-              fontWeight: 600,
-              fontSize: 13,
-              color: C.good,
-              border: `1px solid ${C.goodLine}`,
-              bgcolor: C.goodSoft,
-              borderRadius: R.md,
-              px: '16px',
-              '&.Mui-disabled': { opacity: 0.5 },
-            }}
- >
+          <Button variant="quiet" onClick={upload} disabled={loading || !pending.length}>
             {loading ? 'Merging & parsing…' : `Merge & upload ${pending.length ? `(${pending.length})` : ''}`}
           </Button>
           {result?.sorted_pdf_b64 && (
             <Tooltip title={platform === 'flipkart' ? 'Flipkart labels only (tax invoice cropped off), merged and sorted most-dispatched-first' : 'Full pages, merged and sorted most-dispatched-first — ready to print as-is'}>
-              <Button
-                onClick={() => downloadSortedPDF(result.sorted_pdf_b64, batchDate)}
-                sx={{
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  fontSize: 13,
-                  color: C.info,
-                  border: `1px solid ${C.infoLine}`,
-                  bgcolor: C.infoSoft,
-                  borderRadius: R.md,
-                  px: '14px',
-                }}
- >
+              <Button variant="quiet" onClick={() => downloadSortedPDF(result.sorted_pdf_b64, batchDate)}>
                 <Icon name="download" size={16} style={{ mr: '5px' }} />
                 Sorted PDF
               </Button>
             </Tooltip>
           )}
-        </Box>
+        </div>
 
         {pending.length > 0 && (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px', mt: '12px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '12px' }}>
             {pending.map((f, i) => (
-              <Chip
-                key={i}
-                label={f.name}
-                size="small"
-                onDelete={() => removePending(i)}
-                deleteIcon={<Icon name="trash" />}
-                sx={{ bgcolor: C.sunken, fontSize: 12 }}
- />
+              <Chip key={i} onRemove={() => removePending(i)}>{f.name}</Chip>
             ))}
-          </Box>
+          </div>
         )}
-      </Paper>
+      </Card>
 
       {error && (
-        <Alert severity="error" sx={{ borderRadius: R.md }}>
+        <Alert tone="bad">
           {error}
         </Alert>
       )}
       {result && <SkippedPagesNote skipped={result.skipped_pages} />}
 
       {loading && (
-        <Paper
-          elevation={0}
-          sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: '34px', textAlign: 'center' }}
- >
-          <LinearProgress sx={{ mb: '14px', borderRadius: 3 }} />
-          <Typography sx={{ fontSize: 14, fontWeight: 600, color: C.ink2 }}>
+        <Card style={{ textAlign: 'center' }}>
+          <Spinner />
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.ink2 }}>
             Merging and reading your files
-          </Typography>
-          <Typography sx={{ fontSize: 12, color: C.faint, mt: '3px' }}>
+          </div>
+          <div style={{ fontSize: 12, color: C.faint, marginTop: '3px' }}>
             A large combined batch takes a few seconds
-          </Typography>
-        </Paper>
+          </div>
+        </Card>
       )}
 
       {!result && !loading && !pending.length && (
-        <Paper
-          elevation={0}
-          onClick={() => fileRef.current?.click()}
-          sx={{
-            border: `2px dashed ${C.line}`,
-            borderRadius: R.lg,
-            p: '48px 24px',
-            textAlign: 'center',
-            cursor: 'pointer',
-            bgcolor: C.subtle,
-            '&:hover': { borderColor: C.brand, bgcolor: C.brandSoft },
-          }}
- >
+        <Card onClick={() => fileRef.current?.click()} style={{ textAlign: 'center', cursor: 'pointer' }}>
           <Icon name="upload" size={40} style={{ color: C.lineStrong }} />
-          <Typography sx={{ fontSize: 16, fontWeight: 600, color: C.ink2, mt: '8px' }}>
+          <div style={{ fontSize: 16, fontWeight: 600, color: C.ink2, marginTop: '8px' }}>
             Add two or more labels PDFs
-          </Typography>
-          <Typography sx={{ fontSize: 12, color: C.faint, mt: '4px' }}>
+          </div>
+          <div style={{ fontSize: 12, color: C.faint, marginTop: '4px' }}>
             They'll be merged into one sorted batch — nothing uploaded yet
-          </Typography>
-        </Paper>
+          </div>
+        </Card>
       )}
 
       {!loading && (
-        <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, overflow: 'hidden' }}>
+        <Card pad={false}>
           <Tabs
             value={activeTab}
             onChange={(_, v) => setActiveTab(v)}
@@ -800,42 +668,42 @@ export function BulkLabelsTab() {
 
           {/* ── Overview ─────────────────────────────────────────────────── */}
           {activeTab === 'overview' && (
-            <Box sx={{ p: '16px 18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
               {!result ? (
-                <Typography sx={{ fontSize: 12, color: C.faint }}>Upload a batch to see its stats here.</Typography>
+                <div style={{ fontSize: 12, color: C.faint }}>Upload a batch to see its stats here.</div>
               ) : (
                 <>
                   {Object.keys(result.per_business || {}).length > 1 && (
-                    <Alert severity="info" sx={{ borderRadius: R.md }}>
-                      <Typography sx={{ fontSize: 13, fontWeight: 600, mb: '4px' }}>
+                    <Alert tone="info">
+                      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: '4px' }}>
                         This batch covers {Object.keys(result.per_business).length} businesses
-                      </Typography>
+                      </div>
                       {Object.entries(result.per_business).map(([name, n]) => (
-                        <Typography key={name} sx={{ fontSize: 13 }}>
+                        <div key={name} style={{ fontSize: 13 }}>
                           <strong>{name}</strong> — {n} label{n === 1 ? '' : 's'}
-                        </Typography>
+                        </div>
                       ))}
-                      <Typography sx={{ fontSize: 12, mt: '5px', opacity: 0.85 }}>
+                      <div style={{ fontSize: 12, marginTop: '5px', opacity: 0.85 }}>
                         Each label was filed against the business whose catalogue prices its SKU.
-                      </Typography>
+                      </div>
                     </Alert>
                   )}
 
                   {(result.ambiguous_skus || []).length > 0 && (
-                    <Alert severity="warning" sx={{ borderRadius: R.md }}>
-                      <Typography sx={{ fontSize: 13, fontWeight: 600, mb: '4px' }}>
+                    <Alert tone="warn">
+                      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: '4px' }}>
                         {result.ambiguous_skus.length} SKU{result.ambiguous_skus.length > 1 ? 's are' : ' is'} priced by
                         more than one business
-                      </Typography>
+                      </div>
                       {result.ambiguous_skus.map((a) => (
-                        <Typography key={a.sku} sx={{ fontSize: 13, fontFamily: MONO }}>
+                        <div key={a.sku} style={{ fontSize: 13, fontFamily: MONO }}>
                           {a.sku} — {a.businesses.join(' · ')}
-                        </Typography>
+                        </div>
                       ))}
-                      <Typography sx={{ fontSize: 12, mt: '5px', opacity: 0.85 }}>
+                      <div style={{ fontSize: 12, marginTop: '5px', opacity: 0.85 }}>
                         There's no way to tell which one these belong to, so they were filed under the business you have
                         selected.
-                      </Typography>
+                      </div>
                     </Alert>
                   )}
 
@@ -850,35 +718,35 @@ export function BulkLabelsTab() {
                   </StatGrid>
 
                   {extractError && (
-                    <Alert severity="error" sx={{ borderRadius: R.md }} onClose={() => setExtractError('')}>
+                    <Alert tone="bad" onClose={() => setExtractError('')}>
                       {extractError}
                     </Alert>
                   )}
                 </>
               )}
-            </Box>
+            </div>
           )}
 
           {/* ── By SKU ───────────────────────────────────────────────────── */}
           {activeTab === 'sku' && (
-            <Box sx={{ overflowX: 'auto' }}>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Parent / SKU</TableCell>
-                    <TableCell align="right">Labels</TableCell>
-                    <TableCell align="right">Units</TableCell>
-                    <TableCell align="right">Max qty</TableCell>
-                    <TableCell align="right">Download</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
+            <div style={{ overflowX: 'auto' }}>
+              <Table dense>
+                <thead>
+                  <tr>
+                    <Th>Parent / SKU</Th>
+                    <Th num>Labels</Th>
+                    <Th num>Units</Th>
+                    <Th num>Max qty</Th>
+                    <Th num>Download</Th>
+                  </tr>
+                </thead>
+                <tbody>
                   {skuGroups.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} align="center" sx={{ color: C.faint, py: 3 }}>
+                    <tr>
+                      <Td colSpan={5} muted style={{ textAlign: "center" }}>
                         Upload a batch to see products here.
-                      </TableCell>
-                    </TableRow>
+                      </Td>
+                    </tr>
                   ) : (
                     skuGroups.map((g) => {
                       const firstSku = g.children[0]?.sku;
@@ -886,311 +754,223 @@ export function BulkLabelsTab() {
                       const nUnits = g.children.reduce((s, r) => s + (r.total_qty || 0), 0);
                       const maxQ = g.children.reduce((s, r) => Math.max(s, r.max_qty || 0), 0);
                       return (
-                        <TableRow key={key}>
-                          <TableCell>
+                        <tr key={key}>
+                          <Td>
                             {g.parent ? (
                               <>
-                                <Typography
-                                  sx={{
-                                    fontSize: 16,
-                                    fontWeight: 600,
-                                    color: C.brand,
-                                    wordBreak: 'break-all',
-                                    lineHeight: 1.3,
-                                  }}
- >
+                                <div style={{ fontSize: 16, fontWeight: 600, color: C.brand, wordBreak: 'break-all', lineHeight: 1.3 }}>
                                   {g.parent}
-                                </Typography>
-                                <Box
-                                  sx={{ pl: '11px', ml: '1px', mt: '3px', borderLeft: `2px solid ${C.brandLine}` }}
- >
+                                </div>
+                                <div style={{ paddingLeft: '11px', marginLeft: '1px', marginTop: '3px', borderLeft: `2px solid ${C.brandLine}` }}>
                                   {g.children.map((ch) => (
-                                    <Typography
-                                      key={ch.sku}
-                                      sx={{
-                                        fontSize: 13,
-                                        color: C.ink2,
-                                        fontFamily: MONO,
-                                        wordBreak: 'break-all',
-                                        lineHeight: 1.5,
-                                      }}
- >
+                                    <div key={ch.sku} style={{ fontSize: 13, color: C.ink2, fontFamily: MONO, wordBreak: 'break-all', lineHeight: 1.5 }}>
                                       {ch.sku} <span style={{ color: C.faint, fontWeight: 600 }}>×{ch.count}</span>
-                                    </Typography>
+                                    </div>
                                   ))}
-                                </Box>
+                                </div>
                               </>
                             ) : (
                               <ParentSkuCell sku={firstSku} parentSku={null} onParentAdded={onParentAdded} />
                             )}
-                          </TableCell>
-                          <TableCell align="right">{g.count}</TableCell>
-                          <TableCell align="right" sx={{ fontFamily: MONO }}>
+                          </Td>
+                          <Td num>{g.count}</Td>
+                          <Td num style={{ fontFamily: MONO }}>
                             {nUnits}
-                          </TableCell>
-                          <TableCell
-                            align="right"
-                            sx={{
-                              fontFamily: MONO,
-                              color: maxQ > 1 ? C.warn : C.faint,
-                              fontWeight: maxQ > 1 ? 600 : 400,
-                            }}
- >
+                          </Td>
+                          <Td num tone={maxQ > 1 ? "warn" : "neutral"} style={{ fontFamily: MONO }}>
                             {maxQ}
-                          </TableCell>
-                          <TableCell align="right">
-                            <Tooltip
-                              title={
+                          </Td>
+                          <Td num>
+                            <Tooltip title={
                                 canDownloadSubsets
                                   ? "Download just this group's labels, sorted"
                                   : 'Not available for this batch'
-                              }
- >
+                              }>
                               <span>
-                                <IconButton
-                                  size="small"
-                                  disabled={!canDownloadSubsets || extracting === key}
-                                  onClick={() => downloadGroup(g)}
- >
-                                  <Icon name="download" />
-                                </IconButton>
+                                <IconButton icon="download" label="Open" size="sm" onClick={() => downloadGroup(g)} disabled={!canDownloadSubsets || extracting === key} />
                               </span>
                             </Tooltip>
-                          </TableCell>
-                        </TableRow>
+                          </Td>
+                        </tr>
                       );
                     })
                   )}
-                </TableBody>
+                </tbody>
               </Table>
-            </Box>
+            </div>
           )}
 
           {/* ── By Delivery Partner ──────────────────────────────────────── */}
           {activeTab === 'courier' && (
-            <Box sx={{ overflowX: 'auto' }}>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Delivery partner</TableCell>
-                    <TableCell align="right">Labels</TableCell>
-                    <TableCell align="right">Units</TableCell>
-                    <TableCell align="right">% of batch</TableCell>
-                    <TableCell align="right">Download</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
+            <div style={{ overflowX: 'auto' }}>
+              <Table dense>
+                <thead>
+                  <tr>
+                    <Th>Delivery partner</Th>
+                    <Th num>Labels</Th>
+                    <Th num>Units</Th>
+                    <Th num>% of batch</Th>
+                    <Th num>Download</Th>
+                  </tr>
+                </thead>
+                <tbody>
                   {courierGroups.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} align="center" sx={{ color: C.faint, py: 3 }}>
+                    <tr>
+                      <Td colSpan={5} muted style={{ textAlign: "center" }}>
                         Upload a batch to see delivery partners here.
-                      </TableCell>
-                    </TableRow>
+                      </Td>
+                    </tr>
                   ) : (
                     courierGroups.map((c) => {
                       const key = `courier-${c.courier}`;
                       return (
-                        <TableRow key={c.courier}>
-                          <TableCell sx={{ fontWeight: 600 }}>{c.courier}</TableCell>
-                          <TableCell align="right" sx={{ fontFamily: MONO, fontWeight: 600 }}>
+                        <tr key={c.courier}>
+                          <Td strong>{c.courier}</Td>
+                          <Td num strong style={{ fontFamily: MONO }}>
                             {c.count}
-                          </TableCell>
-                          <TableCell align="right" sx={{ fontFamily: MONO }}>
+                          </Td>
+                          <Td num style={{ fontFamily: MONO }}>
                             {c.units}
-                          </TableCell>
-                          <TableCell align="right" sx={{ fontFamily: MONO, color: C.faint }}>
+                          </Td>
+                          <Td num muted style={{ fontFamily: MONO }}>
                             {pageDetails.length ? ((c.count / pageDetails.length) * 100).toFixed(0) : 0}%
-                          </TableCell>
-                          <TableCell align="right">
-                            <Tooltip
-                              title={
+                          </Td>
+                          <Td num>
+                            <Tooltip title={
                                 canDownloadSubsets
                                   ? "Download just this delivery partner's labels, sorted"
                                   : 'Not available for this batch'
-                              }
- >
+                              }>
                               <span>
-                                <IconButton
-                                  size="small"
-                                  disabled={!canDownloadSubsets || extracting === key}
-                                  onClick={() => downloadCourier(c.courier)}
- >
-                                  <Icon name="download" />
-                                </IconButton>
+                                <IconButton icon="download" label="Open" size="sm" onClick={() => downloadCourier(c.courier)} disabled={!canDownloadSubsets || extracting === key} />
                               </span>
                             </Tooltip>
-                          </TableCell>
-                        </TableRow>
+                          </Td>
+                        </tr>
                       );
                     })
                   )}
-                </TableBody>
+                </tbody>
               </Table>
-            </Box>
+            </div>
           )}
 
           {/* ── All Labels ───────────────────────────────────────────────── */}
           {activeTab === 'all' && (
-            <Box>
-              <Box
-                sx={{
-                  p: '12px 16px',
-                  borderBottom: `1px solid ${C.sunken}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  flexWrap: 'wrap',
-                }}
- >
-                <Typography sx={{ fontWeight: 600, fontSize: 13, color: C.ink }}>
+            <div>
+              <div style={{ padding: '12px 16px', borderBottom: `1px solid ${C.sunken}`, display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                <div style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>
                   {filteredDetails.length}
                   {filteredDetails.length !== pageDetails.length ? ` of ${pageDetails.length}` : ''} label
                   {filteredDetails.length === 1 ? '' : 's'}
-                </Typography>
-                <TextField
-                  size="small"
-                  placeholder="Search AWB or order ID"
-                  value={awbSearch}
-                  onChange={(e) => setAwbSearch(e.target.value)}
-                  sx={{ ml: 'auto', minWidth: 220, '& input': { fontSize: 13, py: '7px' } }}
- />
-              </Box>
-              <Box sx={{ overflowX: 'auto', maxHeight: 480 }}>
-                <Table size="small" stickyHeader>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Page</TableCell>
-                      <TableCell>SKU</TableCell>
-                      <TableCell align="right">Qty</TableCell>
-                      <TableCell>Order ID</TableCell>
-                      <TableCell>AWB</TableCell>
-                      <TableCell>Courier</TableCell>
-                      <TableCell>Business</TableCell>
-                      <TableCell align="right">Download</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
+                </div>
+                <Input value={awbSearch} placeholder="Search AWB or order ID" onChange={(e) => setAwbSearch(e.target.value)} style={{ marginLeft: 'auto', minWidth: 220 }} />
+              </div>
+              <div style={{ overflowX: 'auto', maxHeight: 480 }}>
+                <Table dense>
+                  <thead>
+                    <tr>
+                      <Th>Page</Th>
+                      <Th>SKU</Th>
+                      <Th num>Qty</Th>
+                      <Th>Order ID</Th>
+                      <Th>AWB</Th>
+                      <Th>Courier</Th>
+                      <Th>Business</Th>
+                      <Th num>Download</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
                     {filteredDetails.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={8} align="center" sx={{ color: C.faint, py: 4 }}>
+                      <tr>
+                        <Td colSpan={8} muted style={{ textAlign: "center" }}>
                           No labels found.
-                        </TableCell>
-                      </TableRow>
+                        </Td>
+                      </tr>
                     ) : (
                       filteredDetails.map((pd) => {
                         const rowKey = `awb-${pd.sortedIndex}`;
                         return (
-                          <TableRow key={`${pd.page}-${pd.sortedIndex}`}>
-                            <TableCell>{pd.page}</TableCell>
-                            <TableCell sx={{ fontFamily: MONO }}>{pd.sku || '—'}</TableCell>
-                            <TableCell
-                              align="right"
-                              sx={{
-                                fontFamily: MONO,
-                                fontWeight: (pd.qty || 1) > 1 ? 600 : 400,
-                                color: (pd.qty || 1) > 1 ? C.warn : C.ink2,
-                              }}
- >
+                          <tr key={`${pd.page}-${pd.sortedIndex}`}>
+                            <Td>{pd.page}</Td>
+                            <Td style={{ fontFamily: MONO }}>{pd.sku || '—'}</Td>
+                            <Td num tone={(pd.qty || 1) > 1 ? "warn" : "neutral"} style={{ fontFamily: MONO }}>
                               {pd.qty || 1}
-                            </TableCell>
-                            <TableCell>{pd.order_id || '—'}</TableCell>
-                            <TableCell sx={{ fontFamily: MONO }}>{pd.awb || '—'}</TableCell>
-                            <TableCell>{pd.courier || '—'}</TableCell>
-                            <TableCell>{pd.business_name || ''}</TableCell>
-                            <TableCell align="right">
-                              <Tooltip
-                                title={
+                            </Td>
+                            <Td>{pd.order_id || '—'}</Td>
+                            <Td style={{ fontFamily: MONO }}>{pd.awb || '—'}</Td>
+                            <Td>{pd.courier || '—'}</Td>
+                            <Td>{pd.business_name || ''}</Td>
+                            <Td num>
+                              <Tooltip title={
                                   canDownloadSubsets ? 'Download just this one label' : 'Not available for this batch'
-                                }
- >
+                                }>
                                 <span>
-                                  <IconButton
-                                    size="small"
-                                    disabled={!canDownloadSubsets || extracting === rowKey}
-                                    onClick={() => downloadSingle(pd)}
- >
-                                    <Icon name="download" />
-                                  </IconButton>
+                                  <IconButton icon="download" label="Open" size="sm" onClick={() => downloadSingle(pd)} disabled={!canDownloadSubsets || extracting === rowKey} />
                                 </span>
                               </Tooltip>
-                            </TableCell>
-                          </TableRow>
+                            </Td>
+                          </tr>
                         );
                       })
                     )}
-                  </TableBody>
+                  </tbody>
                 </Table>
-              </Box>
-            </Box>
+              </div>
+            </div>
           )}
 
           {/* ── Processing History ───────────────────────────────────────── */}
           {activeTab === 'history' && (
-            <Box sx={{ p: '12px 16px' }}>
+            <div style={{ padding: '12px 16px' }}>
               {historyLoading && !history ? (
-                <Typography sx={{ fontSize: 12, color: C.faint }}>Loading…</Typography>
+                <div style={{ fontSize: 12, color: C.faint }}>Loading…</div>
               ) : !history?.days?.length ? (
-                <Typography sx={{ fontSize: 12, color: C.faint }}>No labels processed yet.</Typography>
+                <div style={{ fontSize: 12, color: C.faint }}>No labels processed yet.</div>
               ) : (
                 <>
-                  <Typography sx={{ fontSize: 11, color: C.faint, mb: '10px' }}>
+                  <div style={{ fontSize: 11, color: C.faint, marginBottom: '10px' }}>
                     Every order processed so far, by date and delivery partner — {history.total_labels} labels total.
-                  </Typography>
-                  <Box sx={{ display: 'flex', gap: '8px', flexWrap: 'wrap', mb: '14px' }}>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '14px' }}>
                     {history.courier_totals.map((c) => (
-                      <Chip
-                        key={c.courier_name}
-                        label={`${c.courier_name}: ${c.count}`}
-                        size="small"
-                        sx={{ bgcolor: C.sunken, color: C.ink2, fontWeight: 600, fontSize: 12 }}
- />
+                      <Badge key={c.courier_name}>{`${c.courier_name}: ${c.count}`}</Badge>
                     ))}
-                  </Box>
-                  <Box sx={{ overflowX: 'auto', maxHeight: 420 }}>
-                    <Table size="small" stickyHeader>
-                      <TableHead>
-                        <TableRow>
-                          <TableCell>Date</TableCell>
-                          <TableCell align="right">Orders processed</TableCell>
-                          <TableCell>By delivery partner</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
+                  </div>
+                  <div style={{ overflowX: 'auto', maxHeight: 420 }}>
+                    <Table dense>
+                      <thead>
+                        <tr>
+                          <Th>Date</Th>
+                          <Th num>Orders processed</Th>
+                          <Th>By delivery partner</Th>
+                        </tr>
+                      </thead>
+                      <tbody>
                         {history.days.map((d) => (
-                          <TableRow key={d.date}>
-                            <TableCell sx={{ fontFamily: MONO, whiteSpace: 'nowrap' }}>{d.date}</TableCell>
-                            <TableCell align="right" sx={{ fontFamily: MONO, fontWeight: 600 }}>
+                          <tr key={d.date}>
+                            <Td nowrap style={{ fontFamily: MONO }}>{d.date}</Td>
+                            <Td num strong style={{ fontFamily: MONO }}>
                               {d.total}
-                            </TableCell>
-                            <TableCell>
-                              <Box sx={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            </Td>
+                            <Td>
+                              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                                 {d.couriers.map((c) => (
-                                  <Chip
-                                    key={c.courier_name}
-                                    label={`${c.courier_name} · ${c.count}`}
-                                    size="small"
-                                    sx={{
-                                      bgcolor: C.brandSoft,
-                                      color: C.brand,
-                                      fontWeight: 600,
-                                      fontSize: 11,
-                                      height: 22,
-                                    }}
- />
+                                  <Badge key={c.courier_name} tone="brand">{`${c.courier_name} · ${c.count}`}</Badge>
                                 ))}
-                              </Box>
-                            </TableCell>
-                          </TableRow>
+                              </div>
+                            </Td>
+                          </tr>
                         ))}
-                      </TableBody>
+                      </tbody>
                     </Table>
-                  </Box>
+                  </div>
                 </>
               )}
-            </Box>
+            </div>
           )}
-        </Paper>
+        </Card>
       )}
-    </Box>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Button, C, Icon, R } from "../../ui";
+import { Button, C, Icon, R, Row } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { S } from "../../legacy";
 import { fmtDay } from "./OrderScanTab";
@@ -88,7 +88,7 @@ export function DamageDialog({ desk }) {
               <button key={n} onClick={() => toggle(n)} aria-pressed={on} className="os-btn"
                 style={{ minHeight: 40, padding: "8px 12px", borderRadius: R.full, fontSize: 13, fontWeight: 600, cursor: "pointer",
                   border: `1px solid ${on ? C.warn : C.line}`, background: on ? C.warnLine : C.surface, color: on ? C.warn : C.ink2 }}>
-                {on ? "" : ""}{n}
+                {n}
               </button>
             );
           })}
@@ -129,7 +129,7 @@ export function FlipkartSync({ desk }) {
     } catch { setNote("Network error — try again."); } finally { setBusy(false); }
   };
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13, color: C.ink2 }}>
+    <Row gap={8} style={{ fontSize: 13, color: C.ink2 }}>
       <span style={{ fontWeight: 600, color: C.info }}>Flipkart returns</span>
       {accounts.map((a) => (
         <span key={a.business_id} title={a.message || ""} style={{ color: /couldn't|logged out/i.test(a.message || "") ? C.bad : C.ink2 }}>
@@ -140,7 +140,7 @@ export function FlipkartSync({ desk }) {
         {busy ? "Reading Flipkart…" : "Sync now"}
       </Button>
       {note && <span style={{ fontWeight: 600, color: C.ink2 }}>{note}</span>}
-    </div>
+    </Row>
   );
 }
 

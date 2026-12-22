@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Badge, Button, C, Card, Input, Loading, MONO, Select, Spinner, StatGrid, Table, Td, useIsMobile } from "../../ui";
+import { Badge, Button, C, Card, Input, Loading, MONO, Row, Select, Spinner, Stack, StatGrid, Table, Td, Th, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { Link } from "react-router-dom";
 
@@ -46,7 +46,7 @@ function Payouts({ title, rows, upcoming, multi }) {
       <div style={{ maxHeight: 360, overflowY: "auto" }}>
         {byDate.length === 0 && <div style={{ padding: 18, color: C.faint, fontSize: 13, textAlign: "center" }}>Nothing here yet.</div>}
         {byDate.map((d) => (
-          <div key={d.date} style={{ padding: "9px 14px", borderBottom: `1px solid ${C.sunken}`, display: "flex", flexDirection: "column", gap: 2 }}>
+          <Stack key={d.date} gap={2} style={{ padding: "9px 14px", borderBottom: `1px solid ${C.sunken}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
               <span style={{ fontWeight: 600, fontSize: 13 }}>{day(d.date)}</span>
               <span style={{ fontWeight: 700, fontSize: 16, color: upcoming ? C.info : C.good }}>{inr2(d.net)}</span>
@@ -61,7 +61,7 @@ function Payouts({ title, rows, upcoming, multi }) {
                 {p.business_name}: {inr2(p.net)}{!upcoming && p.transfer_id ? ` · UTR ${p.transfer_id}` : ""}
               </span>
             ))}
-          </div>
+          </Stack>
         ))}
       </div>
     </Card>
@@ -121,7 +121,7 @@ export function MeeshoPaymentsTab() {
   const outTotal = sum(outstanding, (o) => o.amount);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <p style={{ fontSize: 13, color: C.muted, margin: 0, maxWidth: 760 }}>
           Read from the Meesho panel every two hours. Payments settled in the last {data.paid_days || 15} days go straight into the{" "}
@@ -134,7 +134,7 @@ export function MeeshoPaymentsTab() {
       </div>
       {error && <div style={{ color: C.bad, fontWeight: 600, fontSize: 13 }}>{error}</div>}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 13, color: C.muted }}>
+      <Stack gap={3} style={{ fontSize: 13, color: C.muted }}>
         {accounts.map((a) => (
           <span key={a.business_id}>
             {multi && <b style={{ color: C.ink2 }}>{a.business_name}: </b>}
@@ -144,7 +144,7 @@ export function MeeshoPaymentsTab() {
             {a.table_last_payment_date && <> · latest payment in the table: <b>{day(a.table_last_payment_date)}</b></>}
           </span>
         ))}
-      </div>
+      </Stack>
 
       <StatGrid>
         <Stat label="Paid · recent payouts" value={inr(sum(accounts, (a) => a.paid_total))} sub={`${plural(paid.length, "payout")}`} tone="good" />
@@ -166,28 +166,28 @@ export function MeeshoPaymentsTab() {
       </div>
 
       <Card pad={false}>
-        <div style={{ padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.sunken}` }}>
+        <Row gap={10} style={{ padding: "12px 14px", borderBottom: `1px solid ${C.sunken}` }}>
           <span style={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 160 }}>Outstanding order payments</span>
           <Select value={due} onChange={(e) => setDue(e.target.value)} size="sm">
             <option value="all">Every date ({outstanding.length})</option>
             {dueDates.map((d) => <option key={d} value={d}>{day(d)} ({outstanding.filter((o) => o.expected === d).length})</option>)}
           </Select>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sub-order, SKU, status…" style={{ width: isMobile ? "100%" : 260 }} />
-        </div>
+        </Row>
 
           <Table>
             <thead><tr>{["Expected", ...(multi && biz === "all" ? ["Business"] : []), "Sub-order", "SKU", "Status", "Qty", "Sale", "Settlement", "Updated at"].map((h) => (
-              <th key={h}>{h}</th>
+              <Th key={h}>{h}</Th>
             ))}</tr></thead>
             <tbody>
               {rows.length === 0 && <tr><Td colSpan={10} muted style={{ textAlign: "center" }}>{outstanding.length ? "Nothing matches." : "Nothing outstanding — or not read yet."}</Td></tr>}
               {rows.slice(0, shown).map((o) => (
                 <tr key={`${o.business_id}-${o.sub_order_no}-${o.expected}`}>
                   <Td nowrap>{day(o.expected)}</Td>
-                  {multi && biz === "all" && <td>{o.business_name}</td>}
-                  <td style={{ fontFamily: MONO }}>{o.sub_order_no}</td>
+                  {multi && biz === "all" && <Td>{o.business_name}</Td>}
+                  <Td style={{ fontFamily: MONO }}>{o.sub_order_no}</Td>
                   <Td nowrap style={{ fontFamily: MONO, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }} title={o.product}>{o.sku}</Td>
-                  <td><Badge tone={/rto|return/i.test(o.status) ? "bad" : /deliver/i.test(o.status) ? "good" : "info"}>{o.status || "—"}</Badge></td>
+                  <Td><Badge tone={/rto|return/i.test(o.status) ? "bad" : /deliver/i.test(o.status) ? "good" : "info"}>{o.status || "—"}</Badge></Td>
                   <Td num>{o.quantity ?? "—"}</Td>
                   <Td num>{inr2(o.sale)}</Td>
                   <Td num strong tone={(o.amount || 0) < 0 ? "bad" : undefined}>{inr2(o.amount)}</Td>
@@ -203,7 +203,7 @@ export function MeeshoPaymentsTab() {
           </div>
         )}
       </Card>
-    </div>
+    </Stack>
   );
 }
 

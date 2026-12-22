@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Alert, Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Select, Spinner, Table, Td, fmt, useIsMobile } from "../../ui";
+import { Alert, Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Row, Select, Spinner, Stack, Table, Td, Th, fmt, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 
@@ -157,7 +157,7 @@ export function ClaimSheetTab() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+    <Stack gap={16}>
       {/* ── Header ── */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div>
@@ -250,17 +250,12 @@ export function ClaimSheetTab() {
           </div>
 
           {stats.reopenable > 0 && (
-            <div style={{
-              padding: "12px 18px", borderRadius: R.lg,
-              background: C.warnSoft, border: `1px solid ${C.warnLine}`,
-              color: C.warn, fontSize: 13, fontWeight: 500,
-              display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
-            }}>
+            <Row gap={10} style={{ padding: "12px 18px", borderRadius: R.lg, background: C.warnSoft, border: `1px solid ${C.warnLine}`, color: C.warn, fontSize: 13, fontWeight: 500 }}>
               <Icon name="alert" size={20} style={{ color: C.warn }} />
               <span>{stats.reopenable} rejected claim(s) can still be reopened — their window hasn't closed yet.</span>
               <Button onClick={() => { setStatusFilter("REOPENABLE"); setPayFilter(""); }}
  variant="primary" size="sm" style={{ marginLeft: "auto" }}>Show them</Button>
-            </div>
+            </Row>
           )}
 
           {stats.unlinked > 0 && (
@@ -273,7 +268,7 @@ export function ClaimSheetTab() {
       )}
 
       {/* ── Views + filters ── */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <Row gap={10}>
         <div style={{ display: "inline-flex", background: C.sunken, borderRadius: R.md, padding: 3, border: `1px solid ${C.line}` }}>
           {VIEWS.map((v) => {
             const active = statusFilter === v.key && !payFilter && !onlyUnlinked;
@@ -303,7 +298,7 @@ export function ClaimSheetTab() {
           <Button onClick={() => { setStatusFilter(""); setPayFilter(""); setIssueFilter(""); setOnlyUnlinked(false); }}
  size="sm">Clear</Button>
         )}
-      </div>
+      </Row>
 
       {/* ── Table ── */}
       <Card pad={false}>
@@ -315,9 +310,7 @@ export function ClaimSheetTab() {
               <Table>
                 <thead>
                   <tr>
-                    {["Status", "Raised", "Issue", "Amount", "Payment", "Sub-order", "Return", "Reopen by", ""].map(h => (
-                      <th key={h}>{h}</th>
-                    ))}
+                    <Th>Status</Th><Th>Raised</Th><Th>Issue</Th><Th num>Amount</Th><Th>Payment</Th><Th>Sub-order</Th><Th>Return</Th><Th>Reopen by</Th><Th aria-label="Actions" />
                   </tr>
                 </thead>
                 <tbody>
@@ -344,11 +337,11 @@ export function ClaimSheetTab() {
                             {fmtDate(t.created_at_meesho)}
                             <div style={{ fontSize: 11, color: C.faint, fontFamily: MONO }}>{t.ticket_id}</div>
                           </Td>
-                          <td style={{ maxWidth: 220 }}>
+                          <Td style={{ maxWidth: 220 }}>
                             <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 210 }}
                               title={t.issue}>{t.issue || "—"}</div>
-                          </td>
-                          <Td strong nowrap tone={t.claim_amount ? "good" : undefined}>
+                          </Td>
+                          <Td num strong nowrap tone={t.claim_amount ? "good" : undefined}>
                             {t.claim_amount ? fmt(t.claim_amount) : "—"}
                           </Td>
                           <Td nowrap>
@@ -363,17 +356,17 @@ export function ClaimSheetTab() {
                               </>
                             ) : <span style={{ color: C.lineStrong }}>—</span>}
                           </Td>
-                          <td style={{ fontFamily: MONO, maxWidth: 160 }}>
+                          <Td style={{ fontFamily: MONO, maxWidth: 160 }}>
                             <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 155 }}
                               title={t.suborder_no}>{t.suborder_no || "—"}</div>
-                          </td>
-                          <td>
+                          </Td>
+                          <Td>
                             {t.linked_return ? (
                               <Badge tone="good">matched</Badge>
                             ) : (
                               <Badge>not on file</Badge>
                             )}
-                          </td>
+                          </Td>
                           <Td nowrap>
                             {t.reopen_validity ? (
                               <>
@@ -386,15 +379,15 @@ export function ClaimSheetTab() {
                               </>
                             ) : "—"}
                           </Td>
-                          <td>
+                          <Td>
                             <Button onClick={() => setExpanded(open ? null : t.id)} size="sm">
                               {open ? "Hide" : "Why"}
                             </Button>
-                          </td>
+                          </Td>
                         </tr>
                         {open && (
                           <tr>
-                            <td colSpan={9}>
+                            <Td colSpan={9}>
                               <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: 6 }}>
                                 What Meesho said
                               </div>
@@ -406,7 +399,7 @@ export function ClaimSheetTab() {
                                   transaction id: {t.transaction_id}
                                 </div>
                               )}
-                            </td>
+                            </Td>
                           </tr>
                         )}
                       </React.Fragment>
@@ -433,6 +426,6 @@ export function ClaimSheetTab() {
           </>
         )}
       </Card>
-    </div>
+    </Stack>
   );
 }

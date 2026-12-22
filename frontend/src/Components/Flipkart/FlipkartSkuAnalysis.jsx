@@ -1,28 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { C, Card, EmptyState, ErrorState, Loading, MONO, R, fmt } from "../../ui";
-import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
+import { Alert, Button, Card, Code, Count, EmptyState, ErrorState, PageSkeleton, Row, Stack, fmt } from "../../ui";
 import { useBusiness } from '../../contexts/BusinessContext';
 import { useDateFilter } from '../../contexts/DateFilterContext';
 import { AppBarChart } from '../Charts/AppBarChart';
 import { MissingPriceSkuRow } from '../Tabs/FlipkartProfitTab';
 import { FlipkartSkuReport } from './FlipkartSkuReport';
 import { useFlipkartApi } from "./FlipkartShared";
+import { ImpactCard, SkuViews } from "../shared/SkuReport";
 
 /*
- * Flipkart SKU P&L analysis — the same page as Meesho's: a profit hero, the
- * delivered / returned breakdown, view chips (All · Profitable · In loss · Low
+ * Flipkart SKU analysis — the same page as Meesho's: the net profit, the
+ * delivered / returned breakdown, the views (All · In profit · In loss · Low
  * margin), SKU or Parent-SKU grouping with drill-down, the top-impact chart, and
  * the SKU table. It is built from Meesho's own panels (handed in as `parts` by
  * SKUProfitTab) so the two cannot drift apart; only the data differs.
  */
-
-const card = {
-  background: C.surface,
-  border: `1px solid ${C.line}`,
-  borderRadius: R.lg,
-};
 
 const THRESHOLD_DEFAULT = 50;
 
@@ -95,12 +87,8 @@ export function FlipkartSkuAnalysis({ parts }) {
     };
   }, [data]);
 
-  if (loading && !data) {
-    return (
-      <Loading />
-    );
-  }
-  if (error) return <ErrorState message={error} />;
+  if (loading && !data) return <PageSkeleton />;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
   if (!data.has_data) {
     return (
@@ -123,112 +111,39 @@ export function FlipkartSkuAnalysis({ parts }) {
   const open = (row) => (groupBy === 'parent' ? setDrillParent(row.sku_id) : setSelSku(row));
 
   const VIEWS = [
-    { id: 'all', label: 'All SKUs', count: activeData.length, activeBg: '#1E3A5F', activeText: '#fff', idleBg: '#EFF6FF', idleText: '#1E3A5F', idleBorder: '#BFDBFE' },
-    { id: 'profit', label: 'Profitable', count: profitRows.length, activeBg: '#059669', activeText: '#fff', idleBg: '#ECFDF5', idleText: '#059669', idleBorder: '#A7F3D0' },
-    { id: 'loss', label: 'In Loss', count: lossRows.length, activeBg: '#DC2626', activeText: '#fff', idleBg: '#FFF1F2', idleText: '#DC2626', idleBorder: '#FECDD3' },
-    { id: 'low-margin', label: 'Low Margin', count: lowMarginRows.length, activeBg: '#D97706', activeText: '#fff', idleBg: '#FFFBEB', idleText: '#D97706', idleBorder: '#FDE68A' },
+    { id: "all", label: "All", count: activeData.length },
+    { id: "profit", label: "In profit", count: profitRows.length, tone: "good" },
+    { id: "loss", label: "In loss", count: lossRows.length, tone: "bad" },
+    { id: "low-margin", label: "Low margin", count: lowMarginRows.length, tone: "warn" },
   ];
+  const listTitle = { all: "All", profit: "In profit", loss: "In loss" }[view];
 
   // SKUs that can't be in the numbers yet, and why.
   const unpriced = data.missing_price_skus || [];
   const unsettled = data.skus.filter((r) => !r.missing_price && r.payment_items === 0);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      {/* Header + view chips */}
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
-        <Box>
-          <Typography sx={{ fontWeight: 700, fontSize: 24, color: C.ink, lineHeight: 1.1 }}>SKU P&L Analysis</Typography>
-          <Typography sx={{ fontSize: 13, color: C.faint, mt: 0.5 }}>
-            Flipkart settled orders · <strong style={{ color: C.ink2 }}>{label}</strong>
-          </Typography>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-          {VIEWS.map((v) => {
-            const active = view === v.id;
-            return (
-              <Box
-                key={v.id}
-                onClick={() => setView(v.id)}
-                sx={{
-                  display: 'flex', alignItems: 'center', gap: 0.75, px: 1.75, py: 0.875,
-                  bgcolor: active ? v.activeBg : v.idleBg, border: `1px solid ${active ? v.activeBg : v.idleBorder}`,
-                  borderRadius: R.md, cursor: 'pointer', '&:hover': { boxShadow: '0 2px 8px rgba(0,0,0,0.1)' },
-                }}
- >
-                <Typography sx={{ fontSize: 13, fontWeight: 600, color: active ? v.activeText : v.idleText }}>{v.label}</Typography>
-                <Box sx={{ minWidth: 22, height: 22, borderRadius: R.sm, bgcolor: active ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Typography sx={{ fontSize: 11, fontWeight: 600, color: active ? v.activeText : v.idleText }}>{v.count}</Typography>
-                </Box>
-              </Box>
-            );
-          })}
-        </Box>
-      </Box>
-
-      {/* Group by */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Typography sx={{ fontSize: 12, fontWeight: 600, color: C.faint }}>Group by:</Typography>
-        <Box sx={{ display: 'inline-flex', bgcolor: C.sunken, borderRadius: R.md, p: '3px', border: `1px solid ${C.line}` }}>
-          {[{ id: 'sku', label: 'SKU' }, { id: 'parent', label: 'Parent SKU' }].map((g) => {
-            const active = groupBy === g.id;
-            return (
-              <Box
-                key={g.id}
-                onClick={() => { setGroupBy(g.id); setDrillParent(null); setView('all'); }}
-                sx={{ px: 1.75, py: 0.625, borderRadius: R.md, cursor: 'pointer', bgcolor: active ? C.surface : 'transparent' }}
- >
-                <Typography sx={{ fontSize: 13, fontWeight: 600, color: active ? C.ink : C.muted }}>{g.label}</Typography>
-              </Box>
-            );
-          })}
-        </Box>
-        {groupBy === 'parent' && (
-          <Typography sx={{ fontSize: 12, color: C.faint }}>
-            {groupedData.length} parent group{groupedData.length === 1 ? '' : 's'} · SKUs with no parent show as their own group
-          </Typography>
-        )}
-      </Box>
-
-      {/* SKUs that need a price (or a parent) before they count */}
+    <Stack gap={16}>
       {unpriced.length > 0 && (
-        <Box sx={{ ...card, p: 2, border: `1px solid ${C.warnLine}`, bgcolor: C.warnSoft }}>
-          <Typography sx={{ fontSize: 14, fontWeight: 600, color: C.warn, mb: 0.5 }}>
-            {unpriced.length} SKU{unpriced.length === 1 ? '' : 's'} left out of profit — no price
-            {data.missing_price_count ? ` (${data.missing_price_count} orders)` : ''}
-          </Typography>
-          <Typography sx={{ fontSize: 12, color: C.warn, mb: 1.25 }}>
-            Add a price, or link the SKU to a parent to use that parent's — the analysis updates straight away, no re-upload.
-          </Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            {unpriced.map((sku) => <MissingPriceSkuRow key={sku} sku={sku} onSaved={reload} />)}
-          </Box>
-        </Box>
+        <Alert tone="warn" title={`${unpriced.length} SKU${unpriced.length === 1 ? "" : "s"} left out of profit — no price${data.missing_price_count ? ` (${data.missing_price_count} orders)` : ""}`}>
+          Add a price, or link the SKU to a parent to use that parent's. The figures here change straight away.
+          <Row style={{ marginTop: 10 }}>{unpriced.map((sku) => <MissingPriceSkuRow key={sku} sku={sku} onSaved={reload} />)}</Row>
+        </Alert>
       )}
       {unsettled.length > 0 && (
-        <Typography sx={{ fontSize: 12, color: C.faint }}>
-          {unsettled.length} SKU{unsettled.length === 1 ? ' has' : 's have'} orders that haven't been paid yet, so {unsettled.length === 1 ? 'it isn\'t' : 'they aren\'t'} in the analysis: {unsettled.slice(0, 6).map((r) => r.sku_id).join(', ')}{unsettled.length > 6 ? '…' : ''}
-        </Typography>
+        <p className="ui-muted" style={{ fontSize: 13 }}>
+          {unsettled.length} SKU{unsettled.length === 1 ? " has" : "s have"} orders that haven't been paid yet, so {unsettled.length === 1 ? "it isn't" : "they aren't"} counted here: {unsettled.slice(0, 6).map((r) => r.sku_id).join(", ")}{unsettled.length > 6 ? "…" : ""}
+        </p>
       )}
 
       {allData.length === 0 ? (
-        <Box sx={{ ...card, textAlign: 'center', py: 8 }}>
-          <Typography sx={{ fontSize: 44, mb: 1.5 }}></Typography>
-          <Typography sx={{ fontWeight: 600, fontSize: 20, mb: 0.5, color: C.ink }}>No priced, settled orders for {label}</Typography>
-          <Typography sx={{ color: C.faint }}>Add prices above, or try All time or another month.</Typography>
-        </Box>
+        <Card><EmptyState icon="chart" title={`No priced, settled orders for ${label}`}>Add prices above, or pick All time or another month at the top.</EmptyState></Card>
       ) : (
         <>
           <MetricsPanel data={allData} filterLabel={label} profitSummary={profitSummary} flipkart />
 
           {!drillParent && chartData.length > 0 && (
-            <Box sx={{ ...card, p: 2.5 }}>
-              <Typography sx={{ fontWeight: 600, fontSize: 16, mb: 0.25 }}>
-                Top {chartData.length} {groupBy === 'parent' ? 'Parent Groups' : 'SKUs'} by Absolute Impact
-              </Typography>
-              <Typography sx={{ fontSize: 12, color: C.faint, mb: 1.5 }}>
-                Click a bar to {groupBy === 'parent' ? "see that group's SKUs" : "open that SKU's orders"} · Green = profit, Red = loss
-              </Typography>
+            <ImpactCard count={chartData.length} parent={groupBy === "parent"}>
               <AppBarChart
                 dataset={chartData}
                 indexKey="sku_id"
@@ -241,54 +156,34 @@ export function FlipkartSkuAnalysis({ parts }) {
                   if (row) open(row);
                 }}
  />
-            </Box>
+            </ImpactCard>
           )}
+
+          <SkuViews views={VIEWS} view={view} onView={setView} groupBy={groupBy} groups={groupedData.length}
+            onGroupBy={(g) => { setGroupBy(g); setDrillParent(null); setView("all"); }} />
 
           {!drillParent && view === 'low-margin' && (
             <LowMarginPanel rows={lowMarginRows} threshold={marginThreshold} setThreshold={setMarginThreshold} onRowClick={open} />
           )}
 
           {drillParent && (
-            <Box sx={{ ...card, overflow: 'hidden' }}>
-              <Box sx={{ px: 2.5, py: 1.75, borderBottom: `1px solid ${C.line}`, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Button size="small" onClick={() => setDrillParent(null)} sx={{ textTransform: 'none', fontWeight: 600, minWidth: 0, px: 1 }}>
-                  ← Back
-                </Button>
-                <Box>
-                  <Typography sx={{ fontWeight: 600, fontSize: 16 }}>
-                    {drillRows.length} SKU{drillRows.length === 1 ? '' : 's'}
-                    <Typography component="span" sx={{ fontSize: 13, fontWeight: 400, color: C.faint, ml: 1 }}>
-                      under <Box component="span" sx={{ fontFamily: MONO, fontWeight: 600, color: C.ink }}>{drillParent}</Box>
-                    </Typography>
-                  </Typography>
-                  <Typography sx={{ fontSize: 12, color: C.faint, mt: 0.25 }}>Click any row to see its orders and payments</Typography>
-                </Box>
-              </Box>
+            <Card pad={false} title={<>{drillRows.length} SKU{drillRows.length === 1 ? "" : "s"} under <Code>{drillParent}</Code></>} desc="Click a row to open its full report."
+              actions={<Button size="sm" variant="quiet" icon="back" onClick={() => setDrillParent(null)}>All parents</Button>}>
               <SKUDataTable data={drillRows} onRowClick={setSelSku} />
-            </Box>
+            </Card>
           )}
 
-          {!drillParent && view !== 'low-margin' && (
-            <Box sx={{ ...card, overflow: 'hidden' }}>
-              <Box sx={{ px: 2.5, py: 1.75, borderBottom: `1px solid ${C.line}` }}>
-                <Typography sx={{ fontWeight: 600, fontSize: 16 }}>
-                  {viewData.length} {groupBy === 'parent' ? `parent group${viewData.length === 1 ? '' : 's'}` : 'SKUs'}
-                  <Typography component="span" sx={{ fontSize: 13, fontWeight: 400, color: C.faint, ml: 1 }}>
-                    {view === 'profit' ? '— profitable' : view === 'loss' ? '— in loss' : '— all'}
-                  </Typography>
-                </Typography>
-                <Typography sx={{ fontSize: 12, color: C.faint, mt: 0.25 }}>
-                  {groupBy === 'parent' ? "Click any row to see that parent's SKUs" : 'Click any row to see its orders and payments'}
-                </Typography>
-              </Box>
+          {!drillParent && view !== "low-margin" && (
+            <Card pad={false} title={<>{listTitle} <Count>{viewData.length}</Count></>}
+              desc={groupBy === "parent" ? "Click a row to see that parent's SKUs." : "Click a row to open its full report."}>
               <SKUDataTable data={viewData} mode={groupBy} onRowClick={open} />
-            </Box>
+            </Card>
           )}
         </>
       )}
 
       {/* One SKU: the full report — the same window Meesho opens */}
       {selSku && <FlipkartSkuReport sku={selSku} onClose={() => setSelSku(null)} />}
-    </Box>
+    </Stack>
   );
 }

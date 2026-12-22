@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Badge, Button, C, Card, Field, Icon, Input, R, SectionTitle, Select, Table, Td, Th, confirm, useIsMobile } from "../../ui";
+import {
+  Alert, Badge, Button, C, Card, Field, Icon, Input, R, Row, SectionTitle, Select, Stack, Table, Td, Th, confirm, useIsMobile,
+} from "../../ui";
 import { btn } from "../../legacy";
 import { NAV_GROUPS, ALWAYS_VISIBLE_PATHS, ALL_PERMISSIONS } from "../../navConfig";
 
@@ -731,7 +733,7 @@ function AccessSection({ notify }) {
   const restrictedUsers = data.users.filter((u) => u.configured).length;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
 
       {/* Scope picker + what's configured right now */}
       <Card>
@@ -856,12 +858,7 @@ function AccessSection({ notify }) {
                 }>{`Areas for ${targetLabel}`}</SectionTitle>
 
               {/* Where this target's access comes from right now */}
-              <div style={{
-                display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
-                padding: "8px 11px", borderRadius: R.md, marginBottom: 12,
-                background: currentRule?.configured ? C.brandSoft : C.subtle,
-                border: `1px solid ${currentRule?.configured ? C.brandLine : C.line}`,
-              }}>
+              <Row gap={8} style={{ padding: "8px 11px", borderRadius: R.md, marginBottom: 12, background: currentRule?.configured ? C.brandSoft : C.subtle, border: `1px solid ${currentRule?.configured ? C.brandLine : C.line}` }}>
                 <span style={{ fontSize: 12, color: C.ink2, fontWeight: 500 }}>
                   {currentRule?.configured
                     ? `Custom rule active — ${(currentRule.visible_paths || []).length} area(s).`
@@ -887,7 +884,7 @@ function AccessSection({ notify }) {
                     Clear rule
                   </Button>
                 )}
-              </div>
+              </Row>
 
               {/* Presets */}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
@@ -928,7 +925,7 @@ function AccessSection({ notify }) {
                           {onCount === paths.length ? "NONE" : "ALL"}
                         </button>
                       </div>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      <Stack gap={4}>
                         {rows.map((item) => {
                           const locked = isLocked(item.path);
                           return (
@@ -954,7 +951,7 @@ function AccessSection({ notify }) {
                             </label>
                           );
                         })}
-                      </div>
+                      </Stack>
                     </div>
                   );
                 })}
@@ -969,7 +966,7 @@ function AccessSection({ notify }) {
           )}
         </Card>
       </div>
-    </div>
+    </Stack>
   );
 }
 
@@ -1017,14 +1014,14 @@ export default function AdminPanel() {
 
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18, flexWrap: "wrap" }}>
+      <Row gap={10} style={{ marginBottom: 18 }}>
         <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Admin Panel</h1>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <TabBtn id="businesses" label="Businesses & Members" />
           <TabBtn id="users" label="Users" />
           <TabBtn id="access" label="Access Control" />
         </div>
-      </div>
+      </Row>
 
       <Banner error={msg.error} notice={msg.notice} />
 

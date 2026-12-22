@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Badge as UiBadge, C, Card, Icon, Input, Loading, PageHeader, R, Select, Stack, Stat, StatGrid, Table, Td, fmt } from "../../ui";
+import {
+  Alert, Badge as UiBadge, C, Card, Icon, Input, Loading, PageHeader, R, Row, Select, Stack, Stat, StatGrid, Table, Td, Th, fmt,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 import { TabbedPage } from "../shared/TabbedPage";
 import { useAccess } from "../../contexts/AccessContext";
@@ -149,7 +151,7 @@ function Detail({ row, isParent }) {
     color: GROUP_COLORS[g.group] || C.lineStrong,
   }));
   return (
-    <div style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <Stack gap={16} style={{ padding: '14px 18px' }}>
       <div
         style={{
           display: 'flex',
@@ -183,14 +185,14 @@ function Detail({ row, isParent }) {
           {groupPie.length ? (
             <>
               <AppPieChart data={groupPie} height={150} valueFormatter={num} />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6 }}>
+              <Stack gap={3} style={{ marginTop: 6 }}>
                 {groupPie.map((g) => (
                   <span key={g.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.ink2 }}>
                     <span style={{ width: 9, height: 9, borderRadius: '50%', background: g.color }} />
                     {g.label} · <b>{num(g.value)}</b>
                   </span>
                 ))}
-              </div>
+              </Stack>
             </>
           ) : (
             <p style={{ fontSize: 12, color: C.faint }}>No reasons recorded.</p>
@@ -236,20 +238,16 @@ function Detail({ row, isParent }) {
           <Table>
             <thead>
               <tr>
-                {['SKU', 'Orders', 'Returns', 'Rate', 'Trend', 'Main reason', 'Net', 'Verdict'].map((h, i) => (
-                  <th key={h}>
-                    {h}
-                  </th>
-                ))}
+                <Th>SKU</Th><Th num>Orders</Th><Th num>Returns</Th><Th num>Rate</Th><Th num>Trend</Th><Th>Main reason</Th><Th num>Net</Th><Th num>Verdict</Th>
               </tr>
             </thead>
             <tbody>
               {row.children.map((c, ci) => (
                 <tr key={`${c.sku}-${ci}`}>
-                  <td style={{ maxWidth: 220 }}>
+                  <Td style={{ maxWidth: 220 }}>
                     <div style={{ fontWeight: 500, color: C.ink }}>{short(c.sku, 30)}</div>
                     {c.product_name && <div style={{ fontSize: 11, color: C.faint }}>{short(c.product_name, 36)}</div>}
-                  </td>
+                  </Td>
                   <Td num>{num(c.orders_total)}</Td>
                   <Td num strong>{num(c.returns)}</Td>
                   <Td
@@ -260,9 +258,9 @@ function Detail({ row, isParent }) {
                   <Td num>
                     <TrendCell trend={c.trend} />
                   </Td>
-                  <td>
+                  <Td>
                     <ReasonChips groups={c.reason_groups} />
-                  </td>
+                  </Td>
                   <Td
  num strong tone={c.net_settlement < 0 ? "bad" : "good"}
  >
@@ -277,7 +275,7 @@ function Detail({ row, isParent }) {
           </Table>
         </div>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -384,7 +382,7 @@ function ReturnLossAnalysis() {
   const showMinHint = rows.length === 0 && (level === 'parent' ? parents.length : skus.length) > 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <Stack gap={16}>
       <div>
         <h2 style={{ fontSize: 20, fontWeight: 600, color: C.ink, marginBottom: 4 }}>Return Analysis</h2>
         <p style={{ fontSize: 12, color: C.faint, maxWidth: 820, lineHeight: 1.6 }}>
@@ -432,7 +430,7 @@ function ReturnLossAnalysis() {
                   <p style={{ fontSize: 11, fontWeight: 600, color: C.muted, marginBottom: 12 }}>
                     What to do first — biggest money at stake on top
                   </p>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <Stack gap={10}>
                     {insights.map((it, i) => {
                       const meta = it.level === 'high' ? VERDICT.fix : VERDICT.watch;
                       return (
@@ -462,7 +460,7 @@ function ReturnLossAnalysis() {
                         </div>
                       );
                     })}
-                  </div>
+                  </Stack>
                 </Card>
               )}
               {stars.length > 0 && (
@@ -626,7 +624,7 @@ function ReturnLossAnalysis() {
               <p style={{ fontSize: 12, color: C.faint, margin: '4px 0 12px' }}>
                 Switch between <b>parent</b> and <b>SKU</b> level. Click a row for the recommended action, causes and history.
               </p>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              <Row gap={10}>
                 <div style={{ display: 'flex', borderRadius: R.md, overflow: 'hidden', border: `1px solid ${C.line}` }}>
                   {[
                     ['parent', 'By parent'],
@@ -704,27 +702,13 @@ function ReturnLossAnalysis() {
                   placeholder="Search SKU / product…"
  size="sm" style={{ width: 190 }}
  />
-              </div>
+              </Row>
             </div>
 
               <Table>
                 <thead>
                   <tr>
-                    {[
-                      level === 'parent' ? 'Parent SKU' : 'SKU',
-                      'Orders',
-                      'Returns',
-                      'Return rate',
-                      'Trend',
-                      'Net loss',
-                      'Avoidable',
-                      'Main causes',
-                      'Verdict',
-                    ].map((h, i) => (
-                      <th key={h}>
-                        {h}
-                      </th>
-                    ))}
+                    <Th>{level === 'parent' ? 'Parent SKU' : 'SKU'}</Th><Th num>Orders</Th><Th num>Returns</Th><Th num>Return rate</Th><Th num>Trend</Th><Th num>Net loss</Th><Th num>Avoidable</Th><Th>Main causes</Th><Th num>Verdict</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -748,7 +732,7 @@ function ReturnLossAnalysis() {
                           onClick={() => toggle(key)}
  style={{ cursor: 'pointer', borderLeft: `3px solid ${p.action?.verdict === 'fix' ? C.bad : 'transparent'}` }}
  >
-                          <td style={{ maxWidth: 300 }}>
+                          <Td style={{ maxWidth: 300 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                               <span style={{ color: C.faint, fontSize: 11, width: 12 }}>{<Icon name={isOpen ? "down" : "right"} size={16} />}</span>
                               <div style={{ minWidth: 0 }}>
@@ -766,7 +750,7 @@ function ReturnLossAnalysis() {
                                 </div>
                               </div>
                             </div>
-                          </td>
+                          </Td>
                           <Td num>{num(p.orders_total)}</Td>
                           <Td num strong>{num(p.returns)}</Td>
                           <Td num strong style={{ color: v.fg }}>
@@ -784,18 +768,18 @@ function ReturnLossAnalysis() {
                           <Td num strong style={{ color: p.excess_loss > 0 ? C.brand : C.lineStrong }}>
                             {p.excess_loss > 0 ? fmt(p.excess_loss) : '—'}
                           </Td>
-                          <td>
+                          <Td>
                             <ReasonChips groups={p.reason_groups} />
-                          </td>
+                          </Td>
                           <Td num>
                             <Badge row={p} />
                           </Td>
                         </tr>
                         {isOpen && (
                           <tr>
-                            <td colSpan={9}>
+                            <Td colSpan={9}>
                               <Detail row={p} isParent={isParent} />
-                            </td>
+                            </Td>
                           </tr>
                         )}
                       </React.Fragment>
@@ -807,7 +791,7 @@ function ReturnLossAnalysis() {
           </Card>
         </>
       )}
-    </div>
+    </Stack>
   );
 }
 

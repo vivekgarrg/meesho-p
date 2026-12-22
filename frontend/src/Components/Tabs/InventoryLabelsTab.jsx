@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { C, Icon, MONO, Spinner, Stat, StatGrid } from "../../ui";
+import { Alert, Badge, Button, C, Card, Field, IconButton, Input, MONO, R, Row, Spinner, Stat, StatGrid, Table, Td, Th } from "../../ui";
 import { API } from "../../lib/apiBase";
 import JsBarcode from "jsbarcode";
-import { Alert, Box, Button, Checkbox, Chip, IconButton, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
+import { Checkbox, Snackbar, Stack, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import QrCode2Icon from "@mui/icons-material/QrCode2";
 
 // ── Label sizes ────────────────────────────────────────────────────────────────
@@ -17,16 +17,15 @@ function StockChip({ value, label }) {
   const color = n <= 0 ? C.bad : n <= 5 ? C.warn : C.good;
   const bg = n <= 0 ? C.badSoft : n <= 5 ? C.warnSoft : C.goodSoft;
   return (
-    <Chip label={`${label}: ${n}`} size="small"
-      sx={{ bgcolor: bg, color, border: `1px solid ${color}40`, fontWeight: 600, fontSize: 11 }} />
+    <Badge>{`${label}: ${n}`}</Badge>
   );
 }
 
 function SectionLoader() {
   return (
-    <Box display="flex" justifyContent="center" alignItems="center" py={8}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", paddingBlock: 64 }}>
       <Spinner size={36} />
-    </Box>
+    </div>
   );
 }
 
@@ -132,7 +131,7 @@ function PrintLabelsSection({ rows }) {
   }, [printJob]);
 
   return (
-    <Stack spacing={2}>
+    <Stack gap={16}>
       <style>{`
         #inv-printable-labels { display: none; }
         @media print {
@@ -146,7 +145,7 @@ function PrintLabelsSection({ rows }) {
       `}</style>
 
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }} justifyContent="space-between">
-        <TextField size="small" placeholder="Search SKU…" value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 220 }} />
+        <Input value={search} placeholder="Search SKU…" onChange={e => setSearch(e.target.value)} style={{ width: 220 }} />
         <ToggleButtonGroup exclusive size="small" value={sizeKey} onChange={(_, v) => v && setSizeKey(v)}>
           {Object.values(LABEL_SIZES).map(s => (
             <ToggleButton key={s.key} value={s.key} sx={{ textTransform: "none", fontSize: 12, fontWeight: 500, px: 1.5 }}>
@@ -156,57 +155,49 @@ function PrintLabelsSection({ rows }) {
         </ToggleButtonGroup>
       </Stack>
 
-      <Stack useFlexGap direction="row" spacing={1} alignItems="center" sx={{ flexWrap: "wrap" }}>
-        <Button size="small" onClick={selectAllVisible} sx={{ textTransform: "none" }}>Select all visible</Button>
-        <Button size="small" onClick={clearSelection} sx={{ textTransform: "none" }} disabled={selectedCount === 0}>Clear</Button>
-        <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
+      <Row gap={8} align="center">
+        <Button variant="quiet" size="sm" onClick={selectAllVisible}>Select all visible</Button>
+        <Button variant="quiet" size="sm" onClick={clearSelection} disabled={selectedCount === 0}>Clear</Button>
+        <div style={{ fontSize: 12, color: C.muted, flex: 1 }}>
           {selectedCount} SKU{selectedCount === 1 ? "" : "s"} selected · {totalCopies} label{totalCopies === 1 ? "" : "s"} to print
-        </Typography>
-        <Button
-          variant="contained" startIcon={<Icon name="printer" />} onClick={handlePrint} disabled={totalCopies === 0}
-          sx={{ bgcolor: C.brand, "&:hover": { bgcolor: "#5B21B6" }, textTransform: "none" }}
- >
+        </div>
+        <Button variant="primary" icon="printer" onClick={handlePrint} disabled={totalCopies === 0}>
           Print {totalCopies || ""} Label{totalCopies === 1 ? "" : "s"}
         </Button>
-      </Stack>
+      </Row>
 
-      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: C.line }}>
-        <Table size="small">
-          <TableHead>
-            <TableRow sx={{ bgcolor: "#F8FAFC" }}>
-              <TableCell padding="checkbox" />
+      <Card pad={false}>
+        <Table dense>
+          <thead>
+            <tr>
+              <Th />
               {["Parent SKU (barcode value)", "Current Stock", "Packed Stock", "Copies"].map(h => (
-                <TableCell key={h} sx={{ fontWeight: 600, fontSize: 12, color: C.muted, py: 1.5 }}>{h}</TableCell>
+                <Th key={h}>{h}</Th>
               ))}
-            </TableRow>
-          </TableHead>
-          <TableBody>
+            </tr>
+          </thead>
+          <tbody>
             {filtered.length === 0 ? (
-              <TableRow><TableCell colSpan={5} align="center" sx={{ py: 6, color: "text.secondary" }}>No SKUs found</TableCell></TableRow>
+              <tr><Td colSpan={5} muted style={{ textAlign: "center" }}>No SKUs found</Td></tr>
             ) : filtered.map(row => {
               const isSel = selected[row.sku_id] != null;
               return (
-                <TableRow key={row.sku_id} hover selected={isSel}>
-                  <TableCell padding="checkbox">
+                <tr key={row.sku_id}>
+                  <Td>
                     <Checkbox size="small" checked={isSel} onChange={() => toggleRow(row.sku_id)} />
-                  </TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: C.brand, fontSize: 13, fontFamily: MONO }}>{row.sku_id}</TableCell>
-                  <TableCell><StockChip value={row.current_stock} label="Stock" /></TableCell>
-                  <TableCell><StockChip value={row.packed_stock} label="Packed" /></TableCell>
-                  <TableCell>
-                    <TextField
-                      size="small" type="number" value={selected[row.sku_id] ?? 1}
-                      onChange={e => setQty(row.sku_id, e.target.value)}
-                      disabled={!isSel}
-                      inputProps={{ min: 1, style: { width: 56, padding: "4px 8px" } }}
- />
-                  </TableCell>
-                </TableRow>
+                  </Td>
+                  <Td strong tone="brand" style={{ fontFamily: MONO }}>{row.sku_id}</Td>
+                  <Td><StockChip value={row.current_stock} label="Stock" /></Td>
+                  <Td><StockChip value={row.packed_stock} label="Packed" /></Td>
+                  <Td>
+                    <Input type="number" value={selected[row.sku_id] ?? 1} disabled={!isSel} {...{ min: 1, style: { width: 56, padding: "4px 8px" } }} onChange={e => setQty(row.sku_id, e.target.value)} />
+                  </Td>
+                </tr>
               );
             })}
-          </TableBody>
+          </tbody>
         </Table>
-      </TableContainer>
+      </Card>
 
       {printJob && (
         <div id="inv-printable-labels">
@@ -240,104 +231,85 @@ function PackedStockSection({ rows, packedTotals, events, onAdd, onUndo, adding 
   const totalPacked = Object.values(packedTotals).reduce((a, b) => a + (b || 0), 0);
 
   return (
-    <Stack spacing={2}>
+    <Stack gap={16}>
       <StatGrid>
         <Stat label="SKUs Labelled & Packed" value={Object.keys(packedTotals).length} />
         <Stat label="Total Units Packed" value={totalPacked} tone="good" />
       </StatGrid>
 
-      <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, borderColor: C.line }}>
-        <Typography variant="subtitle2" fontWeight={700} mb={1.5}>
+      <Card>
+        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 12, fontWeight: 700 }}>
           <QrCode2Icon fontSize="small" sx={{ verticalAlign: "middle", mr: 0.5, color: C.brand }} />
           Scan or type a printed label's code to add it to packed stock
-        </Typography>
+        </div>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-          <TextField
-            inputRef={codeRef} autoFocus fullWidth size="small" label="Barcode / Parent SKU"
-            placeholder="Scan with a USB barcode scanner, or type and press Enter"
-            value={code} onChange={e => setCode(e.target.value)} onKeyDown={handleKeyDown}
- />
-          <TextField
-            size="small" label="Qty" type="number" value={qty}
-            onChange={e => setQty(e.target.value)} sx={{ width: { xs: "100%", sm: 100 } }}
-            inputProps={{ min: 1 }}
- />
-          <Button
-            variant="contained" onClick={submit} disabled={adding || !code.trim()}
-            sx={{ bgcolor: C.good, "&:hover": { bgcolor: "#047857" }, textTransform: "none", whiteSpace: "nowrap" }}
- >
+          <Field label="Barcode / Parent SKU"><Input value={code} placeholder="Scan with a USB barcode scanner, or type and press Enter" autoFocus onKeyDown={handleKeyDown} ref={codeRef} onChange={e => setCode(e.target.value)} /></Field>
+          <Field label="Qty"><Input type="number" value={qty} min={1} onChange={e => setQty(e.target.value)} /></Field>
+          <Button variant="primary" onClick={submit} disabled={adding || !code.trim()}>
             {adding ? <Spinner size={18} /> : "Add to Packed"}
           </Button>
         </Stack>
-      </Paper>
+      </Card>
 
-      <Typography variant="subtitle2" fontWeight={700}>Packed Stock by SKU</Typography>
-      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: C.line }}>
-        <Table size="small">
-          <TableHead>
-            <TableRow sx={{ bgcolor: "#F8FAFC" }}>
-              {["Parent SKU", "Current Stock", "Packed Stock", "Still to Pack"].map(h => (
-                <TableCell key={h} sx={{ fontWeight: 600, fontSize: 12, color: C.muted, py: 1.5 }}>{h}</TableCell>
-              ))}
-            </TableRow>
-          </TableHead>
-          <TableBody>
+      <div style={{ fontSize: 13, fontWeight: 600, fontWeight: 700 }}>Packed Stock by SKU</div>
+      <Card pad={false}>
+        <Table dense>
+          <thead>
+            <tr>
+              <Th>Parent SKU</Th><Th>Current Stock</Th><Th>Packed Stock</Th><Th>Still to Pack</Th>
+            </tr>
+          </thead>
+          <tbody>
             {merged.length === 0 ? (
-              <TableRow><TableCell colSpan={4} align="center" sx={{ py: 6, color: "text.secondary" }}>No SKUs yet</TableCell></TableRow>
+              <tr><Td colSpan={4} muted style={{ textAlign: "center" }}>No SKUs yet</Td></tr>
             ) : merged.map(r => {
               const remaining = Math.max(0, (r.current_stock || 0) - (r.packed_stock || 0));
               return (
-                <TableRow key={r.sku_id} hover>
-                  <TableCell sx={{ fontWeight: 600, color: C.brand, fontSize: 13, fontFamily: MONO }}>{r.sku_id}</TableCell>
-                  <TableCell>{r.current_stock}</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: C.good }}>{r.packed_stock}</TableCell>
-                  <TableCell>
+                <tr key={r.sku_id}>
+                  <Td strong tone="brand" style={{ fontFamily: MONO }}>{r.sku_id}</Td>
+                  <Td>{r.current_stock}</Td>
+                  <Td strong tone="good">{r.packed_stock}</Td>
+                  <Td>
                     {remaining > 0
-                      ? <Chip label={remaining} size="small" sx={{ bgcolor: C.warnSoft, color: C.warn, fontWeight: 600 }} />
-                      : <Chip label="Done" size="small" sx={{ bgcolor: C.goodSoft, color: C.good, fontWeight: 600 }} />}
-                  </TableCell>
-                </TableRow>
+                      ? <Badge tone="warn">{remaining}</Badge>
+                      : <Badge tone="good">Done</Badge>}
+                  </Td>
+                </tr>
               );
             })}
-          </TableBody>
+          </tbody>
         </Table>
-      </TableContainer>
+      </Card>
 
-      <Typography variant="subtitle2" fontWeight={700}>Recent Scans</Typography>
-      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: C.line }}>
-        <Table size="small">
-          <TableHead>
-            <TableRow sx={{ bgcolor: "#F8FAFC" }}>
-              {["Time", "Parent SKU", "Qty", "Notes", ""].map(h => (
-                <TableCell key={h} sx={{ fontWeight: 600, fontSize: 12, color: C.muted, py: 1.5 }}>{h}</TableCell>
-              ))}
-            </TableRow>
-          </TableHead>
-          <TableBody>
+      <div style={{ fontSize: 13, fontWeight: 600, fontWeight: 700 }}>Recent Scans</div>
+      <Card pad={false}>
+        <Table dense>
+          <thead>
+            <tr>
+              <Th>Time</Th><Th>Parent SKU</Th><Th num>Qty</Th><Th>Notes</Th><Th aria-label="Actions" />
+            </tr>
+          </thead>
+          <tbody>
             {events.length === 0 ? (
-              <TableRow><TableCell colSpan={5} align="center" sx={{ py: 6, color: "text.secondary" }}>No scans yet</TableCell></TableRow>
+              <tr><Td colSpan={5} muted style={{ textAlign: "center" }}>No scans yet</Td></tr>
             ) : events.map(e => (
-              <TableRow key={e.id} hover>
-                <TableCell sx={{ fontSize: 12, whiteSpace: "nowrap" }}>
+              <tr key={e.id}>
+                <Td nowrap>
                   {new Date(e.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
-                </TableCell>
-                <TableCell sx={{ fontWeight: 600, color: C.brand, fontSize: 13, fontFamily: MONO }}>{e.sku_id}</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: e.quantity >= 0 ? C.good : C.bad }}>
+                </Td>
+                <Td strong tone="brand" style={{ fontFamily: MONO }}>{e.sku_id}</Td>
+                <Td num strong tone={e.quantity >= 0 ? "good" : "bad"}>
                   {e.quantity >= 0 ? `+${e.quantity}` : e.quantity}
-                </TableCell>
-                <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>{e.notes || "—"}</TableCell>
-                <TableCell>
-                  <Tooltip title="Undo this entry">
-                    <IconButton size="small" onClick={() => onUndo(e.id)} sx={{ color: C.bad }}>
-                      <Icon name="trash" size={18} />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
+                </Td>
+                <Td muted>{e.notes || "—"}</Td>
+                <Td>
+                  <IconButton icon="trash" label="Undo this entry" size="sm" onClick={() => onUndo(e.id)} />
+                </Td>
+              </tr>
             ))}
-          </TableBody>
+          </tbody>
         </Table>
-      </TableContainer>
+      </Card>
     </Stack>
   );
 }
@@ -414,35 +386,26 @@ export function InventoryLabelsTab() {
   const sections = ["Print Labels", "Packed Stock"];
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1400, mx: "auto" }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={3}>
-        <Box>
-          <Typography variant="h5" fontWeight={800} color="text.primary">Inventory Labels & Barcodes</Typography>
-          <Typography variant="caption" color="text.secondary">
+    <div style={{ padding: 24, maxWidth: 1400, marginInline: "auto" }}>
+      <Row gap={0} justify="space-between" align="flex-start" style={{ marginBottom: 24 }}>
+        <div>
+          <div style={{ fontSize: 20, fontWeight: 600, fontWeight: 800, color: C.ink }}>Inventory Labels & Barcodes</div>
+          <div style={{ fontSize: 12, color: C.muted }}>
             Print a barcode label per Parent SKU, paste it on your stock, then scan it here to track packed inventory
-          </Typography>
-        </Box>
-        <Tooltip title="Refresh">
-          <IconButton onClick={loadAll}><Icon name="refresh" size={18} /></IconButton>
-        </Tooltip>
-      </Stack>
+          </div>
+        </div>
+        <IconButton icon="refresh" label="Refresh" onClick={loadAll} />
+      </Row>
 
-      <Stack direction="row" spacing={0.5} mb={3} p={0.5} sx={{ bgcolor: C.sunken, borderRadius: 2.5, display: "inline-flex" }}>
+      <Row gap={4} align="stretch" style={{ padding: 4, marginBottom: 24, background: C.sunken, borderRadius: R.lg, display: "inline-flex" }}>
         {sections.map((s, i) => (
-          <Button key={s} onClick={() => setSection(i)}
-            sx={{
-              textTransform: "none", fontWeight: 600, fontSize: 14, px: 2.5, py: 0.75,
-              borderRadius: 2,
-              bgcolor: section === i ? C.surface : "transparent",
-              color: section === i ? C.brand : C.muted,
-              "&:hover": { bgcolor: section === i ? C.surface : C.line },
-            }}>
+          <Button key={s} variant="quiet" onClick={() => setSection(i)}>
             {s}
           </Button>
         ))}
-      </Stack>
+      </Row>
 
-      {err && <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }} onClose={() => setErr("")}>{err}</Alert>}
+      {err && <Alert tone="bad" onClose={() => setErr("")} style={{ marginBottom: 16 }}>{err}</Alert>}
 
       {loading ? <SectionLoader /> : (
         <>
@@ -456,8 +419,8 @@ export function InventoryLabelsTab() {
 
       <Snackbar open={!!toast} autoHideDuration={3000} onClose={() => setToast("")}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
-        <Alert severity="success" onClose={() => setToast("")} sx={{ borderRadius: 2 }}>{toast}</Alert>
+        <Alert tone="good" onClose={() => setToast("")}>{toast}</Alert>
       </Snackbar>
-    </Box>
+    </div>
   );
 }

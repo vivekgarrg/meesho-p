@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
-  Alert, Badge, Button, C, Card, Field as UiField, Icon, Input, MONO, R, SHADOW, Select, Spinner, Textarea, confirm, useIsMobile,
+  Alert, Badge, Button, C, Card, Field as UiField, Icon, Input, MONO, R, Row, SHADOW, Select, Spinner, Stack, Textarea, confirm,
+  useIsMobile,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { S, btn } from "../../legacy";
@@ -159,7 +160,7 @@ function PriceModeQuestion({ label, mode, onChange }) {
             <button key={o.k} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.k)}
               style={{ textAlign: "left", padding: "10px 12px", borderRadius: R.md, cursor: "pointer",
                 background: on ? C.surface : "transparent", border: `2px solid ${on ? C.brand : C.line}` }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: on ? C.brand : C.ink }}>{on ? "" : ""}{o.title}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: on ? C.brand : C.ink }}>{o.title}</div>
               <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{o.sub}</div>
             </button>
           );
@@ -916,7 +917,7 @@ function FlipkartFlow() {
 
       <Section title="Template">
         {spec ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <Row gap={10}>
             <Badge tone="good">{spec.category_label}</Badge>
             <span style={{ fontSize: 12, color: C.faint }}>
               {source?.type === "file" ? `from ${source.file.name}` : `saved template "${source.name}"`}
@@ -934,8 +935,7 @@ function FlipkartFlow() {
                 missing from the form — "where is Fullfilment by?" is a fair
                 question otherwise. */}
             {Object.keys(spec.forced_attributes || {}).length > 0 && (
-              <div style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: 7,
-                flexWrap: "wrap", fontSize: 11, color: C.muted, marginTop: 2 }}>
+              <Row gap={7} style={{ flexBasis: "100%", fontSize: 11, color: C.muted, marginTop: 2 }}>
                 <span style={{ fontWeight: 600, color: C.faint }}>Fixed on every row:</span>
                 {Object.entries(spec.forced_attributes).map(([label, value]) => (
                   <span key={label} style={{ background: C.subtle, border: `1px solid ${C.line}`,
@@ -947,12 +947,12 @@ function FlipkartFlow() {
                   — Flipkart locks procurement type, SLA and stock on Flipkart-fulfilled listings,
                   so these stay pinned.
                 </span>
-              </div>
+              </Row>
             )}
-          </div>
+          </Row>
         ) : (
           <>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <Row gap={10}>
               <input ref={fileInputRef} type="file" accept=".xls,.xlsx" onChange={onFilePicked}
                 disabled={parsing} style={{ fontSize: 13 }} />
               {approvedTemplates.length > 0 && (
@@ -972,7 +972,7 @@ function FlipkartFlow() {
                 </>
               )}
               {parsing && <Spinner size={18} />}
-            </div>
+            </Row>
             <div style={{ fontSize: 11, color: C.faint, marginTop: 8 }}>
               Upload the category template you download from Flipkart's seller panel — one that
               already has each row's Seller SKU ID and images filled in (e.g. straight after using
@@ -1034,7 +1034,7 @@ function FlipkartFlow() {
                 )}
               </div>
             ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <Row gap={8}>
                 <Select value={presetId} onChange={(e) => loadPreset(e.target.value)} style={{ maxWidth: 360 }}>
                   <option value="">— pick a saved preset to apply to Row 1 —</option>
                   {presets.map((p) => (
@@ -1055,7 +1055,7 @@ function FlipkartFlow() {
                     </button>
                   </Badge>
                 ))}
-              </div>
+              </Row>
             )}
           </Section>
 
@@ -1093,7 +1093,7 @@ function FlipkartFlow() {
                     </label>
                   </div>
                 )}
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <Stack gap={10}>
                 {rows.map((row, i) => {
                   const isOpen = expanded.has(i);
                   const errs = rowErrors[i] || [];
@@ -1162,13 +1162,13 @@ function FlipkartFlow() {
                             ))}
                           </div>
 
-                          <div style={{ display: "flex", alignItems: "center", marginBottom: 10, gap: 10, flexWrap: "wrap" }}>
+                          <Row gap={10} style={{ marginBottom: 10 }}>
                             <label className="ui-field__label">Product attributes</label>
                             <Button onClick={() => copyRowToOthers(i)} disabled={rows.length < 2}
  size="sm" style={{ marginLeft: "auto" }}>
                               Copy to all other rows (fills blanks only)
                             </Button>
-                          </div>
+                          </Row>
                           <FieldGrid>
                             {attributeFields.map((f) => (
                               <Field key={f.key} def={f} value={row.attributes[f.key]} onChange={setRowAttr(i, f.key)} />
@@ -1179,7 +1179,7 @@ function FlipkartFlow() {
                     </div>
                   );
                 })}
-                </div>
+                </Stack>
               </>
             )}
           </Section>
@@ -2135,7 +2135,7 @@ export function BulkListingTab() {
 
   return (
     <div style={{ display: "flex", gap: 16, alignItems: isMobile ? "stretch" : "flex-start", flexDirection: isMobile ? "column" : "row" }}>
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, flex: 1, minWidth: 0 }}>
+    <Stack gap={16} style={{ flex: 1, minWidth: 0 }}>
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
           <Icon name="upload" size={20} style={{ color: C.brand }} />
@@ -2181,7 +2181,7 @@ export function BulkListingTab() {
 
       {/* Platform only. Where the photos come from is Meesho's own choice and
           now lives inside its Template step, not alongside this. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <Row gap={10}>
         <span style={{ fontSize: 12, fontWeight: 600, color: C.faint }}>Platform</span>
         <div style={{ display: "inline-flex", background: C.sunken, borderRadius: R.md, padding: 3,
           border: `1px solid ${C.line}`, width: "fit-content" }}>
@@ -2196,7 +2196,7 @@ export function BulkListingTab() {
             </button>
           ))}
         </div>
-      </div>
+      </Row>
 
       {platform === "flipkart" ? (
         <FlipkartFlow />
@@ -2232,7 +2232,7 @@ export function BulkListingTab() {
               </div>
             )}
             {spec ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <Row gap={10}>
                 <Badge tone="good">{spec.category_label}</Badge>
                 <span style={{ fontSize: 12, color: C.faint }}>
                   {source?.type === "file" ? `from ${source.file.name}`
@@ -2242,10 +2242,10 @@ export function BulkListingTab() {
                 <Button onClick={changeTemplate} size="sm" style={{ marginLeft: "auto" }}>
                   <Icon name="refresh" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Change template
                 </Button>
-              </div>
+              </Row>
             ) : (
               <>
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                <Row gap={10}>
                   <input ref={fileInputRef} type="file" accept=".xlsx" onChange={onFilePicked}
                     disabled={parsing} style={{ fontSize: 13 }} />
                   {mode === "new" && builtIns.length > 0 && (
@@ -2260,7 +2260,7 @@ export function BulkListingTab() {
                     </>
                   )}
                   {parsing && <Spinner size={18} />}
-                </div>
+                </Row>
                 <div style={{ fontSize: 11, color: C.faint, marginTop: 8 }}>
                   {mode === "new"
                     ? 'Upload the category template you download from Meesho’s supplier panel (Bulk Upload → download template), or start from a bundled one. Its own fields, dropdowns, and required markers drive everything below — nothing here is hardcoded to one category.'
@@ -2391,9 +2391,7 @@ export function BulkListingTab() {
                   );
                 })()}
                 {hiddenByPreset.length > 0 && (
-                  <div style={{ marginTop: 10, padding: "9px 12px", borderRadius: R.md,
-                    background: C.goodSoft, border: `1px solid ${C.goodLine}`,
-                    display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <Row gap={10} style={{ marginTop: 10, padding: "9px 12px", borderRadius: R.md, background: C.goodSoft, border: `1px solid ${C.goodLine}` }}>
                     <span style={{ fontSize: 13, color: C.good, fontWeight: 600 }}>
                       Prefilled from "{presets.find((p) => String(p.key ?? p.id) === String(presetId))?.name}" —
                       {" "}{hiddenByPreset.length} field(s) set and hidden below.
@@ -2401,7 +2399,7 @@ export function BulkListingTab() {
                     <Button onClick={() => setCoveredKeys(new Set())} size="sm" style={{ marginLeft: "auto" }}>
                       Edit these fields
                     </Button>
-                  </div>
+                  </Row>
                 )}
               </Section>
 
@@ -2665,7 +2663,7 @@ export function BulkListingTab() {
                       </div>
                     )}
 
-                    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <Stack gap={12}>
                       {rows.map((row, i) => {
                         const rowImages = row.images || [];
                         const frontMissing = frontImageField?.required && !rowImages[0];
@@ -2712,7 +2710,7 @@ export function BulkListingTab() {
                             )}
 
                             <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.line}` }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                              <Row gap={8} style={{ marginBottom: 8 }}>
                                 <label className="ui-field__label">Photos for this row — drag to reorder</label>
                                 <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
                                   <Button onClick={() => shuffleRowImages(i)} disabled={imageUrls.length < 2} size="sm">
@@ -2723,7 +2721,7 @@ export function BulkListingTab() {
                                     Add photo
                                   </Button>
                                 </div>
-                              </div>
+                              </Row>
                               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                                 {rowImages.map((u, idx) => (
                                   <div key={idx} style={{ position: "relative" }}>
@@ -2777,7 +2775,7 @@ export function BulkListingTab() {
                               const isOverrideOpen = expandedOverrides.has(i);
                               return (
                                 <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.line}` }}>
-                                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                                  <Row gap={8}>
                                     <Button onClick={() => setExpandedOverrides((prev) => {
                                       const next = new Set(prev);
                                       next.has(i) ? next.delete(i) : next.add(i);
@@ -2790,7 +2788,7 @@ export function BulkListingTab() {
                                         Reset to shared defaults
                                       </Button>
                                     )}
-                                  </div>
+                                  </Row>
                                   {overrideErrs.length > 0 && (
                                     <div style={{ fontSize: 11, color: C.bad, marginTop: 8, fontWeight: 500 }}>
                                       Missing/invalid: {overrideErrs.join(", ")}
@@ -2817,7 +2815,7 @@ export function BulkListingTab() {
                           </div>
                         );
                       })}
-                    </div>
+                    </Stack>
                   </>
                 )}
               </Section>
@@ -2827,14 +2825,8 @@ export function BulkListingTab() {
                   very long scroll, so the one thing the page exists to do was
                   the hardest thing to reach — and whether it was even ready
                   took scrolling back up to work out. */}
-              <div style={{
-                position: "sticky", bottom: 0, zIndex: 5,
-                background: C.surface, border: `1px solid ${C.line}`,
-                borderRadius: R.lg, padding: "11px 16px",
-                boxShadow: SHADOW.pop,
-                display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap",
-              }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 12 }}>
+              <Row gap={14} style={{ position: "sticky", bottom: 0, zIndex: 5, background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg, padding: "11px 16px", boxShadow: SHADOW.pop }}>
+                <Row gap={12} style={{ fontSize: 12 }}>
                   {[
                     { label: "photos", value: imageUrls.length, ok: imageUrls.length > 0 },
                     { label: "fields", value: `${fieldsFilled}/${countableFields.length}`, ok: missingRequired.length === 0 && invalidMoney.length === 0 },
@@ -2856,7 +2848,7 @@ export function BulkListingTab() {
                       {missingRequired.length} required field{missingRequired.length === 1 ? "" : "s"} empty
                     </span>
                   )}
-                </div>
+                </Row>
                 <div style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button onClick={() => generate()} disabled={busy || rowCount === 0}
                     style={catalog && isSuperAdmin ? btn("secondary", "md") : btn("primary", "lg")}>
@@ -2870,12 +2862,12 @@ export function BulkListingTab() {
                     </Button>
                   )}
                 </div>
-              </div>
+              </Row>
             </>
           )}
         </>
       )}
-    </div>
+    </Stack>
     <BulkListingBatchesPanel
       isMobile={isMobile}
       refreshKey={batchesRefreshKey}

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Badge as UiBadge, C, Icon, Input, MONO, R, Spinner, Stat, StatGrid, Table, Td, Th, fmt } from "../../ui";
+import { Alert, Badge as UiBadge, C, Icon, Input, MONO, R, Row, Spinner, Stack, Stat, StatGrid, Table, Td, Th, fmt, num } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { AppBarChart } from '../Charts/AppBarChart';
 import { AppPieChart } from '../Charts/AppPieChart';
@@ -123,13 +123,7 @@ function StatusBreakdownTable({ rows }) {
       <Table minWidth={520}>
         <thead>
           <tr>
-            {['Status', 'Orders', 'Settlement', 'Cost Deducted', 'Net P&L'].map((h, i) => (
-              <th
-                key={h}
- >
-                {h}
-              </th>
-            ))}
+            <Th>Status</Th><Th num>Orders</Th><Th num>Settlement</Th><Th num>Cost Deducted</Th><Th num>Net P&L</Th>
           </tr>
         </thead>
         <tbody>
@@ -140,11 +134,11 @@ function StatusBreakdownTable({ rows }) {
                 key={r.status}
  style={{ opacity: r.count === 0 ? 0.45 : 1 }}
  >
-                <td>
+                <Td>
                   <span style={{ marginRight: 6 }}>{meta.icon}</span>
                   <span style={{ fontWeight: 500, color: C.ink2 }}>{r.status}</span>
-                </td>
-                <Td muted>
+                </Td>
+                <Td num muted>
                   {r.count.toLocaleString()}
                 </Td>
                 <Td num>
@@ -165,7 +159,7 @@ function StatusBreakdownTable({ rows }) {
           })}
           <tr>
             <Td strong>Total</Td>
-            <Td strong>
+            <Td num strong>
               {total.count.toLocaleString()}
             </Td>
             <Td
@@ -202,20 +196,14 @@ function SimpleBreakdownTable({ rows, nameHeader }) {
       <Table minWidth={480}>
         <thead>
           <tr>
-            {[nameHeader, 'Orders', 'Settlement', 'Cost Deducted', 'Net P&L'].map((h, i) => (
-              <th
-                key={h}
- >
-                {h}
-              </th>
-            ))}
+            <Th>{nameHeader}</Th><Th num>Orders</Th><Th num>Settlement</Th><Th num>Cost Deducted</Th><Th num>Net P&L</Th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={r.label}>
-              <td>{r.label}</td>
-              <Td muted>
+              <Td>{r.label}</Td>
+              <Td num muted>
                 {r.count.toLocaleString()}
               </Td>
               <Td num>
@@ -376,16 +364,16 @@ export function SkuPaymentDetailRows({ sku, dateQuery, colSpan }) {
               <Table minWidth={1280}>
                 <thead>
                   <tr>
-                    <th style={thD}>Order ID</th>
-                    <th style={thD}>Order Date</th>
-                    <th style={thD}>Qty</th>
-                    <th style={thD}>Status</th>
+                    <Th style={thD}>Order ID</Th>
+                    <Th style={thD}>Order Date</Th>
+                    <Th style={thD}>Qty</Th>
+                    <Th style={thD}>Status</Th>
                     {PAYMENT_LIST_COLUMNS.map((c) => (
-                      <th key={c.key} style={thD}>{c.label}</th>
+                      <Th key={c.key} style={thD}>{c.label}</Th>
                     ))}
-                    <th style={thD}>Settlement</th>
-                    <th style={thD}>Cost</th>
-                    <th style={thD}>Net P&L</th>
+                    <Th style={thD}>Settlement</Th>
+                    <Th style={thD}>Cost</Th>
+                    <Th style={thD}>Net P&L</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -405,7 +393,7 @@ export function SkuPaymentDetailRows({ sku, dateQuery, colSpan }) {
                         <Td nowrap muted>
                           {o.order_date || '—'}
                         </Td>
-                        <td style={tdD}>{o.quantity}</td>
+                        <Td num style={tdD}>{o.quantity}</Td>
                         <Td nowrap>
                           {o.is_return ? (
                             <span style={{ color: C.bad }}>{o.return_type}</span>
@@ -419,21 +407,21 @@ export function SkuPaymentDetailRows({ sku, dateQuery, colSpan }) {
                           )}
                         </Td>
                         {PAYMENT_LIST_COLUMNS.map((c) => (
-                          <Td key={c.key} tone={o[c.key] < 0 ? "bad" : undefined} style={tdD}>
+                          <Td num key={c.key} tone={o[c.key] < 0 ? "bad" : undefined} style={tdD}>
                             {fmt(o[c.key])}
                           </Td>
                         ))}
-                        <Td strong tone={o.settlement_value >= 0 ? "good" : "bad"} style={tdD}>
+                        <Td num strong tone={o.settlement_value >= 0 ? "good" : "bad"} style={tdD}>
                           {fmt(o.settlement_value)}
                         </Td>
-                        <Td tone={o.cost > 0 ? "bad" : undefined} style={tdD}>{o.cost ? `−${fmt(o.cost)}` : '—'}</Td>
-                        <Td strong tone={o.net_profit >= 0 ? "good" : "bad"} style={tdD}>
+                        <Td num tone={o.cost > 0 ? "bad" : undefined} style={tdD}>{o.cost ? `−${fmt(o.cost)}` : '—'}</Td>
+                        <Td num strong tone={o.net_profit >= 0 ? "good" : "bad"} style={tdD}>
                           {fmt(o.net_profit)}
                         </Td>
                       </tr>
                       {o.payments.length > 1 && (
                         <tr>
-                          <td colSpan={18}>
+                          <Td colSpan={18}>
                             <span style={{ fontSize: 11, color: C.faint }}>
                               settled across {o.payments.length} instalments:{' '}
                               {o.payments.map((p, i) => (
@@ -445,7 +433,7 @@ export function SkuPaymentDetailRows({ sku, dateQuery, colSpan }) {
                               ))}
                               — cost is charged once against the combined total, not per instalment
                             </span>
-                          </td>
+                          </Td>
                         </tr>
                       )}
                     </React.Fragment>
@@ -499,16 +487,7 @@ function SkuPaymentListTable({ rows, onRelinked, dateQuery }) {
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 10,
-          flexWrap: 'wrap',
-          gap: 10,
-        }}
- >
+      <Row gap={10} style={{ justifyContent: 'space-between', marginBottom: 10 }}>
         <p style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>
           {filtered.length.toLocaleString()} SKUs{' '}
           <span style={{ fontWeight: 500, color: C.faint }}>· click a row to see every individual payment</span>
@@ -522,18 +501,18 @@ function SkuPaymentListTable({ rows, onRelinked, dateQuery }) {
           placeholder="Search SKU…"
  size="sm" style={{ width: 220 }}
  />
-      </div>
+      </Row>
 
         <Table minWidth={1180}>
           <thead>
             <tr>
-              <th
+              <Th
  >
                 SKU ID
-              </th>
-              <th>
+              </Th>
+              <Th>
                 Pricing
-              </th>
+              </Th>
               <Th
  style={thR}
                 onClick={() => toggleSort('order_count')}
@@ -572,7 +551,7 @@ function SkuPaymentListTable({ rows, onRelinked, dateQuery }) {
                   onClick={() => setExpanded((e) => ({ ...e, [r.sku_id]: !e[r.sku_id] }))}
  style={{ cursor: 'pointer' }}
  >
-                  <td>
+                  <Td>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                       <span style={{ fontSize: 11, color: C.faint, width: 10, display: 'inline-block' }}>
                         {<Icon name={expanded[r.sku_id] ? "down" : "right"} size={16} />}
@@ -583,8 +562,8 @@ function SkuPaymentListTable({ rows, onRelinked, dateQuery }) {
                         {r.sku_id}
                       </UiBadge>
                     </span>
-                  </td>
-                  <td onClick={(e) => e.stopPropagation()}>
+                  </Td>
+                  <Td onClick={(e) => e.stopPropagation()}>
                     {r.parent_id ? (
                       <span style={{ fontSize: 11, color: C.muted, whiteSpace: 'nowrap' }}>
                         ↳ <span style={{ fontWeight: 600, color: C.ink2 }}>{r.parent_id}</span>
@@ -599,19 +578,19 @@ function SkuPaymentListTable({ rows, onRelinked, dateQuery }) {
                     </div>
                     {/* No price yet: either add one here, or link it to a parent (above) to inherit that parent's. */}
                     {r.missing_price && (
-                      <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <Row gap={6} style={{ marginTop: 4 }}>
                         <span style={{ fontSize: 11, fontWeight: 600, color: C.bad }}>no price</span>
                         <MissingPriceSkuRow sku={r.sku_id} showSku={false} onSaved={() => onRelinked?.()} />
-                      </div>
+                      </Row>
                     )}
-                  </td>
-                  <td style={tdR}>{r.order_count}</td>
+                  </Td>
+                  <Td num style={tdR}>{r.order_count}</Td>
                   {PAYMENT_LIST_COLUMNS.map((c) => (
-                    <Td key={c.key} tone={r[c.key] < 0 ? "bad" : undefined} style={tdR}>
+                    <Td num key={c.key} tone={r[c.key] < 0 ? "bad" : undefined} style={tdR}>
                       {fmt(r[c.key])}
                     </Td>
                   ))}
-                  <Td strong tone={r.settlement_value >= 0 ? "good" : "bad"} style={tdR}>
+                  <Td num strong tone={r.settlement_value >= 0 ? "good" : "bad"} style={tdR}>
                     {fmt(r.settlement_value)}
                   </Td>
                 </tr>
@@ -709,16 +688,7 @@ function SkuProfitTable({ rows, onRelinked }) {
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 10,
-          flexWrap: 'wrap',
-          gap: 10,
-        }}
- >
+      <Row gap={10} style={{ justifyContent: 'space-between', marginBottom: 10 }}>
         <p style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>
           {filtered.length.toLocaleString()} SKUs · sorted by profit
         </p>
@@ -731,26 +701,26 @@ function SkuProfitTable({ rows, onRelinked }) {
           placeholder="Search SKU…"
  size="sm" style={{ width: 220 }}
  />
-      </div>
+      </Row>
 
         <Table minWidth={980}>
           <thead>
             <tr>
-              <th
+              <Th
  >
                 SKU ID
-              </th>
-              <th>
+              </Th>
+              <Th>
                 Pricing
-              </th>
-              <th style={{ ...thR, textAlign: 'center' }}>Outcomes</th>
+              </Th>
+              <Th style={{ ...thR, textAlign: 'center' }}>Outcomes</Th>
               {SORT_OPTIONS.map((opt) => (
                 <Th key={opt.key} style={thR} onClick={() => toggleSort(opt.key)}>
                   {opt.label}
                   {sortKey === opt.key ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
                 </Th>
               ))}
-              <th style={thR}>To Break Even</th>
+              <Th style={thR}>To Break Even</Th>
             </tr>
           </thead>
           <tbody>
@@ -765,14 +735,14 @@ function SkuProfitTable({ rows, onRelinked }) {
               <tr
                 key={r.sku_id}
  >
-                <td>
+                <Td>
                   <UiBadge
  tone="brand"
  >
                     {r.sku_id}
                   </UiBadge>
-                </td>
-                <td>
+                </Td>
+                <Td>
                   {r.parent_id ? (
                     <span style={{ fontSize: 11, color: C.muted }}>
                       ↳ <span style={{ fontWeight: 600, color: C.ink2 }}>{r.parent_id}</span>
@@ -787,13 +757,13 @@ function SkuProfitTable({ rows, onRelinked }) {
                       onDone={() => onRelinked?.()}
  />
                   </div>
-                </td>
-                <td style={{ textAlign: 'center' }}>
+                </Td>
+                <Td style={{ textAlign: 'center' }}>
                   <div style={{ display: 'flex', gap: 4, justifyContent: 'center', flexWrap: 'wrap' }}>
                     {r.delivered_count > 0 && <Badge icon="checkCircle" n={r.delivered_count} color={C.good} />}
                     {r.return_count > 0 && <Badge icon="returns" n={r.return_count} color={C.bad} />}
                   </div>
-                </td>
+                </Td>
                 <Td
  num strong tone={r.net_profit >= 0 ? "good" : "bad"}
  >
@@ -808,7 +778,7 @@ function SkuProfitTable({ rows, onRelinked }) {
                 <Td num tone="bad">
                   {r.total_cost ? fmt(r.total_cost) : '—'}
                 </Td>
-                <td>
+                <Td>
                   {!r.is_loss_making ? (
                     <span style={{ fontSize: 11, color: C.good, fontWeight: 600 }}>already profitable</span>
                   ) : r.loss_all_from_returns ? (
@@ -823,7 +793,7 @@ function SkuProfitTable({ rows, onRelinked }) {
                       <span style={{ color: C.faint }}> ({fmt(r.required_total_adjustment)} total)</span>
                     </span>
                   )}
-                </td>
+                </Td>
               </tr>
             ))}
           </tbody>
@@ -982,23 +952,13 @@ export function MissingPriceSkuRow({ sku, onSaved, showSku = true }) {
   }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6,
-        background: C.surface,
-        border: `1px solid ${C.brandLine}`,
-        borderRadius: R.md,
-        padding: '10px 12px',
-      }}
- >
+    <Stack gap={6} style={{ background: C.surface, border: `1px solid ${C.brandLine}`, borderRadius: R.md, padding: '10px 12px' }}>
       <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 600, color: C.ink2 }}>{sku}</span>
       <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
         Setting a price here makes it standalone — use "link to parent" above instead if this SKU shares pricing
         with an existing product.
       </p>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+      <Row gap={6}>
         <input
           type="number"
           placeholder="Item price*"
@@ -1053,9 +1013,9 @@ export function MissingPriceSkuRow({ sku, onSaved, showSku = true }) {
  >
           Cancel
         </button>
-      </div>
+      </Row>
       {err && <span style={{ fontSize: 11, color: C.bad, fontWeight: 500 }}>{err}</span>}
-    </div>
+    </Stack>
   );
 }
 
@@ -1151,7 +1111,7 @@ export function FlipkartProfitTab() {
   const tornadoData = tornadoRows.map((r) => ({ sku: r.sku_id, net: r.net_profit }));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <Stack gap={16}>
       <div>
         <h2 style={{ fontSize: 20, fontWeight: 600, color: C.ink, marginBottom: 4 }}>
           Flipkart Profit — Settlement Report Upload
@@ -1220,7 +1180,7 @@ export function FlipkartProfitTab() {
                 </UiBadge>
                 <UiBadge
  >
-                  {(totals.order_count ?? 0).toLocaleString()} order items scored
+                  {num(totals.order_count ?? 0)} order items scored
                 </UiBadge>
                 {result.created != null && (
                   <UiBadge
@@ -1273,8 +1233,8 @@ export function FlipkartProfitTab() {
           </div>
 
           <StatGrid>
-            <Stat label="Order Items Saved" value={(result.saved_order_count ?? 0).toLocaleString()} sub="persisted across uploads" />
-            <Stat label="Order Items Scored" value={(totals.order_count ?? 0).toLocaleString()} sub="Delivered / Returned" />
+            <Stat label="Order Items Saved" value={num(result.saved_order_count ?? 0)} sub="persisted across uploads" />
+            <Stat label="Order Items Scored" value={num(totals.order_count ?? 0)} sub="Delivered / Returned" />
             {result.total_rows != null && (
               <Stat label="Rows in Last Upload" value={result.total_rows.toLocaleString()} />
             )}
@@ -1412,6 +1372,6 @@ export function FlipkartProfitTab() {
             : `Upload a Flipkart Settlement Report to see the profit / loss breakdown for ${periodLabel}.`}
         </p>
       )}
-    </div>
+    </Stack>
   );
 }

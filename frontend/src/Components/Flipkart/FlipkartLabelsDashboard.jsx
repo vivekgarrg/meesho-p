@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Badge, Button, C, Card, R, Stat, StatGrid, useIsMobile } from "../../ui";
+import { Badge, Button, C, Card, R, Row, Stack, Stat, StatGrid, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -80,8 +80,8 @@ export function FlipkartLabelsDashboard() {
   const t = d.totals, td = d.today;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+    <Stack gap={16} style={{ minWidth: 0 }}>
+      <Row gap={10}>
         <div style={{ flex: "1 1 260px", fontSize: 13, color: C.muted }}>
           Every Flipkart labels run — automatic, by hand, reprints — and its PDF, kept to print or download again.
         </div>
@@ -93,7 +93,7 @@ export function FlipkartLabelsDashboard() {
           ))}
         </div>
         <a href="/business-profile?section=flipkart&part=automation" style={{ fontSize: 13, fontWeight: 600, color: BLUE }}>Automation settings →</a>
-      </div>
+      </Row>
 
       <StatGrid>
         <Stat label="Printed today" value={td.printed} sub={`${td.runs} run${td.runs === 1 ? "" : "s"} today`} tone={BLUE} />
@@ -120,7 +120,7 @@ export function FlipkartLabelsDashboard() {
           </div>
         </Card>
       )}
-      {note && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad }}>{note.ok ? "" : ""}{note.text}</div>}
+      {note && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad }}>{note.text}</div>}
 
       <Card pad={false}>
         <div style={{ padding: "12px 14px", fontWeight: 700, fontSize: 14, color: C.ink, borderBottom: `1px solid ${C.sunken}` }}>
@@ -134,8 +134,8 @@ export function FlipkartLabelsDashboard() {
           const st = STATUS[r.status] || STATUS.OK;
           const isOpen = open === r.id;
           return (
-            <div key={r.id} style={{ borderTop: `1px solid ${C.sunken}`, padding: mobile ? "10px 12px" : "10px 14px", display: "flex", flexDirection: "column", gap: 6 }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <Stack key={r.id} gap={6} style={{ borderTop: `1px solid ${C.sunken}`, padding: mobile ? "10px 12px" : "10px 14px" }}>
+              <Row gap={8}>
                 <span style={{ fontWeight: 700, fontSize: 13, color: C.ink, minWidth: 120 }}>{at(r.started_at)}</span>
                 <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>{r.business_name}</span>
                 <Badge>{kindOf(r)}</Badge>
@@ -153,19 +153,19 @@ export function FlipkartLabelsDashboard() {
                 )}
                 <button onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen}
                   style={{ border: "none", background: "none", color: BLUE, fontWeight: 600, fontSize: 12, cursor: "pointer", padding: 0 }}>{isOpen ? "Less" : "Details"}</button>
-              </div>
+              </Row>
               {r.error && <div style={{ fontSize: 13, color: C.bad }}>{r.error}</div>}
               {isOpen && (
-                <div style={{ fontSize: 13, color: C.ink2, background: C.subtle, borderRadius: R.md, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 3 }}>
+                <Stack gap={3} style={{ fontSize: 13, color: C.ink2, background: C.subtle, borderRadius: R.md, padding: "8px 10px" }}>
                   {(r.steps || []).map((s, i) => <div key={i}>• {s}</div>)}
                   {r.file && <div>PDF: {r.file.labels} labels · {r.file.pages} pages{r.file.sorted ? " · sorted by parent SKU" : " · not sorted"} — also under <a href="/label-items" style={{ color: BLUE }}>Labels Downloaded</a></div>}
                   <div>Took {r.finished_at ? Math.max(1, Math.round((new Date(r.finished_at) - new Date(r.started_at)) / 1000)) : "—"} s</div>
-                </div>
+                </Stack>
               )}
-            </div>
+            </Stack>
           );
         })}
       </Card>
-    </div>
+    </Stack>
   );
 }

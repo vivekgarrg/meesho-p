@@ -1,7 +1,7 @@
-import React, { useMemo } from "react";
-import { C } from "../../ui";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { C, axisLabel, inrShort } from "../../ui";
 import { ResponsiveBar } from "@nivo/bar";
-import { nivoTheme, ANIMATE, colorForKey } from "./nivoTheme";
+import { nivoTheme, ANIMATE, colorForKey, fillOf } from "./nivoTheme";
 
 /**
  * The one bar chart every tab in the app renders through — vertical or
@@ -18,13 +18,14 @@ import { nivoTheme, ANIMATE, colorForKey } from "./nivoTheme";
 export function AppBarChart({
   dataset, indexKey, series, layout = "vertical", stacked = false,
   diverging = false, colorByIndex, colorful = false, onBarClick, height = 260, valueFormatter, margin,
-  showLegend, maxTicks, indexFormatter,
+  showLegend, maxTicks, indexFormatter = axisLabel,
   // A unit-suffixed valueFormatter ("1,200 units") reads well in a tooltip but
   // collides into mush when stamped on every tick of the value axis. These two
   // let a caller keep the verbose tooltip and give the axis a compact format
-  // and a sane tick count. Both default to the previous behaviour.
-  axisValueFormatter, valueTicks,
+  // and a sane tick count. Money is shortened on the axis (₹62.7K) by itself.
+  axisValueFormatter, valueTicks = 5,
 }) {
+  const onAxis = axisValueFormatter || (valueFormatter && /₹/.test(String(valueFormatter(1))) ? inrShort : valueFormatter);
   const keys = useMemo(() => series.map((s) => s.dataKey), [series]);
   // Thin the axis down to at most maxTicks labels (every Nth) instead of
   // rendering one per category — a day-by-day chart with 60+ points would
@@ -34,8 +35,10 @@ export function AppBarChart({
     const every = Math.max(1, Math.ceil(dataset.length / maxTicks));
     return dataset.filter((_, i) => i % every === 0).map((row) => row[indexKey]);
   }, [dataset, indexKey, maxTicks]);
+  // Money comes from the server as text; the scale needs numbers, or losses are drawn off the chart.
+  const rows = useMemo(() => dataset.map((r) => ({ ...r, ...Object.fromEntries(keys.filter((k) => typeof r[k] === "string").map((k) => [k, Number(r[k]) || 0])) })), [dataset, keys]);
   const colorByKey = useMemo(
-    () => Object.fromEntries(series.map((s) => [s.dataKey, s.color || colorForKey(s.dataKey)])),
+    () => Object.fromEntries(series.map((s) => [s.dataKey, fillOf(s.color) || colorForKey(s.dataKey)])),
     [series]);
 
   // Four coloring modes, in order of precedence: diverging (sign-based),
@@ -53,22 +56,38 @@ export function AppBarChart({
     ? (bar) => colorForKey(bar.indexValue)
     : (bar) => colorByKey[bar.id] || C.brand;
 
-  const manyCategories = dataset.length > 8;
+  // Labels lie flat while they fit under their bars, tilt when they don't, and
+  // are cut short either way rather than running into each other.
+  const box = useRef(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!box.current) return undefined;
+    const watch = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
+  const label = (v) => String(indexFormatter ? indexFormatter(v) : v);
+  const shown = tickValues ? tickValues.length : dataset.length;
+  const slot = width ? (width - 70) / Math.max(1, shown) : 0;
+  const longest = Math.max(0, ...dataset.map((row) => label(row[indexKey]).length));
+  const manyCategories = slot ? longest * 6.2 > slot : dataset.length > 8;
+  const bottomLabel = (v) => { const t = label(v); return t.length > 16 && manyCategories ? `${t.slice(0, 15)}…` : t; };
   const defaultMargin = layout === "horizontal"
     ? { top: 10, right: 24, bottom: 32, left: 104 }
-    : { top: 16, right: 16, bottom: manyCategories ? 56 : 34, left: 54 };
+    : { top: 16, right: 16, bottom: manyCategories ? 64 : 34, left: 54 };
 
   const legendItems = showLegend !== false && series.length > 1 && !diverging
     ? series.map((s) => ({ id: s.dataKey, label: s.label, color: colorByKey[s.dataKey] })) : [];
   return (
-    <div style={{ height, width: "100%", display: "flex", flexDirection: "column" }}>
+    <div ref={box} style={{ height, width: "100%", display: "flex", flexDirection: "column" }}>
       <ChartLegend items={legendItems} />
       <div style={{ flex: 1, minHeight: 0 }}>
       <ResponsiveBar
-        data={dataset}
+        data={rows}
         keys={keys}
         indexBy={indexKey}
         layout={layout}
+        valueScale={{ type: "linear", min: "auto", max: "auto", nice: true }}
         groupMode={stacked ? "stacked" : "grouped"}
         margin={margin || defaultMargin}
         padding={0.28}
@@ -79,21 +98,22 @@ export function AppBarChart({
         enableLabel={false}
         enableGridY={layout === "vertical"}
         enableGridX={layout === "horizontal"}
+        markers={rows.some((r) => keys.some((k) => Number(r[k]) < 0)) ? [{ axis: layout === "vertical" ? "y" : "x", value: 0, lineStyle: { stroke: C.lineStrong, strokeWidth: 1 } }] : undefined}
         {...ANIMATE}
         valueFormat={valueFormatter}
         axisBottom={layout === "vertical" ? {
           tickSize: 0, tickPadding: 8,
           tickRotation: manyCategories ? -32 : 0,
-          tickValues, format: indexFormatter,
+          tickValues, format: bottomLabel,
         } : {
           tickSize: 0, tickPadding: 8,
-          format: axisValueFormatter || valueFormatter,
+          format: onAxis,
           ...(valueTicks ? { tickValues: valueTicks } : {}),
         }}
         axisLeft={layout === "vertical"
           ? {
               tickSize: 0, tickPadding: 8,
-              format: axisValueFormatter || valueFormatter,
+              format: onAxis,
               ...(valueTicks ? { tickValues: valueTicks } : {}),
             }
           : { tickSize: 0, tickPadding: 8, format: indexFormatter }}

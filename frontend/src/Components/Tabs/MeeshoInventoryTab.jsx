@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Badge, Button, C, Card, Icon, Input, Loading, MONO, R, SHADOW, Spinner, Table, Td } from "../../ui";
+import { Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Row, SHADOW, Spinner, Stack, Table, Td, Th } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { Tooltip } from "@mui/material";
 
@@ -7,14 +7,10 @@ const PAGE_SIZE = 50;
 
 function StatPill({ label, value, accent }) {
   return (
-    <div style={{
-      background: C.surface, border: `1px solid ${C.line}`,
-      borderRadius: R.lg, padding: "14px 22px",
-      display: "flex", flexDirection: "column", gap: 4, minWidth: 140,
-    }}>
+    <Stack gap={4} style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg, padding: "14px 22px", minWidth: 140 }}>
       <span style={{ fontSize: 11, fontWeight: 600, color: C.faint }}>{label}</span>
       <span style={{ fontSize: 24, fontWeight: 600, color: C.ink }}>{value ?? "—"}</span>
-    </div>
+    </Stack>
   );
 }
 
@@ -146,10 +142,10 @@ export function MeeshoInventoryTab() {
   const pendingCount = Object.keys(edits).length;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+    <Stack gap={16}>
 
       {/* ── Header ── */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+      <Row gap={12} style={{ justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <Icon name="inventory" size={24} style={{ color: C.brand }} />
           <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Meesho Inventory</h1>
@@ -165,12 +161,11 @@ export function MeeshoInventoryTab() {
             <Icon name="download" size={16} />&nbsp;Download Excel
           </Button>
         </div>
-      </div>
+      </Row>
 
       {/* ── Kept in step with the Meesho panel ── */}
       {sync?.connected && (
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "12px 16px", borderRadius: R.lg,
-          background: C.goodSoft, border: `1px solid ${C.goodLine}`, color: C.good, fontSize: 13 }}>
+        <Row gap={12} style={{ padding: "12px 16px", borderRadius: R.lg, background: C.goodSoft, border: `1px solid ${C.goodLine}`, color: C.good, fontSize: 13 }}>
           <Icon name="checkCircle" size={20} style={{ color: C.good }} />
           <span style={{ flex: 1, minWidth: 220 }}>
             <b>Synced from Meesho</b> — catalog IDs, products, variations and stock update by themselves every half hour; no sheet to upload.
@@ -183,7 +178,7 @@ export function MeeshoInventoryTab() {
           <Button onClick={() => setShowUpload((v) => !v)} size="sm">
             {showUpload ? "Hide upload" : "Upload a sheet instead"}
           </Button>
-        </div>
+        </Row>
       )}
       {sync && !sync.connected && (
         <div style={{ fontSize: 13, color: C.muted }}>
@@ -245,7 +240,7 @@ export function MeeshoInventoryTab() {
       </div>
 
       {/* ── Tab switcher + search ── */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+      <Row gap={12} style={{ justifyContent: "space-between" }}>
         <div style={{ display: "flex", gap: 4, background: C.sunken, borderRadius: R.md, padding: 4 }}>
           {[
             { id: "low", label: `⚠ Low Stock (<100)`, count: lowCount },
@@ -270,7 +265,7 @@ export function MeeshoInventoryTab() {
             placeholder="Search catalog / product / style…"
  />
         </div>
-      </div>
+      </Row>
 
       {/* ── Table ── */}
       <Card pad={false}>
@@ -283,7 +278,7 @@ export function MeeshoInventoryTab() {
                 <thead>
                   <tr>
                     {["#", "Catalog", "Product / Style ID", "Variation", "Stock Type", "System Stock", "Your Stock Count"].map(h => (
-                      <th key={h}>{h}</th>
+                      <Th key={h}>{h}</Th>
                     ))}
                   </tr>
                 </thead>
@@ -305,16 +300,16 @@ export function MeeshoInventoryTab() {
                         <Td muted style={{ width: 40 }}>{item.serial_no}</Td>
 
                         {/* Catalog */}
-                        <td style={{ maxWidth: 180 }}>
+                        <Td style={{ maxWidth: 180 }}>
                           <div style={{ fontWeight: 500, color: C.ink2, fontSize: 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 170 }}
                             title={item.catalog_name}>
                             {item.catalog_name}
                           </div>
                           <div style={{ fontSize: 11, color: C.faint, fontFamily: MONO }}>{item.catalog_id}</div>
-                        </td>
+                        </Td>
 
                         {/* Product / Style */}
-                        <td style={{ maxWidth: 260 }}>
+                        <Td style={{ maxWidth: 260 }}>
                           <div style={{ fontSize: 12, color: C.ink2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 250 }}
                             title={item.product_name}>
                             {item.product_name}
@@ -322,22 +317,22 @@ export function MeeshoInventoryTab() {
                           <div style={{ fontSize: 11, fontFamily: MONO, color: C.brand, background: C.brandSoft, display: "inline-block", padding: "1px 5px", borderRadius: R.sm, marginTop: 2 }}>
                             {item.style_id}
                           </div>
-                        </td>
+                        </Td>
 
                         {/* Variation */}
-                        <td>
+                        <Td>
                           <Badge>{item.variation || "Free Size"}</Badge>
-                        </td>
+                        </Td>
 
                         {/* Stock type */}
-                        <td>
+                        <Td>
                           <Badge tone={item.stock_type === "IN_STOCK" ? "good" : item.stock_type === "OUT_OF_STOCK" ? "bad" : "neutral"}>
                             {item.stock_type}
                           </Badge>
-                        </td>
+                        </Td>
 
                         {/* System stock */}
-                        <td>
+                        <Td>
                           <span style={{
                             fontWeight: 600, fontSize: 14,
                             color: stockColor(sysStock),
@@ -347,10 +342,10 @@ export function MeeshoInventoryTab() {
                           {sysStock < 100 && (
                             <Icon name="alert" size={14} style={{ color: C.warn, marginLeft: 4, verticalAlign: "middle" }} />
                           )}
-                        </td>
+                        </Td>
 
                         {/* Editable seller stock */}
-                        <td style={{ width: 160 }}>
+                        <Td style={{ width: 160 }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                             <Input
                               type="number"
@@ -369,7 +364,7 @@ export function MeeshoInventoryTab() {
                               </Tooltip>
                             )}
                           </div>
-                        </td>
+                        </Td>
                       </tr>
                     );
                   })}
@@ -418,6 +413,6 @@ export function MeeshoInventoryTab() {
           }}>Discard</button>
         </div>
       )}
-    </div>
+    </Stack>
   );
 }

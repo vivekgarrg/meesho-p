@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { C, fmt } from "../../ui";
+import { C, Money } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 
@@ -76,17 +76,8 @@ export const GROUP_STATUS_META = {
 
 export const HIDDEN_AMOUNT = "₹ ••••••";
 
-/** An amount with its sign and colour: +₹120.00 / −₹35.50 */
-export function Signed({ value, hidden }) {
-  if (hidden) return <span className="ui-faint">{HIDDEN_AMOUNT}</span>;
-  if (value === null || value === undefined) return <span className="ui-faint">—</span>;
-  const n = Number(value);
-  return (
-    <span className="ui-num" style={{ fontWeight: 600, color: n < 0 ? C.bad : n > 0 ? C.good : C.faint }}>
-      {n > 0 ? "+" : ""}{fmt(n)}
-    </span>
-  );
-}
+/** A gain or loss, or dots while amounts are hidden. */
+export const Signed = ({ value, hidden }) => (hidden ? <span className="ui-faint">{HIDDEN_AMOUNT}</span> : <Money value={value} />);
 
 /** Debounce a fast-changing value (a search box) before it becomes a request. */
 export function useDebounced(value, ms = 350) {

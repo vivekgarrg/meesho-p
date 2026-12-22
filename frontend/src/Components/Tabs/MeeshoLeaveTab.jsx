@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Button, C, Card, Input, Loading, MONO, R, Select, Table, Td, confirm, useIsMobile } from "../../ui";
+import { Button, C, Card, Input, Loading, MONO, R, Row, Select, Stack, Table, Td, Th, confirm, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -45,16 +45,16 @@ function Items({ leave, onClose }) {
   useEffect(() => { call(`${leave.id}/items/`).then((r) => setD(r.ok ? r.data : { items: [], error: r.data.error })); }, [leave.id]);
   const rows = (d?.items || []).filter((x) => !q || `${x.sku_id} ${x.catalog_id}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <div style={{ borderTop: `1px solid ${C.sunken}`, paddingTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+    <Stack gap={8} style={{ borderTop: `1px solid ${C.sunken}`, paddingTop: 10 }}>
+      <Row gap={8}>
         <b style={{ fontSize: 13 }}>SKUs this leave paused · {d?.items?.length ?? "…"}</b>
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a SKU or catalog…" size="sm" style={{ width: 220 }} />
         <Button onClick={onClose} size="sm" style={{ marginLeft: "auto" }}>Hide</Button>
-      </div>
+      </Row>
       {d?.error && <div style={{ color: C.bad, fontSize: 13 }}>{d.error}</div>}
 
         <Table maxHeight={360}>
-          <thead><tr>{["SKU", "Catalog", "Stock then", "Now", "Found live again"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <thead><tr><Th>SKU</Th><Th>Catalog</Th><Th>Stock then</Th><Th>Now</Th><Th>Found live again</Th></tr></thead>
           <tbody>
             {rows.map((x) => {
               const [label, color] = ITEM[x.state] || [x.state, C.ink2];
@@ -62,16 +62,16 @@ function Items({ leave, onClose }) {
                 <tr key={`${x.product_id}-${x.variation_id}`}>
                   <Td strong style={{ fontFamily: MONO }}>{x.sku_id || x.product_id}{x.variation && x.variation !== "Free Size" ? ` · ${x.variation}` : ""}</Td>
                   <Td muted style={{ fontFamily: MONO }}>{x.catalog_id}</Td>
-                  <td>{x.stock ?? "—"}</td>
-                  <td><b style={{ color }}>{label}</b>{x.message ? <div style={{ fontSize: 11, color: C.muted }}>{x.message}</div> : null}</td>
-                  <td>{x.times_repaused ? `${x.times_repaused}× — paused again` : "—"}</td>
+                  <Td>{x.stock ?? "—"}</Td>
+                  <Td><b style={{ color }}>{label}</b>{x.message ? <div style={{ fontSize: 11, color: C.muted }}>{x.message}</div> : null}</Td>
+                  <Td>{x.times_repaused ? `${x.times_repaused}× — paused again` : "—"}</Td>
                 </tr>
               );
             })}
           </tbody>
         </Table>
 
-    </div>
+    </Stack>
   );
 }
 
@@ -110,13 +110,13 @@ function LeaveCard({ b, admin, reload, setNote }) {
   const c = l.counts || {};
   return (
     <Card style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      <Row gap={10}>
         <b style={{ fontSize: 16 }}>{b.business_name}</b>
         <Chip status={l.status} />
         {l.note && <span style={{ fontSize: 13, color: C.muted }}>“{l.note}”</span>}
         <span style={{ fontSize: 13, color: C.ink2, marginLeft: "auto" }}>
           {at(l.starts_at)} → {l.ends_at ? at(l.ends_at) : "until ended"}</span>
-      </div>
+      </Row>
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
         {[["SKUs paused", c.PAUSED || 0], ["Catalogs", l.catalogs], ["Found live again", l.repaused, "and paused again"],
           ["Last hourly check", l.last_guard_at ? new Date(l.last_guard_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "—"],
@@ -129,7 +129,7 @@ function LeaveCard({ b, admin, reload, setNote }) {
         ))}
       </div>
       {l.message && <div style={{ fontSize: 13, color: C.ink2 }}>{l.message}</div>}
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <Row gap={8}>
         {admin && ["SCHEDULED", "ON_LEAVE"].includes(l.status) && (
           <Button icon="play" onClick={end} disabled={busy} variant={l.status === "SCHEDULED" ? "secondary" : "primary"} size="sm">
             {l.status === "SCHEDULED" ? "Cancel" : "End leave now — bring everything back"}</Button>
@@ -143,7 +143,7 @@ function LeaveCard({ b, admin, reload, setNote }) {
           </span>
         )}
         {l.skus > 0 && <Button onClick={() => setShow(!show)} size="sm">{show ? "Hide SKUs" : `See the ${l.skus} SKUs`}</Button>}
-      </div>
+      </Row>
       {show && <Items leave={l} onClose={() => setShow(false)} />}
     </Card>
   );
@@ -192,13 +192,13 @@ export function MeeshoLeaveTab() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1100 }}>
+    <Stack gap={16} style={{ maxWidth: 1100 }}>
       <p style={{ fontSize: 13, color: C.muted, margin: 0, maxWidth: 860 }}>
         Away for a while? Put a business on leave: every catalog live on Meesho is paused — each SKU's stock recorded first — and
         kept paused (every hour, anything live again is paused again). At the end time, or when you end it, every catalog the leave
         paused comes back on.
       </p>
-      {note && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad }}>{note.ok ? "" : ""}{note.text}</div>}
+      {note && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad }}>{note.text}</div>}
 
       {d.businesses.map((b) => <LeaveCard key={b.business} b={b} admin={d.is_admin} reload={load} setNote={setNote} />)}
 
@@ -244,8 +244,8 @@ export function MeeshoLeaveTab() {
         <Card pad={false}>
           <div style={{ padding: "12px 14px", fontWeight: 700, fontSize: 14, borderBottom: `1px solid ${C.sunken}` }}>Past leaves</div>
           {d.past.map((l) => (
-            <div key={l.id} style={{ padding: "10px 14px", borderTop: `1px solid ${C.sunken}`, display: "flex", flexDirection: "column", gap: 6 }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+            <Stack key={l.id} gap={6} style={{ padding: "10px 14px", borderTop: `1px solid ${C.sunken}` }}>
+              <Row gap={8} style={{ fontSize: 13 }}>
                 <b>{l.business_name}</b><Chip status={l.status} />
                 <span style={{ color: C.ink2 }}>{at(l.starts_at)} → {at(l.resumed_at || l.ends_at)}</span>
                 <span style={{ color: C.muted }}>{l.ended_how === "manual" ? `ended by ${l.ended_by || "hand"}` : l.ended_how === "auto" ? "ended at its time" : ""}</span>
@@ -256,13 +256,13 @@ export function MeeshoLeaveTab() {
                 )}
                 {l.skus > 0 && <Button onClick={() => setOpenPast(openPast === l.id ? null : l.id)} size="sm" style={{ marginLeft: "auto" }}>
                   {openPast === l.id ? "Hide" : `${l.skus} SKUs`}</Button>}
-              </div>
+              </Row>
               {l.message && <div style={{ fontSize: 12, color: C.muted }}>{l.message}</div>}
               {openPast === l.id && <Items leave={l} onClose={() => setOpenPast(null)} />}
-            </div>
+            </Stack>
           ))}
         </Card>
       )}
-    </div>
+    </Stack>
   );
 }

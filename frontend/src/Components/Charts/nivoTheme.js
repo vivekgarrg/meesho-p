@@ -1,31 +1,29 @@
-import { C, CHART_COLORS } from "../../shared";
+import { C, CHART_COLORS, FONT, SHADOW, toneOf } from "../../ui/tokens";
 
 /*
  * One theme object shared by every chart wrapper in this folder, so a chart
  * on the Overview tab and a chart on Inventory look like the same product
  * instead of each carrying its own ad-hoc styling.
  */
-const FONT = "'Inter', 'Segoe UI', system-ui, sans-serif";
-
 export const nivoTheme = {
   fontFamily: FONT,
   fontSize: 11,
-  textColor: C.gray600,
+  textColor: C.ink2,
   axis: {
-    domain: { line: { stroke: C.gray200, strokeWidth: 1 } },
-    ticks: { line: { stroke: C.gray200, strokeWidth: 1 }, text: { fill: C.gray500, fontSize: 11 } },
-    legend: { text: { fill: C.gray500, fontSize: 11, fontWeight: 700 } },
+    domain: { line: { stroke: C.line, strokeWidth: 1 } },
+    ticks: { line: { stroke: C.line, strokeWidth: 1 }, text: { fill: C.muted, fontSize: 11 } },
+    legend: { text: { fill: C.muted, fontSize: 11, fontWeight: 600 } },
   },
-  grid: { line: { stroke: C.gray100, strokeWidth: 1 } },
-  legends: { text: { fill: C.gray600, fontSize: 11.5, fontWeight: 600 } },
+  grid: { line: { stroke: C.line, strokeWidth: 1 } },
+  legends: { text: { fill: C.ink2, fontSize: 12, fontWeight: 600 } },
   tooltip: {
     container: {
-      background: C.white, color: C.gray800, fontSize: 12.5,
-      borderRadius: 10, boxShadow: "0 6px 20px rgba(19,17,28,0.16)",
-      border: `1px solid ${C.border}`, padding: "8px 12px",
+      background: C.surface, color: C.ink, fontSize: 13,
+      borderRadius: 8, boxShadow: SHADOW.pop,
+      border: `1px solid ${C.line}`, padding: "8px 12px",
     },
   },
-  labels: { text: { fill: C.gray700, fontSize: 11, fontWeight: 700 } },
+  labels: { text: { fill: C.ink2, fontSize: 11, fontWeight: 600 } },
 };
 
 export { CHART_COLORS };
@@ -53,4 +51,19 @@ export function colorForKey(key) {
     hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
   }
   return CHART_COLORS[hash % CHART_COLORS.length];
+}
+
+/** Amber text is too dark to fill a bar or a slice with; its solid shade is used there. */
+export const fillOf = (color) => (color === C.warn ? toneOf("warn").solid : color);
+
+/** One colour a row: its own, or a hashed one that no other row of this chart already has. */
+export function distinctColors(rows, keyOf) {
+  const used = new Set(rows.map((r) => fillOf(r.color)).filter(Boolean));
+  return rows.map((r) => {
+    if (r.color) return fillOf(r.color);
+    const first = CHART_COLORS.indexOf(colorForKey(keyOf(r)));
+    const pick = CHART_COLORS.map((_, i) => CHART_COLORS[(first + i) % CHART_COLORS.length]).find((c) => !used.has(c)) || CHART_COLORS[first];
+    used.add(pick);
+    return pick;
+  });
 }

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Alert, Badge, Button, C, Card as UiCard, Input, Loading, MONO, R, Select, Spinner, Table, Td, Textarea, confirm } from "../../ui";
+import {
+  Alert, Badge, Button, C, Card as UiCard, Input, Loading, MONO, R, Row, Select, Spinner, Stack, Table, Td, Textarea, Th, confirm,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -28,10 +30,10 @@ const ago = (iso) => {
 function Card({ title, children, right }) {
   return (
     <UiCard style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <Row gap={10} style={{ justifyContent: "space-between" }}>
         <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>{title}</div>
         {right}
-      </div>
+      </Row>
       {children}
     </UiCard>
   );
@@ -66,7 +68,7 @@ function LoginForm({ onSubmit, busy, existing, onCancel }) {
         {adv ? "Hide" : "Show"} advanced (from the panel's login request)
       </Button>
       {adv && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 12, borderRadius: R.md, background: C.subtle, border: `1px solid ${C.line}` }}>
+        <Stack gap={10} style={{ padding: 12, borderRadius: R.md, background: C.subtle, border: `1px solid ${C.line}` }}>
           <Field label="Supplier code" hint="The short code in the panel's address, e.g. …/fulfillment/xzvey/orders. Found automatically after login — set it only if orders don't pull.">
             <Input value={extra.supplier_identifier} onChange={(e) => setExtra({ ...extra, supplier_identifier: e.target.value })} mono />
           </Field>
@@ -79,7 +81,7 @@ function LoginForm({ onSubmit, busy, existing, onCancel }) {
           <Field label="browser-id header">
             <Input value={extra.browser_id} onChange={(e) => setExtra({ ...extra, browser_id: e.target.value })} mono />
           </Field>
-        </div>
+        </Stack>
       )}
       <div style={{ display: "flex", gap: 8 }}>
         <Button type="submit" disabled={busy} variant="primary">{busy ? "Saving…" : "Log in to Meesho"}</Button>
@@ -178,7 +180,7 @@ export function MeeshoSyncTab({ embedded = false }) {
   const lastRun = data.runs.find((r) => r.kind === "SYNC");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 1000 }}>
+    <Stack gap={16} style={{ maxWidth: 1000 }}>
       <div>
         {!embedded && <h1 style={{ fontSize: 24, fontWeight: 600, color: C.ink, margin: 0 }}>Meesho Sync</h1>}
         <p style={{ fontSize: 13, color: C.muted, marginTop: embedded ? 0 : 3 }}>
@@ -256,7 +258,7 @@ export function MeeshoSyncTab({ embedded = false }) {
               {active ? <><Spinner size={14} />Syncing…</> : "Refresh now"}
             </Button>
           }>
-            <div style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
+            <Row gap={18} style={{ fontSize: 13 }}>
               <span>Last pull: <b>{ago(a.last_sync_at)}</b>{a.last_sync_status && <> · <Badge tone={a.last_sync_status === "OK" ? "good" : "bad"}>{a.last_sync_status}</Badge></>}</span>
               {a.sync_enabled && a.next_sync_at && <span style={{ color: C.muted }}>Next: {when(a.next_sync_at)}</span>}
               {admin ? (
@@ -271,7 +273,7 @@ export function MeeshoSyncTab({ embedded = false }) {
                   </Select>
                 </span>
               ) : <span style={{ color: C.muted }}>{a.sync_enabled ? `Auto-pull every ${a.sync_interval_minutes} min` : "Auto-pull is off"}</span>}
-            </div>
+            </Row>
             {a.last_sync_message && <div style={{ fontSize: 13, color: a.last_sync_status === "FAILED" ? C.bad : C.ink2 }}>{a.last_sync_message}</div>}
             {lastRun && lastRun.status === "FAILED" && lastRun.message !== a.last_sync_message && <div style={{ fontSize: 13, color: C.bad }}>{lastRun.message}</div>}
           </Card>
@@ -281,7 +283,7 @@ export function MeeshoSyncTab({ embedded = false }) {
               <div style={{ fontSize: 13, color: C.muted }}>Nothing pulled yet. Each Meesho endpoint the sync reads shows here with when it was last fetched.</div>
             ) : (
               data.snapshots.map((s) => (
-                <div key={s.endpoint} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <Stack key={s.endpoint} gap={8}>
                   <div style={{ display: "flex", gap: 14, alignItems: "baseline", flexWrap: "wrap", fontSize: 13 }}>
                     <span style={{ fontWeight: 600, fontSize: 14 }}>{s.endpoint.replace(/_/g, " ")}</span>
                     <span><b style={{ fontSize: 16 }}>{s.rows ?? "—"}</b> rows</span>
@@ -290,7 +292,7 @@ export function MeeshoSyncTab({ embedded = false }) {
                   {s.preview.length > 0 && (
 
                       <Table minWidth={"100%"}>
-                        <thead><tr>{s.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+                        <thead><tr>{s.columns.map((c) => <Th key={c}>{c}</Th>)}</tr></thead>
                         <tbody>{s.preview.map((row, i) => (
                           <tr key={i}>{row.map((v, j) => <Td key={j} nowrap style={{ maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis" }}>{v === null || v === undefined ? "—" : String(v)}</Td>)}</tr>
                         ))}</tbody>
@@ -298,7 +300,7 @@ export function MeeshoSyncTab({ embedded = false }) {
 
                   )}
                   {s.rows > s.preview.length && <span style={{ fontSize: 12, color: C.muted }}>Showing the first {s.preview.length} of {s.rows}.</span>}
-                </div>
+                </Stack>
               ))
             )}
           </Card>
@@ -309,15 +311,15 @@ export function MeeshoSyncTab({ embedded = false }) {
         <Card title="Recent runs">
 
             <Table>
-              <thead><tr>{["Queued", "What", "Status", "Rows", "Details"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+              <thead><tr><Th>Queued</Th><Th>What</Th><Th>Status</Th><Th>Rows</Th><Th>Details</Th></tr></thead>
               <tbody>
                 {data.runs.length === 0 && <tr><Td colSpan={5} muted style={{ textAlign: "center" }}>No runs yet.</Td></tr>}
                 {data.runs.map((r) => (
                   <tr key={r.id}>
                     <Td nowrap muted>{when(r.queued_at)}</Td>
                     <Td nowrap>{r.kind === "LOGIN" ? "Login" : "Pull"} · {r.trigger === "MANUAL" ? "manual" : "scheduled"}</Td>
-                    <td><Badge tone={RUN_TONE[r.status] || "neutral"}>{r.status}</Badge></td>
-                    <td>{r.records || "—"}</td>
+                    <Td><Badge tone={RUN_TONE[r.status] || "neutral"}>{r.status}</Badge></Td>
+                    <Td>{r.records || "—"}</Td>
                     <Td tone={r.status === "FAILED" ? "bad" : undefined}>{r.message}</Td>
                   </tr>
                 ))}
@@ -326,6 +328,6 @@ export function MeeshoSyncTab({ embedded = false }) {
 
         </Card>
       )}
-    </div>
+    </Stack>
   );
 }

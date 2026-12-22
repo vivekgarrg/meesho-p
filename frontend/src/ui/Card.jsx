@@ -68,10 +68,31 @@ export function Stat({ label, value, sub, tone, icon, onClick, active = false, h
       className={cx("ui-stat", onClick && "ui-stat--click", active && "is-active")}>
       <span className="ui-stat__label">{icon && <Icon name={icon} size={16} />}{label}</span>
       {loading ? <span className="ui-skel" style={{ height: 24, width: "60%" }} />
-        : <span className="ui-stat__value" style={tone ? { color: toneOf(tone).fg } : undefined}>{value ?? "—"}</span>}
+        : <span className={cx("ui-stat__value", typeof value === "string" && /^[−+\-]?[₹\d]/.test(value) && "is-figure")} style={tone ? { color: toneOf(tone).fg } : undefined}>{value ?? "—"}</span>}
       {sub && <span className="ui-stat__sub">{sub}</span>}
       {children}
     </Tag>
+  );
+}
+
+/**
+ * The one number a page is about — net profit, say — with what it's made of beside it.
+ *   figures  [{ label, value, tone? }]   children  badges under the number
+ */
+export function Headline({ label, value, tone, figures = [], aside, children, style }) {
+  return (
+    <section className="ui-card ui-headline" style={style}>
+      <div className="ui-headline__main">
+        <span className="ui-headline__label">{label}{aside}</span>
+        <strong className="ui-headline__value" style={tone ? { color: toneOf(tone).fg } : undefined}>{value}</strong>
+        {children && <div className="ui-row" style={{ gap: 6, flexWrap: "wrap" }}>{children}</div>}
+      </div>
+      {figures.length > 0 && (
+        <dl className="ui-headline__figures">
+          {figures.map((f) => <div key={f.label}><dt>{f.label}</dt><dd style={f.tone ? { color: toneOf(f.tone).fg } : undefined}>{f.value}</dd></div>)}
+        </dl>
+      )}
+    </section>
   );
 }
 

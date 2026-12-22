@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Button, C, Card, Icon, Input, R, Spinner, StatusDot, Table, Td, Textarea, ago } from "../../ui";
+import { Button, C, Card, Icon, Input, R, Row, Spinner, StatusDot, Table, Td, Textarea, Th, ago } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -20,8 +20,7 @@ export function SessionAlerts({ businesses, isAdmin, onReconnect }) {
   return (
     <div role="alert" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       {broken.map((b) => (
-        <div key={b.business_id} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: "12px 16px",
-          borderRadius: R.lg, background: C.badSoft, border: `1px solid ${C.badLine}` }}>
+        <Row key={b.business_id} gap={12} style={{ padding: "12px 16px", borderRadius: R.lg, background: C.badSoft, border: `1px solid ${C.badLine}` }}>
           <Icon name="lock" size={24} />
           <div style={{ flex: 1, minWidth: 220 }}>
             <div style={{ fontWeight: 600, color: C.bad, fontSize: 14 }}>{b.business_name}: the Meesho session has expired</div>
@@ -33,7 +32,7 @@ export function SessionAlerts({ businesses, isAdmin, onReconnect }) {
           {isAdmin ? (
             <Button onClick={() => onReconnect(b)} variant="primary" style={{ minWidth: 130 }}>Reconnect</Button>
           ) : <span style={{ fontSize: 13, fontWeight: 600, color: C.bad }}>Ask an admin to reconnect it.</span>}
-        </div>
+        </Row>
       ))}
     </div>
   );
@@ -160,7 +159,7 @@ export function AccountsHealth({ businesses, isAdmin, onReconnect, compact = fal
   return (
 
       <Table>
-        <thead><tr>{["Business", "Meesho account", "Orders", "Inventory", "Payments", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <thead><tr><Th>Business</Th><Th>Meesho account</Th><Th>Orders</Th><Th>Inventory</Th><Th>Payments</Th><Th num aria-label="Actions" /></tr></thead>
         <tbody>
           {businesses.map((b) => {
             const line = (x) => !x ? "—" : x.status === "FAILED" ? <StatusDot tone="bad">failed · {ago(x.at)}</StatusDot>

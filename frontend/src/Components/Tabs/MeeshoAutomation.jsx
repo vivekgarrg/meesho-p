@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Badge, Button, C, Card, Input, Loading, MONO, R, Select, Spinner } from "../../ui";
+import { Badge, Button, C, Card, Input, Loading, MONO, R, Row, Select, Spinner, Stack } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { AcceptMode } from "../shared/AcceptMode";
 import { S } from "../../legacy";
@@ -30,8 +30,7 @@ function SendLabels({ s, admin, busy, onToggle }) {
   const channels = s.send_channels || [];
   const names = channels.map((c) => CHANNEL[c] || c).join(", ");
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap",
-      padding: "12px 14px", borderRadius: R.lg, background: C.subtle, border: `1px solid ${C.line}` }}>
+    <Row gap={12} style={{ justifyContent: "space-between", padding: "12px 14px", borderRadius: R.lg, background: C.subtle, border: `1px solid ${C.line}` }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>Send the labels {names ? `to ${names}` : ""}</div>
         <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
@@ -46,7 +45,7 @@ function SendLabels({ s, admin, busy, onToggle }) {
           {s.send_labels ? "Stop sending" : "Start sending"}
         </Button>
       ) : <Badge tone={s.send_labels ? "good" : "neutral"}>{s.send_labels ? "Sending" : "Not sending"}</Badge>}
-    </div>
+    </Row>
   );
 }
 
@@ -57,8 +56,8 @@ function NightlyStock({ s, admin, busy, save }) {
   useEffect(() => { setTime(s.stock_refill_time || "21:00"); setQty(String(s.stock_refill_qty ?? 5000)); }, [s.stock_refill_time, s.stock_refill_qty]);
   const changed = time !== s.stock_refill_time || Number(qty) !== s.stock_refill_qty;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 14px", borderRadius: R.lg, background: C.subtle, border: `1px solid ${C.line}` }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+    <Stack gap={8} style={{ padding: "12px 14px", borderRadius: R.lg, background: C.subtle, border: `1px solid ${C.line}` }}>
+      <Row gap={12} style={{ justifyContent: "space-between" }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>Nightly stock</div>
           <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
@@ -72,7 +71,7 @@ function NightlyStock({ s, admin, busy, save }) {
             {s.stock_refill_enabled ? "Switch off" : "Switch on"}
           </Button>
         ) : <Badge tone={s.stock_refill_enabled ? "good" : "neutral"}>{s.stock_refill_enabled ? "On" : "Off"}</Badge>}
-      </div>
+      </Row>
       {admin && (
         <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
           <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 12, fontWeight: 600, color: C.ink2 }}>
@@ -84,7 +83,7 @@ function NightlyStock({ s, admin, busy, save }) {
           {changed && <Button onClick={() => save({ stock_refill_time: time, stock_refill_qty: Number(qty) })} disabled={busy} variant="primary" size="sm">Save</Button>}
         </div>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -126,7 +125,7 @@ export function AutomationCard() {
 
   return (
     <Card style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <Row gap={10} style={{ justifyContent: "space-between" }}>
         <div>
           <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>Automation</div>
           <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
@@ -140,7 +139,7 @@ export function AutomationCard() {
             {s.enabled ? "Switch off" : "Switch on"}
           </Button>
         ) : <Badge tone={s.enabled ? "good" : "neutral"}>{s.enabled ? "On" : "Off"}</Badge>}
-      </div>
+      </Row>
 
       <AcceptMode every={draft.accept_every_minutes} choices={s.accept_choices} disabled={!admin} labelTimes={draft.label_times}
         onChange={(m) => setDraft({ ...draft, accept_every_minutes: m })} />
@@ -151,10 +150,10 @@ export function AutomationCard() {
 
       <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <Stack gap={6}>
           <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>
             {draft.accept_every_minutes ? "Labels ready at (India time)" : "Accept & labels ready at (India time)"}</span>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          <Row gap={6}>
             {draft.label_times.length === 0 && <span style={{ fontSize: 13, color: C.faint }}>No label times — labels by hand only.</span>}
             {draft.label_times.map((t) => (
               <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: R.full,
@@ -164,7 +163,7 @@ export function AutomationCard() {
                   style={{ border: "none", background: "none", cursor: "pointer", color: C.muted, fontSize: 16, lineHeight: 1, padding: 0 }}>×</button>}
               </span>
             ))}
-          </div>
+          </Row>
           {admin && (
             <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <Input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} style={{ width: 130 }} />
@@ -178,21 +177,21 @@ export function AutomationCard() {
           {s.enabled && <span style={{ fontSize: 12, color: C.muted }}>
             Last run started: {when(s.last_labels_at)}{s.next_labels_at ? ` · next: ${when(s.next_labels_at)}` : ""}
           </span>}
-        </div>
+        </Stack>
       </div>
 
       <SendLabels s={s} admin={admin} busy={busy} onToggle={() => save({ send_labels: !s.send_labels })} />
       <NightlyStock s={s} admin={admin} busy={busy} save={save} />
 
       {admin && (
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <Row gap={10}>
           <Button onClick={() => save({ accept_every_minutes: draft.accept_every_minutes, label_times: draft.label_times })}
             disabled={!changed || busy} variant="primary">
             {busy ? "Saving…" : "Save schedule"}
           </Button>
           {changed && <Button onClick={() => setDraft(s)} >Undo</Button>}
           {msg && <span style={{ fontSize: 13, fontWeight: 600, color: msg.error ? C.bad : C.good }}>{msg.text}</span>}
-        </div>
+        </Row>
       )}
       {!s.enabled && <div style={{ fontSize: 12, color: C.muted }}>
         Switched off — nothing is accepted or labelled by itself. Each copy of the app has its own switch, so a test copy stays off.
@@ -286,16 +285,16 @@ export function LatestLabels({ emptyHint = false, platform = "meesho" }) {
     );
   }
   const [latest, ...older] = files;
-  const Row = ({ f, big }) => (
-    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: big ? 0 : "8px 0", borderTop: big ? "none" : `1px solid ${C.sunken}` }}>
-      <div style={{ flex: 1, minWidth: 200, display: "flex", flexDirection: "column", gap: 2 }}>
+  const SettingRow = ({ f, big }) => (
+    <Row gap={10} style={{ padding: big ? 0 : "8px 0", borderTop: big ? "none" : `1px solid ${C.sunken}` }}>
+      <Stack gap={2} style={{ flex: 1, minWidth: 200 }}>
         <span style={{ fontWeight: 600, fontSize: big ? 16 : 13, color: C.ink }}>
           {f.labels} label{f.labels === 1 ? "" : "s"} · {when(f.created_at)}
           {" "}<Badge tone={f.trigger === "AUTO" ? "info" : "neutral"}>{f.trigger === "AUTO" ? "Automatic" : "Generated"}</Badge>
           {!f.sorted && <> <Badge tone="warn">Not sorted</Badge></>}
         </span>
         <span style={{ fontSize: 12, color: C.muted }}>{f.businesses.join(", ")}{f.sorted ? " · sorted by parent SKU" : ""}{f.pages ? ` · ${f.pages} pages` : ""}</span>
-      </div>
+      </Stack>
       <Button icon="printer" onClick={() => print(f)} disabled={!!busy} variant={big ? "primary" : "secondary"} size={big ? "md" : "sm"} style={{ minWidth: big ? 110 : 0 }}>
         {busy === `p${f.id}` ? <Spinner size={13} /> : "Print"}
       </Button>
@@ -310,13 +309,13 @@ export function LatestLabels({ emptyHint = false, platform = "meesho" }) {
           {busy === `s${f.id}` ? <Spinner size={13} /> : `📨 Send to ${sendLabel}`}
         </Button>
       )}
-    </div>
+    </Row>
   );
 
   return (
     <Card style={{ display: "flex", flexDirection: "column", gap: 8, height: "100%", boxSizing: "border-box" }}>
       <span style={{ fontSize: 12, fontWeight: 600, color: C.brand }}>Latest labels</span>
-      <Row f={latest} big />
+      <SettingRow f={latest} big />
       {error && <span style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>{error}</span>}
       {sent && <span style={{ fontSize: 13, color: C.good, fontWeight: 600 }}>{sent}</span>}
       {older.length > 0 && (
@@ -324,7 +323,7 @@ export function LatestLabels({ emptyHint = false, platform = "meesho" }) {
           <Button onClick={() => setShowAll((v) => !v)} size="sm" style={{ alignSelf: "flex-start" }}>
             {showAll ? "Hide earlier" : `Earlier labels (${older.length})`}
           </Button>
-          {showAll && older.map((f) => <Row key={f.id} f={f} />)}
+          {showAll && older.map((f) => <SettingRow key={f.id} f={f} />)}
         </>
       )}
       {platform === "meesho" && <LabelLog refreshKey={latest.id} />}
@@ -364,7 +363,7 @@ function LabelLog({ refreshKey }) {
   const gone = d.made_not_in_labels || [];
   const problems = (t.waiting || 0) + (t.missing || 0) + (t.lost || 0) + gone.length;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: `1px solid ${C.sunken}`, paddingTop: 8 }}>
+    <Stack gap={6} style={{ borderTop: `1px solid ${C.sunken}`, paddingTop: 8 }}>
       {(t.waiting > 0 || t.lost > 0 || t.missing > 0) && (
         <span role="status" style={{ fontSize: 13, fontWeight: 600, color: t.lost || t.missing ? C.bad : C.warn }}>
           {t.waiting > 0 && `⟳ ${t.waiting} label${t.waiting === 1 ? "" : "s"} made on Meesho not in Labels yet — they come with the next labels. `}
@@ -382,31 +381,31 @@ function LabelLog({ refreshKey }) {
         {open ? "Hide labels log" : `Labels log (${d.runs.length})`}{!open && problems === 0 && d.runs.length > 0 ? " · all in Labels ✓" : ""}
       </Button>
       {open && (
-        <div style={{ maxHeight: 380, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+        <Stack gap={0} style={{ maxHeight: 380, overflowY: "auto" }}>
           {d.runs.map((r) => {
             const st = LOG_STATE[r.state] || { label: r.state, tone: "neutral" };
             return (
-              <div key={r.id} style={{ borderTop: `1px solid ${C.sunken}`, padding: "7px 2px", display: "flex", flexDirection: "column", gap: 3, fontSize: 13 }}>
-                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <Stack key={r.id} gap={3} style={{ borderTop: `1px solid ${C.sunken}`, padding: "7px 2px", fontSize: 13 }}>
+                <Row gap={8}>
                   <b style={{ color: C.ink }}>{r.business}</b>
                   <span style={{ color: C.muted }}>{when(r.at)}</span>
                   <span style={{ marginLeft: "auto", fontWeight: 600, color: C.ink, whiteSpace: "nowrap" }}>
                     {r.made != null ? `${r.made} of ${r.asked ?? r.made}` : `${r.asked ?? 0}`} label{(r.made ?? r.asked) === 1 ? "" : "s"}
                   </span>
-                </div>
-                <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                </Row>
+                <Row gap={6}>
                   <Badge tone={st.tone}>{st.label}</Badge>
                   {r.recovered && <span style={{ color: C.muted }}>Meesho finished it late</span>}
-                </div>
+                </Row>
                 {r.state === "not_made" && r.message && <span style={{ color: C.muted }}>{r.message}</span>}
                 {r.keep_error && r.state !== "in_labels" && <span style={{ color: C.muted }}>{r.keep_error}</span>}
                 {r.missing.length > 0 && <span style={{ color: C.bad, wordBreak: "break-all" }}>{r.missing.join(", ")}</span>}
-              </div>
+              </Stack>
             );
           })}
-        </div>
+        </Stack>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -530,8 +529,8 @@ export function LabelItems({ file, onClose, inline = false }) {
       <div onClick={(e) => e.stopPropagation()} style={{ ...(inline ? {} : S.card), width: "100%", maxWidth: inline ? "none" : 1000,
         maxHeight: inline ? "75vh" : "94dvh", display: "flex", flexDirection: "column",
         padding: 0, overflow: "hidden", borderTop: inline ? `1px solid ${C.sunken}` : `5px solid ${C.brand}` }}>
-        <div style={{ padding: "12px 14px", borderBottom: `1px solid ${C.sunken}`, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <Stack gap={10} style={{ padding: "12px 14px", borderBottom: `1px solid ${C.sunken}` }}>
+          <Row gap={10}>
             <div style={{ flex: 1, minWidth: 200 }}>
               <div style={{ fontSize: 16, fontWeight: 700, color: C.ink }}>{title}</div>
               <div style={{ fontSize: 13, color: C.muted }}>
@@ -541,9 +540,9 @@ export function LabelItems({ file, onClose, inline = false }) {
             <Button icon="printer" onClick={print} disabled={!data} size="sm">Print</Button>
             <Button icon="download" onClick={csv} disabled={!data} size="sm">CSV</Button>
             {onClose && <Button onClick={onClose} aria-label="Close" size="sm" style={{ minWidth: 36 }}>✕</Button>}
-          </div>
+          </Row>
           {data && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <Row gap={8}>
               <button onClick={() => setView("parents")} style={pill(view === "parents")}>By parent ({parents.length})</button>
               <button onClick={() => setView("skus")} style={pill(view === "skus")}>By SKU ({skus.length})</button>
               <button onClick={() => setView("orders")} style={pill(view === "orders")}>Every order ({orders.length})</button>
@@ -556,9 +555,9 @@ export function LabelItems({ file, onClose, inline = false }) {
               </label>
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, sub-order, AWB…" aria-label="Search"
  style={{ flex: 1, minWidth: 160 }} />
-            </div>
+            </Row>
           )}
-        </div>
+        </Stack>
         <div style={{ overflowY: "auto", flex: 1 }}>
           {err ? <div style={{ padding: 20, color: C.bad, fontWeight: 600 }}>{err}</div>
             : !data ? <Loading />
@@ -566,8 +565,7 @@ export function LabelItems({ file, onClose, inline = false }) {
                 : view === "parents" ? parents.map((g) => {
                   const done = g.packed_qty >= g.qty;
                   return (
-                    <div key={`${g.parent ? "p" : "s"}|${g.name}`} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`,
-                      background: done ? C.goodSoft : C.surface, flexWrap: "wrap" }}>
+                    <Row key={`${g.parent ? "p" : "s"}|${g.name}`} gap={10} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`, background: done ? C.goodSoft : C.surface }}>
                       <Thumb url={g.image_url} fallback={g.image_fallback_url} />
                       <div style={{ flex: 1, minWidth: 160 }}>
                         <div style={{ fontWeight: 600, fontSize: 14, color: C.ink, wordBreak: "break-all" }}>{g.name}
@@ -591,7 +589,7 @@ export function LabelItems({ file, onClose, inline = false }) {
                         <div style={{ fontSize: 12, fontWeight: 600, color: done ? C.good : g.packed_qty ? C.brand : C.faint }}>
                           {done ? "✓ packed" : g.packed_qty ? `${g.packed_qty} packed` : "to pack"}</div>
                       </div>
-                    </div>
+                    </Row>
                   );
                 })
                 : view === "skus" ? skus.map((g) => {

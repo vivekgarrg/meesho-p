@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
-  Badge, C, Card, EmptyState, ErrorState, FilterChips, Icon, Loading, MONO, OrderStatus, Pagination, SearchInput, Stat, StatGrid, Table, Td,
-  fmt,
+  Badge, C, Card, EmptyState, ErrorState, FilterChips, Icon, Loading, MONO, OrderStatus, Pagination, Row, SearchInput, Stack, Stat,
+  StatGrid, Table, Td, Th, fmt,
 } from "../../ui";
 import { useBusiness } from '../../contexts/BusinessContext';
 import { useDateFilter } from '../../contexts/DateFilterContext';
@@ -44,9 +44,7 @@ function ItemBlock({ item }) {
         <Table minWidth={900}>
           <thead>
             <tr>
-              {['Payment date', 'NEFT', 'Type', 'Sale', 'Offer', 'Mkt fee', 'Taxes', 'Refund', 'TCS', 'TDS', 'Settlement'].map((h) => (
-                <th key={h}>{h}</th>
-              ))}
+              <Th>Payment date</Th><Th>NEFT</Th><Th>Type</Th><Th num>Sale</Th><Th num>Offer</Th><Th num>Mkt fee</Th><Th num>Taxes</Th><Th num>Refund</Th><Th num>TCS</Th><Th num>TDS</Th><Th num>Settlement</Th>
             </tr>
           </thead>
           <tbody>
@@ -57,14 +55,14 @@ function ItemBlock({ item }) {
                 <Td tone={r.return_type && r.return_type !== 'NA' ? "bad" : undefined}>
                   {r.return_type && r.return_type !== 'NA' ? r.return_type : 'Sale'}
                 </Td>
-                <td>{fmt(r.sale_amount)}</td>
-                <td>{fmt(r.total_offer_amount)}</td>
-                <Td tone="warn">{fmt(r.marketplace_fee)}</Td>
-                <td>{fmt(r.taxes)}</td>
-                <Td tone={r.refund < 0 ? "bad" : undefined}>{fmt(r.refund)}</Td>
-                <Td muted>{fmt(r.tcs)}</Td>
-                <Td muted>{fmt(r.tds)}</Td>
-                <td><Signed value={r.settlement_value} /></td>
+                <Td num>{fmt(r.sale_amount)}</Td>
+                <Td num>{fmt(r.total_offer_amount)}</Td>
+                <Td num tone="warn">{fmt(r.marketplace_fee)}</Td>
+                <Td num>{fmt(r.taxes)}</Td>
+                <Td num tone={r.refund < 0 ? "bad" : undefined}>{fmt(r.refund)}</Td>
+                <Td num muted>{fmt(r.tcs)}</Td>
+                <Td num muted>{fmt(r.tds)}</Td>
+                <Td num><Signed value={r.settlement_value} /></Td>
               </tr>
             ))}
           </tbody>
@@ -88,16 +86,14 @@ function OtherCharges() {
         <Table>
           <thead>
             <tr>
-              {['Payment date', 'Type', 'Reference', 'Details', 'NEFT', 'Amount'].map((h) => (
-                <th key={h}>{h}</th>
-              ))}
+              <Th>Payment date</Th><Th>Type</Th><Th>Reference</Th><Th>Details</Th><Th>NEFT</Th><Th num>Amount</Th>
             </tr>
           </thead>
           <tbody>
             {data.results.map((r) => (
               <tr key={r.id}>
                 <Td muted>{r.payment_date || '—'}</Td>
-                <td>{r.category_label}</td>
+                <Td>{r.category_label}</Td>
                 <Td muted style={{ fontFamily: MONO }}>{r.reference_id || '—'}</Td>
                 <Td muted>{r.description || '—'}</Td>
                 <Td muted title={r.neft_id}>{(r.neft_id || '').slice(-10)}</Td>
@@ -151,7 +147,7 @@ export function FlipkartPaymentsPanel() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <Stack gap={16}>
 
       <StatGrid>
         <Stat label="Orders" value={kpi.total_groups.toLocaleString('en-IN')} sub={periodLabel} />
@@ -164,21 +160,19 @@ export function FlipkartPaymentsPanel() {
         })}
       </StatGrid>
 
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+      <Row gap={10}>
         <FilterChips options={STATUS_FILTERS} value={status} onChange={reset(setStatus)} />
         <div style={{ marginLeft: 'auto' }}>
           <SearchInput value={search} onChange={reset(setSearch)} placeholder="Order id / SKU / product…" />
         </div>
-      </div>
+      </Row>
 
       <Card pad={false} style={{ opacity: loading ? 0.6 : 1 }}>
 
           <Table>
             <thead>
               <tr>
-                {['', 'Order ID', 'Status', 'SKU / product', 'Order date', 'Settlement', 'Cost', 'Profit', 'Items'].map((h) => (
-                  <th key={h}>{h}</th>
-                ))}
+                <Th aria-label="Actions" /><Th>Order ID</Th><Th>Status</Th><Th>SKU / product</Th><Th>Order date</Th><Th num>Settlement</Th><Th num>Cost</Th><Th num>Profit</Th><Th num>Items</Th>
               </tr>
             </thead>
             <tbody>
@@ -197,14 +191,14 @@ export function FlipkartPaymentsPanel() {
                       onClick={() => toggle(g.order_id)}
  style={{ cursor: 'pointer' }}
  >
-                      <td style={{ width: 36, color: C.brand, textAlign: 'center' }}>{<Icon name={isOpen ? "down" : "right"} size={16} />}</td>
-                      <td>
+                      <Td style={{ width: 36, color: C.brand, textAlign: 'center' }}>{<Icon name={isOpen ? "down" : "right"} size={16} />}</Td>
+                      <Td>
                         <Badge tone="info">
                           {g.order_id}
                         </Badge>
-                      </td>
-                      <td><Badge tone={GROUP_STATUS_META[g.status]?.tone}>{GROUP_STATUS_META[g.status]?.label || g.status}</Badge></td>
-                      <td style={{ maxWidth: 240 }}>
+                      </Td>
+                      <Td><Badge tone={GROUP_STATUS_META[g.status]?.tone}>{GROUP_STATUS_META[g.status]?.label || g.status}</Badge></Td>
+                      <Td style={{ maxWidth: 240 }}>
                         <Badge tone="brand">
                           {g.sku || '—'}
                         </Badge>
@@ -212,20 +206,20 @@ export function FlipkartPaymentsPanel() {
                         <div style={{ fontSize: 11, color: C.ink2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 3 }} title={g.product_title}>
                           {g.product_title || ''}
                         </div>
-                      </td>
+                      </Td>
                       <Td nowrap muted>{g.order_date || '—'}</Td>
                       <Td num><Signed value={g.settlement} /></Td>
                       <Td num tone={g.cost ? "bad" : undefined}>{g.cost ? `−${fmt(g.cost)}` : '—'}</Td>
                       <Td num>
                         {g.net_profit === null ? <span style={{ fontSize: 11, color: C.warn }}>no price</span> : <Signed value={g.net_profit} />}
                       </Td>
-                      <Td muted>{g.item_count}</Td>
+                      <Td num muted>{g.item_count}</Td>
                     </tr>
                     {isOpen && (
                       <tr>
-                        <td colSpan={9} style={{ background: C.infoSoft }}>
+                        <Td colSpan={9} style={{ background: C.infoSoft }}>
                           {g.items.map((item) => <ItemBlock key={item.order_item_id} item={item} />)}
-                        </td>
+                        </Td>
                       </tr>
                     )}
                   </React.Fragment>
@@ -238,6 +232,6 @@ export function FlipkartPaymentsPanel() {
       </Card>
 
       <OtherCharges />
-    </div>
+    </Stack>
   );
 }

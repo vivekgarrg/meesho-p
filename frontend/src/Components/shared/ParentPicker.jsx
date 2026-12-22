@@ -134,7 +134,7 @@ export function ParentPicker({ value, onChange, autoFocus = true }) {
                   background: v.picked === r.item_id ? C.brandSoft : C.surface }}>
                 <span style={{ fontWeight: 600, fontSize: 13, color: C.ink,
                   flex: 1, minWidth: 0, wordBreak: "break-all" }}>
-                  {v.picked === r.item_id ? "" : ""}{r.item_id}
+                  {r.item_id}
                 </span>
                 <span style={{ fontSize: 11, color: C.faint, whiteSpace: "nowrap" }}>
                   {r.sku_count} SKU{r.sku_count === 1 ? "" : "s"} · {r.image_count} photo{r.image_count === 1 ? "" : "s"}

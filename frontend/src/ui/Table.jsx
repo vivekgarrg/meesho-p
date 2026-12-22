@@ -78,3 +78,23 @@ export function ProductCell({ src, sku, name, meta, size = 40, onImage }) {
     </div>
   );
 }
+
+/**
+ * A table from a list of columns, for plain read-only lists.
+ *   cols  [{ label, render(row), num, muted, strong, nowrap, tone, width }]   tone may be a function of the row
+ */
+export function Columns({ cols, rows, empty = "Nothing in this period.", rowKey, onRow, ...rest }) {
+  return (
+    <Table {...rest}>
+      <thead><tr>{cols.map((c, i) => <Th key={i} num={c.num} style={c.width ? { width: c.width } : undefined}>{c.label}</Th>)}</tr></thead>
+      <tbody>
+        {rows.length === 0 && <EmptyRow cols={cols.length}>{empty}</EmptyRow>}
+        {rows.map((r, ri) => (
+          <tr key={rowKey ? rowKey(r) : ri} onClick={onRow ? () => onRow(r) : undefined} className={onRow ? "is-click" : undefined}>
+            {cols.map((c, i) => <Td key={i} num={c.num} muted={c.muted} strong={c.strong} nowrap={c.nowrap} tone={typeof c.tone === "function" ? c.tone(r) : c.tone}>{c.render(r)}</Td>)}
+          </tr>
+        ))}
+      </tbody>
+    </Table>
+  );
+}

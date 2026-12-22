@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Badge, C, Icon, Input, Loading, PageHeader, R, SHADOW, Spinner, Stack, Table, Td, ago, at, dayLabel, num } from "../../ui";
+import { Badge, C, Icon, Input, Loading, PageHeader, R, Row, SHADOW, Spinner, Stack, Table, Td, Th, ago, at, dayLabel, num } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { useAccess } from "../../contexts/AccessContext";
 import { withPlatformSplit } from "../shared/Platform";
@@ -103,19 +103,19 @@ function Switch({ on, onChange, label }) {
 function OrderList({ rows, layout, automation }) {
   if (layout === "phone") {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <Stack gap={8}>
         {rows.map((r) => (
           <div key={`${r.business_id}-${r.sub_order_num}`} style={{ display: "flex", gap: 10, padding: 10, border: `1px solid ${VIZ.line}`, borderRadius: R.md, background: VIZ.surface, minWidth: 0 }}>
             <Img src={r.image} size={60} />
-            <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
+            <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
                 <span style={{ fontWeight: 600, fontSize: 13, color: C.ink, wordBreak: "break-all", minWidth: 0 }}>{r.sku}</span>
                 <Badge style={{ flexShrink: 0 }}>×{r.quantity}</Badge>
               </div>
               {r.product_name && <div style={{ fontSize: 12, color: C.muted, ...ellipsis }}>{r.product_name}</div>}
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              <Row gap={6}>
                 <State r={r} automation={automation} />{r.due && <DueBadge r={r} />}
-              </div>
+              </Row>
               <div style={{ fontSize: 12, color: C.ink2 }}>
                 {r.due ? null : r.dispatch_by ? <>Dispatch date <b>{shortDay(r.dispatch_by)}</b> · </> : null}
                 Ordered {r.created_at ? `${shortDay(r.created_at.slice(0, 10))}, ${timeOf(r.created_at)}` : "—"}
@@ -123,10 +123,10 @@ function OrderList({ rows, layout, automation }) {
               <div style={{ fontSize: 12, color: C.faint, wordBreak: "break-all" }}>
                 {[r.business_name, r.courier, r.awb ? `AWB ${r.awb}` : "", r.sub_order_num].filter(Boolean).join(" · ")}
               </div>
-            </div>
+            </Stack>
           </div>
         ))}
-      </div>
+      </Stack>
     );
   }
   const wide = layout === "wide";
@@ -136,11 +136,11 @@ function OrderList({ rows, layout, automation }) {
 
       <Table style={{ tableLayout: wide ? "auto" : "fixed" }}>
         {!wide && <colgroup><col style={{ width: "48%" }} /><col style={{ width: "27%" }} /><col style={{ width: "25%" }} /></colgroup>}
-        <thead><tr>{cols.map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+        <thead><tr>{cols.map((h) => <Th key={h} style={th}>{h}</Th>)}</tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={`${r.business_id}-${r.sub_order_num}`}>
-              <td style={{ verticalAlign: "top" }}>
+              <Td style={{ verticalAlign: "top" }}>
                 <div style={{ display: "flex", gap: 10, minWidth: 0 }}>
                   <Img src={r.image} />
                   <div style={{ minWidth: 0, flex: 1 }}>
@@ -152,20 +152,20 @@ function OrderList({ rows, layout, automation }) {
                     {r.parent && r.parent.toLowerCase() !== String(r.sku).toLowerCase() && <div style={{ fontSize: 12, color: C.faint, marginTop: 2, ...ellipsis }}>Parent · {r.parent}</div>}
                   </div>
                 </div>
-              </td>
-              <td style={{ verticalAlign: "top" }}>
+              </Td>
+              <Td style={{ verticalAlign: "top" }}>
                 <State r={r} automation={automation} />
                 <div style={{ color: C.ink2, marginTop: 4, wordBreak: "break-all", fontSize: 12 }}>{r.sub_order_num}</div>
                 {!wide && <div style={{ color: C.faint, fontSize: 12, marginTop: 2, ...ellipsis }}>{r.business_name}{r.courier ? ` · ${r.courier}` : ""}</div>}
-              </td>
+              </Td>
               {wide && <Td nowrap style={{ verticalAlign: "top" }}>{r.business_name}</Td>}
               {wide && <Td nowrap style={{ verticalAlign: "top" }}>{r.created_at ? shortDay(r.created_at.slice(0, 10)) : "—"}
                 <div style={{ fontSize: 12, color: C.faint }}>{timeOf(r.created_at)}</div></Td>}
-              <td style={{ verticalAlign: "top" }}>
+              <Td style={{ verticalAlign: "top" }}>
                 {r.due ? <DueBadge r={r} />
                   : <div style={{ fontWeight: 600, color: C.ink2, whiteSpace: "nowrap" }}>{r.dispatch_by ? shortDay(r.dispatch_by) : "—"}</div>}
                 {r.dispatch_by && r.due && r.due !== "later" && <div style={{ fontSize: 12, color: C.muted, whiteSpace: "nowrap", marginTop: 3 }}>{dayLabel(r.dispatch_by)}</div>}
-              </td>
+              </Td>
               {wide && <Td nowrap style={{ verticalAlign: "top" }}>{r.courier || "—"}<div style={{ fontSize: 12, color: C.faint }}>{r.awb || ""}</div></Td>}
             </tr>
           ))}
@@ -198,7 +198,7 @@ function ParentGroups({ rows, today, layout, canLink, businesses, onLinked, auto
   const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <Stack gap={8}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", fontSize: 13, color: C.muted }}>
         <span>
           <b style={{ color: C.ink }}>{num(groups.length - loose)}</b> parent{groups.length - loose === 1 ? "" : "s"}
@@ -225,10 +225,10 @@ function ParentGroups({ rows, today, layout, canLink, businesses, onLinked, auto
               {!phone && <span aria-hidden style={{ color: isOpen ? C.brand : C.muted, fontSize: 14, width: 12, textAlign: "center" }}>{<Icon name={isOpen ? "down" : "right"} size={16} />}</span>}
               <Img src={g.image} size={phone ? 48 : 52} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                <Row gap={6}>
                   <span style={{ fontWeight: 700, fontSize: phone ? 13 : 14, color: C.ink, wordBreak: "break-word" }}>{g.name}</span>
                   {!g.parent && <Badge tone="warn">No parent</Badge>}
-                </div>
+                </Row>
                 <div style={{ fontSize: 12, color: C.muted, marginTop: 2, ...(phone ? { wordBreak: "break-word" } : ellipsis) }}>
                   {g.parent ? skuList.map(([k, n]) => `${k} ×${n}`).join(" · ") : g.product}
                 </div>
@@ -273,7 +273,7 @@ function ParentGroups({ rows, today, layout, canLink, businesses, onLinked, auto
           </div>
         );
       })}
-    </div>
+    </Stack>
   );
 }
 
@@ -525,7 +525,7 @@ function ColumnChart({ width, data, series, height = 220, today, picked, onPick,
 function BarRows({ rows, parts, onRow, max: maxIn }) {
   const max = maxIn || Math.max(1, ...rows.map((r) => parts.reduce((n, p) => n + (r[p.k] || 0), 0)));
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <Stack gap={10}>
       {rows.map((r) => {
         const total = parts.reduce((n, p) => n + (r[p.k] || 0), 0);
         return (
@@ -543,7 +543,7 @@ function BarRows({ rows, parts, onRow, max: maxIn }) {
           </div>
         );
       })}
-    </div>
+    </Stack>
   );
 }
 
@@ -551,10 +551,10 @@ function MiniTable({ cols, rows, onRow }) {
   return (
 
       <Table className="op-table">
-        <thead><tr>{cols.map((c) => <th key={c.k} className={`op-th${c.num ? " op-num" : ""}`}>{c.label}</th>)}</tr></thead>
+        <thead><tr>{cols.map((c) => <Th key={c.k} className={`op-th${c.num ? " op-num" : ""}`}>{c.label}</Th>)}</tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={r.key} className="op-row" onClick={onRow ? () => onRow(r) : undefined} style={{ cursor: onRow ? "pointer" : "default" }}>
-            {cols.map((c) => <td key={c.k} className={`op-td${c.num ? " op-num" : ""}`} style={c.style ? c.style(r) : undefined}>{c.render ? c.render(r) : r[c.k]}</td>)}
+            {cols.map((c) => <Td key={c.k} className={`op-td${c.num ? " op-num" : ""}`} style={c.style ? c.style(r) : undefined}>{c.render ? c.render(r) : r[c.k]}</Td>)}
           </tr>
         ))}</tbody>
       </Table>
@@ -608,7 +608,7 @@ function OrdersTable({ rows, multi, automation }) {
           <tbody>
             {shown.map((r) => (
               <tr key={`${r.business_id}-${r.sub_order_num}`} className="op-row">
-                <td className="op-td" style={{ maxWidth: 360 }}>
+                <Td className="op-td" style={{ maxWidth: 360 }}>
                   <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
                     <Img src={r.image} size={38} />
                     <div style={{ minWidth: 0 }}>
@@ -620,14 +620,14 @@ function OrdersTable({ rows, multi, automation }) {
                       </div>
                     </div>
                   </div>
-                </td>
+                </Td>
                 <Td className="op-td op-num" strong style={{ color: r.quantity > 1 ? VIZ.critical : VIZ.ink }}>×{r.quantity}</Td>
-                <td className="op-td">
+                <Td className="op-td">
                   {r.status === "to_accept" && automation?.enabled && automation.accept_every_minutes
                     ? <span className="op-chip"><i style={{ background: VIZ.to_accept }} />Auto-accept {timeOf(automation.next_accept_at)}</span>
                     : <StatusChip s={r.status} />}
-                </td>
-                <td className="op-td">{r.due ? <DueBadge r={r} /> : <span style={{ color: VIZ.ink2 }}>{r.dispatch_by ? shortDay(r.dispatch_by) : "—"}</span>}</td>
+                </Td>
+                <Td className="op-td">{r.due ? <DueBadge r={r} /> : <span style={{ color: VIZ.ink2 }}>{r.dispatch_by ? shortDay(r.dispatch_by) : "—"}</span>}</Td>
                 <Td className="op-td" nowrap style={{ color: VIZ.ink2 }}>{r.created_at ? `${shortDay(r.created_at.slice(0, 10))}, ${timeOf(r.created_at)}` : "—"}</Td>
                 {multi && <Td className="op-td" nowrap>{r.business_name}</Td>}
                 <Td className="op-td" nowrap style={{ color: VIZ.ink2 }}>{r.courier || "—"}{r.awb ? <div style={{ fontSize: 12, color: VIZ.ink3 }}>{r.awb}</div> : null}</Td>
@@ -795,7 +795,7 @@ function MeeshoOrdersPanel() {
           <div className="op-eyebrow">Meesho · {dayLabel(today)}</div>
           <h1 style={{ fontSize: phone ? 24 : 24, fontWeight: 700, margin: "2px 0 0" }}>Orders</h1>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <Row gap={8}>
           {d.businesses.length > 1 && (
             <div className="op-seg" role="tablist" aria-label="Business">
               {[{ id: "all", name: "All businesses" }, ...d.businesses].map((b) => (
@@ -804,7 +804,7 @@ function MeeshoOrdersPanel() {
             </div>
           )}
           <button onClick={load} disabled={loading} className="op-btn" aria-label="Refresh">{loading ? <Spinner size={12} /> : "↻"}&nbsp;Refresh</button>
-        </div>
+        </Row>
       </header>
       <div style={{ display: "flex", gap: "4px 14px", flexWrap: "wrap", fontSize: 12, color: VIZ.ink2, marginTop: -6 }}>
         {(d.fetched || []).map((f) => (
@@ -921,7 +921,7 @@ function MeeshoOrdersPanel() {
 
       {/* ── The orders ── */}
       <section id="op-orders" className="op-card" style={{ scrollMarginTop: 12, overflow: "hidden" }}>
-        <div style={{ padding: phone ? 12 : 16, display: "flex", flexDirection: "column", gap: 12 }}>
+        <Stack gap={12} style={{ padding: phone ? 12 : 16 }}>
           <Head eyebrow="Orders" title={`${num(rows.length)} order${rows.length === 1 ? "" : "s"} · ${num(rows.reduce((n, r) => n + r.quantity, 0))} pieces`}
             right={<Switch on={grouped} onChange={setGrouped} label="Group by parent SKU" />} />
           <div className="op-seg" role="tablist" aria-label="Order state">
@@ -932,7 +932,7 @@ function MeeshoOrdersPanel() {
               </button>
             ))}
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <Row gap={8}>
             <div className="op-seg" role="tablist" aria-label="Dispatch by">
               {DUES.map((x) => <button key={x.k} role="tab" aria-selected={due === x.k} className="op-pill" onClick={() => { setDue(x.k); setDay(null); }}>
                 {x.k === "overdue" && "⚠ "}{x.label}</button>)}
@@ -943,8 +943,8 @@ function MeeshoOrdersPanel() {
             )}
             <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, product, sub-order, AWB, courier…" aria-label="Search orders"
  size="sm" style={{ flex: "1 1 220px", minWidth: 0 }} />
-          </div>
-        </div>
+          </Row>
+        </Stack>
         {!rows.length ? (
           <div style={{ padding: "40px 16px", textAlign: "center", color: VIZ.ink2, fontSize: 13, borderTop: `1px solid ${VIZ.line}` }}>
             {view === "pending" && !q && !day && due === "any" ? "No pending orders — every order is accepted and has its label" : "Nothing here"}{q ? ` for “${q}”` : ""}. {(due !== "any" || day || q) && <button className="op-btn" onClick={() => { setDue("any"); setDay(null); setQ(""); }}>Clear filters</button>}

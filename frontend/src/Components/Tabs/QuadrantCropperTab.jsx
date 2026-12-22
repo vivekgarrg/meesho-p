@@ -1,5 +1,5 @@
 import React, { useRef, useState, useCallback, useEffect } from "react";
-import { Alert, Button, C, Card, Icon, Input, R, SHADOW, useIsMobile } from "../../ui";
+import { Alert, Button, C, Card, Icon, Input, R, Row, SHADOW, Stack, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 import JSZip from "jszip";
 import { useNavigate } from "react-router-dom";
@@ -171,7 +171,7 @@ function ParentPickerDialog({ productName, onCancel, onConfirm, onDownloadOnly, 
           </Alert>
         )}
 
-        <div style={{ display: "flex", gap: 8, marginTop: 18, flexWrap: "wrap", alignItems: "center" }}>
+        <Row gap={8} style={{ marginTop: 18 }}>
           <Button onClick={onCancel} disabled={busy} size="sm">Cancel</Button>
           <Button onClick={onDownloadOnly} disabled={busy} size="sm"
             title="Just the zip — nothing uploaded or linked">
@@ -183,7 +183,7 @@ function ParentPickerDialog({ productName, onCancel, onConfirm, onDownloadOnly, 
  variant="primary" size="sm" style={{ ...(!ready ? { opacity: 0.5 } : {}), marginLeft: "auto" }}>
             {busy ? "Preparing…" : "Upload & download"}
           </Button>
-        </div>
+        </Row>
       </Card>
     </div>
   );
@@ -196,7 +196,7 @@ function UploadTray({ tray, onRetry, onDismiss }) {
   const tone = tray.active ? C.warn : tray.failed ? C.bad : C.good;
   return (
     <Card>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <Row gap={10}>
         <div style={{ fontSize: 13, fontWeight: 600, color: C.ink, flex: 1, minWidth: 200 }}>
           {tray.active ? (
             <>Uploading {tray.total} image{tray.total === 1 ? "" : "s"} to <code>{tray.parent}</code>…</>
@@ -216,7 +216,7 @@ function UploadTray({ tray, onRetry, onDismiss }) {
         {!tray.active && (
           <Button onClick={onDismiss} size="sm">Dismiss</Button>
         )}
-      </div>
+      </Row>
       {tray.active && (
         <div style={{ height: 5, background: C.sunken, borderRadius: R.full, marginTop: 10, overflow: "hidden" }}>
           <div style={{ width: `${Math.max(pct, 6)}%`, height: "100%", background: tone }} />
@@ -274,13 +274,13 @@ function StorageStatus({ storage, onRecheck }) {
 
   return (
     <Card>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <Row gap={10}>
         <span style={{ width: 8, height: 8, borderRadius: "50%", background: tone, flexShrink: 0 }} />
         <span style={{ fontSize: 13, color: C.ink2, flex: 1, minWidth: 220 }}>{label}</span>
         <Button onClick={runCheck} disabled={checking} size="sm">
           {checking ? "Testing…" : "Test connection"}
         </Button>
-      </div>
+      </Row>
       {storage.problem && (
         <div style={{ fontSize: 12, color: C.bad, marginTop: 7, lineHeight: 1.6 }}>{storage.problem}</div>
       )}
@@ -288,7 +288,7 @@ function StorageStatus({ storage, onRecheck }) {
         <div style={{ marginTop: 9, borderTop: `1px solid ${C.sunken}`, paddingTop: 8 }}>
           {result.steps.map((st) => (
             <div key={st.step} style={{ display: "flex", gap: 8, fontSize: 12, lineHeight: 1.7 }}>
-              <span style={{ color: st.ok ? C.good : C.bad, fontWeight: 600, width: 14 }}>{st.ok ? "" : ""}</span>
+              <span style={{ color: st.ok ? C.good : C.bad, fontWeight: 600, width: 14 }}></span>
               <span style={{ fontWeight: 600, color: C.ink2, minWidth: 82 }}>{st.step}</span>
               <span style={{ color: st.ok ? C.muted : C.bad, wordBreak: "break-all" }}>{st.detail}</span>
             </div>
@@ -690,7 +690,7 @@ export function QuadrantCropperTab() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
           <Icon name="crop" size={24} />
@@ -743,7 +743,7 @@ export function QuadrantCropperTab() {
             <label htmlFor="qc-product-name" style={{ display: "block", fontSize: 12, fontWeight: 600, color: C.ink2, marginBottom: 5 }}>
               Product name <span style={{ color: C.bad }}>*</span>
             </label>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <Row gap={10}>
               <Input
                 id="qc-product-name"
                 type="text"
@@ -766,7 +766,7 @@ export function QuadrantCropperTab() {
  >
                 {zipping ? "Zipping…" : `Download all ${jobs.length * 4} as one zip`}
               </Button>
-            </div>
+            </Row>
             <div style={{ fontSize: 12, marginTop: 6, color: nameMissing ? C.bad : C.faint }}>
               {nameMissing ? (
                 "Required — every crop and the zip are named after this."
@@ -795,7 +795,7 @@ export function QuadrantCropperTab() {
             </div>
           )}
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <Stack gap={16}>
             {jobs.map((job) => (
               <Card key={job.id}>
                 <div
@@ -935,7 +935,7 @@ export function QuadrantCropperTab() {
                 </div>
               </Card>
             ))}
-          </div>
+          </Stack>
         </>
       )}
 
@@ -958,6 +958,6 @@ export function QuadrantCropperTab() {
           onConfirm={startCatalog}
  />
       )}
-    </div>
+    </Stack>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Badge, Button, C, Card, Icon, Input, Loading, R, Stat, StatGrid, Table, Td, fmt, num } from "../../ui";
+import { Badge, Button, C, Card, Icon, Input, Loading, R, Row, Stack, Stat, StatGrid, Table, Td, Th, fmt, num } from "../../ui";
 import { API } from "../../lib/apiBase";
 // Seller Hub as it is now — loaded only when its tab opens.
 const FlipkartLive = (name) => React.lazy(() => import("./FlipkartSellerTab").then((m) => ({ default: m[name] })));
@@ -216,7 +216,7 @@ function MeeshoPaymentsTab() {
   const byStatus = kpi?.by_status || [];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <Stack gap={16}>
       {/* ── Header ── */}
       <div>
         <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink, margin: 0 }}>Payments</h1>
@@ -240,7 +240,7 @@ function MeeshoPaymentsTab() {
       )}
 
       {/* ── Filters row ── */}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+      <Row gap={10}>
         {/* Status pills */}
         <Button
           onClick={() => setStatus('')}
@@ -281,7 +281,7 @@ function MeeshoPaymentsTab() {
  size="sm"
  />
         </div>
-      </div>
+      </Row>
 
       {/* ── Table ── */}
       <Card pad={false}>
@@ -312,9 +312,9 @@ function MeeshoPaymentsTab() {
               <thead>
                 <tr>
                   {['', 'Sub-Order No', 'Status', 'SKU / Product', 'Order Date', 'Settlement', 'Rows', 'Updated at'].map((h) => (
-                    <th key={h}>
+                    <Th key={h}>
                       {h}
-                    </th>
+                    </Th>
                   ))}
                 </tr>
               </thead>
@@ -332,7 +332,7 @@ function MeeshoPaymentsTab() {
                       <React.Fragment key={g.sub_order_no}>
                         <tr>
                           {/* Expand toggle */}
-                          <td style={{ width: 40, textAlign: 'center' }}>
+                          <Td style={{ width: 40, textAlign: 'center' }}>
                             <button
                               onClick={() => toggleExpand(g.sub_order_no)}
                               style={{
@@ -351,22 +351,22 @@ function MeeshoPaymentsTab() {
                                 <Icon name="down" size={20} />
                               )}
                             </button>
-                          </td>
+                          </Td>
                           {/* Sub-order no */}
-                          <td>
+                          <Td>
                             <Badge
  tone="info"
  >
                               {g.sub_order_no}
                             </Badge>
-                          </td>
+                          </Td>
                           {/* Status */}
-                          <td>
+                          <Td>
                             <StatusBadge status={g.status} />
                             {g.outstanding && <div style={{ marginTop: 3 }}><Badge tone="warn">Outstanding · not paid yet</Badge></div>}
-                          </td>
+                          </Td>
                           {/* SKU + Product */}
-                          <td style={{ maxWidth: 220 }}>
+                          <Td style={{ maxWidth: 220 }}>
                             {g.sku && (
                               <Badge
  tone="brand" style={{ marginBottom: 3 }}
@@ -387,7 +387,7 @@ function MeeshoPaymentsTab() {
  >
                               {g.product_name || '—'}
                             </div>
-                          </td>
+                          </Td>
                           {/* Order date */}
                           <Td nowrap muted>
                             {g.order_date || '—'}
@@ -397,9 +397,9 @@ function MeeshoPaymentsTab() {
                             <SettlementAmt value={g.settlement} />
                           </Td>
                           {/* Row count */}
-                          <td style={{ textAlign: 'center' }}>
+                          <Td style={{ textAlign: 'center' }}>
                             <Badge tone={g.row_count > 1 ? "warn" : "neutral"}>{g.row_count}</Badge>
-                          </td>
+                          </Td>
                           {/* When it was last written — by an upload or the Meesho payments read */}
                           <Td nowrap muted
                             title={g.updated_at ? new Date(g.updated_at).toLocaleString('en-IN') : ''}>
@@ -411,7 +411,7 @@ function MeeshoPaymentsTab() {
                         {isOpen && (
                           <>
                             <tr style={{ background: C.infoSoft }}>
-                              <td colSpan={8}>
+                              <Td colSpan={8}>
                                 <Table>
                                   <thead>
                                     <tr>
@@ -424,9 +424,9 @@ function MeeshoPaymentsTab() {
                                         'Commission',
                                         'Misc',
                                       ].map((h) => (
-                                        <th key={h}>
+                                        <Th key={h}>
                                           {h}
-                                        </th>
+                                        </Th>
                                       ))}
                                     </tr>
                                   </thead>
@@ -434,10 +434,10 @@ function MeeshoPaymentsTab() {
                                     <ExpandedRows rows={g.rows} />
                                   </tbody>
                                 </Table>
-                              </td>
+                              </Td>
                             </tr>
                             <tr style={{ height: 4, background: C.sunken }}>
-                              <td colSpan={7} />
+                              <Td colSpan={7} />
                             </tr>
                           </>
                         )}
@@ -487,7 +487,7 @@ function MeeshoPaymentsTab() {
           </div>
         )}
       </Card>
-    </div>
+    </Stack>
   );
 }
 

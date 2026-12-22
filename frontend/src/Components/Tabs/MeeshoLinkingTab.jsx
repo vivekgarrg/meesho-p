@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
-  Alert, Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Spinner, Stat, StatGrid, Table, Tabs, Td, confirm, useIsMobile,
+  Alert, Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Row, Spinner, Stack, Stat, StatGrid, Table, Tabs, Td, Th, confirm,
+  useIsMobile,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { Photo, courierTone } from "./OrderScanTab";
@@ -129,13 +130,13 @@ function Logs({ onChanged }) {
 
   return (
     <Card pad={false}>
-      <div style={{ padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.sunken}` }}>
+      <Row gap={10} style={{ padding: "12px 14px", borderBottom: `1px solid ${C.sunken}` }}>
         <span style={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 140 }}>Log</span>
         <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 13, fontWeight: 600 }}>
           <input type="checkbox" checked={errorsOnly} onChange={(e) => setErrorsOnly(e.target.checked)} /> Open problems only
         </label>
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search AWB, packet, error…" style={{ width: 220 }} />
-      </div>
+      </Row>
       {note && (
         <div style={{ padding: "8px 14px", fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad, display: "flex", gap: 8, alignItems: "center" }}>
           {note.text}
@@ -145,7 +146,7 @@ function Logs({ onChanged }) {
       )}
 
         <Table>
-          <thead><tr>{["When", "What", "AWB", "Packet", "Result", "By", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <thead><tr><Th>When</Th><Th>What</Th><Th>AWB</Th><Th>Packet</Th><Th>Result</Th><Th>By</Th><Th aria-label="Actions" /></tr></thead>
           <tbody>
             {data?.logs.length === 0 && <tr><Td colSpan={7} muted style={{ textAlign: "center" }}>{errorsOnly ? "No open problems." : "Nothing logged yet."}</Td></tr>}
             {data?.logs.map((l) => {
@@ -154,19 +155,19 @@ function Logs({ onChanged }) {
               return (
                 <tr key={l.id} style={{ background: !l.ok && !l.resolved ? C.badSoft : undefined }}>
                   <Td nowrap muted>{when(l.at)}</Td>
-                  <td>{l.action.toLowerCase()}{l.business_name ? <div style={{ fontSize: 11, color: C.faint }}>{l.business_name}</div> : null}</td>
-                  <td style={{ fontFamily: MONO }}>
+                  <Td>{l.action.toLowerCase()}{l.business_name ? <div style={{ fontSize: 11, color: C.faint }}>{l.business_name}</div> : null}</Td>
+                  <Td style={{ fontFamily: MONO }}>
                     {e ? <Input value={e.awb} onChange={(ev) => setEditing({ ...editing, [l.id]: { ...e, awb: clean(ev.target.value) } })} style={{ width: 150 }} />
                       : l.awb || "—"}
-                  </td>
-                  <td style={{ fontFamily: MONO }}>
+                  </Td>
+                  <Td style={{ fontFamily: MONO }}>
                     {e ? <Input value={e.packet_id} onChange={(ev) => setEditing({ ...editing, [l.id]: { ...e, packet_id: clean(ev.target.value) } })} style={{ width: 150 }} />
                       : l.packet_id || "—"}
-                  </td>
-                  <td style={{ maxWidth: 380 }}>
+                  </Td>
+                  <Td style={{ maxWidth: 380 }}>
                     {l.ok ? <Badge tone="good">OK</Badge> : l.resolved ? <Badge>Handled</Badge> : <Badge tone="bad">Failed</Badge>}
                     {l.error && <div style={{ fontSize: 12, color: l.ok || l.resolved ? C.muted : C.bad, marginTop: 3 }}>{l.error}</div>}
-                  </td>
+                  </Td>
                   <Td muted>{l.user || "—"}</Td>
                   <Td nowrap>
                     {fixable && !e && <Button onClick={() => setEditing({ ...editing, [l.id]: { awb: l.awb, packet_id: l.packet_id } })} size="sm">Edit</Button>}
@@ -279,13 +280,13 @@ function WithUsBoard({ w, kind, setKind, courier, setCourier, isMobile }) {
         ))}
       </StatGrid>
       {w.packed_by_day.length > 0 && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
+        <Row gap={6} style={{ fontSize: 13 }}>
           <span style={{ fontWeight: 600, color: C.ink2 }}>Packed, waiting pickup:</span>
           {w.packed_by_day.map((d) => (
             <Badge key={d.day} tone="good">
               {dayName(d.day)} · {d.count}</Badge>
           ))}
-        </div>
+        </Row>
       )}
       {w.by_courier.some((c) => named(c.courier)) && (
         <div style={{ display: "grid", gap: 10, gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(auto-fill, minmax(250px, 1fr))" }}>
@@ -349,14 +350,14 @@ function BoardOrders({ w, kind, setKind, courier, setCourier, isMobile }) {
   const tabs = [{ k: null, label: "Still to pack", n: w.totals.to_pack + w.totals.no_label + w.totals.meesho_only }, ...KINDS.map((x) => ({ k: x.k, label: x.label, n: w.totals[x.k] }))];
   return (
     <Card id="not-scanned" pad={false} style={{ scrollMarginTop: 12 }}>
-      <div style={{ padding: "10px 14px", display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", borderBottom: `1px solid ${C.sunken}` }}>
+      <Row gap={6} style={{ padding: "10px 14px", borderBottom: `1px solid ${C.sunken}` }}>
         {tabs.map((t) => (
           <Button key={t.k || "all"} onClick={() => setKind(t.k)} aria-pressed={kind === t.k}
  variant={kind === t.k ? "soft" : "secondary"} size="sm">{t.label} · {t.n}</Button>
         ))}
         <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, AWB, sub-order, packet…"
  style={{ width: isMobile ? "100%" : 240, marginLeft: isMobile ? 0 : "auto" }} />
-      </div>
+      </Row>
       {courier && (
         <div style={{ padding: "6px 14px", fontSize: 13, borderBottom: `1px solid ${C.sunken}` }}>
           Showing {courier} only · <Button onClick={() => setCourier(null)} size="sm">All couriers</Button>
@@ -506,7 +507,7 @@ function ScanLists({ w, courier, setCourier, isMobile }) {
   );
   return (
     <Card pad={false}>
-      <div style={{ padding: isMobile ? 10 : 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", borderBottom: `1px solid ${C.sunken}` }}>
+      <Row gap={8} style={{ padding: isMobile ? 10 : 12, borderBottom: `1px solid ${C.sunken}` }}>
         <div role="tablist" style={{ display: "flex", gap: 3, padding: 3, borderRadius: R.md, background: C.sunken, flex: isMobile ? "1 1 100%" : "0 0 300px" }}>
           {seg("left", "Left to pack", nLeft, C.brand)}
           {seg("packed", "Packed", w.totals.packed, "#15803D")}
@@ -514,7 +515,7 @@ function ScanLists({ w, courier, setCourier, isMobile }) {
         <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, AWB, sub-order…" aria-label="Search parcels"
  style={{ flex: 1, minWidth: 160 }} />
         {courier && <Button onClick={() => setCourier(null)} size="sm">{courier} </Button>}
-      </div>
+      </Row>
       {rows.length === 0 ? (
         <div style={{ padding: 22, textAlign: "center", fontSize: 14, fontWeight: 600, color: show === "left" && !needle && !courier ? C.good : C.muted }}>
           {needle || courier ? "Nothing matches." : show === "left" ? "✓ Every parcel with us is packed." : "Nothing packed and waiting for pickup."}
@@ -882,7 +883,7 @@ export function MeeshoLinkingTab() {
   const r = result;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <Stack gap={12}>
       {blocked && !camera && <BlockingError e={blocked} onOk={acknowledge}
         onOverride={blocked.can_override ? () => link(blocked.awb, blocked.packet, true) : null}
         onRelink={blocked.can_relink ? relinkBlocked : null} />}
@@ -921,7 +922,7 @@ export function MeeshoLinkingTab() {
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 13, color: C.muted, flex: 1 }}>Scan the label's AWB, then the packet QR. A chirp means linked; an alarm means stop and look.</span>
             <Button icon="soundOff" onClick={() => { const m = !muted; setMuted(m); setMute(m); if (!m) sounds.ok(); }} aria-pressed={!muted} aria-label={muted ? "Sound off" : "Sound on"}
- size="sm">{muted ? "" : ""}</Button>
+ size="sm"></Button>
           </div>
           <div style={{ display: "grid", gap: 10, gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr) auto", alignItems: "end" }}>
             <form onSubmit={onAwbEnter} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -971,8 +972,8 @@ export function MeeshoLinkingTab() {
  size="sm" style={{ alignSelf: "flex-start" }}>{showMore ? "Less" : "More — today's links on Meesho, couriers, log"}</Button>
         {showMore && <>
       <Card pad={false}>
-        <div style={{ padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.sunken}` }}>
-          <Button icon="down" onClick={() => setShowLinks((x) => !x)} size="sm">{showLinks ? "" : ""}</Button>
+        <Row gap={10} style={{ padding: "12px 14px", borderBottom: `1px solid ${C.sunken}` }}>
+          <Button icon="down" onClick={() => setShowLinks((x) => !x)} size="sm"></Button>
           <span style={{ fontWeight: 600, fontSize: 14, flex: 1 }}>
             Today's links · {data.links.length}
             {data.states && <span style={{ fontSize: 12, fontWeight: 500, color: C.muted, marginLeft: 8 }}>
@@ -984,19 +985,19 @@ export function MeeshoLinkingTab() {
             {checking ? "Checking with Meesho…" : "Check with Meesho"}
           </Button>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search AWB, packet, sub-order, SKU…" style={{ width: 240 }} />
-        </div>
+        </Row>
         {rowNote && <div role="status" style={{ padding: "8px 14px", fontSize: 13, fontWeight: 600, color: rowNote.ok ? C.good : C.bad, borderBottom: `1px solid ${C.sunken}` }}>
-          {rowNote.ok ? "" : ""}{rowNote.text}</div>}
+          {rowNote.text}</div>}
         {showLinks &&
           <Table maxHeight={460}>
-            <thead><tr>{["Time", "AWB", "Packet", "Business", "Sub-order / SKU", "Courier", "On Meesho now", "Order Scan", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <thead><tr><Th>Time</Th><Th>AWB</Th><Th>Packet</Th><Th>Business</Th><Th>Sub-order / SKU</Th><Th>Courier</Th><Th>On Meesho now</Th><Th>Order Scan</Th><Th aria-label="Actions" /></tr></thead>
             <tbody>
               {data.links.length === 0 && <tr><Td colSpan={9} muted style={{ textAlign: "center" }}>Nothing linked yet today.</Td></tr>}
               {data.links.map((l) => (
                 <tr key={l.id}>
                   <Td nowrap muted>{time(l.linked_at)}</Td>
-                  <td style={{ fontFamily: MONO }}>{l.awb}</td>
-                  <td style={{ fontFamily: MONO }}>
+                  <Td style={{ fontFamily: MONO }}>{l.awb}</Td>
+                  <Td style={{ fontFamily: MONO }}>
                     {relinking?.id === l.id ? (
                       <span style={{ display: "inline-flex", gap: 4 }}>
                         <Input autoFocus value={relinking.packet} onChange={(e) => setRelinking({ id: l.id, packet: e.target.value.toUpperCase() })}
@@ -1005,11 +1006,11 @@ export function MeeshoLinkingTab() {
                         <Button onClick={() => relink(l, relinking.packet.trim())} variant="primary" size="sm">Send</Button>
                       </span>
                     ) : l.packet_id}
-                  </td>
-                  <td>{l.business_name}</td>
-                  <td><span style={{ fontFamily: MONO }}>{l.sub_order_no || "—"}</span><div style={{ fontSize: 12, color: C.muted }}>{l.sku}</div></td>
-                  <td>{l.courier || (l.carrier_id ? `#${l.carrier_id}` : "—")}</td>
-                  <td>
+                  </Td>
+                  <Td>{l.business_name}</Td>
+                  <Td><span style={{ fontFamily: MONO }}>{l.sub_order_no || "—"}</span><div style={{ fontSize: 12, color: C.muted }}>{l.sku}</div></Td>
+                  <Td>{l.courier || (l.carrier_id ? `#${l.carrier_id}` : "—")}</Td>
+                  <Td>
                     <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
                       {STATE[l.state] ? <Badge tone={STATE[l.state].tone}>{STATE[l.state].label}</Badge> : <Badge>{l.meesho_status || "Not sent"}</Badge>}
                       {l.state === "other_packet" && <span style={{ fontSize: 11, fontFamily: MONO, color: C.ink2 }}>Meesho has {l.meesho_packet}</span>}
@@ -1021,9 +1022,9 @@ export function MeeshoLinkingTab() {
                         </span>
                       )}
                     </div>
-                  </td>
-                  <td>{l.scan_status ? <Badge tone={l.scan_status === "PACKED" ? "good" : "info"}>{l.scan_status.toLowerCase()}</Badge> : "—"}</td>
-                  <td><button onClick={() => unlink(l)} title="Unlink" style={{ border: "none", background: "none", color: C.faint, cursor: "pointer", fontSize: 16 }}>×</button></td>
+                  </Td>
+                  <Td>{l.scan_status ? <Badge tone={l.scan_status === "PACKED" ? "good" : "info"}>{l.scan_status.toLowerCase()}</Badge> : "—"}</Td>
+                  <Td><button onClick={() => unlink(l)} title="Unlink" style={{ border: "none", background: "none", color: C.faint, cursor: "pointer", fontSize: 16 }}>×</button></Td>
                 </tr>
               ))}
             </tbody>
@@ -1032,10 +1033,10 @@ export function MeeshoLinkingTab() {
       </Card>
 
       <Card style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <Row gap={10}>
           <span style={{ fontWeight: 600, fontSize: 14, flex: 1 }}>Courier partners</span>
           <Button icon="refresh" onClick={refreshCouriers} disabled={courierBusy} size="sm">{courierBusy ? "Reading…" : "Learn from shipments & labels"}</Button>
-        </div>
+        </Row>
         <span style={{ fontSize: 12, color: C.muted }}>Meesho names couriers only by id; each id's name is read off the labels of its shipments.{data.is_admin ? " Click a name to change it." : ""}</span>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {data.couriers.length === 0 && <span style={{ fontSize: 13, color: C.faint }}>None yet — press “Learn from shipments & labels”.</span>}
@@ -1057,7 +1058,7 @@ export function MeeshoLinkingTab() {
         <WithUsBoard w={data.with_us} kind={kind} setKind={setKind} courier={courier} setCourier={setCourier} isMobile={isMobile} />
         <BoardOrders w={data.with_us} kind={kind} setKind={setKind} courier={courier} setCourier={setCourier} isMobile={isMobile} />
       </>}
-    </div>
+    </Stack>
   );
 }
 
@@ -1067,11 +1068,11 @@ export function MeeshoLinkingTab() {
  */
 export function MeeshoLinkingPage() {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 1440 }}>
+    <Stack gap={12} style={{ maxWidth: 1440 }}>
       <h1 style={{ fontSize: 24, fontWeight: 700, color: C.ink, margin: 0 }}>
         <Icon name="link" size={18} />Order linking
       </h1>
       <MeeshoLinkingTab />
-    </div>
+    </Stack>
   );
 }

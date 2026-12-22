@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, C, Card, Input, Loading, R, Table, Td, confirm, useIsMobile } from "../../ui";
+import { Button, C, Card, Input, Loading, R, Row, Stack, Table, Td, Th, confirm, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { S } from "../../legacy";
 
@@ -79,14 +79,14 @@ function LimitCard({ l, image, admin, reload, setNote }) {
       </div>
       {l.message && <div style={{ fontSize: 13, color: C.ink2 }}>{l.message}</div>}
       {admin && (
-        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+        <Row gap={6}>
           <Input type="number" min={1} inputMode="numeric" value={add} onChange={(e) => setAdd(e.target.value)} placeholder="Pieces"
                  aria-label={`Pieces to add to ${l.parent}`} onKeyDown={(e) => e.key === "Enter" && addStock()}
  size="sm" style={{ width: 96 }} />
           <Button icon="add" onClick={addStock} disabled={busy || !(parseInt(add, 10) > 0)} variant={out ? "primary" : "soft"} size="sm">
             {out ? "Add stock — sell again" : "Add stock"}</Button>
           <Button onClick={end} disabled={busy} size="sm" style={{ marginLeft: "auto" }}>End</Button>
-        </div>
+        </Row>
       )}
     </Card>
   );
@@ -133,13 +133,13 @@ export function StockLimitsTab() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Stack gap={16}>
       <p style={{ fontSize: 13, color: C.muted, margin: 0, maxWidth: 900 }}>
         Set how many pieces you have of a product. Every order of its SKUs — in {d.businesses.join(" and ")}{d.businesses.length > 1 ? ", the same parent name" : ""} — counts
         them down (a cancelled order gives its pieces back). When none are left, every listing of it live on Meesho is paused at once and
         kept paused; add stock to bring it back. Flipkart orders count, but Flipkart listings are stopped on Seller Hub.
       </p>
-      {note && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad }}>{note.ok ? "" : ""}{note.text}</div>}
+      {note && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad }}>{note.text}</div>}
 
       {d.can_edit && (
         <Card style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
@@ -164,12 +164,12 @@ export function StockLimitsTab() {
         </Card>
       )}
 
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      <Row gap={10}>
         <b style={{ fontSize: 14 }}>{d.limits.length} product{d.limits.length === 1 ? "" : "s"} counted</b>
         {counts.out > 0 && <span style={{ fontSize: 13, fontWeight: 600, color: C.bad }}>● {counts.out} out of stock</span>}
         {counts.low > 0 && <span style={{ fontSize: 13, fontWeight: 600, color: C.warn }}>● {counts.low} running low</span>}
         {d.limits.length > 6 && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find…" size="sm" style={{ width: mobile ? "100%" : 220, marginLeft: mobile ? 0 : "auto" }} />}
-      </div>
+      </Row>
       {d.limits.length === 0 ? (
         <Card style={{ textAlign: "center", color: C.muted, fontSize: 13 }}>No stock limits yet — set one above for a product you have only a few of.</Card>
       ) : (
@@ -184,15 +184,15 @@ export function StockLimitsTab() {
           {showEnded && (
             <Card className="scroll-x" pad={false} style={{ marginTop: 8 }}>
               <Table>
-                <thead><tr>{["Product", "Pieces", "Sold", "Started", "Ended", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                <thead><tr><Th>Product</Th><Th num>Pieces</Th><Th>Sold</Th><Th>Started</Th><Th>Ended</Th><Th aria-label="Actions" /></tr></thead>
                 <tbody>
                   {d.ended.map((l) => (
                     <tr key={l.id}>
                       <Td strong>{l.parent}</Td>
-                      <td>{l.quantity}</td>
-                      <td>{l.sold}</td>
-                      <td>{at(l.started_at)}</td>
-                      <td>{at(l.ended_at)}</td>
+                      <Td num>{l.quantity}</Td>
+                      <Td>{l.sold}</Td>
+                      <Td>{at(l.started_at)}</Td>
+                      <Td>{at(l.ended_at)}</Td>
                       <Td muted>{l.message}</Td>
                     </tr>
                   ))}
@@ -202,6 +202,6 @@ export function StockLimitsTab() {
           )}
         </div>
       )}
-    </div>
+    </Stack>
   );
 }

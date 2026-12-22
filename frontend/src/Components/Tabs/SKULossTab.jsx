@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { C, Card, fmt } from "../../ui";
+import { C, Card, Stack, fmt } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { SKUTable, StatCard } from "../../legacy";
 import { AppBarChart } from "../Charts/AppBarChart";
@@ -32,7 +32,7 @@ export function SKULossTab() {
     const chartData = data.slice(0, 10);
 
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <Stack gap={16}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14 }}>
           <StatCard label="Total Loss (mapped SKUs)" value={totalLoss} accent={C.bad} icon="trendDown" />
           <StatCard label="Loss-making SKUs" value={null} accent={C.bad} sub={`${data.filter((a)=> a.loss < 0).length} SKUs in loss`} icon="tag" />
@@ -55,6 +55,6 @@ export function SKULossTab() {
         <Card>
           <SKUTable data={data} mode="loss" />
         </Card>
-      </div>
+      </Stack>
     );
   }

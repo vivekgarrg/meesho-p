@@ -3,28 +3,32 @@ import Dialog from "@mui/material/Dialog";
 import { IconButton, Button } from "./Button";
 import { useIsMobile } from "./responsive";
 
-const WIDTHS = { sm: 420, md: 560, lg: 760, xl: 1040 };
+const WIDTHS = { sm: 420, md: 560, lg: 760, xl: 1040, full: "calc(100vw - 48px)" };
 
 /**
  * A pop-up: title, scrolling body, and a footer with its buttons (main one last).
  * MUI's Dialog underneath keeps the focus inside, closes on Escape and returns the
  * focus after. On a phone it fills the screen from the bottom.
- *   busy  while saving: can't be closed by accident
+ *   top      stays put above the scrolling part (tabs, a period filter)
+ *   actions  more buttons beside Close
+ *   busy     while saving: can't be closed by accident
  */
-export function Modal({ open = true, onClose, title, desc, size = "md", footer, children, busy = false, pad = true }) {
+export function Modal({ open = true, onClose, title, desc, size = "md", top, actions, footer, children, busy = false, pad = true, ...rest }) {
   const id = useId();
   const mobile = useIsMobile();
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} aria-labelledby={id} scroll="paper"
-      slotProps={{ paper: { className: `ui-modal${mobile ? " ui-modal--sheet" : ""}`, style: { width: mobile ? "100%" : WIDTHS[size] || size, maxWidth: mobile ? "100%" : "calc(100vw - 48px)" } } }}
+    <Dialog open={open} onClose={busy ? undefined : onClose} aria-labelledby={id} scroll="paper" {...rest}
+      slotProps={{ paper: { className: `ui-modal${mobile ? " ui-modal--sheet" : ""}`, style: { width: mobile ? "100%" : WIDTHS[size] || size, height: size === "full" && !mobile ? "calc(100% - 48px)" : undefined, maxHeight: size === "full" && !mobile ? "none" : undefined, maxWidth: mobile ? "100%" : "calc(100vw - 48px)" } } }}
       sx={mobile ? { "& .MuiDialog-container": { alignItems: "flex-end" } } : undefined}>
       <header className="ui-modal__head">
         <div>
           <h2 id={id}>{title}</h2>
           {desc && <p>{desc}</p>}
         </div>
+        {actions}
         {onClose && <IconButton icon="close" label="Close" onClick={onClose} disabled={busy} />}
       </header>
+      {top && <div className="ui-modal__top">{top}</div>}
       <div className={pad ? "ui-modal__body" : "ui-modal__body ui-modal__body--flush"}>{children}</div>
       {footer && <footer className="ui-modal__foot">{footer}</footer>}
     </Dialog>

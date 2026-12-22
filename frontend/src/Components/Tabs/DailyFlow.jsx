@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { C, Card, Loading, R, Table, Td, useIsMobile } from "../../ui";
+import { Alert, Button, C, Card, Loading, Segmented, Stat, StatGrid, Table, Td, Th, inr, num, useIsMobile } from "../../ui";
 import { API } from "../../lib/apiBase";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useBusiness } from "../../contexts/BusinessContext";
 import { useCombinedView } from "../../contexts/CombinedViewContext";
 import { useDateFilter } from "../../contexts/DateFilterContext";
@@ -18,8 +18,7 @@ import { AppBarChart } from "../Charts/AppBarChart";
 const SUM_KEYS = ["orders", "meesho_orders", "flipkart_orders", "units", "cancelled", "payout", "cost", "profit", "priced", "unpriced",
   "estimated", "returns", "customer_returns", "rto", "flipkart_returns", "return_units", "return_loss", "loss_estimated", "loss_unknown", "net"];
 
-const inr = (v) => (v === null || v === undefined ? "—"
-  : `${v < 0 ? "−" : ""}₹${Math.abs(Math.round(v)).toLocaleString("en-IN")}`);
+const signTone = (v) => (v > 0 ? "good" : v < 0 ? "bad" : undefined);
 const dayName = (iso, today) => {
   if (iso === today) return "Today";
   const d = new Date(`${iso}T00:00:00`);
@@ -69,54 +68,38 @@ function useFlow(days, period = null) {
   return { ...state, combining, count: combining ? ids.length : 1 };
 }
 
-function Tile({ label, value, sub, tone = C.ink, accent }) {
-  return (
-    <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg,
-      padding: "10px 12px", minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
-      <div style={{ fontSize: 11, fontWeight: 600, color: C.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</div>
-      <div style={{ fontSize: 20, fontWeight: 700, color: tone, lineHeight: 1.15, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div style={{ fontSize: 12, color: C.muted }}>{sub}</div>}
-    </div>
-  );
-}
-
-function tilesFor(d, back) {
+function flowStats(d, back) {
   const est = d.estimated + d.loss_estimated > 0;
   return [
-    { label: "Orders in", value: d.orders.toLocaleString("en-IN"), accent: C.info,
+    { label: "Orders in", value: num(d.orders),
       sub: `${d.units} unit${d.units === 1 ? "" : "s"}${d.flipkart_orders ? ` · ${d.flipkart_orders} Flipkart` : ""}${d.cancelled ? ` · ${d.cancelled} cancelled` : ""}` },
-    { label: "Profit from orders", value: inr(d.profit), tone: d.profit >= 0 ? C.good : C.bad,
-      sub: d.unpriced ? `${d.unpriced} not priced yet` : est ? "estimated until paid" : "as paid" },
-    { label: "Returns back", value: d.returns.toLocaleString("en-IN"), accent: C.warn,
+    { label: "Profit from orders", value: inr(d.profit), tone: signTone(d.profit),
+      sub: d.unpriced ? `${d.unpriced} not priced yet` : est ? "Estimated until paid" : "As paid" },
+    { label: "Returns back", value: num(d.returns),
       sub: `${d.customer_returns} customer · ${d.rto} RTO${d.flipkart_returns ? ` · ${d.flipkart_returns} Flipkart` : ""}` },
-    { label: "Loss from returns", value: inr(d.return_loss ? -d.return_loss : 0), tone: d.return_loss > 0 ? C.bad : C.ink2, accent: C.bad,
-      sub: d.loss_unknown ? `${d.loss_unknown} not known yet` : d.loss_estimated ? "estimated until paid" : "as paid" },
-    { label: "Net", value: inr(d.net), tone: d.net >= 0 ? C.good : C.bad, sub: "profit less returns" },
-    ...(back ? [{ label: "Returns coming", value: back.total.toLocaleString("en-IN"), accent: C.faint,
-      sub: back.flipkart ? `${back.meesho} Meesho · ${back.flipkart} Flipkart` : "on their way back" }] : []),
+    { label: "Loss from returns", value: inr(d.return_loss ? -d.return_loss : 0), tone: d.return_loss > 0 ? "bad" : undefined,
+      sub: d.loss_unknown ? `${d.loss_unknown} not known yet` : d.loss_estimated ? "Estimated until paid" : "As paid" },
+    { label: "Net", value: inr(d.net), tone: signTone(d.net), sub: "Profit less returns" },
+    ...(back ? [{ label: "Returns coming", value: num(back.total),
+      sub: back.flipkart ? `${back.meesho} Meesho · ${back.flipkart} Flipkart` : "On their way back" }] : []),
   ];
 }
 
+const FlowStats = ({ d, back }) => (
+  <StatGrid min={140} className="ui-stats--in">{flowStats(d, back).map((t) => <Stat key={t.label} {...t} />)}</StatGrid>
+);
+
 /** Today at a glance. */
 export function TodayFlowStrip({ style }) {
-  const mobile = useIsMobile();
   const { data, error, combining, count } = useFlow(2);
+  const navigate = useNavigate();
   if (error && !data) return null;
   const today = data?.days?.[0];
   return (
-    <Card style={{ ...style, display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-        <b style={{ fontSize: 14, color: C.ink }}>Today</b>
-        <span style={{ fontSize: 12, color: C.muted }}>
-          orders in and returns back{combining ? ` · ${count} businesses` : ""} · Meesho & Flipkart · updates every 5 min
-        </span>
-        <Link to="/daily-profit" style={{ marginLeft: "auto", fontSize: 13, fontWeight: 600, color: C.brand, textDecoration: "none" }}>Day by day →</Link>
-      </div>
-      {!today ? <Loading /> : (
-        <div style={{ display: "grid", gap: 8, gridTemplateColumns: `repeat(auto-fit, minmax(${mobile ? 140 : 150}px, 1fr))` }}>
-          {tilesFor(today, data.coming_back).map((t) => <Tile key={t.label} {...t} />)}
-        </div>
-      )}
+    <Card pad={false} style={style} title="Today"
+      desc={`Orders in and returns back on Meesho and Flipkart${combining ? `, ${count} businesses together` : ""}. Updates every 5 minutes.`}
+      actions={<Button size="sm" iconRight="next" onClick={() => navigate("/daily-profit")}>Day by day</Button>}>
+      {!today ? <Loading /> : <FlowStats d={today} back={data.coming_back} />}
     </Card>
   );
 }
@@ -129,66 +112,46 @@ export function DailyFlowPanel() {
   const [days, setDays] = useState(14);                            // 0: the period chosen at the top of the page
   const usePeriod = days === 0 && hasPeriod;
   const { data, error, loading, combining, count } = useFlow(days || 14, usePeriod ? { from: range.date_from, to: range.date_to } : null);
-  const span = usePeriod ? periodLabel : `${days}d`;
   const rows = data?.days || [];
   const chart = [...rows].reverse().map((d) => ({ day: dayName(d.day, data.today), profit: Math.round(d.profit), loss: Math.round(d.return_loss) }));
-  const compact = (v) => (Math.abs(v) >= 1000 ? `₹${Math.round(v / 1000)}k` : `₹${Math.round(v)}`);
+  const coming = data?.coming_back.total || 0;
   return (
-    <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>Day by day — orders in, returns back{combining ? ` · ${count} businesses` : ""}</div>
-          <div style={{ fontSize: 12, color: C.muted, maxWidth: 760 }}>
-            Each day's orders (the day they were placed) with the profit they should make, and the returns delivered back that day with what
-            they cost. Until the payments come in, profit uses each SKU's price on Meesho now and returns the average of the last 90 days.
-          </div>
-        </div>
-        <div role="tablist" aria-label="Days" style={{ display: "flex", background: C.sunken, borderRadius: R.md, padding: 3, marginLeft: mobile ? 0 : "auto", maxWidth: "100%", overflowX: "auto" }}>
-          {[[7, "7 days"], [14, "14 days"], [30, "30 days"], ...(hasPeriod ? [[0, periodLabel]] : [])].map(([n, l]) => (
-            <button key={n} role="tab" aria-selected={days === n} onClick={() => setDays(n)}
-              style={{ border: "none", borderRadius: R.md, padding: "6px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer",
-                whiteSpace: "nowrap", background: days === n ? C.surface : "transparent", color: days === n ? C.brand : C.ink2 }}>{l}</button>
-          ))}
-        </div>
-      </div>
-      {error && <div role="alert" style={{ color: C.bad, fontSize: 13, fontWeight: 500 }}>{error}</div>}
-      {!data ? <div style={{ color: C.faint, fontSize: 13, padding: 20, textAlign: "center" }}>{loading ? "Loading…" : ""}</div> : (
+    <Card pad={false} title={`Orders in, returns back${combining ? ` · ${count} businesses` : ""}`}
+      desc="Each day's orders with the profit they should make, and what the returns delivered back that day cost. Until payments come in, profit uses each SKU's price on Meesho now, and returns the average of the last 90 days."
+      actions={<Segmented label="Days" size="sm" value={days} onChange={setDays}
+        options={[[7, "7 days"], [14, "14 days"], [30, "30 days"], ...(hasPeriod ? [[0, periodLabel]] : [])].map(([value, label]) => ({ value, label }))} />}>
+      {error && <div className="ui-pad"><Alert tone="bad">{error}</Alert></div>}
+      {!data ? (loading && <Loading />) : (
         <>
-          <div style={{ fontSize: 12, fontWeight: 600, color: C.muted, marginBottom: -4 }}>
-            Totals · {usePeriod ? span : `last ${days} days`}</div>
-          <div style={{ display: "grid", gap: 8, gridTemplateColumns: `repeat(auto-fit, minmax(${mobile ? 140 : 160}px, 1fr))` }}>
-            {tilesFor(data.totals, null).map((t) => <Tile key={t.label} {...t} />)}
-          </div>
-          {chart.length > 1 && (
-            <AppBarChart dataset={chart} indexKey="day" layout="vertical" height={mobile ? 200 : 240} maxTicks={mobile ? 5 : 10}
-              series={[{ dataKey: "profit", label: "Profit from orders", color: C.good }, { dataKey: "loss", label: "Loss from returns", color: C.bad }]}
-              valueFormatter={(v) => inr(v)} axisValueFormatter={compact} valueTicks={5} showLegend />
+          <FlowStats d={data.totals} />
+          {chart.length > 1 && chart.some((d) => d.profit || d.loss) && (
+            <div className="ui-pad">
+              <AppBarChart dataset={chart} indexKey="day" layout="vertical" height={mobile ? 200 : 240} maxTicks={mobile ? 5 : 10}
+                series={[{ dataKey: "profit", label: "Profit from orders", color: C.good }, { dataKey: "loss", label: "Loss from returns", color: C.bad }]}
+                valueFormatter={(v) => inr(v)} showLegend />
+            </div>
           )}
-
-            <Table minWidth={680}>
-              <thead>
-                <tr>{["Day", "Orders", "Units", "Profit", "Returns", "Customer / RTO", "Return loss", "Net"].map((h, i) => (
-                  <th key={h}>{h}</th>))}</tr>
-              </thead>
-              <tbody>
-                {rows.map((d) => (
-                  <tr key={d.day}>
-                    <Td strong nowrap>{dayName(d.day, data.today)}</Td>
-                    <Td num>{d.orders}{d.flipkart_orders ? <span style={{ color: C.faint, fontSize: 12 }}> ({d.flipkart_orders} FK)</span> : null}</Td>
-                    <Td num>{d.units}</Td>
-                    <Td num strong tone={d.profit >= 0 ? "good" : "bad"}
-                        title={d.unpriced ? `${d.unpriced} order(s) not priced yet` : undefined}>{inr(d.profit)}{d.estimated ? "*" : ""}</Td>
-                    <Td num>{d.returns}</Td>
-                    <Td num muted>{d.customer_returns} / {d.rto}</Td>
-                    <Td num tone={d.return_loss > 0 ? "bad" : undefined}>{inr(d.return_loss ? -d.return_loss : 0)}{d.loss_estimated ? "*" : ""}</Td>
-                    <Td num strong tone={d.net >= 0 ? "good" : "bad"}>{inr(d.net)}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-
-          <div style={{ fontSize: 12, color: C.muted }}>* estimated until Meesho / Flipkart pay it.
-            {data.coming_back.total ? ` ${data.coming_back.total} return${data.coming_back.total === 1 ? " is" : "s are"} on the way back.` : ""}</div>
+          <Table minWidth={720}>
+            <thead>
+              <tr><Th>Day</Th><Th num>Orders</Th><Th num>Units</Th><Th num>Profit</Th><Th num>Returns</Th><Th num>Customer / RTO</Th><Th num>Return loss</Th><Th num>Net</Th></tr>
+            </thead>
+            <tbody>
+              {rows.map((d) => (
+                <tr key={d.day}>
+                  <Td strong nowrap>{dayName(d.day, data.today)}</Td>
+                  <Td num>{d.orders}{d.flipkart_orders ? <span className="ui-muted ui-small"> ({d.flipkart_orders} Flipkart)</span> : null}</Td>
+                  <Td num>{d.units}</Td>
+                  <Td num tone={signTone(d.profit)}
+                    title={d.unpriced ? `${d.unpriced} order(s) not priced yet` : undefined}>{inr(d.profit)}{d.estimated ? "*" : ""}</Td>
+                  <Td num>{d.returns}</Td>
+                  <Td num muted>{d.customer_returns} / {d.rto}</Td>
+                  <Td num tone={d.return_loss > 0 ? "bad" : undefined}>{inr(d.return_loss ? -d.return_loss : 0)}{d.loss_estimated ? "*" : ""}</Td>
+                  <Td num strong tone={signTone(d.net)}>{inr(d.net)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+          <p className="ui-foot">* Estimated until Meesho or Flipkart pays it.{coming ? ` ${num(coming)} return${coming === 1 ? " is" : "s are"} on the way back.` : ""}</p>
         </>
       )}
     </Card>

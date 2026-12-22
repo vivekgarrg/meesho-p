@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { C, Icon, MONO, R, Spinner } from "../../ui";
+import { Alert, Badge, Button, C, Card, Chip, Field, Icon, MONO, Select, Spinner, Table, Td, Th } from "../../ui";
 import { API } from "../../lib/apiBase";
-import { Alert, Box, Button, Chip, MenuItem, Paper, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from "@mui/material";
 
 /*
  * BREACHED ORDERS
@@ -63,105 +62,91 @@ export function BreachedOrdersTab() {
   const couriers = Object.keys(data?.by_courier || {}).sort((a, b) => (data.by_courier[b] - data.by_courier[a]));
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      <Box>
-        <Box sx={{ display: "flex", alignItems: "center", gap: "9px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      <div>
+        <div style={{ display: "flex", alignItems: "center", gap: "9px" }}>
           <Icon name="alert" size={20} style={{ color: C.warn }} />
-          <Typography sx={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Breached Orders</Typography>
-        </Box>
-        <Typography sx={{ fontSize: 12, color: C.faint, mt: "3px" }}>
+          <div style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Breached Orders</div>
+        </div>
+        <div style={{ fontSize: 12, color: C.faint, marginTop: "3px" }}>
           Still "Ready to Ship" {data?.breach_days ?? 2}+ days after the order date — download the sheet and
           upload it straight to Meesho to raise a non-pickup escalation.
-        </Typography>
-      </Box>
+        </div>
+      </div>
 
-      {error && <Alert severity="error" sx={{ borderRadius: R.md }} onClose={() => setError("")}>{error}</Alert>}
+      {error && <Alert tone="bad" onClose={() => setError("")}>{error}</Alert>}
 
-      <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: "16px 18px" }}>
-        <Box sx={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
-          <TextField select size="small" label="Courier" value={courier}
-            onChange={(e) => setCourier(e.target.value)}
-            sx={{ minWidth: 180, "& .MuiInputBase-input": { fontSize: 13 } }}>
-            <MenuItem value="">All couriers ({rows.length || data?.total || 0})</MenuItem>
+      <Card>
+        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
+          <Field label="Courier" style={{ minWidth: 180 }}><Select value={courier} onChange={(e) => setCourier(e.target.value)}>
+            <option value="">All couriers ({rows.length || data?.total || 0})</option>
             {couriers.map((c) => (
-              <MenuItem key={c} value={c}>{c} ({data.by_courier[c]})</MenuItem>
+              <option key={c} value={c}>{c} ({data.by_courier[c]})</option>
             ))}
-          </TextField>
-          <Button onClick={download} disabled={downloading || !rows.length}
-            sx={{ textTransform: "none", fontWeight: 600, fontSize: 14, px: "22px", py: "9px",
-                  color: C.onBrand, bgcolor: C.brand, borderRadius: R.md,
-                  "&:hover": { bgcolor: C.brand, filter: "brightness(0.94)" },
-                  "&.Mui-disabled": { bgcolor: C.lineStrong, color: C.onBrand } }}>
+          </Select></Field>
+          <Button variant="quiet" onClick={download} disabled={downloading || !rows.length}>
             <Icon name="download" size={20} style={{ mr: "6px" }} />
             {downloading ? "Preparing…" : `Download ${courier ? `${courier} ` : ""}sheet`}
           </Button>
-          <Typography sx={{ fontSize: 11, color: C.faint }}>
+          <div style={{ fontSize: 11, color: C.faint }}>
             Matches Meesho's own "orders not picked up" template — one Sub Order Num column, ready to re-upload.
-          </Typography>
-        </Box>
+          </div>
+        </div>
 
         {!!couriers.length && (
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: "6px", mt: "12px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "12px" }}>
             {couriers.map((c) => (
-              <Chip key={c} label={`${c}: ${data.by_courier[c]}`} size="small"
-                onClick={() => setCourier(c === courier ? "" : c)}
-                sx={{
-                  fontSize: 12, fontWeight: 500,
-                  bgcolor: c === courier ? C.brand : C.sunken,
-                  color: c === courier ? C.onBrand : C.ink2,
-                  cursor: "pointer",
-                }} />
+              <Chip key={c} active={c === courier} onClick={() => setCourier(c === courier ? "" : c)}>{`${c}: ${data.by_courier[c]}`}</Chip>
             ))}
-          </Box>
+          </div>
         )}
-      </Paper>
+      </Card>
 
       {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", p: "40px" }}><Spinner /></Box>
+        <div style={{ display: "flex", justifyContent: "center", padding: "40px" }}><Spinner /></div>
       ) : (
-        <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, overflow: "hidden" }}>
-          <Box sx={{ p: "12px 16px", borderBottom: `1px solid ${C.sunken}`, fontWeight: 600, fontSize: 13, color: C.ink }}>
+        <Card pad={false}>
+          <div style={{ padding: "12px 16px", borderBottom: `1px solid ${C.sunken}`, fontWeight: 600, fontSize: 13, color: C.ink }}>
             Breached orders ({rows.length})
-          </Box>
-          <Box sx={{ overflowX: "auto", maxHeight: 480 }}>
-            <Table size="small" stickyHeader>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Sub Order No</TableCell>
-                  <TableCell>Order Date</TableCell>
-                  <TableCell align="right">Days Breached</TableCell>
-                  <TableCell>SKU</TableCell>
-                  <TableCell>Product</TableCell>
-                  <TableCell>Courier</TableCell>
-                  <TableCell>State</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
+          </div>
+          <div style={{ overflowX: "auto", maxHeight: 480 }}>
+            <Table dense>
+              <thead>
+                <tr>
+                  <Th>Sub Order No</Th>
+                  <Th>Order Date</Th>
+                  <Th num>Days Breached</Th>
+                  <Th>SKU</Th>
+                  <Th>Product</Th>
+                  <Th>Courier</Th>
+                  <Th>State</Th>
+                </tr>
+              </thead>
+              <tbody>
                 {rows.length === 0 ? (
-                  <TableRow><TableCell colSpan={7} align="center" sx={{ color: C.faint, py: 4 }}>
+                  <tr><Td colSpan={7} muted style={{ textAlign: "center" }}>
                     Nothing breached right now.
-                  </TableCell></TableRow>
+                  </Td></tr>
                 ) : rows.map((r) => (
-                  <TableRow key={r.sub_order_no}>
-                    <TableCell sx={{ fontFamily: MONO }}>{r.sub_order_no}</TableCell>
-                    <TableCell>{r.order_date}</TableCell>
-                    <TableCell align="right">
-                      <Chip label={r.days_breached} size="small"
-                        sx={{ fontSize: 11, fontWeight: 600, bgcolor: C.badSoft, color: C.bad }} />
-                    </TableCell>
-                    <TableCell sx={{ fontFamily: MONO }}>{r.sku || "—"}</TableCell>
-                    <TableCell sx={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <tr key={r.sub_order_no}>
+                    <Td style={{ fontFamily: MONO }}>{r.sub_order_no}</Td>
+                    <Td>{r.order_date}</Td>
+                    <Td num>
+                      <Badge tone="bad">{r.days_breached}</Badge>
+                    </Td>
+                    <Td style={{ fontFamily: MONO }}>{r.sku || "—"}</Td>
+                    <Td nowrap style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>
                       {r.product_name || "—"}
-                    </TableCell>
-                    <TableCell>{r.courier_name || <span style={{ color: C.faint }}>Unknown</span>}</TableCell>
-                    <TableCell>{r.customer_state || "—"}</TableCell>
-                  </TableRow>
+                    </Td>
+                    <Td>{r.courier_name || <span style={{ color: C.faint }}>Unknown</span>}</Td>
+                    <Td>{r.customer_state || "—"}</Td>
+                  </tr>
                 ))}
-              </TableBody>
+              </tbody>
             </Table>
-          </Box>
-        </Paper>
+          </div>
+        </Card>
       )}
-    </Box>
+    </div>
   );
 }

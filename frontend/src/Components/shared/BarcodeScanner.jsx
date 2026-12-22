@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Badge, Button, C, Icon, Input, MONO, R, SHADOW, Spinner } from "../../ui";
+import { Badge, Button, C, Icon, Input, MONO, R, SHADOW, Spinner, Stack } from "../../ui";
 import FlashlightOnIcon from "@mui/icons-material/FlashlightOn";
 import CameraswitchIcon from "@mui/icons-material/Cameraswitch";
 
@@ -312,10 +312,7 @@ export function BarcodeScanner({
   const unavailable = blocked || error;
 
   return (
-    <div style={{
-      position: "fixed", inset: 0, zIndex: 4000,
-      background: "#000", display: "flex", flexDirection: "column",
-    }}>
+    <Stack gap={0} style={{ position: "fixed", inset: 0, zIndex: 4000, background: "#000" }}>
       {/* ── Top bar ── */}
       <div style={{
         display: "flex", alignItems: "center", justifyContent: "space-between",
@@ -442,10 +439,7 @@ export function BarcodeScanner({
       </div>
 
       {/* ── Bottom bar: last hit + typed fallback ── */}
-      <div style={{
-        padding: "14px 18px", background: "rgba(0,0,0,0.8)", color: C.onBrand,
-        flexShrink: 0, display: "flex", flexDirection: "column", gap: 10,
-      }}>
+      <Stack gap={10} style={{ padding: "14px 18px", background: "rgba(0,0,0,0.8)", color: C.onBrand, flexShrink: 0 }}>
         {/* Live outcome feed — what each scan actually did. Scrollable and
             capped in height so a long session can't push the manual-entry box
             and the close button off a phone screen. */}
@@ -481,10 +475,7 @@ export function BarcodeScanner({
         ) : null}
         {latest !== undefined && latestAction ? latestAction : null}
         {latest !== undefined ? null : results.length > 0 ? (
-          <div style={{
-            display: "flex", flexDirection: "column", gap: 6,
-            maxHeight: 168, overflowY: "auto",
-          }}>
+          <Stack gap={6} style={{ maxHeight: 168, overflowY: "auto" }}>
             {busy && (
               <div style={{
                 display: "flex", alignItems: "center", gap: 9,
@@ -523,7 +514,7 @@ export function BarcodeScanner({
                 </div>
               );
             })}
-          </div>
+          </Stack>
         ) : lastHit ? (
           <div style={{
             background: "rgba(5,150,105,0.25)", border: `1px solid ${C.good}`,
@@ -564,7 +555,7 @@ export function BarcodeScanner({
             </Button>
           </div>
         )}
-      </div>
-    </div>
+      </Stack>
+    </Stack>
   );
 }

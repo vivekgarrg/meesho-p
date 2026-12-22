@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Card, R, Stat, StatGrid, Table, Td, fmt } from "../../ui";
+import { Badge, Card, R, Stack, Stat, StatGrid, Table, Td, Th, fmt } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { DateRangePicker } from "../shared/DateRangePicker";
 import { AppBarChart } from "../Charts/AppBarChart";
@@ -112,7 +112,7 @@ export function DashboardTab() {
   ].filter((d) => d.value > 0);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+    <Stack gap={16}>
 
       {/* Date filter bar */}
       <Card tone="info" style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
@@ -145,9 +145,7 @@ export function DashboardTab() {
           <Table>
             <thead>
               <tr>
-                {["Order Status", "Orders Placed", "Settled Count", "Settlement Rate", "Net Settlement", "Order Value (Discounted)", "Settlement vs Value"].map((h) => (
-                  <th key={h}>{h}</th>
-                ))}
+                <Th>Order Status</Th><Th style={{ textAlign: "center" }}>Orders Placed</Th><Th style={{ textAlign: "center" }}>Settled Count</Th><Th>Settlement Rate</Th><Th num>Net Settlement</Th><Th num>Order Value (Discounted)</Th><Th>Settlement vs Value</Th>
               </tr>
             </thead>
             <tbody>
@@ -157,23 +155,23 @@ export function DashboardTab() {
                 const isPositive = row.settlement_amount >= 0;
                 return (
                   <tr key={row.status}>
-                    <td>
+                    <Td>
                       <Badge tone={row.status === "DELIVERED" ? "good" : row.status === "RTO_COMPLETE" ? "bad" : "neutral"}>
                         {row.status}
                       </Badge>
-                    </td>
-                    <td style={{ textAlign: "center" }}>{row.order_count.toLocaleString()}</td>
-                    <td style={{ textAlign: "center" }}>
+                    </Td>
+                    <Td style={{ textAlign: "center" }}>{row.order_count.toLocaleString()}</Td>
+                    <Td style={{ textAlign: "center" }}>
                       <Badge tone={row.settled_count > 0 ? "good" : "neutral"}>{row.settled_count.toLocaleString()}</Badge>
-                    </td>
-                    <td>
+                    </Td>
+                    <Td>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <div style={{ flex: 1, height: 6, background: C.sunken, borderRadius: 3, overflow: "hidden" }}>
                           <div style={{ width: `${settleRate}%`, height: "100%", background: STATUS_COLOR[row.status] || C.info, borderRadius: 3 }} />
                         </div>
                         <span style={{ fontSize: 12, color: C.ink2, minWidth: 40 }}>{settleRate}%</span>
                       </div>
-                    </td>
+                    </Td>
                     <Td num strong tone={isPositive ? "good" : "bad"}>
                       {fmt(row.settlement_amount)}
                     </Td>
@@ -279,6 +277,6 @@ export function DashboardTab() {
  />
         </Card>
       )}
-    </div>
+    </Stack>
   );
 }

@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Badge, Button as UiButton, C, Card, Icon, Input, Loading, MONO, R, Spinner, Stat, StatGrid, Table as UiTable, Td, confirm } from "../../ui";
+import {
+  Badge, Button, Button as UiButton, C, Card, Field, Icon, IconButton, Input, Loading, MONO, Modal, R, Row, Select, Spinner, Stack, Stat,
+  StatGrid, Table, Table as UiTable, Td, Textarea, Th, Tooltip, confirm,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 import { useDateFilter } from "../../contexts/DateFilterContext";
-import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, IconButton, MenuItem, Table, TableHead, TableBody, TableRow, TableCell, Tooltip } from "@mui/material";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
@@ -69,60 +71,57 @@ function InvoiceDialog({ open, initial, onClose, onSaved }) {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600 }}>{initial && initial.id ? "Edit Invoice" : "New Expense Invoice"}</DialogTitle>
-      <DialogContent dividers>
+    <Modal open={open} onClose={onClose} title={initial && initial.id ? "Edit Invoice" : "New Expense Invoice"} size="lg"
+        footer={<><Button variant="quiet" onClick={onClose}>Cancel</Button>
+        <Button variant="primary" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save Invoice"}</Button></>}>
+<>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-          <TextField label="Date" type="date" size="small" value={form.date} onChange={(e) => setField("date", e.target.value)} InputLabelProps={{ shrink: true }} />
-          <TextField label="Vendor" size="small" value={form.vendor} onChange={(e) => setField("vendor", e.target.value)} sx={{ flex: 1, minWidth: 160 }} />
-          <TextField label="Invoice No (optional)" size="small" value={form.invoice_no} onChange={(e) => setField("invoice_no", e.target.value)} />
-          <TextField label="Title (optional)" size="small" value={form.title} onChange={(e) => setField("title", e.target.value)} sx={{ flex: 1, minWidth: 160 }} />
+          <Field label="Date"><Input type="date" value={form.date} onChange={(e) => setField("date", e.target.value)} /></Field>
+          <Field label="Vendor" style={{ flex: 1, minWidth: 160 }}><Input value={form.vendor} onChange={(e) => setField("vendor", e.target.value)} /></Field>
+          <Field label="Invoice No (optional)"><Input value={form.invoice_no} onChange={(e) => setField("invoice_no", e.target.value)} /></Field>
+          <Field label="Title (optional)" style={{ flex: 1, minWidth: 160 }}><Input value={form.title} onChange={(e) => setField("title", e.target.value)} /></Field>
         </div>
 
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell sx={{ fontWeight: 600 }}>Description</TableCell>
-              <TableCell sx={{ fontWeight: 600, width: 160 }}>Category</TableCell>
-              <TableCell sx={{ fontWeight: 600, width: 90 }} align="right">Qty</TableCell>
-              <TableCell sx={{ fontWeight: 600, width: 110 }} align="right">Rate</TableCell>
-              <TableCell sx={{ fontWeight: 600, width: 90 }} align="right">GST %</TableCell>
-              <TableCell sx={{ fontWeight: 600, width: 120 }} align="right">Amount</TableCell>
-              <TableCell sx={{ width: 44 }} />
-            </TableRow>
-          </TableHead>
-          <TableBody>
+        <Table dense>
+          <thead>
+            <tr>
+              <Th>Description</Th>
+              <Th style={{ width: 160 }}>Category</Th>
+              <Th num style={{ width: 90 }}>Qty</Th>
+              <Th num style={{ width: 110 }}>Rate</Th>
+              <Th num style={{ width: 90 }}>GST %</Th>
+              <Th num style={{ width: 120 }}>Amount</Th>
+              <Th style={{ width: 44 }} />
+            </tr>
+          </thead>
+          <tbody>
             {form.items.map((it, i) => (
-              <TableRow key={i}>
-                <TableCell><TextField fullWidth size="small" placeholder="e.g. Bubble wrap" value={it.description} onChange={(e) => setItem(i, "description", e.target.value)} /></TableCell>
-                <TableCell>
-                  <TextField select fullWidth size="small" value={it.category} onChange={(e) => setItem(i, "category", e.target.value)}>
-                    {CATEGORIES.map((c) => <MenuItem key={c.value} value={c.value}>{c.label}</MenuItem>)}
-                  </TextField>
-                </TableCell>
-                <TableCell align="right"><TextField size="small" type="number" value={it.quantity} onChange={(e) => setItem(i, "quantity", e.target.value)} inputProps={{ style: { textAlign: "right" } }} /></TableCell>
-                <TableCell align="right"><TextField size="small" type="number" value={it.unit_rate} onChange={(e) => setItem(i, "unit_rate", e.target.value)} inputProps={{ style: { textAlign: "right" } }} /></TableCell>
-                <TableCell align="right"><TextField size="small" type="number" value={it.gst_percent} onChange={(e) => setItem(i, "gst_percent", e.target.value)} inputProps={{ style: { textAlign: "right" } }} /></TableCell>
-                <TableCell align="right" sx={{ fontFamily: MONO, fontWeight: 600 }}>{fmt2(lineTotal(it))}</TableCell>
-                <TableCell><IconButton size="small" onClick={() => removeItem(i)} disabled={form.items.length === 1}><Icon name="trash" size={18} /></IconButton></TableCell>
-              </TableRow>
+              <tr key={i}>
+                <Td><Input value={it.description} placeholder="e.g. Bubble wrap" onChange={(e) => setItem(i, "description", e.target.value)} /></Td>
+                <Td>
+                  <Select value={it.category} onChange={(e) => setItem(i, "category", e.target.value)}>
+                    {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  </Select>
+                </Td>
+                <Td num><Input type="number" value={it.quantity} {...{ style: { textAlign: "right" } }} onChange={(e) => setItem(i, "quantity", e.target.value)} /></Td>
+                <Td num><Input type="number" value={it.unit_rate} {...{ style: { textAlign: "right" } }} onChange={(e) => setItem(i, "unit_rate", e.target.value)} /></Td>
+                <Td num><Input type="number" value={it.gst_percent} {...{ style: { textAlign: "right" } }} onChange={(e) => setItem(i, "gst_percent", e.target.value)} /></Td>
+                <Td num strong style={{ fontFamily: MONO }}>{fmt2(lineTotal(it))}</Td>
+                <Td><IconButton icon="trash" label="Open" size="sm" onClick={() => removeItem(i)} disabled={form.items.length === 1} /></Td>
+              </tr>
             ))}
-          </TableBody>
+          </tbody>
         </Table>
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
-          <Button startIcon={<Icon name="add" />} onClick={addItem} size="small">Add line</Button>
+          <Button variant="quiet" size="sm" icon="add" onClick={addItem}>Add line</Button>
           <div style={{ fontSize: 16, fontWeight: 600 }}>Total: <span style={{ color: C.good }}>{fmt2(total)}</span></div>
         </div>
 
-        <TextField label="Notes" fullWidth multiline minRows={2} size="small" value={form.notes} onChange={(e) => setField("notes", e.target.value)} sx={{ mt: 2 }} />
+        <Field label="Notes" style={{ marginTop: 16 }}><Textarea value={form.notes} onChange={(e) => setField("notes", e.target.value)} rows={2} /></Field>
         {err && <div style={{ color: C.bad, fontSize: 13, marginTop: 10, fontWeight: 500 }}>{err}</div>}
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save Invoice"}</Button>
-      </DialogActions>
-    </Dialog>
+      </>
+      </Modal>
   );
 }
 
@@ -262,7 +261,7 @@ export function ExpensesTab() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <Stack gap={16}>
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
         <div>
@@ -273,7 +272,7 @@ export function ExpensesTab() {
             Packaging material, other business costs and daily transportation — track actual cost with totals.
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <Row gap={8}>
           <span style={{ fontSize: 12, color: C.faint }}>{periodLabel}</span>
           <Tooltip title="Download the current period as an Excel sheet you can edit and re-import">
             <span>
@@ -300,7 +299,7 @@ export function ExpensesTab() {
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; handleImport(f); }}
  />
           <UiButton icon="add" onClick={() => { setEditing(null); setDialogOpen(true); }} variant="primary">New Invoice</UiButton>
-        </div>
+        </Row>
       </div>
 
       {/* Export / import result */}
@@ -374,8 +373,8 @@ export function ExpensesTab() {
                       </td>
                       <Td num strong>{fmt2(inv.total_amount)}</Td>
                       <Td nowrap>
-                        <Tooltip title="Edit"><IconButton size="small" onClick={() => { setEditing({ ...inv, items: inv.items.map((it) => ({ description: it.description, category: it.category, quantity: it.quantity, unit_rate: it.unit_rate, gst_percent: it.gst_percent })) }); setDialogOpen(true); }}><Icon name="edit" size={18} /></IconButton></Tooltip>
-                        <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteInvoice(inv.id)}><Icon name="trash" size={18} /></IconButton></Tooltip>
+                        <IconButton icon="edit" label="Edit" size="sm" onClick={() => { setEditing({ ...inv, items: inv.items.map((it) => ({ description: it.description, category: it.category, quantity: it.quantity, unit_rate: it.unit_rate, gst_percent: it.gst_percent })) }); setDialogOpen(true); }} />
+                        <IconButton icon="trash" label="Delete" size="sm" onClick={() => deleteInvoice(inv.id)} />
                       </Td>
                     </tr>
                   ))}
@@ -392,12 +391,12 @@ export function ExpensesTab() {
               <span style={{ marginLeft: "auto", fontSize: 13, fontWeight: 600, color: C.ink2 }}>Total: <span style={{ color: C.brand }}>{fmt2(transportTotal)}</span></span>
             </div>
             {/* Add row */}
-            <div style={{ display: "flex", gap: 10, padding: "12px 20px", borderBottom: `1px solid ${C.sunken}`, flexWrap: "wrap", alignItems: "center" }}>
+            <Row gap={10} style={{ padding: "12px 20px", borderBottom: `1px solid ${C.sunken}` }}>
               <Input type="date" value={tForm.date} onChange={(e) => setTForm((f) => ({ ...f, date: e.target.value }))} style={{ width: 150 }} />
               <Input type="number" placeholder="Amount ₹" value={tForm.amount} onChange={(e) => setTForm((f) => ({ ...f, amount: e.target.value }))} style={{ width: 130 }} />
               <Input placeholder="Note (e.g. Tempo to hub)" value={tForm.note} onChange={(e) => setTForm((f) => ({ ...f, note: e.target.value }))} style={{ flex: 1, minWidth: 180 }} />
               <UiButton icon="add" onClick={addTransport} disabled={tSaving || !tForm.amount} variant="primary" size="sm">Add charge</UiButton>
-            </div>
+            </Row>
 
               <UiTable>
                 <thead><tr>{["Date", "Amount", "Note", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
@@ -409,7 +408,7 @@ export function ExpensesTab() {
                       <Td nowrap muted>{t.date}</Td>
                       <Td strong>{fmt2(t.amount)}</Td>
                       <td>{t.note || "—"}</td>
-                      <td><IconButton size="small" onClick={() => deleteTransport(t.id)}><Icon name="trash" size={18} /></IconButton></td>
+                      <td><IconButton icon="trash" label="Open" size="sm" onClick={() => deleteTransport(t.id)} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -420,6 +419,6 @@ export function ExpensesTab() {
       )}
 
       <InvoiceDialog open={dialogOpen} initial={editing} onClose={() => setDialogOpen(false)} onSaved={load} />
-    </div>
+    </Stack>
   );
 }
