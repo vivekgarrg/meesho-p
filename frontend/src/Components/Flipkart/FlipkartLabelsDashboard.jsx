@@ -70,7 +70,7 @@ export function FlipkartLabelsDashboard() {
     if (!r.ok && !res) setNote({ ok: false, text: r.data.error || "The reprint failed." });
     else if (res?.error) setNote({ ok: false, text: `${b.business_name}: ${res.error}` });
     else {
-      setNote({ ok: true, text: `${b.business_name}: ${(res?.steps || []).join(" · ")}` });
+      setNote({ ok: true, text: `${b.business_name}: ${(res?.steps || []).join(", ")}` });
       if (res?.file_id) print(res.file_id);
     }
     load();
@@ -99,7 +99,7 @@ export function FlipkartLabelsDashboard() {
       {d.businesses.length > 0 && (
         <Card title="Print again" desc="Every label already printed and still waiting to be marked ready to dispatch. The PDF is kept below, and nothing is marked."
           actions={d.businesses.map((b) => (
-            <Button key={b.business} icon="printer" onClick={() => reprint(b)} disabled={!b.connected || !!busy} title={b.connected ? undefined : "Not connected. Log in under Business Settings → Flipkart setup"} size="sm">
+            <Button key={b.business} icon="printer" onClick={() => reprint(b)} disabled={!b.connected || !!busy} title={b.connected ? undefined : "Not connected. Log in under Flipkart setup, in Business settings"} size="sm">
               {busy === `r${b.business}` ? "Reprinting…" : b.business_name}{b.connected ? "" : " (logged out)"}
             </Button>
           ))} />
@@ -114,7 +114,7 @@ export function FlipkartLabelsDashboard() {
               const st = STATUS[r.status] || STATUS.OK;
               const isOpen = open === r.id;
               return (
-                <ListRow key={r.id} title={<>{at(r.started_at)} · {r.business_name} <Badge tone={st.tone}>{st.label}</Badge></>}
+                <ListRow key={r.id} title={<>{at(r.started_at)}, {r.business_name} <Badge tone={st.tone}>{st.label}</Badge></>}
                   sub={<>{kindOf(r)}. {what(r)}{r.not_printed ? <span style={{ color: C.bad }}>, {r.not_printed} not printed</span> : null}</>}
                   actions={<>
                     {r.file && <Button icon="printer" onClick={() => print(r.file.id)} disabled={!!busy} size="sm">{busy === `p${r.file.id}` ? "Opening…" : "Print"}</Button>}

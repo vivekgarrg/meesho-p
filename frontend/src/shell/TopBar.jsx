@@ -44,7 +44,7 @@ function SettledOnly() {
   return (
     <div className="sh-ctl sh-ctl--switch">
       <Switch checked={isSettled} onChange={toggle} label="Settled only" tone="good"
-        title="On: settled profit — only payments Meesho has paid (with a bank transfer). Off (default): overall profit — paid payments plus outstanding ones (Meesho's outstanding file, not paid yet)." />
+        title="On: settled profit, only payments Meesho has paid (with a bank transfer). Off (default): overall profit, paid payments plus outstanding ones (Meesho's outstanding file, not paid yet)." />
     </div>
   );
 }

@@ -93,7 +93,7 @@ export function FlipkartSkuAnalysis({ parts }) {
   if (!data.has_data) {
     return (
       <Card><EmptyState icon="cart" title={`No Flipkart SKUs for ${activeBusiness?.name || 'this business'} in ${label}`}>
-        Upload the Flipkart Settlement Report and Orders report from Upload Data — or pick a different period — to analyse SKUs.
+        Upload the Flipkart Settlement Report and Orders report from Upload data, or pick a different period, to analyse SKUs.
       </EmptyState></Card>
     );
   }
@@ -125,7 +125,7 @@ export function FlipkartSkuAnalysis({ parts }) {
   return (
     <Stack gap={16}>
       {unpriced.length > 0 && (
-        <Alert tone="warn" title={`${unpriced.length} SKU${unpriced.length === 1 ? "" : "s"} left out of profit — no price${data.missing_price_count ? ` (${data.missing_price_count} orders)` : ""}`}>
+        <Alert tone="warn" title={`${unpriced.length} SKU${unpriced.length === 1 ? "" : "s"} left out of profit for want of a price${data.missing_price_count ? ` (${data.missing_price_count} orders)` : ""}`}>
           Add a price, or link the SKU to a parent to use that parent's. The figures here change straight away.
           <Row style={{ marginTop: 10 }}>{unpriced.map((sku) => <MissingPriceSkuRow key={sku} sku={sku} onSaved={reload} />)}</Row>
         </Alert>

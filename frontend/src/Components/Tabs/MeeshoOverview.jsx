@@ -32,7 +32,7 @@ export function MeeshoOverview({ summary, overview, go, onReconnect }) {
       <StatGrid>
         <Stat label="To accept" value={num(o.tabs.pending.count)} sub={auto.enabled && auto.accept_every_minutes ? `Accepted automatically ${every(auto.accept_every_minutes)}` : "Accept them on Orders"} onClick={() => go("pending")} tone={o.tabs.pending.count ? "brand" : "neutral"} />
         <Stat label="Ready to ship" value={num(o.tabs.ready_to_ship.count)} sub={o.labels_pending ? `${num(o.labels_pending)} labels not downloaded` : "All labels downloaded"} onClick={() => go("ready_to_ship")} tone="info" />
-        <Stat label="SLA at risk" value={num(atRisk)} sub={atRisk ? `${num(o.breached)} breached · ${num(o.breaching_soon)} breaching soon` : `On time · ${num(o.due_today)} to dispatch today`} onClick={() => go("ready_to_ship")} tone={o.breached ? "bad" : atRisk ? "warn" : "good"} />
+        <Stat label="SLA at risk" value={num(atRisk)} sub={atRisk ? `${num(o.breached)} breached, ${num(o.breaching_soon)} breaching soon` : `On time, ${num(o.due_today)} to dispatch today`} onClick={() => go("ready_to_ship")} tone={o.breached ? "bad" : atRisk ? "warn" : "good"} />
         <Stat label="Packed today" value={num(p.linked_today)} sub={p.open_problems ? `${num(p.open_problems)} linking problems to look at` : "AWBs linked to packets"} onClick={() => go("linking")} tone={p.open_problems ? "warn" : "good"} />
         <Stat label="Next payout" value={m.next_payout ? inrShort(m.next_payout.net) : "—"} sub={m.next_payout ? dayLabel(m.next_payout.date) : "Nothing scheduled"} onClick={() => go("payments")} tone="good" />
         <Stat label="Outstanding" value={inrShort(m.outstanding_total)} sub={`${num(m.outstanding_orders)} orders still to be paid`} onClick={() => go("payments")} />
@@ -43,7 +43,7 @@ export function MeeshoOverview({ summary, overview, go, onReconnect }) {
 
       {/* ── Orders & money ───────────────────────────────────────────────── */}
       <Grid min={360}>
-        <Card title="Order pipeline" desc={`${num(o.open)} open orders · updated ${ago(o.updated_at)}`}
+        <Card title="Order pipeline" desc={`${num(o.open)} open orders, updated ${ago(o.updated_at)}`}
           actions={<Button onClick={() => go("pending")} size="sm">Open orders</Button>}>
           <BarList color={C.info} onRow={(r) => go(r.key === "hold" ? "pending" : r.key)}
             rows={STAGES.map((s) => ({
@@ -60,14 +60,14 @@ export function MeeshoOverview({ summary, overview, go, onReconnect }) {
         <Card title="Money" desc={m.last_payout ? `Last payout ${inr(m.last_payout.net)} on ${dayLabel(m.last_payout.date)}` : "From Meesho's payments page"}
           actions={<Button onClick={() => go("payments")} size="sm">Open payments</Button>}>
           <StatGrid min={110} style={{ marginBottom: 14 }}>
-            <Stat label="Paid · 30 days" value={inrShort(m.paid_30d)} tone="good" hint={inr(m.paid_30d)} />
-            <Stat label="Upcoming · 7 days" value={inrShort(m.upcoming_7d)} tone="info" hint={inr(m.upcoming_7d)} />
+            <Stat label="Paid in 30 days" value={inrShort(m.paid_30d)} tone="good" hint={inr(m.paid_30d)} />
+            <Stat label="Due in 7 days" value={inrShort(m.upcoming_7d)} tone="info" hint={inr(m.upcoming_7d)} />
             <Stat label="Outstanding" value={inrShort(m.outstanding_total)} hint={inr(m.outstanding_total)} />
           </StatGrid>
           <div style={{ fontSize: 12, fontWeight: 600, color: C.muted, marginBottom: 8 }}>Upcoming payouts</div>
           {m.upcoming.length ? (
             <BarList color={C.good} format={(v) => inr(v)} rows={m.upcoming.map((d) => ({ key: d.date, label: dayLabel(d.date), value: d.net }))} />
-          ) : <div style={{ fontSize: 13, color: C.faint }}>No payouts scheduled — or payments not read yet.</div>}
+          ) : <div style={{ fontSize: 13, color: C.faint }}>No payouts scheduled, or payments not read yet.</div>}
         </Card>
       </Grid>
 
@@ -82,7 +82,7 @@ export function MeeshoOverview({ summary, overview, go, onReconnect }) {
             <Stat label="Low stock" value={num(st.low_stock)} tone={st.low_stock ? "warn" : undefined} hint="Live SKUs with under 10 in stock" />
           </StatGrid>
           <div style={{ fontSize: 12, color: C.muted, marginTop: 12 }}>
-            {num(st.activation_pending)} waiting for activation · {num(st.blocked)} blocked
+            {num(st.activation_pending)} waiting for activation, {num(st.blocked)} blocked
           </div>
         </Card>
 
@@ -93,11 +93,11 @@ export function MeeshoOverview({ summary, overview, go, onReconnect }) {
         <Card title="Automation" desc={auto.enabled ? "Running for every connected business" : "Switched off"}
           actions={<Button onClick={() => go("settings")} size="sm">Settings</Button>}>
           <Stack gap={10} style={{ fontSize: 13 }}>
-            <StatusDot tone={auto.enabled ? "good" : "neutral"}>{auto.enabled ? "On" : "Off — nothing is accepted or labelled by itself"}</StatusDot>
+            <StatusDot tone={auto.enabled ? "good" : "neutral"}>{auto.enabled ? "On" : "Off. Nothing is accepted or labelled by itself."}</StatusDot>
             <div><span style={{ color: C.muted }}>Accept pending: </span><b>{every(auto.accept_every_minutes)}</b>
-              {auto.enabled && auto.next_accept_at ? <span style={{ color: C.muted }}> · next {at(auto.next_accept_at)}</span> : null}</div>
+              {auto.enabled && auto.next_accept_at ? <span style={{ color: C.muted }}>, next {at(auto.next_accept_at)}</span> : null}</div>
             <div><span style={{ color: C.muted }}>Labels ready: </span><b>{auto.label_times.length ? auto.label_times.map(clock).join(", ") : "by hand only"}</b>
-              {auto.enabled && auto.next_labels_at ? <span style={{ color: C.muted }}> · next {at(auto.next_labels_at)}</span> : null}</div>
+              {auto.enabled && auto.next_labels_at ? <span style={{ color: C.muted }}>, next {at(auto.next_labels_at)}</span> : null}</div>
           </Stack>
         </Card>
       </Grid>

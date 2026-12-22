@@ -79,7 +79,7 @@ function MetricsPanel({ data, filterLabel, profitSummary, combinedCount, flipkar
   return (
     <Stack gap={16}>
       <Headline
-        label={`Net profit · ${filterLabel}`}
+        label={`Net profit, ${filterLabel}`}
         aside={combinedCount > 0 && <Badge tone="brand">{combinedCount} businesses together</Badge>}
         value={<Money value={netPL} style={{ fontWeight: 700 }} />}
         figures={[
@@ -94,7 +94,7 @@ function MetricsPanel({ data, filterLabel, profitSummary, combinedCount, flipkar
       <Card title="By outcome" desc={`What ${num(nTotal)} settled orders came to, by how each one ended.`} pad={false}>
         <StatGrid min={150} className="ui-stats--in">
           {outcomes.map((o) => (
-            <Stat key={o.label} label={o.label} value={<Money value={o.value} />} sub={`${num(o.count)} orders · ${pct(o.count, nTotal)}%`}>
+            <Stat key={o.label} label={o.label} value={<Money value={o.value} />} sub={`${num(o.count)} orders, ${pct(o.count, nTotal)}%`}>
               <Meter value={pct(o.count, nTotal)} tone={o.tone} height={4} label={o.label} style={{ marginTop: 8 }} />
             </Stat>
           ))}
@@ -197,17 +197,17 @@ function SkuPauseDialog({ ask, label, onClose, onDone }) {
     <Modal open onClose={onClose} busy={!!busy} title={pause ? "Pause this SKU?" : "Make this SKU live again?"} size="sm"
         footer={<><Button variant="quiet" onClick={onClose} disabled={busy}>Cancel</Button>
         <Button variant="primary" onClick={go} disabled={busy}>
-          {busy ? "…" : pause ? "⏸ Pause SKU" : "▶ Resume SKU"}</Button></>}>
+          {pause ? "Pause SKU" : "Resume SKU"}</Button></>}>
 <>
         {line("SKU", row.sku_id)}
         {line("Business", bizName || "—")}
         {row.parent_item_id && line("Parent", row.parent_item_id)}
-        {line(`Net P&L · ${label}`, `${net >= 0 ? "+" : ""}${fmt(net)}`, net < 0 ? C.bad : C.good)}
+        {line(`Net P&L, ${label}`, `${net >= 0 ? "+" : ""}${fmt(net)}`, net < 0 ? C.bad : C.good)}
         {row.avg_profit_per_piece != null && line("Profit / piece delivered", fmt(row.avg_profit_per_piece), row.avg_profit_per_piece < 0 ? C.bad : undefined)}
-        {line("Delivered · returned · RTO", `${row.delivered_count || 0} · ${row.return_count || 0} · ${row.rto_count || 0}`)}
+        {line("Delivered, returned, RTO", `${row.delivered_count || 0}, ${row.return_count || 0}, ${row.rto_count || 0}`)}
         <div style={{ fontSize: 13, color: C.muted, marginTop: 12 }}>
           {pause
-            ? <>Only <b>{row.sku_id}</b> of <b>{bizName}</b> leaves the Listing Hub — its product's other SKUs, and this SKU in other businesses, stay live. Nothing changes on Meesho.</>
+            ? <>Only <b>{row.sku_id}</b> of <b>{bizName}</b> leaves the Listing hub. Its product's other SKUs, and this SKU in other businesses, stay live. Nothing changes on Meesho.</>
             : <>{row.sku_id} of {bizName} goes back on the Listing Hub.</>}
         </div>
         {pause && <Field label="Why (optional)" style={{ marginTop: 12 }}><Input value={note} placeholder={`Net P&L ${fmt(net)} in SKU Analysis`} onChange={(e) => setNote(e.target.value)} /></Field>}
@@ -227,11 +227,11 @@ function SKUDataTable({ data, onRowClick, mode = "sku", onStockClick, pauses }) 
           {mode === "parent" ? (
             <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
               {p.row.child_count} SKU{p.row.child_count === 1 ? "" : "s"}
-              {p.row.business && ` · ${p.row.business}`}
+              {p.row.business && `, ${p.row.business}`}
             </div>
           ) : p.row.parent && (
             <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
-              {p.row.parent}{p.row.business && ` · ${p.row.business}`}
+              {p.row.parent}{p.row.business && `, ${p.row.business}`}
             </div>
           )}
         </div>
@@ -418,14 +418,14 @@ function SKUPaymentsPanel({ subject, range, label, base, cache, showSku }) {
         <FilterChips label="Outcome" value={statusFilter} onChange={setStatusFilter}
           options={[{ value: "all", label: "All", count: orders.length }, ...Object.entries(statusCounts).map(([s, n]) => ({ value: s, label: s, count: n, tone: statusStyle(s).tone }))]} />
         <span className="ui-muted" style={{ fontSize: 13 }}>
-          Paid <b style={{ color: C.ink }}>{fmt(totSettle)}</b> · cost <b style={{ color: C.ink }}>{fmt(totCost)}</b> · net <Money value={totNet} />
+          Paid <b style={{ color: C.ink }}>{fmt(totSettle)}</b>, cost <b style={{ color: C.ink }}>{fmt(totCost)}</b>, net <Money value={totNet} />
         </span>
       </Row>
 
       {showSku && skuCounts.length > 1 && (
         <Select aria-label="SKU" value={skuFilter} onChange={e => setSkuFilter(e.target.value)} style={{ maxWidth: 360 }}>
-          <option value="">All {skuCounts.length} SKUs · {allOrders.length} orders</option>
-          {skuCounts.map(([k, n]) => <option key={k} value={k}>{k} · {n}</option>)}
+          <option value="">All {skuCounts.length} SKUs, {allOrders.length} orders</option>
+          {skuCounts.map(([k, n]) => <option key={k} value={k}>{k} ({n})</option>)}
         </Select>
       )}
 
@@ -436,13 +436,13 @@ function SKUPaymentsPanel({ subject, range, label, base, cache, showSku }) {
             {showSku && o.sku && <Chip onClick={() => setSkuFilter(o.sku)} title="Only this SKU">{o.sku}</Chip>}
             <Badge tone={statusStyle(o.status).tone}>{o.status}</Badge>
             <span className="ui-muted" style={{ flex: "1 1 220px" }}>
-              Ordered {o.order_date || "—"} · qty {o.quantity}{o.size ? ` · size ${o.size}` : ""} · {o.payments.length} payment row{o.payments.length === 1 ? "" : "s"}
+              Ordered {o.order_date || "—"}, qty {o.quantity}{o.size ? `, size ${o.size}` : ""}, {o.payments.length} payment row{o.payments.length === 1 ? "" : "s"}
             </span>
             <span className="ui-muted">
               Paid {fmt(n0(o.total_settlement))}
               {n0(o.final_purchase_cost) !== 0 && (
                 <Tooltip title={`Item ${fmt(n0(o.purchase_cost))} + packaging ${fmt(n0(o.packaging_cost))} + GST ${fmt(n0(o.tax_cost))}`}>
-                  <span> · cost {fmt(n0(o.final_purchase_cost))}</span>
+                  <span>, cost {fmt(n0(o.final_purchase_cost))}</span>
                 </Tooltip>
               )}
             </span>
@@ -464,7 +464,7 @@ function SKUPaymentsPanel({ subject, range, label, base, cache, showSku }) {
                   <Td muted>{p.transaction_id || "—"}</Td>
                   {visibleCols.map(c => <Td key={c.key} num tone={n0(p[c.key]) < 0 ? "bad" : undefined}>{moneyCell(p[c.key])}</Td>)}
                   <Td num><Money value={n0(p.final_settlement_amount)} /></Td>
-                  <Td muted style={{ minWidth: 120 }}>{[p.recovery_reason, p.claims_reason, p.compensation_reason].filter(Boolean).join(" · ") || "—"}</Td>
+                  <Td muted style={{ minWidth: 120 }}>{[p.recovery_reason, p.claims_reason, p.compensation_reason].filter(Boolean).join(", ") || "—"}</Td>
                 </tr>
               ))}
             </tbody>
@@ -473,7 +473,7 @@ function SKUPaymentsPanel({ subject, range, label, base, cache, showSku }) {
       ))}
       {shown.length > limit && (
         <Button onClick={() => setLimit(l => l + PAYMENTS_PAGE)} style={{ alignSelf: "center" }}>
-          Show {Math.min(PAYMENTS_PAGE, shown.length - limit)} more · {limit} of {shown.length} shown
+          Show {Math.min(PAYMENTS_PAGE, shown.length - limit)} more ({limit} of {shown.length} shown)
         </Button>
       )}
     </Stack>
@@ -505,7 +505,7 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
   const [range, setRange] = useState(initialRange || {});
   const [label, setLabel] = useState(
     initialMonth == null ? "All time"
-      : initialMonth === "custom" ? `${initialRange?.date_from} → ${initialRange?.date_to}`
+      : initialMonth === "custom" ? `${initialRange?.date_from} to ${initialRange?.date_to}`
         : fmtMonth(initialMonth)
   );
   const [activeTab, setActiveTab] = useState("overview");
@@ -628,12 +628,12 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
     { ...STATUS.exchange, count: nExchange, net: exchNet, note: "Packaging taken off twice" },
     { ...STATUS.claim, count: nClaim, gross: claimsRcv || null, cost: claimsRcv ? -(claimsRcv - claimNet) : null, net: claimNet, note: claimsRcv > 0 ? `${fmt(claimsRcv)} received` : "Item cost taken off" },
     { ...STATUS.other, count: nOther, net: otherNet, note: "Cancelled or adjusted" },
-    { ...STATUS.shipped, count: nShipped, gross: shippedGross || null, cost: shippedCost ? -shippedCost : null, net: shippedProfit, note: "On its way — not in the total" },
+    { ...STATUS.shipped, count: nShipped, gross: shippedGross || null, cost: shippedCost ? -shippedCost : null, net: shippedProfit, note: "On its way, so not in the total" },
   ].filter(r => r.count > 0);
 
   const handleMonthSelect = (m, r) => {
     setSelMonth(m); setRange(r || {});
-    setLabel(m == null ? "All time" : m === "custom" ? `${r.date_from} → ${r.date_to}` : fmtMonth(m));
+    setLabel(m == null ? "All time" : m === "custom" ? `${r.date_from} to ${r.date_to}` : fmtMonth(m));
   };
 
   const TABS = [
@@ -647,11 +647,11 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
   return (
     <SkuReportModal onClose={onClose} title={<Code>{title}</Code>}
       desc={isParent
-        ? `Parent · every SKU under it together${children.length ? ` · ${children.length} SKU${children.length === 1 ? "" : "s"} with orders in ${label}` : ""}`
+        ? `Parent: every SKU under it together${children.length ? `, ${children.length} SKU${children.length === 1 ? "" : "s"} with orders in ${label}` : ""}`
         : `Unit cost ${fmt(unitCost)}`}
       // One SKU, or its whole parent: the same tabs either way.
       scope={sku && parent && (
-        <Segmented label="Show" value={scope} onChange={setScope} options={[{ value: "sku", label: "This SKU" }, { value: "parent", label: `Whole parent · ${parent.key}` }]} />
+        <Segmented label="Show" value={scope} onChange={setScope} options={[{ value: "sku", label: "This SKU" }, { value: "parent", label: `Whole parent, ${parent.key}` }]} />
       )}
       period={<MonthChips months={months} month={selMonth} onSelect={handleMonthSelect} toRange={toRange} short={fmtShort} />}
       net={totalNet} label={label} loading={periodLoading} empty={nTotal === 0}
@@ -680,7 +680,7 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
             <Stat label="GST on items" value={fmt(taxCost)} sub="Already inside the cost" />
           </StatGrid>
           {isParent && children.length > 0 && (
-            <Card pad={false} title={`SKUs in this parent · ${label}`} desc={`What each SKU adds to the figures above${onOpenSku ? ". Click one to open it on its own" : ""}.`}>
+            <Card pad={false} title={`SKUs in this parent, ${label}`} desc={`What each SKU adds to the figures above${onOpenSku ? ". Click one to open it on its own" : ""}.`}>
               <Table dense>
                 <thead>
                   <tr>
@@ -925,7 +925,7 @@ function AddPriceDialog({ skuId, onClose, onSaved }) {
           )}
         </div>
         <div style={{ fontSize: 11, color: C.faint }}>
-          Final price = item × (1 + tax%) + packaging · Can be overridden manually
+          Final price = item × (1 + tax%) + packaging. It can be changed by hand.
         </div>
       </div>
       </Modal>
@@ -1023,7 +1023,7 @@ function LinkToParentDialog({ skuId, onClose, onSaved }) {
 
         {selected && (
           <Alert tone="good">
-            Selected: <strong>{selected.item_id}</strong> — pricing will be copied automatically
+            Selected: <strong>{selected.item_id}</strong>. Its pricing is copied.
           </Alert>
         )}
       </div>
@@ -1093,12 +1093,12 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
       notify?.(
-        `Sheet ready — ${written} line(s) across ${skus} SKU(s)` +
-        (missing ? `, ${missing} SKU(s) left out (not in the Meesho inventory on file).` : ".")
+        `Sheet ready: ${written} ${written === 1 ? "line" : "lines"} across ${skus} ${skus === 1 ? "SKU" : "SKUs"}` +
+        (missing ? `, ${missing} left out (not in the Meesho inventory on file).` : ".")
       );
       onClose();
     } catch {
-      setErr("Could not build the sheet — network error.");
+      setErr("Couldn't build the sheet. Check your connection.");
     } finally { setBusy(false); }
   };
 
@@ -1130,7 +1130,7 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
             {plan.rows_ready > plan.sku_count && (
               <div style={{ fontSize: 12, color: C.faint }}>
                 More lines than SKUs because Meesho lists some of these under more than one
-                variation — each variation is its own line in the template.
+                variation. Each is its own line in the template.
               </div>
             )}
 
@@ -1152,7 +1152,7 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
             <div>
               <Row>
                 <span className="ui-label">Set stock to</span>
-                <Segmented label="Set stock to" value={mode} onChange={setMode} options={[{ value: "zero", label: "0 — stop selling" }, { value: "qty", label: "A quantity" }]} />
+                <Segmented label="Set stock to" value={mode} onChange={setMode} options={[{ value: "zero", label: "0, stop selling" }, { value: "qty", label: "A quantity" }]} />
                 {mode === "qty" && (
                   <Input type="number" value={qty} placeholder="e.g. 50" autoFocus onKeyDown={(e) => { if (e.key === "Enter" && ready) download(); }} min={0} step={1} onChange={(e) => setQty(e.target.value)} style={{ width: 130 }} />
                 )}
@@ -1163,7 +1163,7 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
               {mode === "zero"
                 ? "Every line gets YOUR STOCK COUNT = 0, which is how Meesho takes a product off sale."
                 : "Every line gets the same quantity. This is the stock each variation is set to, not an amount added."}
-              {" "}Download, then upload the file on Meesho's bulk inventory page — nothing is sent to Meesho from here.
+              {" "}Download, then upload the file on Meesho's bulk inventory page. Nothing is sent to Meesho from here.
             </div>
 
             {/* What is in the sheet */}
@@ -1436,7 +1436,7 @@ function MeeshoSKUAnalysisTab() {
       {!loading && (profitSummary?.orders_missing_price ?? 0) > 0 && (() => {
         const left = profitSummary.excluded_no_unit_price || {};
         return (
-          <Alert tone="warn" title={`${num(profitSummary.orders_missing_price)} orders left out of profit — no unit price`}>
+          <Alert tone="warn" title={`${num(profitSummary.orders_missing_price)} orders left out of profit for want of a unit price`}>
             Their item had no price (or ₹0) on the day of the order. At ₹0 the whole payout, {fmt(Number(left.settlement ?? 0))}, would
             read as profit, so they stay out of every figure here until a price is added on SKU Pricing.
             {(left.zero_price_skus?.length ?? 0) > 0 && <> Priced at ₹0: <b>{left.zero_price_skus.join(", ")}</b>.</>}

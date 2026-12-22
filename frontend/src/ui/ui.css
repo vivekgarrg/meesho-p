@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap');
 /*
  * The look of every shared component. Colours, corners and shadows come from
  * tokens.js (written to :root by theme.js) — no raw values here.
@@ -11,7 +12,7 @@ body {
   background: var(--c-canvas); color: var(--c-ink); font: 400 14px/1.5 var(--font);
   font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
   /* The shell scrolls its own regions; nothing should ever drag the page sideways. */
-  overflow-x: hidden; max-width: 100vw;
+  overflow-x: hidden; max-width: 100vw; overflow-wrap: break-word;
 }
 button, input, select, textarea { font: inherit; color: inherit; font-variant-numeric: inherit; }
 button { cursor: pointer; }
@@ -235,7 +236,7 @@ button.ui-badge:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .ui-input.is-invalid, .ui-select.is-invalid > select { border-color: var(--c-bad); }
 .ui-input--sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
 .ui-input--mono::placeholder { font-family: var(--font); }
-.ui-input--lg { height: 48px; padding: 0 16px; font-size: 16px; }
+.ui-input--lg, .ui-select--lg select { height: 48px; padding: 0 16px; font-size: 16px; }
 .ui-input--mono { font-family: var(--mono); }
 .ui-input--area { height: auto; min-height: 76px; padding: 9px 12px; line-height: 1.5; resize: vertical; }
 .ui-input[type="file"] { padding: 6px 8px; height: auto; }

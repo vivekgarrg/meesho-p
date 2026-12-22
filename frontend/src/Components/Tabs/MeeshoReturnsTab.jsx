@@ -83,7 +83,7 @@ function ReturnsTable({ stage, accounts, multi }) {
                   <tr onClick={() => setOpen(isOpen ? null : x.id)} aria-expanded={isOpen} className={isOpen ? "is-click is-open" : "is-click"}>
                     <Td nowrap>
                       <Row gap={8} wrap={false}><Icon name={isOpen ? "down" : "right"} size={18} />
-                        <div><Code>{x.suborder_no}</Code><div className="ui-muted ui-small">{x.type || "—"}{x.awb ? <> · <Code muted>{x.awb}</Code></> : null}</div></div></Row>
+                        <div><Code>{x.suborder_no}</Code><div className="ui-muted ui-small">{x.type || "—"}{x.awb ? <>, <Code muted>{x.awb}</Code></> : null}</div></div></Row>
                     </Td>
                     {showBiz && <Td>{x.business_name}</Td>}
                     <Td><Row gap={10} wrap={false}><Photo url={x.image_url} fallback={x.image_fallback_url} size={40} /><ProductCell noImage sku={x.sku || "—"} name={x.product} /></Row></Td>

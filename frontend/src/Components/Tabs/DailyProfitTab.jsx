@@ -62,7 +62,7 @@ export function DailyProfitTab() {
         setData(combining ? mergeDailyProfitResponses(list) : list[0]);
         setPerBusiness(combining ? list.map((d, i) => ({ business: businesses.find((b) => b.id === ids[i]), totals: d.totals || {} })) : []);
       })
-      .catch(() => { if (!cancelled) setError("Network error — could not load daily profit."); })
+      .catch(() => { if (!cancelled) setError("Couldn't load daily profit. Check your connection."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,7 +92,7 @@ export function DailyProfitTab() {
       <DailyFlowPanel />
 
       <SectionTitle desc={`A day here is the day an order shipped, not the day it was paid. Recent days start mostly as “awaiting data” and fill in as outcomes and payments arrive. ${mode === "all" ? "Showing the last 30 days; pick a month at the top for another period." : periodLabel}`}>
-        Settled profit by ship day{combining ? ` · ${ids.length} businesses` : ""}
+        Settled profit by ship day{combining ? `, ${ids.length} businesses` : ""}
       </SectionTitle>
 
       {error && <Alert tone="bad">{error}</Alert>}

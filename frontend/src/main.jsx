@@ -1,5 +1,4 @@
 import "./lib/authFetch";
-import "./index.css";
 import "./ui/ui.css"; // before App: a screen's own styles come after the shared ones
 import React from "react";
 import ReactDOM from "react-dom/client";

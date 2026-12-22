@@ -235,7 +235,7 @@ export function FlipkartOverviewPanel() {
                 <Stat label="Marketplace fee" value={inr(Math.abs(Number(pay.marketplace_fee || 0)))} onClick={() => goDeep('fees')} hint="See the fee analysis"
                   sub={`${pctOf(Math.abs(Number(pay.marketplace_fee || 0)) + Math.abs(Number(pay.gst_on_mp_fees || 0)), sales)}% of sales`} />
                 <Stat label="SLA breaches" value={num(orders.dispatch_sla_breached + orders.delivery_sla_breached)} onClick={() => goDeep('sla')} hint="See the late orders"
-                  sub={`${orders.dispatch_sla_breached} dispatch · ${orders.delivery_sla_breached} delivery`} />
+                  sub={`${orders.dispatch_sla_breached} dispatch, ${orders.delivery_sla_breached} delivery`} />
                 <Stat label="Ads, fines and other" value={inr(other.total)} onClick={() => goDeep('fines')} hint="See every line" sub={`${num(other.count)} lines`} />
               </StatGrid>
               {(orders.return_reasons.length > 0 || orders.cancel_reasons.length > 0) && (
@@ -283,7 +283,7 @@ export function FlipkartOverviewPanel() {
             <Stat label="Returned" value={fmtPct(cur.returnPct)} sub={`${num(orders.returned)} items`} />
             <Stat label="Cancelled" value={fmtPct(cur.cancelPct)} sub={`${num(orders.cancelled)} items`} />
             <Stat label="Orders against before" value={prevM ? <Delta cur={cur.items} prev={prevM.items} /> : '—'}
-              sub={prevM ? `${fmtNum(prevM.items)} → ${fmtNum(cur.items)}` : prevRange ? 'No earlier data' : 'Pick a month to compare'} />
+              sub={prevM ? `${fmtNum(prevM.items)} to ${fmtNum(cur.items)}` : prevRange ? 'No earlier data' : 'Pick a month to compare'} />
             <Stat label="Orders a day" value={fmtNum(cur.ordersPerDay)} sub={`Over ${cur.days} day${cur.days === 1 ? '' : 's'}`} />
             <Stat label="Profit a day" value={<Money value={cur.profitPerDay} />} sub={cur.profitPerOrder == null ? undefined : `${fmt(cur.profitPerOrder)} an order`} />
           </StatGrid>

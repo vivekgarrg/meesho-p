@@ -51,7 +51,7 @@ function ParentLinkDialog({ businessId, businessName, sku, onClose, onLinked }) 
   };
 
   return (
-    <Modal size="sm" title="Link to a parent" desc={<><Code wrap>{sku}</Code> · {businessName}</>} onClose={onClose} busy={busy} onClick={(e) => e.stopPropagation()}
+    <Modal size="sm" title="Link to a parent" desc={<><Code wrap>{sku}</Code>, {businessName}</>} onClose={onClose} busy={busy} onClick={(e) => e.stopPropagation()}
       footer={<><Button onClick={onClose}>Cancel</Button><Button onClick={link} disabled={!known || busy} variant="primary">{busy ? "Linking…" : "Link"}</Button></>}>
       <Stack gap={16}>
         {!d && !err && <Loading />}

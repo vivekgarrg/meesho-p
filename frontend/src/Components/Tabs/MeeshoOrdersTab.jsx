@@ -50,7 +50,7 @@ function ShipIds({ r }) {
   );
 }
 
-const variant = (r) => (r.variation && r.variation !== "Free Size" ? ` · ${r.variation}` : "");
+const variant = (r) => (r.variation && r.variation !== "Free Size" ? `, ${r.variation}` : "");
 
 /** An order on a phone. */
 function OrderRow({ r, status, selectable, picked, onPick, showBiz, onLink }) {
@@ -196,7 +196,7 @@ function LinkCell({ r, onLink }) {
   return (
     <Stack gap={5} style={{ alignItems: "flex-start" }}>
       <StatusDot tone={st.tone}>{st.label}</StatusDot>
-      {r.link_state === "other_packet" && <span className="ui-muted ui-small">Meesho <Code>{r.meesho_packet}</Code> · here <Code>{r.link?.packet_id}</Code></span>}
+      {r.link_state === "other_packet" && <span className="ui-muted ui-small">Meesho <Code>{r.meesho_packet}</Code>, here <Code>{r.link?.packet_id}</Code></span>}
       {can && onLink && <Button icon="link" onClick={() => onLink(r)} size="sm">{r.link_state === "not_linked" ? "Link" : "Relink"}</Button>}
     </Stack>
   );
@@ -223,7 +223,7 @@ function LinkDialog({ r, onClose, onDone }) {
       });
       const d = await resp.json().catch(() => ({}));
       // Only a link Meesho made now marks the parcel packed; anything else is an error.
-      if (resp.ok) { setRes({ ok: true, text: `Linked ${r.awb} → ${d.link?.packet_id || packet} and marked packed.` }); onDone(); }
+      if (resp.ok) { setRes({ ok: true, text: `Linked ${r.awb} to ${d.link?.packet_id || packet} and marked packed.` }); onDone(); }
       else setRes({ ok: false, text: `${d.error || "Couldn't link it."} Not marked packed.`, canOverride: d.can_override });
     } catch { setRes({ ok: false, text: "Network error." }); }
     finally { setBusy(false); }

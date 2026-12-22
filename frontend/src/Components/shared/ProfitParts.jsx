@@ -15,7 +15,7 @@ const HIDDEN = <span style={{ color: C.lineStrong, letterSpacing: "0.08em" }}>�
 export function ProfitHeadline({ label, net, shown, onToggle, figures, combinedCount, children }) {
   return (
     <Headline
-      label={`Net profit · ${label}`}
+      label={`Net profit, ${label}`}
       aside={(
         <>
           <IconButton size="sm" icon={shown ? "viewOff" : "view"} label={shown ? "Hide profit and loss" : "Show profit and loss"} onClick={onToggle} />
@@ -38,7 +38,7 @@ export function OutcomeStrip({ title = "By outcome", desc, rows }) {
     <Card title={title} desc={desc} pad={false}>
       <StatGrid min={150} className="ui-stats--in">
         {rows.map((o) => (
-          <Stat key={o.label} label={o.label} value={<Money value={o.net} />} sub={`${num(o.count)} orders · ${o.pct}%`} onClick={o.onClick} hint={o.onClick ? "See these payments" : undefined}>
+          <Stat key={o.label} label={o.label} value={<Money value={o.net} />} sub={`${num(o.count)} orders, ${o.pct}%`} onClick={o.onClick} hint={o.onClick ? "See these payments" : undefined}>
             <Meter value={Number(o.pct)} tone={o.tone} height={4} label={o.label} style={{ marginTop: 8 }} />
           </Stat>
         ))}
@@ -141,7 +141,7 @@ export function LifetimeTotals({ combinedIds, path = "profit/overall/" }) {
         <span>Revenue <b>{cell(fmt(data?.gross ?? 0))}</b></span>
         <span>Profit <b>{cell(<Money value={data?.profit ?? 0} />)}</b></span>
         {shown && data && <span className="ui-muted">{fmt(data.settled)} paid on {num(data.orders)} orders</span>}
-        {shown && failed && <span style={{ color: C.bad }}>Couldn't load — hide and show again.</span>}
+        {shown && failed && <span style={{ color: C.bad }}>Couldn't load. Hide and show again.</span>}
         <Button size="sm" variant="quiet" icon={shown ? "viewOff" : "view"} onClick={() => setShown((v) => !v)} style={{ marginLeft: "auto" }}>{shown ? "Hide" : "Show"}</Button>
       </div>
     </Card>

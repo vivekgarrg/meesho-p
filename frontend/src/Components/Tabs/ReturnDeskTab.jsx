@@ -112,10 +112,10 @@ function useReturnDesk(platform) {
         const i = d.item;
         const other = NAMES[d.platform] || d.platform;
         out = { kind: "warn", title: `${other} return: received, and counted under ${other}`,
-          lines: [`${i.sku || i.suborder_no} × ${i.qty || 1}`, [i.awb, i.order_no, i.courier, i.business_name].filter(Boolean).join(" · "),
+          lines: [`${i.sku || i.suborder_no} × ${i.qty || 1}`, [i.awb, i.order_no, i.courier, i.business_name].filter(Boolean).join(", "),
             `Switch to ${other} to see it on that day's list.`],
           image_url: i.image_url, image_fallback_url: i.image_fallback_url, scanId: i.scan_id, damaged: i.damaged,
-          label: [i.sku || i.suborder_no, i.awb].filter(Boolean).join(" · ") };
+          label: [i.sku || i.suborder_no, i.awb].filter(Boolean).join(", ") };
         navigator.vibrate?.([80, 60, 80]);
       } else if (platform === "flipkart") {
         out = fkResult(d, code);
@@ -129,15 +129,15 @@ function useReturnDesk(platform) {
         setQueue((q) => q && addScan(q, d.item));
       } else {
         const i = d.item;
-        const lines = [`${i.sku || i.suborder_no} × ${i.qty || 1}`, [i.courier, i.rto ? "RTO" : "Customer return", i.business_name].filter(Boolean).join(" · ")];
+        const lines = [`${i.sku || i.suborder_no} × ${i.qty || 1}`, [i.courier, i.rto ? "RTO" : "Customer return", i.business_name].filter(Boolean).join(", ")];
         if (i.return_reason) lines.push(i.return_reason);
         let kind = "ok"; let title = `Received: ${i.rto ? "RTO" : "customer return"}`;
         if (d.already_scanned) { kind = "warn"; title = `Already received on ${fmtDay(i.received_day)}`; }
-        else if (d.where === "in_transit") { title = `Received: ${i.rto ? "RTO" : "customer return"}, in transit on Meesho`; lines.push(`It's with us now. Meesho still shows it in transit${i.expected_date ? ` (expected ${fmtDay(i.expected_date)})` : ""} — it moves to Delivered when ${cleanCourier(i.courier)} marks it delivered.`); }
+        else if (d.where === "in_transit") { title = `Received: ${i.rto ? "RTO" : "customer return"}, in transit on Meesho`; lines.push(`It's with us now. Meesho still shows it in transit${i.expected_date ? ` (expected ${fmtDay(i.expected_date)})` : ""}. It moves to Delivered when ${cleanCourier(i.courier)} marks it delivered.`); }
         else if (d.where === "earlier") { kind = "warn"; title = `Received, from ${fmtDay(i.delivered_date)}'s list`; }
         else if (d.where === "later") { kind = "warn"; title = "Received, but not on this day's list"; lines.push(`Sheet says delivered ${fmtDay(i.delivered_date)}.`); }
         out = { kind, title, lines, image_url: i.image_url, image_fallback_url: i.image_fallback_url, scanId: i.scan_id, damaged: i.damaged,
-          label: [i.sku || i.suborder_no, i.awb].filter(Boolean).join(" · ") };
+          label: [i.sku || i.suborder_no, i.awb].filter(Boolean).join(", ") };
         scans.current += 1;
         setQueue((q) => q && addScan(q, i));
       }
@@ -156,7 +156,7 @@ function useReturnDesk(platform) {
     const res = await fetch(`${API}/return-scan/${scanId}/`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
     }).catch(() => null);
-    if (!res?.ok) { toast("Couldn't save that — try again.", "bad"); return; }
+    if (!res?.ok) { toast("Couldn't save that. Try again.", "bad"); return; }
     const d = await res.json();
     const upd = (r) => (r.scan_id === scanId ? { ...r, ...d } : r);
     setQueue((q) => q && { ...q, items: q.items.map(upd), extra: (q.extra || []).map(upd), damaged: (q.damaged || []).map(upd),
@@ -175,7 +175,7 @@ function useReturnDesk(platform) {
     return null;
   };
   // A packet on the list that arrived damaged: receive it and mark it in one go.
-  const receiveDamaged = (row) => setDamageFor({ code: row.awb || row.suborder_no, label: [row.sku || row.suborder_no, row.awb].filter(Boolean).join(" · ") });
+  const receiveDamaged = (row) => setDamageFor({ code: row.awb || row.suborder_no, label: [row.sku || row.suborder_no, row.awb].filter(Boolean).join(", ") });
   const saveDamage = async (note) => {
     const f = damageFor;
     setDamageFor(null);
@@ -186,7 +186,7 @@ function useReturnDesk(platform) {
   const undo = async (scanId) => {
     if (!(await confirm({ title: "Undo this scan?", body: "The return goes back to “To receive”.", action: "Undo scan" }))) return;
     const res = await fetch(`${API}/return-scan/${scanId}/`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) { toast("Couldn't undo that — try again.", "bad"); return; }
+    if (!res?.ok) { toast("Couldn't undo that. Try again.", "bad"); return; }
     scans.current += 1;
     setQueue((q) => q && dropScan(q, scanId));
     setLatest((l) => (l && l.scanId === scanId ? null : l));

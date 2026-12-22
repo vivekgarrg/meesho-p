@@ -73,7 +73,7 @@ function LinkedCard({ r }) {
       lines: [
         <>{p.sku || l.sku || "—"}{p.size ? `, ${p.size}` : ""} <Badge tone={(p.qty || 1) > 1 ? "bad" : "neutral"}>× {p.qty || 1}</Badge></>,
         <><Courier name={l.courier}>{l.courier || (l.carrier_id ? `Courier #${l.carrier_id}` : "Courier not known")}</Courier> <Code>{l.awb}</Code> <Code>{l.packet_id}</Code></>,
-        [l.business_name, l.sub_order_no, r.ms != null && `took ${secs(r.ms)}`].filter(Boolean).join(" · "),
+        [l.business_name, l.sub_order_no, r.ms != null && `took ${secs(r.ms)}`].filter(Boolean).join(", "),
         r.previous_packet && r.previous_packet !== l.packet_id && `Was linked to ${r.previous_packet} before.`,
         r.already_scanned && "Scanned before at the desk. Now marked packed.",
         r.via && r.via !== l.business_name && `Sent through ${r.via}'s Meesho login, because ${l.business_name}'s isn't connected right now.`,
@@ -524,7 +524,7 @@ export function MeeshoLinkingTab({ right }) {
     const dup = !override && !relink && data?.links.find((x) => x.awb === a && x.packet_id === p);
     if (dup) {
       stop({ awb: a, packet: p, code: "already_linked_here",
-        error: `AWB ${a} was linked to ${p} here at ${time(dup.linked_at)}${dup.linked_by ? ` by ${dup.linked_by}` : ""} — scan the next parcel.` });
+        error: `AWB ${a} was linked to ${p} here at ${time(dup.linked_at)}${dup.linked_by ? ` by ${dup.linked_by}` : ""}. Scan the next parcel.` });
       return;
     }
     inFlight.current = true;
@@ -540,8 +540,8 @@ export function MeeshoLinkingTab({ right }) {
       });
     } catch (e) {
       r = { ok: false, data: e?.name === "AbortError"
-        ? { error: "No answer in 30 seconds — it may or may not have linked. Check “Today's links” (or the log) before scanning this parcel again.", code: "timeout" }
-        : { error: "Couldn't reach the server — nothing was linked or marked packed. Check the internet connection.", code: "network" } };
+        ? { error: "No answer in 30 seconds. It may or may not have linked. Check “Today's links” (or the log) before scanning this parcel again.", code: "timeout" }
+        : { error: "Couldn't reach the server. Nothing was linked or marked packed. Check the internet connection.", code: "network" } };
     } finally {
       inFlight.current = false;
       setSending(false);
@@ -636,11 +636,11 @@ export function MeeshoLinkingTab({ right }) {
     }
   };
   // What the camera's panel shows: linking, the error, the parcel just linked, or the half scanned so far.
-  const camLatest = blocked ? { kind: "err", title: blocked.code?.startsWith?.("already_linked") ? "Already linked" : "Not linked — stop and look",
+  const camLatest = blocked ? { kind: "err", title: blocked.code?.startsWith?.("already_linked") ? "Already linked" : "Not linked. Stop and look.",
                                 lines: [blocked.error || "Refused.", blocked.awb && `AWB ${blocked.awb}${blocked.packet ? ` ↔ ${blocked.packet}` : ""}`].filter(Boolean) }
-    : camStep?.awb ? { kind: "warn", title: "AWB read — now the packet QR", lines: [camStep.awb] }
-    : camStep?.packet ? { kind: "warn", title: "Packet read — now the AWB", lines: [camStep.packet] }
-    : result?.ok ? { kind: "ok", title: result.relinked ? "Relinked on Meesho & packed — scan the next AWB" : "Linked & packed — scan the next AWB",
+    : camStep?.awb ? { kind: "warn", title: "AWB read. Now the packet QR.", lines: [camStep.awb] }
+    : camStep?.packet ? { kind: "warn", title: "Packet read. Now the AWB.", lines: [camStep.packet] }
+    : result?.ok ? { kind: "ok", title: result.relinked ? "Relinked on Meesho and packed. Scan the next AWB." : "Linked and packed. Scan the next AWB.",
                      lines: [[result.product?.sku || result.link?.sku, result.product?.qty > 1 ? `× ${result.product.qty}` : ""].filter(Boolean).join(" "),
                              `${result.link?.awb} ↔ ${result.link?.packet_id}`, result.link?.courier].filter(Boolean),
                      image_url: result.product?.image_url }
@@ -654,8 +654,8 @@ export function MeeshoLinkingTab({ right }) {
     if (r.ok) sounds.ok(); else sounds.error();
     setRelinking(null);
     setRowNote(r.ok
-      ? { ok: true, text: `Relinked ${l.awb} → ${r.data.link?.packet_id || packetId || l.packet_id} on Meesho.` }
-      : { ok: false, text: `${r.data.error || "Relink failed — it's in the log."} Not marked packed.` });
+      ? { ok: true, text: `Relinked ${l.awb} to ${r.data.link?.packet_id || packetId || l.packet_id} on Meesho.` }
+      : { ok: false, text: `${r.data.error || "Relink failed. It's in the log."} Not marked packed.` });
     load(); setLogKey((k) => k + 1);
   };
   // Read Meesho's lists again, then show each link's state from them.
@@ -781,7 +781,7 @@ export function MeeshoLinkingTab({ right }) {
                     <Button variant="primary" size="sm" onClick={() => relink(l, relinking.packet.trim())}>Send</Button>
                   </span>
                 ) : <Code>{l.packet_id}</Code>) },
-                { label: "Order", render: (l) => <span className="ui-twoline"><Code>{l.sub_order_no || "—"}</Code><small>{[l.sku, l.business_name].filter(Boolean).join(" · ")}</small></span> },
+                { label: "Order", render: (l) => <span className="ui-twoline"><Code>{l.sub_order_no || "—"}</Code><small>{[l.sku, l.business_name].filter(Boolean).join(", ")}</small></span> },
                 { label: "Courier", render: (l) => l.courier || (l.carrier_id ? `#${l.carrier_id}` : "—") },
                 { label: "On Meesho now", render: (l) => (
                   <span className="ui-twoline">

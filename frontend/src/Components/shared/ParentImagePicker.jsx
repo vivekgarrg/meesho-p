@@ -17,7 +17,7 @@ export const emptyImage = () => ({ url: "", file: null });
 export function imageProblem(img) {
   if (img.file) return "";
   const url = (img.url || "").trim();
-  if (!url) return "Add an image link, or upload an image — every parent needs one.";
+  if (!url) return "Add an image link, or upload an image. Every parent needs one.";
   if (!/^https?:\/\/\S+$/i.test(url)) return "The image link must start with http:// or https://.";
   return "";
 }
@@ -31,7 +31,7 @@ export function imageFields(img) {
 
 async function sha256Hex(blob) {
   if (!globalThis.crypto?.subtle) {
-    throw new Error("This browser can't hash images here — open the app over https (or localhost) to upload.");
+    throw new Error("This browser can't hash images here. Open the app over https (or localhost) to upload.");
   }
   const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -57,7 +57,7 @@ export async function uploadParentImage(parentId, file) {
       try {
         put = await fetch(r.put_url, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
       } catch {
-        return { ok: false, error: `the browser blocked the upload — the bucket's CORS policy must allow ${window.location.origin}` };
+        return { ok: false, error: `the browser blocked the upload. The bucket's CORS policy must allow ${window.location.origin}` };
       }
       if (!put.ok) return { ok: false, error: `storage refused the upload (HTTP ${put.status})` };
       const c = await fetch(`${API}/listing-images/confirm/`, {

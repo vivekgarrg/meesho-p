@@ -28,7 +28,7 @@ export function rejectReason(file) {
 /** Hex SHA-256 of a blob. crypto.subtle only exists on https or localhost. */
 export async function sha256Hex(blob) {
   if (!globalThis.crypto?.subtle) {
-    throw new Error("This browser can't hash images here — open the app over https (or localhost) to upload.");
+    throw new Error("This browser can't hash images here. Open the app over https (or localhost) to upload.");
   }
   const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -93,7 +93,7 @@ export async function uploadListingImages({ files, parentId, productName, onProg
     } catch {
       // fetch() throws instead of returning a status when the browser blocks
       // the request — for a direct-to-bucket PUT, nearly always CORS.
-      reasons.push(`the browser blocked the upload — the bucket's CORS policy must allow ${window.location.origin}`);
+      reasons.push(`the browser blocked the upload. The bucket's CORS policy must allow ${window.location.origin}`);
     }
     done += 1;
     onProgress?.({ done, total: toPut.length });

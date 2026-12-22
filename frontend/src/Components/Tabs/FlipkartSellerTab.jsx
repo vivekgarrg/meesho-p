@@ -32,7 +32,7 @@ const NAMES = {
   impressions_prev: "impressions (day before)", bring_listing_instock: "listings to bring back in stock",
   potential_loss: "potential loss",
 };
-const pretty = (label) => label.split(" · ").map((p) => NAMES[p] || p.replace(/_/g, " ")).join(" · ");
+const pretty = (label) => label.split(" · ").map((p) => NAMES[p] || p.replace(/_/g, " ")).join(", ");
 const firstUpper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const value = (label, v) => (/gmv|value/i.test(label) ? `₹${Number(v).toLocaleString("en-IN")}` : Number(v).toLocaleString("en-IN"));
 
@@ -126,8 +126,8 @@ function OtpForm({ d, onDone, setErr }) {
 }
 
 const LOGIN_OUTCOME = {
-  otp_sent: ["OTP sent", "warn"], logged_in: ["In — no OTP needed", "good"], otp_accepted: ["OTP accepted", "good"],
-  otp_refused: ["OTP not accepted", "bad"], refused: ["Refused — no OTP sent", "bad"], unreachable: ["Flipkart not reached", "bad"],
+  otp_sent: ["OTP sent", "warn"], logged_in: ["In, no OTP needed", "good"], otp_accepted: ["OTP accepted", "good"],
+  otp_refused: ["OTP not accepted", "bad"], refused: ["Refused, no OTP sent", "bad"], unreachable: ["Flipkart not reached", "bad"],
 };
 
 /** The last logins and what Flipkart answered each — so an OTP that never came shows why. */
@@ -226,7 +226,7 @@ function FlipkartOrders({ accounts }) {
                   title={r.items.map((i) => (
                     <div key={i.sku + i.fsn}><Code>{i.sku}</Code> <Badge tone={i.qty > 1 ? "bad" : "neutral"}>× {i.qty}</Badge></div>
                   ))}
-                  sub={<>{[read.length > 1 && !biz && r.business_name, r.order_id, r.tracking_id && `${r.courier || "Courier"} ${r.tracking_id}`, r.tier && words(r.tier)].filter(Boolean).join(" · ")}</>}
+                  sub={<>{[read.length > 1 && !biz && r.business_name, r.order_id, r.tracking_id && `${r.courier || "Courier"} ${r.tracking_id}`, r.tier && words(r.tier)].filter(Boolean).join(", ")}</>}
                   right={<>
                     {r.price != null && <div><b>₹{num(r.price)}</b></div>}
                     {r.tab === "pendingToAccept" && isUpcoming(r) ? <div>From {dayTime(r.dispatch_after)}</div>
@@ -280,7 +280,7 @@ function FlipkartActions({ accounts, onState }) {
       text: `${info.verb}: ${(r.data.shipments || 0) - failed.length} of ${r.data.shipments || 0} done.`
         + (failed.length ? ` Flipkart refused ${failed.length}: ${[...new Set(failed.map((f) => f.error))].join("; ")}.` : "")
         + (errors.length ? ` ${errors.join("; ")}` : "")
-        + ((r.data.skipped || []).length ? ` ${r.data.skipped.length} group(s) have no package size — accept those in Seller Hub.` : "") });
+        + ((r.data.skipped || []).length ? ` ${r.data.skipped.length} have no package size. Accept those in Seller Hub.` : "") });
     check();
   };
 
@@ -399,9 +399,9 @@ function FlipkartPayments({ accounts }) {
               { label: "Kind", nowrap: true, muted: true, render: (p) => (p.type === "PREPAID" ? "Prepaid" : "Postpaid") },
               { label: "Bank reference", nowrap: true, render: (p) => <Code muted>{p.utr || `advice ${p.advice_id}`}</Code> },
               { label: "What it was for", render: (p) => (p.status !== "paid" ? "—" : <>
-                {num(p.items)} order items {rupees(p.items_amount)}{p.other_charges ? ` · other charges ${rupees(p.other_charges)}` : ""}
-                {(p.breakdown || []).filter((g) => g.group !== "orderItem" && g.amount).map((g) => ` · ${g.label} ${rupees(g.amount)}`).join("")}
-                {p.difference != null && Math.abs(p.difference) > 1 ? <b> · difference {rupees(p.difference)}</b> : null}
+                {num(p.items)} order items {rupees(p.items_amount)}{p.other_charges ? `, other charges ${rupees(p.other_charges)}` : ""}
+                {(p.breakdown || []).filter((g) => g.group !== "orderItem" && g.amount).map((g) => `, ${g.label} ${rupees(g.amount)}`).join("")}
+                {p.difference != null && Math.abs(p.difference) > 1 ? <b>, difference {rupees(p.difference)}</b> : null}
               </>) },
               { label: "Check", render: (p) => { const st = PAYOUT_STATE[p.state] || PAYOUT_STATE.not_read; return <StatusDot tone={st.tone}>{st.label}</StatusDot>; } },
               { label: "Amount", num: true, strong: true, render: (p) => rupees(p.transfer) },
@@ -424,8 +424,8 @@ function FlipkartOtc({ accounts }) {
         {rows.flatMap((a) => {
           const list = a.otc?.details?.length ? a.otc.details : [null];
           return list.map((o, i) => (
-            <Stat key={`${a.business}-${i}`} label={[a.business_name, o?.type && words(o.type)].filter(Boolean).join(" · ")} value={o?.otc || "—"}
-              sub={<>{!o && `${a.otc?.error || "No code read yet"} · `}{!a.connected && "Logged out · "}read {when(a.otc?.at)}</>} />
+            <Stat key={`${a.business}-${i}`} label={[a.business_name, o?.type && words(o.type)].filter(Boolean).join(", ")} value={o?.otc || "—"}
+              sub={<>{!o && `${a.otc?.error || "No code read yet"}, `}{!a.connected && "Logged out, "}read {when(a.otc?.at)}</>} />
           ));
         })}
       </StatGrid>
@@ -530,7 +530,7 @@ const Waiting = ({ err }) => (err ? <Alert tone="bad">{err}</Alert> : <Loading /
 const NotConnected = () => (
   <Card>
     <EmptyState icon="key" title="No Flipkart Seller Hub connected yet" action={<Button to="/business-profile?section=flipkart" variant="primary" size="sm">Connect Flipkart</Button>}>
-      Log in once under Business Settings → Flipkart setup, and orders and payments are read from there.
+      Log in once under Flipkart setup, in Business settings, and orders and payments are read from there.
     </EmptyState>
   </Card>
 );
@@ -615,12 +615,12 @@ const fmtAt = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "nume
 function RunLine({ name, r }) {
   if (r.error) return <div className="ui-small"><StatusDot tone="bad"><span><b>{name}</b>: {r.error}</span></StatusDot></div>;
   const bits = r.steps || [r.accepted != null && `Accepted ${r.accepted}`, r.skipped && `${r.skipped} need package sizes`].filter(Boolean);
-  return <div className="ui-small"><b>{name}</b>: {bits.join(" · ") || "nothing to do"}
-    {r.rtd_errors?.length ? <span style={{ color: C.bad }}> · {r.rtd_errors.join("; ")}</span> : null}</div>;
+  return <div className="ui-small"><b>{name}</b>: {bits.join(", ") || "nothing to do"}
+    {r.rtd_errors?.length ? <span style={{ color: C.bad }}>, {r.rtd_errors.join("; ")}</span> : null}</div>;
 }
 
 const RTD_MODES = [
-  ["scan", "When packed (scanned)", "A product group is marked RTD once every order of it is scanned at Order Scan → Flipkart scan"],
+  ["scan", "When packed (scanned)", "A product group is marked RTD once every order of it is scanned on the Flipkart side of Order scan"],
   ["print", "When labels are printed", "Straight after the labels run prints them"],
   ["off", "Never by itself", "Mark RTD in Seller Hub, or with Mark RTD now on Order Scan"],
 ];
@@ -748,8 +748,8 @@ export function FlipkartAutomation({ accounts, isAdmin }) {
   };
   const runNow = async (business, name, limit) => {
     const what = limit === 1
-      ? `Test with one order for ${name}: accept ONE order on Flipkart, print its label, keep it and send it to Telegram — RTD as ${name} is set. Go ahead?`
-      : `For ${name}: accept every order waiting, print every label waiting, keep and send the PDF — RTD as ${name} is set. Go ahead?`;
+      ? `Test with one order for ${name}: accept ONE order on Flipkart, print its label, keep it and send it to Telegram, with RTD as ${name} is set. Go ahead?`
+      : `For ${name}: accept every order waiting, print every label waiting, keep and send the PDF, with RTD as ${name} is set. Go ahead?`;
     if (!(await confirm(what))) return;
     setRunning(`${business}-${limit || "all"}`); setResult(null);
     const r = await call("auto/run/", "POST", { business, kind: "labels", ...(limit ? { limit } : {}) });
@@ -833,7 +833,7 @@ export function FlipkartAutomation({ accounts, isAdmin }) {
           <List>
             {d.files.map((f) => (
               <ListRow key={f.id} title={`${f.labels} label${f.labels === 1 ? "" : "s"}`}
-                sub={`${fmtAt(f.created_at)} · ${f.businesses.join(", ")} · ${f.trigger === "AUTO" ? "Automatic" : "Run by hand"}`}
+                sub={`${fmtAt(f.created_at)}, ${f.businesses.join(", ")}, ${f.trigger === "AUTO" ? "Automatic" : "Run by hand"}`}
                 actions={<Button icon="printer" onClick={() => openPdf(f.id)} size="sm">Reprint</Button>} />
             ))}
           </List>

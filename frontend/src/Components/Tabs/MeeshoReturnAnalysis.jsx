@@ -94,7 +94,7 @@ function SkuRow({ e, d, onDone, open, onToggle, sub = false, parentPaused = fals
             {!sub && (
               <div className="ui-muted ui-small">
                 {e.level === "unlinked" ? "SKU without a parent" : `${e.skus.length} SKU${e.skus.length === 1 ? "" : "s"}`}
-                {e.paused_skus > 0 && `, ${e.paused_skus} paused`}{d.businesses.length > 1 ? ` · ${e.business_name}` : ""}
+                {e.paused_skus > 0 && `, ${e.paused_skus} paused`}{d.businesses.length > 1 ? `, ${e.business_name}` : ""}
               </div>
             )}
           </div>
@@ -126,7 +126,7 @@ function PauseChooser({ e, d, onDone, onClose }) {
     catch (ex) { setErr(ex.message); } finally { setBusy(null); }
   };
   const whole = async () => {
-    if (!(await confirm(`Pause the whole product ${e.key} — all ${e.skus.length} SKUs? It disappears from the Listing Hub (not from Meesho).`))) return;
+    if (!(await confirm(`Pause the whole product ${e.key}, all ${e.skus.length} SKUs? It disappears from the Listing Hub (not from Meesho).`))) return;
     await send("whole", { parent: e.key, paused: true, note: why(e) });
     onClose();
   };
@@ -155,7 +155,7 @@ function AutoPause({ d, onChange }) {
   const on = d.auto_pause;
   const r = d.rules;
   const flip = async () => {
-    if (!on && !(await confirm(`Turn on auto-pause?\n\nEvery morning at 7 am, any product (or SKU) whose customers return more than ${r.return_pct}% of what was delivered — with at least ${r.min_orders} delivered — is paused by itself.`))) return;
+    if (!on && !(await confirm(`Turn on auto-pause?\n\nEvery morning at 7 am, any product (or SKU) whose customers return more than ${r.return_pct}% of what was delivered, with at least ${r.min_orders} delivered, is paused by itself.`))) return;
     setBusy(true);
     try { await post("auto/", { on: !on }); onChange(); } catch (e) { toast(e.message, "bad"); } finally { setBusy(false); }
   };

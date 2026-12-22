@@ -15,7 +15,7 @@ export function SkuViews({ views, view, onView, groupBy, onGroupBy, groups }) {
     <Row justify="space-between" gap={12}>
       <FilterChips label="Show" value={view} onChange={onView} options={views.filter(Boolean).map((v) => ({ value: v.id, label: v.label, count: v.count, tone: v.tone }))} />
       <Row gap={10}>
-        {groupBy === "parent" && <span className="ui-muted ui-small">{groups} parent group{groups === 1 ? "" : "s"} · a SKU with no parent is its own group</span>}
+        {groupBy === "parent" && <span className="ui-muted ui-small">{groups} parent group{groups === 1 ? "" : "s"}. A SKU with no parent is its own group.</span>}
         <Segmented label="Group by" value={groupBy} onChange={onGroupBy} options={[{ value: "sku", label: "By SKU" }, { value: "parent", label: "By parent" }]} />
       </Row>
     </Row>
@@ -64,7 +64,7 @@ export function SkuReportModal({ title, desc, scope, net, label, figures, tabs, 
             : (
               <>
                 {tab === "overview" && (
-                  <Headline label={`Net profit · ${label}`} value={<Money value={net} style={{ fontWeight: 700 }} />} figures={figures} />
+                  <Headline label={`Net profit, ${label}`} value={<Money value={net} style={{ fontWeight: 700 }} />} figures={figures} />
                 )}
                 {children}
               </>
@@ -77,6 +77,6 @@ export function SkuReportModal({ title, desc, scope, net, label, figures, tabs, 
 /** The chart of the products that move the total most. */
 export function ImpactCard({ count, parent, children }) {
   return (
-    <Card title={`Biggest movers · top ${count} ${parent ? "parents" : "SKUs"}`} desc={`Profit in green, loss in red. Click a bar to ${parent ? "see its SKUs" : "open the SKU"}.`}>{children}</Card>
+    <Card title={`Biggest movers, top ${count} ${parent ? "parents" : "SKUs"}`} desc={`Profit in green, loss in red. Click a bar to ${parent ? "see its SKUs" : "open the SKU"}.`}>{children}</Card>
   );
 }

@@ -72,16 +72,16 @@ function flowStats(d, back) {
   const est = d.estimated + d.loss_estimated > 0;
   return [
     { label: "Orders in", value: num(d.orders),
-      sub: `${d.units} unit${d.units === 1 ? "" : "s"}${d.flipkart_orders ? ` · ${d.flipkart_orders} Flipkart` : ""}${d.cancelled ? ` · ${d.cancelled} cancelled` : ""}` },
+      sub: `${d.units} unit${d.units === 1 ? "" : "s"}${d.flipkart_orders ? `, ${d.flipkart_orders} Flipkart` : ""}${d.cancelled ? `, ${d.cancelled} cancelled` : ""}` },
     { label: "Profit from orders", value: inr(d.profit), tone: signTone(d.profit),
       sub: d.unpriced ? `${d.unpriced} not priced yet` : est ? "Estimated until paid" : "As paid" },
     { label: "Returns back", value: num(d.returns),
-      sub: `${d.customer_returns} customer · ${d.rto} RTO${d.flipkart_returns ? ` · ${d.flipkart_returns} Flipkart` : ""}` },
+      sub: `${d.customer_returns} customer, ${d.rto} RTO${d.flipkart_returns ? `, ${d.flipkart_returns} Flipkart` : ""}` },
     { label: "Loss from returns", value: inr(d.return_loss ? -d.return_loss : 0), tone: d.return_loss > 0 ? "bad" : undefined,
       sub: d.loss_unknown ? `${d.loss_unknown} not known yet` : d.loss_estimated ? "Estimated until paid" : "As paid" },
     { label: "Net", value: inr(d.net), tone: signTone(d.net), sub: "Profit less returns" },
     ...(back ? [{ label: "Returns coming", value: num(back.total),
-      sub: back.flipkart ? `${back.meesho} Meesho · ${back.flipkart} Flipkart` : "On their way back" }] : []),
+      sub: back.flipkart ? `${back.meesho} Meesho, ${back.flipkart} Flipkart` : "On their way back" }] : []),
   ];
 }
 
@@ -116,7 +116,7 @@ export function DailyFlowPanel() {
   const chart = [...rows].reverse().map((d) => ({ day: dayName(d.day, data.today), profit: Math.round(d.profit), loss: Math.round(d.return_loss) }));
   const coming = data?.coming_back.total || 0;
   return (
-    <Card pad={false} title={`Orders in, returns back${combining ? ` · ${count} businesses` : ""}`}
+    <Card pad={false} title={`Orders in, returns back${combining ? `, ${count} businesses` : ""}`}
       desc="Each day's orders with the profit they should make, and what the returns delivered back that day cost. Until payments come in, profit uses each SKU's price on Meesho now, and returns the average of the last 90 days."
       actions={<Segmented label="Days" size="sm" value={days} onChange={setDays}
         options={[[7, "7 days"], [14, "14 days"], [30, "30 days"], ...(hasPeriod ? [[0, periodLabel]] : [])].map(([value, label]) => ({ value, label }))} />}>
@@ -142,7 +142,7 @@ export function DailyFlowPanel() {
                   <Td num>{d.orders}{d.flipkart_orders ? <span className="ui-muted ui-small"> ({d.flipkart_orders} Flipkart)</span> : null}</Td>
                   <Td num>{d.units}</Td>
                   <Td num tone={signTone(d.profit)}
-                    title={d.unpriced ? `${d.unpriced} order(s) not priced yet` : undefined}>{inr(d.profit)}{d.estimated ? "*" : ""}</Td>
+                    title={d.unpriced ? `${d.unpriced} orders not priced yet` : undefined}>{inr(d.profit)}{d.estimated ? "*" : ""}</Td>
                   <Td num>{d.returns}</Td>
                   <Td num muted>{d.customer_returns} / {d.rto}</Td>
                   <Td num tone={d.return_loss > 0 ? "bad" : undefined}>{inr(d.return_loss ? -d.return_loss : 0)}{d.loss_estimated ? "*" : ""}</Td>

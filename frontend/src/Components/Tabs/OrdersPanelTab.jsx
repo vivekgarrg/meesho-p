@@ -111,7 +111,7 @@ function OrderRows({ rows, automation }) {
       {rows.map((r) => (
         <ListRow key={keyOf(r)} image={r.image || true} size={52}
           title={<><Code wrap>{r.sku}</Code> × {r.quantity}</>}
-          sub={<>{r.product_name}<br />{[r.business_name, r.courier, r.awb].filter(Boolean).join(" · ")}<br /><Code muted wrap>{r.sub_order_num}</Code></>}>
+          sub={<>{r.product_name}<br />{[r.business_name, r.courier, r.awb].filter(Boolean).join(", ")}<br /><Code muted wrap>{r.sub_order_num}</Code></>}>
           <Row gap={8} style={{ marginTop: 6, fontSize: 13 }}><State r={r} automation={automation} /><Due r={r} />{r.express && <Badge tone="info">Express</Badge>}</Row>
         </ListRow>
       ))}

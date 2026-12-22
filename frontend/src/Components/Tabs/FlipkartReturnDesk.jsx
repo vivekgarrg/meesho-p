@@ -35,13 +35,13 @@ const DUE = {
 /** What the scan box shows for a scan on the Flipkart tab. */
 export function fkResult(d, code) {
   const i = d.item || {};
-  const ids = [i.awb && `AWB ${i.awb}`, i.order_no && `Order ${i.order_no}`].filter(Boolean).join(" · ");
+  const ids = [i.awb && `AWB ${i.awb}`, i.order_no && `Order ${i.order_no}`].filter(Boolean).join(", ");
   if (!d.matched) {
     navigator.vibrate?.([120, 80, 120]);
     return { kind: "err", title: "Not recognised. Keep it aside", label: code, scanId: i.scan_id, damaged: i.damaged,
       lines: [code, "No Flipkart return of any business here matches this code yet. It's counted under Not on today's list, and links up by itself once Flipkart's returns sync brings it in."] };
   }
-  const lines = [`${i.sku || i.suborder_no} × ${i.qty || 1}`, ids, [i.courier, i.rto ? "RTO" : "Customer return", i.business_name].filter(Boolean).join(" · ")];
+  const lines = [`${i.sku || i.suborder_no} × ${i.qty || 1}`, ids, [i.courier, i.rto ? "RTO" : "Customer return", i.business_name].filter(Boolean).join(", ")];
   if (i.return_reason) lines.push(i.return_reason);
   let kind = "ok";
   let title = `Received: ${i.rto ? "RTO" : "customer return"}, on today's list`;
@@ -63,7 +63,7 @@ export function fkResult(d, code) {
     navigator.vibrate?.([120, 80, 120]);
   }
   return { kind, title, lines, image_url: i.image_url, image_fallback_url: i.image_fallback_url, scanId: i.scan_id, damaged: i.damaged,
-    label: [i.sku || i.suborder_no, i.awb].filter(Boolean).join(" · ") };
+    label: [i.sku || i.suborder_no, i.awb].filter(Boolean).join(", ") };
 }
 
 function rowsFor(queue, tab) {

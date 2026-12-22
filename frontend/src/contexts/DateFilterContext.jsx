@@ -88,7 +88,7 @@ export function DateFilterProvider({ children }) {
 
   const label =
     mode === "month" && selectedMonth ? fmtMonth(selectedMonth)
-    : mode === "custom" && customFrom ? `${customFrom} → ${customTo}`
+    : mode === "custom" && customFrom ? `${customFrom} to ${customTo}`
     : "All time";
 
   const clear = () => { setMode("all"); setSelectedMonth(""); setCustomFrom(""); setCustomTo(""); };

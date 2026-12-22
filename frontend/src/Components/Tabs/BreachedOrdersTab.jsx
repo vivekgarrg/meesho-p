@@ -30,7 +30,7 @@ export function BreachedOrdersTab() {
     fetch(`${API}/orders/breached/?${p}`)
       .then((r) => r.json())
       .then((d) => setData(d))
-      .catch(() => setError("Could not reach the server — is the backend running?"))
+      .catch(() => setError("Couldn't reach the server. Check your connection."))
       .finally(() => setLoading(false));
   };
 

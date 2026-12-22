@@ -91,7 +91,7 @@ export function FlipkartSkuReport({ sku, onClose }) {
 
   return (
     <SkuReportModal onClose={onClose} title={<Code>{sku.sku_id}</Code>}
-      desc={[unitCost > 0 && `Unit cost ${fmt(unitCost)}`, data?.parent_id && `Parent ${data.parent_id}`].filter(Boolean).join(" · ") || undefined}
+      desc={[unitCost > 0 && `Unit cost ${fmt(unitCost)}`, data?.parent_id && `Parent ${data.parent_id}`].filter(Boolean).join(", ") || undefined}
       period={(
         <Row>
           <span className="ui-label">Period</span>
@@ -126,7 +126,7 @@ export function FlipkartSkuReport({ sku, onClose }) {
           {row?.is_loss_making && (
             <Alert tone="bad">
               {row.loss_all_from_returns
-                ? "This SKU loses money only through returns — fewer returns is the fix, not price or cost."
+                ? "This SKU loses money only through returns. Fewer returns is the fix, not price or cost."
                 : `To break even, cut cost or raise the price by ${fmt(row.required_adjustment_per_unit)} per unit.`}
             </Alert>
           )}

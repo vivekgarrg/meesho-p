@@ -98,7 +98,7 @@ export function ReturnDesk({ desk, businesses, onScopeChanged, platform, setPlat
 /** One return, whichever marketplace it's from. */
 export function ReturnRow({ r, desk, badges, codes, canReceive, claim, showBusiness }) {
   const navigate = useNavigate();
-  const label = [r.sku || r.suborder_no, r.awb].filter(Boolean).join(" · ");
+  const label = [r.sku || r.suborder_no, r.awb].filter(Boolean).join(", ");
   const damagedList = r.bucket === "damaged";
   return (
     <Parcel wide image={r.image_url} fallback={r.image_fallback_url} sku={r.sku || r.suborder_no} qty={r.qty} courier={r.id ? r.courier || "No courier on label" : null}
@@ -180,7 +180,7 @@ export function FlipkartSync({ desk }) {
       const res = await fetch(`${API}/return-scan/flipkart-sync/`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) setNote({ bad: true, text: d.error || "Couldn't read Flipkart's returns." });
-      else setNote({ bad: Object.values(d.results || {}).some((r) => r.error), text: Object.entries(d.results || {}).map(([b, r]) => `${b}: ${r.error || `${r.returns} returns, ${r.new} new`}`).join(" · ") });
+      else setNote({ bad: Object.values(d.results || {}).some((r) => r.error), text: Object.entries(d.results || {}).map(([b, r]) => `${b}: ${r.error || `${r.returns} returns, ${r.new} new`}`).join(", ") });
       desk.reload();
     } catch { setNote({ bad: true, text: "Network error. Try again." }); } finally { setBusy(false); }
   };

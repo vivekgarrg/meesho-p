@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { C, Card, Stack, fmt } from "../../ui";
+import { C, Card, Code, Columns, Money, Stack, Stat, StatGrid, fmt } from "../../ui";
 import { API } from "../../lib/apiBase";
-import { SKUTable, StatCard } from "../../legacy";
 import { AppBarChart } from "../Charts/AppBarChart";
 
 
@@ -33,15 +32,15 @@ export function SKULossTab() {
 
     return (
       <Stack gap={16}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14 }}>
-          <StatCard label="Total Loss (mapped SKUs)" value={totalLoss} accent={C.bad} icon="trendDown" />
-          <StatCard label="Loss-making SKUs" value={null} accent={C.bad} sub={`${data.filter((a)=> a.loss < 0).length} SKUs in loss`} icon="tag" />
-          {worstSKU && <StatCard label="Worst Performing SKU" value={worstSKU.net_profit} accent={C.bad} sub={worstSKU.sku_id} icon="alert" />}
-          <StatCard label="Avg Loss Per SKU" value={data.length > 0 ? totalLoss / data.filter((a)=> a.loss < 0).length : 0} accent={C.brand} icon="chart" />
-        </div>
+        <StatGrid>
+          <Stat label="Total loss, mapped SKUs" value={fmt(totalLoss)} tone="bad" />
+          <Stat label="SKUs at a loss" value={data.filter((s) => s.loss < 0).length} />
+          {worstSKU && <Stat label="Worst SKU" value={fmt(worstSKU.net_profit)} tone="bad" sub={worstSKU.sku_id} />}
+          <Stat label="Average loss a SKU" value={fmt(totalLoss / (data.filter((s) => s.loss < 0).length || 1))} />
+        </StatGrid>
 
         {chartData.length > 0 && (
-          <Card title="Top 10 Loss-making SKUs">
+          <Card title="Ten worst SKUs">
             <AppBarChart
               dataset={chartData}
               indexKey="sku_id"
@@ -52,9 +51,7 @@ export function SKULossTab() {
           </Card>
         )}
 
-        <Card>
-          <SKUTable data={data} mode="loss" />
-        </Card>
+        <Card pad={false}><Columns rows={data} rowKey={(s) => s.sku_id} cols={[{ label: "SKU", render: (s) => <Code>{s.sku_id}</Code> }, { label: "Net profit", num: true, render: (s) => <Money value={s.net_profit} /> }]} /></Card>
       </Stack>
     );
   }

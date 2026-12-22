@@ -55,7 +55,7 @@ function buildColumns(dupeCounts) {
       renderCell: ({ value, row }) => {
         const chip = <OrderStatus status={value} label={statusName(value)} />;
         return row.history?.length
-          ? <Tooltip title={`Before: ${row.history.map(statusName).join(" → ")}`}><span className="ui-row" style={{ gap: 4 }}>{chip}<Icon name="history" size={15} style={{ color: C.faint }} /></span></Tooltip>
+          ? <Tooltip title={`Before: ${row.history.map(statusName).join(", then ")}`}><span className="ui-row" style={{ gap: 4 }}>{chip}<Icon name="history" size={15} style={{ color: C.faint }} /></span></Tooltip>
           : chip;
       },
     },
@@ -283,5 +283,5 @@ function FlipkartOrdersHub() {
 
 export const OrdersTab = withPlatformSplit(MeeshoOrdersHub, FlipkartOrdersHub, {
   title: "Orders",
-  desc: "What to accept, print and send out now — and every order so far, with how it ended.",
+  desc: "What to accept, print and send out now, and every order so far, with how it ended.",
 });

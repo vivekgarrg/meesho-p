@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Alert, Badge, Button, C, Card, Checkbox, EmptyState, Grid, Lines, Loading, Money, PageSkeleton, Row, SectionTitle, Segmented, Stack, Stat,
-  StatGrid, StatusDot, Table, Td, Th, fmt, num,
+  Alert, Badge, Button, C, CHART_COLORS, Card, Checkbox, EmptyState, Grid, Lines, Loading, Money, PageSkeleton, Row, SectionTitle,
+  Segmented, Stack, Stat, StatGrid, StatusDot, Table, Td, Th, fmt, num,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 // Seller Hub as it is now — loaded only when its tab opens.
@@ -61,7 +61,7 @@ function PackagingCard({ profit, settings, onSave, saving }) {
       <Lines rows={[
         { label: 'On orders that sold', note: 'Delivered, exchanged and claim orders', value: fmt(sold) },
         { label: 'On orders that came back', value: fmt(back),
-          note: back > 0 ? 'Returns and RTO — the box went out and was lost' : 'Not charged. Use Change to include them' },
+          note: back > 0 ? 'Returns and RTO: the box went out and was lost' : 'Not charged. Use Change to include them' },
         { label: 'Packaging in all', value: fmt(all), total: true },
       ]} />
       <Row gap={6} style={{ marginTop: 10 }}>
@@ -164,7 +164,7 @@ function PercentageInsights({ cur, prev, prevLabel, hasPeriod }) {
         <Stat label="ROI" value={fmtPct(cur.roi)} sub="Net profit over purchase cost" tone={cur.roi == null ? undefined : cur.roi >= 0 ? "good" : "bad"} />
         <Stat label="Returned" value={fmtPct(cur.returnPct)} sub={`Of ${fmtNum(cur.packed)} orders packed`} />
         <Stat label="RTO" value={fmtPct(cur.rtoPct)} sub="Of orders packed" />
-        <Stat label="Orders against before" value={prev ? <Delta cur={cur.packed} prev={prev.packed} /> : '—'} sub={prev ? `${fmtNum(prev.packed)} → ${fmtNum(cur.packed)}` : hasPeriod ? 'No earlier data' : 'Pick a month to compare'} />
+        <Stat label="Orders against before" value={prev ? <Delta cur={cur.packed} prev={prev.packed} /> : '—'} sub={prev ? `${fmtNum(prev.packed)} to ${fmtNum(cur.packed)}` : hasPeriod ? 'No earlier data' : 'Pick a month to compare'} />
         <Stat label="Orders a day" value={fmtNum(cur.ordersPerDay)} sub={`Over ${cur.days} day${cur.days === 1 ? '' : 's'}`} />
         <Stat label="Profit a day" value={<Money value={cur.profitPerDay} />} sub={cur.profitPerOrder == null ? undefined : `${fmt(cur.profitPerOrder)} an order`} />
       </StatGrid>
@@ -232,7 +232,7 @@ function InsightsPanel({ cur, prev, prevLabel, hasPeriod, profit, dash, daily, d
     { label: 'Commission', value: Math.abs(Number(profit?.total_commission_paid ?? 0)), color: C.warn },
     { label: 'Ads', value: Math.abs(Number(profit?.total_ads_cost ?? 0)), color: C.brand },
     { label: 'TCS + TDS', value: Math.abs(Number(profit?.total_tcs ?? 0)) + Math.abs(Number(profit?.total_tds ?? 0)), color: C.faint },
-    { label: 'Shipping', value: Math.abs(Number(profit?.total_shipping_cost ?? 0)), color: C.brand },
+    { label: 'Shipping', value: Math.abs(Number(profit?.total_shipping_cost ?? 0)), color: CHART_COLORS[1] },
   ].filter((d) => d.value > 0.01);
 
   const profitByStatus = [
@@ -573,7 +573,7 @@ function MeeshoOverviewTab() {
   const formula = profit ? [
     { sign: '+', label: 'Net settlement', value: fmt(profit.total_settled) },
     { sign: '−', label: 'Purchase cost', value: fmt(profit.total_purchase_cost), note: `With packaging ${fmt(profit.total_packaging_cost_all ?? profit.total_packaging_cost ?? 0)} and GST ${fmt(profit.total_tax_cost ?? 0)}${Number(profit.total_buffer_cost || 0) > 0 ? `, and a loss buffer of ${fmt(profit.total_buffer_cost)}` : ''} inside it` },
-    Number(profit.total_other || 0) !== 0 && { sign: '±', label: `Other — ${nOther} orders`, value: fmt(profit.total_other), note: 'Cancelled, affiliate fee or manual pickup' },
+    Number(profit.total_other || 0) !== 0 && { sign: '±', label: `Other, ${nOther} orders`, value: fmt(profit.total_other), note: 'Cancelled, affiliate fee or manual pickup' },
     { sign: '=', label: 'Profit from orders', value: <Money value={Number(profit.net_profit_loss)} />, total: true },
     { sign: '−', label: 'Ads', value: fmt(Math.abs(Number(profit.total_ads_cost || 0))) },
     { sign: '±', label: 'Compensation and recovery', value: fmt(profit.total_compensation_recovery) },
@@ -583,7 +583,7 @@ function MeeshoOverviewTab() {
     cost('Transport', profit.total_transport_charges, profit.transport_charges_deducted, 'Daily transport recorded under Expenses', 'Deduct transportation charges'),
     cost('Salaries', profit.total_salary_cost, profit.salary_cost_deducted, [`Salary ${fmt(salary.earned_salary)}`,
       Number(salary.extra_pay) > 0 && `extra pay ${fmt(salary.extra_pay)}`, Number(salary.bonus) > 0 && `bonus ${fmt(salary.bonus)}`].filter(Boolean).join(' + '), 'Deduct employee salaries'),
-    cost('Owner spent', profit.total_owner_spent, profit.owner_spent_deducted, 'Taken by the owner (Employees → Spent)', 'Deduct owner spent'),
+    cost('Owner spent', profit.total_owner_spent, profit.owner_spent_deducted, 'Taken by the owner (Employees, Spent)', 'Deduct owner spent'),
     { sign: '=', label: 'Net profit', value: <Money value={netProfit} />, total: true },
   ] : [];
 
@@ -622,18 +622,18 @@ function MeeshoOverviewTab() {
         <>
           {/* What needs someone. The first four ignore the period: late is late. */}
           {scanAlerts && scanAlerts.total > 0 && (
-            <Nudge tone="bad" icon="inventory" title={`${num(scanAlerts.total)} order${scanAlerts.total === 1 ? '' : 's'} not sent — status not updated`} action="Order scan" onClick={() => navigate('/order-scan')}>
+            <Nudge tone="bad" icon="inventory" title={`${num(scanAlerts.total)} order${scanAlerts.total === 1 ? '' : 's'} not sent, or their status not updated`} action="Order scan" onClick={() => navigate('/order-scan')}>
               {[
                 ['not_packed', 'never scanned'],
                 ['not_dispatched', 'packed, not dispatched'],
                 ['not_shipped', 'sent, but the marketplace says not shipped'],
                 ['unrecognised', 'scanned, no order found'],
-              ].filter(([k]) => scanAlerts[k]?.count).map(([k, label]) => `${scanAlerts[k].count} ${label}`).join(' · ')}
+              ].filter(([k]) => scanAlerts[k]?.count).map(([k, label]) => `${scanAlerts[k].count} ${label}`).join(', ')}
             </Nudge>
           )}
           {salaryDue && Number(salaryDue.total_due) > 0 && (
             <Nudge icon="rupee" title={`${fmt(salaryDue.total_due)} salary due to ${salaryDue.employee_count} ${salaryDue.employee_count === 1 ? 'employee' : 'employees'}`} action="Run payroll" onClick={() => navigate('/employees')}>
-              {salaryDue.months.map((m) => `${fmtShort(m.month)} ${fmt(m.due)}`).join(' · ')}
+              {salaryDue.months.map((m) => `${fmtShort(m.month)} ${fmt(m.due)}`).join(', ')}
             </Nudge>
           )}
           {/* The Unsettled tab reads the same period, so there is no need to pass it along. */}
@@ -644,7 +644,7 @@ function MeeshoOverviewTab() {
           )}
           {labelsToday && labelsToday.total > 0 && (
             <Nudge tone="info" icon="truck" title={`${num(labelsToday.total)} labels processed today, ready for pickup`} action="Check them" onClick={() => navigate('/bulk-labels')}>
-              {labelsToday.couriers.map((c) => `${c.courier_name} ${c.count}`).join(' · ')}
+              {labelsToday.couriers.map((c) => `${c.courier_name} ${c.count}`).join(', ')}
             </Nudge>
           )}
 
@@ -713,7 +713,7 @@ function MeeshoOverviewTab() {
               <Grid min={300} gap={24}>
                 <div style={{ textAlign: 'center' }}>
                   {matchPieData.length > 0 ? <AppPieChart data={matchPieData} height={170} showLegend /> : <NoChart />}
-                  <p style={{ marginTop: 8 }}><b style={{ fontSize: 20, color: matchRate >= 80 ? C.good : C.warn }}>{matchRate}%</b> <span className="ui-muted">matched · {num(join_stats?.matched_count ?? 0)} payments</span></p>
+                  <p style={{ marginTop: 8 }}><b style={{ fontSize: 20, color: matchRate >= 80 ? C.good : C.warn }}>{matchRate}%</b> <span className="ui-muted">matched, {num(join_stats?.matched_count ?? 0)} payments</span></p>
                 </div>
                 <Lines rows={[
                   { label: 'Payment rows', value: num(payment_stats?.total ?? 0) },
@@ -758,7 +758,7 @@ function MeeshoOverviewTab() {
 
           {profit?.payout_breakdown?.length > 0 && (
             <Card pad={false} title="Check against Meesho's payout summary"
-              desc="The settlement on file for this period, by type. If a count or amount differs from Meesho's own CSV, a payment Excel is missing — claims are often paid in batches over several weeks, so upload every weekly file.">
+              desc="The settlement on file for this period, by type. If a count or amount differs from Meesho's own CSV, a payment Excel is missing. Claims are often paid in batches over several weeks, so upload every weekly file.">
               <Table>
                 <thead><tr><Th>Type</Th><Th num>Orders</Th><Th num>Settlement</Th><Th num>Return shipping</Th><Th num>Claims</Th></tr></thead>
                 <tbody>

@@ -37,7 +37,7 @@ function OtpRow({ o, now, needle }) {
   return (
     <ListRow active={!!hit} title={<Row gap={6}>{o.courier_icon && <img src={o.courier_icon} alt="" style={{ width: 18, height: 18, objectFit: "contain" }} />}{o.courier || "Courier"}</Row>}
       sub={<>{o.shipments} parcel{o.shipments === 1 ? "" : "s"}
-        {o.awbs.length > 0 && !hit && <> · <button type="button" className="ui-link" onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"} {o.awbs.length} AWB{o.awbs.length === 1 ? "" : "s"}</button></>}</>}
+        {o.awbs.length > 0 && !hit && <>, <button type="button" className="ui-link" onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"} {o.awbs.length} AWB{o.awbs.length === 1 ? "" : "s"}</button></>}</>}
       right={l.text && <StatusDot tone={l.tone}>{l.text}</StatusDot>}
       actions={<button type="button" className={`ui-otp${l.tone === "bad" ? " is-old" : ""}`} onClick={copy} disabled={!o.otp} title="Copy" aria-label={`OTP ${o.otp.split("").join(" ")}, copy`}>
         {copied ? "Copied" : o.otp || "—"}<Icon name={copied ? "check" : "copy"} size={15} /></button>}>

@@ -39,7 +39,7 @@ function Fees({ f }) {
 
       <Alert tone="info">
         Out of every <b>₹100</b> you sell, Flipkart keeps about <b>₹{avg}</b> in marketplace fees and the GST on them. Flipkart reports the fee
-        as one figure per item, so the split below is by <b>where</b> it was charged — month, fulfilment type, category and SKU.
+        as one figure per item, so the split below is by <b>where</b> it was charged: month, fulfilment type, category and SKU.
         {biggest && <> Your biggest fee bill is <b>{biggest.sku}</b> at {fmt(biggest.fee)} ({pct(biggest.rate_pct)} of its sales).</>}
       </Alert>
       {high.length > 0 && (
@@ -94,7 +94,7 @@ function Fees({ f }) {
           rows={f.by_sku} />
 
       {f.highest_rate_items.length > 0 && (
-        <List title="Individual items with the highest fee rate" desc="Fee as a share of that one item's sale — worth checking against the order"
+        <List title="Individual items with the highest fee rate" desc="Fee as a share of that one item's sale. Worth checking against the order"
             cols={[
               { label: 'Order item', render: (r) => <Code>{r.order_item_id}</Code> },
               { label: 'SKU', render: (r) => (r.sku ? <Code>{r.sku}</Code> : '—') },
@@ -111,7 +111,7 @@ function Fees({ f }) {
 // ── SLA breaches ──────────────────────────────────────────────────────────────
 
 function Sla({ s, finesTotal }) {
-  if (!s.items) return <Card><EmptyState icon="receipt" title="SLA breaches">No orders in this period — upload the Orders report.</EmptyState></Card>;
+  if (!s.items) return <Card><EmptyState icon="receipt" title="SLA breaches">No orders in this period. Upload the Orders report.</EmptyState></Card>;
   const worse = s.bad_outcome_rate_breached_pct != null && s.bad_outcome_rate_on_time_pct != null
     && s.bad_outcome_rate_breached_pct > s.bad_outcome_rate_on_time_pct;
   const months = s.by_month.map((m) => ({ month: m.label, Dispatch: m.dispatch, Delivery: m.delivery }));
@@ -133,19 +133,19 @@ function Sla({ s, finesTotal }) {
       </StatGrid>
 
       {s.any_breached === 0 ? (
-        <Alert tone="good">No SLA breaches in this period — every order was dispatched and delivered inside its deadline.</Alert>
+        <Alert tone="good">No SLA breaches in this period. Every order was dispatched and delivered inside its deadline.</Alert>
       ) : (
         <>
           <Alert tone={s.dispatch_rate_pct >= 10 ? 'bad' : 'warn'}>
             <b>{s.dispatch_breached}</b> item{s.dispatch_breached === 1 ? ' was' : 's were'} dispatched after the dispatch-by date
-            {s.avg_dispatch_days_late != null && <>, on average <b>{s.avg_dispatch_days_late} day(s) late</b></>}.
-            {' '}<b>{s.delivery_breached}</b> reached the customer after the promised date — usually the courier, but dispatching late makes it far more likely.
+            {s.avg_dispatch_days_late != null && <>, on average <b>{s.avg_dispatch_days_late} days late</b></>}.
+            {' '}<b>{s.delivery_breached}</b> reached the customer after the promised date. Usually that's the courier, but dispatching late makes it far more likely.
             {finesTotal > 0 && <> Fines in the same period total <b>{fmt(finesTotal)}</b> (see the Fines tab).</>}
           </Alert>
           {s.bad_outcome_rate_breached_pct != null && (
             <Alert tone={worse ? 'bad' : 'info'}>
               Items that missed an SLA ended up returned or cancelled <b>{s.bad_outcome_rate_breached_pct}%</b> of the time, against{' '}
-              <b>{s.bad_outcome_rate_on_time_pct}%</b> for on-time items{worse ? ' — late orders are costing you sales.' : '.'}
+              <b>{s.bad_outcome_rate_on_time_pct}%</b> for on-time items{worse ? '. Late orders are costing you sales.' : '.'}
             </Alert>
           )}
         </>
@@ -205,7 +205,7 @@ function Fines({ c }) {
 
       <Alert tone={c.fines_total > 0 ? 'warn' : 'info'}>
         Beyond order payouts, Flipkart moved <b>{fmt(Math.abs(c.money_out))}</b> out of your account in this period
-        {c.ads_spend > 0 && <> — <b>{fmt(c.ads_spend)}</b> of it on ads{c.ads_pct_of_sales != null && <> ({c.ads_pct_of_sales}% of sales)</>}</>}
+        {c.ads_spend > 0 && <>, <b>{fmt(c.ads_spend)}</b> of it on ads{c.ads_pct_of_sales != null && <> ({c.ads_pct_of_sales}% of sales)</>}</>}
         {c.fines_total > 0 && <>, and <b>{fmt(c.fines_total)}</b> in fines</>}.
         {c.money_in > 0 && <> <b>{fmt(c.money_in)}</b> came back as rebates / payouts.</>}
       </Alert>

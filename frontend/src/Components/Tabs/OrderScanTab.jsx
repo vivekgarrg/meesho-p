@@ -63,7 +63,7 @@ function dayLabel(iso, current) {
   const prev = new Date(`${current}T00:00:00`); prev.setDate(prev.getDate() - 1);
   const p = (n) => String(n).padStart(2, "0");
   const prevIso = `${prev.getFullYear()}-${p(prev.getMonth() + 1)}-${p(prev.getDate())}`;
-  return iso === prevIso ? `Previous day · ${fmtDay(iso)}` : fmtDay(iso);
+  return iso === prevIso ? `Previous day, ${fmtDay(iso)}` : fmtDay(iso);
 }
 
 // ── The desk: queue, scanning, record ─────────────────────────────────────────
@@ -153,31 +153,31 @@ function useScanDesk(platform) {
       const lines = [];
       const what = row.sku ? `${row.sku} × ${row.qty}` : item ? `${item.sku} × ${item.qty}` : null;
       if (what) lines.push(what);
-      const where = [item?.courier || row.courier_name, item?.customer_city || row.customer_city].filter(Boolean).join(" · ");
+      const where = [item?.courier || row.courier_name, item?.customer_city || row.customer_city].filter(Boolean).join(", ");
       if (where) lines.push(where);
 
       let kind = "ok";
       let title = mode === "DISPATCHED" ? "Dispatched" : "Packed";
       if (ship === "CANCELLED") {
-        kind = "err"; title = "CANCELLED — do not ship";
+        kind = "err"; title = "Cancelled. Do not ship.";
         lines.push("Meesho shows this order as cancelled.");
         navigator.vibrate?.([120, 80, 120]);
       } else if (row.matched_from === "NONE") {
-        kind = "err"; title = "NOT RECOGNISED — check with admin";
+        kind = "err"; title = "Not recognised. Check with an admin.";
         if (!what) lines.unshift(code);
-        lines.push("No label or order matches this code. Set this parcel aside — an admin checks it and files it under the right courier.");
+        lines.push("No label or order matches this code. Set this parcel aside. An admin checks it and files it under the right courier.");
         navigator.vibrate?.([120, 80, 120]);
       } else if (!item) {
-        kind = "warn"; title = `${title} · not in this day's list`;
+        kind = "warn"; title = `${title}, but not in this day's list`;
       } else if (data.already_scanned) {
         kind = "warn"; title = `Already scanned ${row.scan_count}×`;
       } else if (mode === "DISPATCHED" && ship === "NOT_SHIPPED") {
-        kind = "warn"; title = "Dispatched · Meesho not showing shipped";
+        kind = "warn"; title = "Dispatched, but Meesho doesn't show it as shipped";
         lines.push("The panel still lists it as ready to ship.");
       }
       if (data.earlier_day) {
-        lines.push(`From ${fmtDay(data.earlier_day.day)}'s list — not on today's.`);
-        if (kind === "ok") { kind = "warn"; title = `${title} · earlier day's order`; }
+        lines.push(`From ${fmtDay(data.earlier_day.day)}'s list, not today's.`);
+        if (kind === "ok") { kind = "warn"; title = `${title}, an earlier day's order`; }
         setAsks((a) => (a.some((x) => x.order_id === data.earlier_day.order_id && x.business_id === data.earlier_day.business_id)
           ? a : [...a, { ...data.earlier_day, sku: row.sku, qty: row.qty, courier: row.courier_name }]));
       }
@@ -397,7 +397,7 @@ function useAdminSelect(desk, shown) {
     if (d.error) { toast(d.error, "bad"); return; }
     {
       const n = d.updated + d.created + d.reset;
-      setNote(`${n} order${n === 1 ? "" : "s"} set to ${STATE_META[status]?.label || status}${d.not_found ? ` · ${d.not_found} not found` : ""}`);
+      setNote(`${n} order${n === 1 ? "" : "s"} set to ${STATE_META[status]?.label || status}${d.not_found ? `, ${d.not_found} not found` : ""}`);
       stop();
       setTimeout(() => setNote(null), 5000);
     }
@@ -413,10 +413,10 @@ function useAdminSelect(desk, shown) {
 }
 
 const ALERT_GROUPS = [
-  { key: "not_packed", title: "Labels never scanned", help: "Labels from earlier days nobody has scanned at the desk — and not cancelled or shipped." },
+  { key: "not_packed", title: "Labels never scanned", help: "Labels from earlier days nobody has scanned at the desk, and not cancelled or shipped." },
   { key: "not_dispatched", title: "Packed, not marked dispatched", help: "Scanned over a day ago but never marked as handed to the courier." },
-  { key: "not_shipped", title: "Sent, but marketplace says not shipped", help: "Packed or dispatched over a day ago, yet the latest sheet still shows it as not shipped — its status wasn't updated." },
-  { key: "unrecognised", title: "Scanned but no order found", help: "Codes scanned this week that match no order yet — upload their labels / orders sheet." },
+  { key: "not_shipped", title: "Sent, but marketplace says not shipped", help: "Packed or dispatched over a day ago, yet the latest sheet still shows it as not shipped. Its status wasn't updated." },
+  { key: "unrecognised", title: "Scanned but no order found", help: "Codes scanned this week that match no order yet. Upload their labels / orders sheet." },
 ];
 
 export function useScanAlerts(platform, tick = 0) {
@@ -539,7 +539,7 @@ function HiddenNotDownloaded({ sum }) {
       The labels are here, so the orders are on the list. If Meesho refuses the next label request, download these once on the Meesho panel.
       {open && (
         <ul className="ui-notes">
-          {(sum.meesho_not_downloaded_orders || []).map((o) => <li key={o.order_id}><Code>{o.order_id}</Code> {[o.sku, o.business].filter(Boolean).join(" · ")}</li>)}
+          {(sum.meesho_not_downloaded_orders || []).map((o) => <li key={o.order_id}><Code>{o.order_id}</Code> {[o.sku, o.business].filter(Boolean).join(", ")}</li>)}
         </ul>
       )}
     </Alert>
@@ -578,7 +578,7 @@ function DayBoard({ desk, items, sum, counts, active, onPick }) {
       <CourierCards active={active} onPick={onPick} couriers={tiles.map((c) => ({
         courier: c.courier, value: c.total, unit: "packed", done: c.total, total: c.total + c.left, left: c.left,
         lines: [
-          [c.packed && `${c.packed} waiting`, c.shipped && `${c.shipped} shipped`].filter(Boolean).join(" · "),
+          [c.packed && `${c.packed} waiting`, c.shipped && `${c.shipped} shipped`].filter(Boolean).join(", "),
           c.cancelled > 0 && <span className="desk-bad">{c.cancelled} cancelled after packing: keep out of the pickup</span>,
           c.cancelledUnpacked > 0 && `${c.cancelledUnpacked} cancelled before packing, not counted`,
         ],
@@ -618,7 +618,7 @@ function AlertsDialog({ alerts, onClose }) {
           <Columns rows={alerts[g.key].items} rowKey={(i) => i.order_id}
             cols={[
               { label: "Order", render: (i) => <Code>{i.order_id}</Code> },
-              { label: "Item", render: (i) => <span className="ui-twoline"><b>{i.sku ? `${i.sku} × ${i.qty}` : "—"}</b><small>{[i.courier, i.awb, i.platform === "flipkart" && "Flipkart"].filter(Boolean).join(" · ")}</small></span> },
+              { label: "Item", render: (i) => <span className="ui-twoline"><b>{i.sku ? `${i.sku} × ${i.qty}` : "—"}</b><small>{[i.courier, i.awb, i.platform === "flipkart" && "Flipkart"].filter(Boolean).join(", ")}</small></span> },
               { label: "Date", muted: true, nowrap: true, render: (i) => i.date || fmtTime(i.scanned_at) },
               { label: "On the sheet", muted: true, render: (i) => i.ship_status_raw || "—" },
             ]} />
@@ -978,7 +978,7 @@ function ScanRecord({ platform, multi }) {
           <Columns rows={rows} rowKey={(r) => r.id} empty={q || ship ? "No scans match." : "Nothing scanned yet."}
             cols={[
               { label: "Scanned", nowrap: true, muted: true, render: (r) => `${fmtTime(r.last_scanned_at)}${r.scan_count > 1 ? `, ${r.scan_count} times` : ""}` },
-              { label: "Order", render: (r) => <span className="ui-twoline"><Code>{r.sub_order_no}</Code><small>{[multi && r.business_name, r.awb_number, r.courier_name].filter(Boolean).join(" · ")}</small>
+              { label: "Order", render: (r) => <span className="ui-twoline"><Code>{r.sub_order_no}</Code><small>{[multi && r.business_name, r.awb_number, r.courier_name].filter(Boolean).join(", ")}</small>
                 {r.matched_from === "NONE" && <Badge tone="warn">Not recognised</Badge>}</span> },
               { label: "Item", render: (r) => <><Code>{r.sku || "—"}</Code> {r.qty > 1 && <b>× {r.qty}</b>}</> },
               { label: "Our status", render: (r) => (
