@@ -1,0 +1,14 @@
+/* The app's design system. Screens import from here and nowhere deeper. See README.md. */
+export { C, T, R, SHADOW, FONT, MONO, TONES, toneOf, CHART_COLORS } from "./tokens";
+export { fmt, inr, inrShort, num, ago, at, dayLabel } from "./format";
+export { BP, useIsMobile, useIsTablet } from "./responsive";
+export { Icon, ICONS } from "./Icon";
+export { Button, IconButton, Actions } from "./Button";
+export { Card, CardHeader, SectionTitle, Count, StatGrid, Stat, Stack, Row, Grid } from "./Card";
+export { Badge, StatusDot, OrderStatus, Code } from "./Badge";
+export { Table, Th, Td, EmptyRow, Pagination, Thumb, ProductCell } from "./Table";
+export { Input, Textarea, Select, SearchInput, Field, FieldGrid, Checkbox, Radio, Switch, FileDrop } from "./Form";
+export { Tabs, Segmented, FilterChips, Chip, Toolbar } from "./Tabs";
+export { Alert, EmptyState, ErrorState, Spinner, Loading, Skeleton, SkeletonRows, PageSkeleton, Meter, BarList, toast, ToastHost } from "./Feedback";
+export { Modal, confirm, ConfirmHost } from "./Modal";
+export { PageHeader } from "./PageHeader";

@@ -1,4 +1,6 @@
 import "./lib/authFetch";
+import "./index.css";
+import "./ui/ui.css"; // before App: a screen's own styles come after the shared ones
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
@@ -13,7 +15,6 @@ import { BusinessProvider } from "./contexts/BusinessContext.jsx";
 import { AccessProvider } from "./contexts/AccessContext.jsx";
 import { CombinedViewProvider } from "./contexts/CombinedViewContext.jsx";
 import { SettlementModeProvider } from "./contexts/SettlementModeContext.jsx";
-import "./index.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
