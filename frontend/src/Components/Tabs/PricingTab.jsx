@@ -1000,7 +1000,6 @@ function AddParentDialog({ onSaved, onCancel }) {
     if (ie) p.image_url = ie;
     return p;
   };
-  const ready = Object.keys(problems()).length === 0;
 
   const save = async () => {
     const p = problems();
@@ -1044,7 +1043,7 @@ function AddParentDialog({ onSaved, onCancel }) {
   const set = (key) => (e) => { setForm((f) => ({ ...f, [key]: e.target.value })); setFieldErrs((fe) => ({ ...fe, [key]: undefined })); };
 
   return (
-    <Dialog title="New parent group" desc="Every SKU under a parent is costed at its price." size="lg" onClose={onCancel} action="Create parent" onAction={save} busy={saving} price={ready ? fmt(preview) : "—"} err={err}>
+    <Dialog title="New parent group" desc="Every SKU under a parent is costed at its price." size="lg" onClose={onCancel} action="Create parent" onAction={save} busy={saving} price={form.item_price !== "" && form.tax_percent !== "" && form.packaging_cost !== "" ? fmt(preview) : "—"} err={err}>
       <Field label="Parent id" required error={fieldErrs.item_id}><Input value={form.item_id} onChange={set("item_id")} placeholder="e.g. copper_bottle" invalid={!!fieldErrs.item_id} mono autoFocus /></Field>
       <FieldGrid min={150}>
         <Field label="Item price (₹)" required error={fieldErrs.item_price}><Input inputMode="decimal" value={form.item_price} onChange={set("item_price")} invalid={!!fieldErrs.item_price} /></Field>

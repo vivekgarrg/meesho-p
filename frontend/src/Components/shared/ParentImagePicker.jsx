@@ -97,7 +97,7 @@ export function ParentImageInput({ value, onChange, error }) {
 
   const pick = (id) => { setMode(id); onChange(emptyImage()); };
   return (
-    <Field label="Photo" error={error} hint={canUpload ? "Paste a link, or upload a picture." : "Paste a link to its picture."}>
+    <Field label="Photo" required error={error} hint={canUpload ? "Paste a link, or upload a picture." : "Paste a link to its picture."}>
       <Stack gap={8}>
         {canUpload && <Segmented size="sm" label="Photo from" value={mode} onChange={pick} options={[{ value: "link", label: "Paste a link" }, { value: "upload", label: "Upload" }]} />}
         <Row gap={10} wrap={false}>
