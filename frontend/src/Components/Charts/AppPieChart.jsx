@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
+import { C } from "../../ui";
 import { ResponsivePie } from "@nivo/pie";
-import { C } from "../../shared";
 import { nivoTheme, ANIMATE, colorForKey } from "./nivoTheme";
 
 /**
@@ -27,7 +27,7 @@ export function AppPieChart({ data, height = 200, innerRadius = 0.6, showLegend 
         padAngle={1.2}
         cornerRadius={3}
         activeOuterRadiusOffset={6}
-        colors={(d) => colorMap[d.id] || C.orange}
+        colors={(d) => colorMap[d.id] || C.brand}
         theme={nivoTheme}
         borderWidth={0}
         enableArcLinkLabels={false}
@@ -36,16 +36,16 @@ export function AppPieChart({ data, height = 200, innerRadius = 0.6, showLegend 
         tooltip={({ datum }) => (
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ width: 8, height: 8, borderRadius: "50%", background: datum.color, display: "inline-block" }} />
-            <span style={{ color: C.gray500 }}>{datum.label}:</span>
+            <span style={{ color: C.muted }}>{datum.label}:</span>
             <b>{valueFormatter ? valueFormatter(datum.value) : datum.value}</b>
           </div>
         )}
         legends={showLegend ? [{
           anchor: "right", direction: "column", translateX: 100, itemWidth: 90, itemHeight: 20,
-          symbolShape: "circle", symbolSize: 9, itemTextColor: C.gray600,
+          symbolShape: "circle", symbolSize: 9, itemTextColor: C.ink2,
           data: rows.map((r) => ({ id: r.id, label: r.label, color: r.color })),
         }] : []}
-      />
+ />
     </div>
   );
 }

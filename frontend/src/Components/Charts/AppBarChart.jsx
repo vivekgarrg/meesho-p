@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
+import { C } from "../../ui";
 import { ResponsiveBar } from "@nivo/bar";
-import { C } from "../../shared";
 import { nivoTheme, ANIMATE, colorForKey } from "./nivoTheme";
 
 /**
@@ -46,12 +46,12 @@ export function AppBarChart({
   // across re-sorts/refetches instead of reshuffling), else one solid
   // color per series.
   const colors = diverging
-    ? (bar) => (Number(bar.value) < 0 ? C.red : C.green)
+    ? (bar) => (Number(bar.value) < 0 ? C.bad : C.good)
     : colorByIndex
-    ? (bar) => (typeof colorByIndex === "function" ? colorByIndex(bar.indexValue, bar.data) : colorByIndex[bar.indexValue]) || C.gray300
+    ? (bar) => (typeof colorByIndex === "function" ? colorByIndex(bar.indexValue, bar.data) : colorByIndex[bar.indexValue]) || C.lineStrong
     : colorful
     ? (bar) => colorForKey(bar.indexValue)
-    : (bar) => colorByKey[bar.id] || C.orange;
+    : (bar) => colorByKey[bar.id] || C.brand;
 
   const manyCategories = dataset.length > 8;
   const defaultMargin = layout === "horizontal"
@@ -101,16 +101,16 @@ export function AppBarChart({
         isInteractive
         tooltip={({ id, value, indexValue, color }) => (
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <div style={{ fontWeight: 700, color: C.gray800 }}>{indexFormatter ? indexFormatter(indexValue) : indexValue}</div>
+            <div style={{ fontWeight: 600, color: C.ink }}>{indexFormatter ? indexFormatter(indexValue) : indexValue}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <span style={{ width: 8, height: 8, borderRadius: "50%", background: color, display: "inline-block" }} />
-              <span style={{ color: C.gray500 }}>{series.find((s) => s.dataKey === id)?.label || id}:</span>
+              <span style={{ color: C.muted }}>{series.find((s) => s.dataKey === id)?.label || id}:</span>
               <b>{valueFormatter ? valueFormatter(value) : value}</b>
             </div>
           </div>
         )}
         legends={[]}
-      />
+ />
       </div>
     </div>
   );
@@ -121,7 +121,7 @@ export function AppBarChart({
 export function ChartLegend({ items }) {
   if (!items || items.length < 2) return null;
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", padding: "0 4px 6px", fontSize: 12, color: C.gray600, fontWeight: 600 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", padding: "0 4px 6px", fontSize: 12, color: C.ink2, fontWeight: 500 }}>
       {items.map((i) => (
         <span key={i.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
           <span aria-hidden style={{ width: 9, height: 9, borderRadius: "50%", background: i.color, flexShrink: 0 }} />

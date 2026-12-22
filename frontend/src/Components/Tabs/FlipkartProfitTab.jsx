@@ -1,31 +1,30 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import CircularProgress from '@mui/material/CircularProgress';
+import { Alert, Badge as UiBadge, C, Icon, Input, MONO, R, Spinner, Stat, StatGrid, Table, Td, Th, fmt } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { AppBarChart } from '../Charts/AppBarChart';
 import { AppPieChart } from '../Charts/AppPieChart';
 import { AppLineChart } from '../Charts/AppLineChart';
 import { ParentLinkInline } from './ParentLinkInline';
 import { useDateFilter } from '../../contexts/DateFilterContext';
-import { API, C, fmt } from '../../App';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Design tokens — mirrors EstimatedProfitTab's card/label language.
 // ─────────────────────────────────────────────────────────────────────────────
 const T = {
   card: {
-    background: '#fff',
-    border: '1px solid #E2E8F0',
-    borderRadius: 16,
+    background: C.surface,
+    border: `1px solid ${C.line}`,
+    borderRadius: R.lg,
     padding: '20px 22px',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
   },
-  label: { fontSize: 11, fontWeight: 700, color: '#94A3B8', letterSpacing: '0.07em', textTransform: 'uppercase' },
-  mono: { fontFamily: 'monospace' },
+  label: { fontSize: 11, fontWeight: 600, color: C.faint },
+  mono: { fontFamily: MONO },
 };
 
 function getStatusMeta() {
   return {
-    Delivered: { color: C.green, icon: '✅' },
-    Returned: { color: C.red, icon: '↩' },
+    Delivered: { color: C.good, icon: "checkCircle" },
+    Returned: { color: C.bad, icon: "returns" },
   };
 }
 
@@ -33,26 +32,8 @@ function SectionCard({ title, subtitle, children, style }) {
   return (
     <div style={{ ...T.card, ...style }}>
       {title && <p style={{ ...T.label, marginBottom: subtitle ? 4 : 14 }}>{title}</p>}
-      {subtitle && <p style={{ fontSize: 11, color: C.gray400, marginBottom: 14 }}>{subtitle}</p>}
+      {subtitle && <p style={{ fontSize: 11, color: C.faint, marginBottom: 14 }}>{subtitle}</p>}
       {children}
-    </div>
-  );
-}
-
-function KPICard({ label, value, sub, color, accent }) {
-  return (
-    <div
-      style={{
-        ...T.card,
-        borderTop: `3px solid ${accent || color || C.blue}`,
-        flex: '1 1 170px',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
-      <p style={{ ...T.label, marginBottom: 6 }}>{label}</p>
-      <p style={{ fontSize: 21, fontWeight: 800, ...T.mono, color: color || C.gray800, lineHeight: 1.1 }}>{value}</p>
-      {sub && <p style={{ fontSize: 11, color: C.gray400, marginTop: 5 }}>{sub}</p>}
     </div>
   );
 }
@@ -75,22 +56,21 @@ function UploadZone({ loading, error, onFile, hasResult }) {
         onFile(e.dataTransfer.files[0]);
       }}
       style={{
-        border: `2px dashed ${dragging ? C.orange : '#CBD5E1'}`,
-        borderRadius: 16,
+        border: `2px dashed ${dragging ? C.brand : C.lineStrong}`,
+        borderRadius: R.lg,
         padding: hasResult ? '18px 22px' : '36px 24px',
         textAlign: 'center',
-        background: dragging ? C.orangeLight : '#F8FAFC',
-        transition: 'all 0.15s',
+        background: dragging ? C.brandSoft : C.subtle,
       }}
-    >
-      {!hasResult && <p style={{ fontSize: 38, marginBottom: 8 }}>📦</p>}
-      <p style={{ fontSize: hasResult ? 13 : 15, fontWeight: 700, color: C.gray800, marginBottom: 4 }}>
+ >
+      {!hasResult && <Icon name="inventory" size={28} style={{ marginBottom: 8, marginInline: "auto" }} />}
+      <p style={{ fontSize: hasResult ? 13 : 16, fontWeight: 600, color: C.ink, marginBottom: 4 }}>
         {hasResult
           ? 'Upload a different Flipkart Settlement Report'
           : 'Drop your Flipkart Settlement Report (.xlsx) here'}
       </p>
       {!hasResult && (
-        <p style={{ fontSize: 12, color: C.gray400, marginBottom: 16 }}>
+        <p style={{ fontSize: 12, color: C.faint, marginBottom: 16 }}>
           The "Orders" sheet of the report — Order ID · Order Item ID · Seller SKU · Bank Settlement Value · Quantity
         </p>
       )}
@@ -99,36 +79,25 @@ function UploadZone({ loading, error, onFile, hasResult }) {
           style={{
             display: 'inline-block',
             padding: '9px 20px',
-            borderRadius: 10,
+            borderRadius: R.md,
             cursor: loading ? 'default' : 'pointer',
-            background: C.orange,
-            color: '#fff',
-            fontWeight: 700,
+            background: C.brand,
+            color: C.onBrand,
+            fontWeight: 600,
             fontSize: 13,
             opacity: loading ? 0.6 : 1,
-            boxShadow: '0 2px 6px rgba(109,40,217,0.3)',
           }}
-        >
+ >
           {loading ? 'Processing…' : 'Choose Excel File'}
         </span>
         <input type="file" accept=".xlsx,.xls" hidden disabled={loading} onChange={(e) => onFile(e.target.files[0])} />
       </label>
       {error && (
-        <p
-          style={{
-            marginTop: 14,
-            fontSize: 12,
-            fontWeight: 600,
-            color: C.red,
-            background: C.redLight,
-            border: `1px solid ${C.redBorder}`,
-            borderRadius: 8,
-            padding: '8px 12px',
-            display: 'inline-block',
-          }}
-        >
-          ⚠ {error}
-        </p>
+        <Alert
+ tone="bad" style={{ marginTop: 14 }}
+ >
+          {error}
+        </Alert>
       )}
     </div>
   );
@@ -150,24 +119,14 @@ function StatusBreakdownTable({ rows }) {
   );
 
   return (
-    <div style={{ overflowX: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 520 }}>
+
+      <Table minWidth={520}>
         <thead>
-          <tr style={{ background: '#F8FAFC' }}>
+          <tr>
             {['Status', 'Orders', 'Settlement', 'Cost Deducted', 'Net P&L'].map((h, i) => (
               <th
                 key={h}
-                style={{
-                  padding: '7px 12px',
-                  textAlign: i <= 1 ? 'left' : 'right',
-                  fontSize: 10,
-                  fontWeight: 700,
-                  color: C.gray500,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  borderBottom: '2px solid #E2E8F0',
-                }}
-              >
+ >
                 {h}
               </th>
             ))}
@@ -175,91 +134,59 @@ function StatusBreakdownTable({ rows }) {
         </thead>
         <tbody>
           {rows.map((r, i) => {
-            const meta = statusMeta[r.status] || { color: C.gray500, icon: '•' };
+            const meta = statusMeta[r.status] || { color: C.muted, icon: '•' };
             return (
               <tr
                 key={r.status}
-                style={{
-                  borderBottom: i < rows.length - 1 ? '1px solid #F1F5F9' : '2px solid #E2E8F0',
-                  opacity: r.count === 0 ? 0.45 : 1,
-                }}
-              >
-                <td style={{ padding: '8px 12px' }}>
+ style={{ opacity: r.count === 0 ? 0.45 : 1 }}
+ >
+                <td>
                   <span style={{ marginRight: 6 }}>{meta.icon}</span>
-                  <span style={{ fontWeight: 600, color: C.gray700 }}>{r.status}</span>
+                  <span style={{ fontWeight: 500, color: C.ink2 }}>{r.status}</span>
                 </td>
-                <td style={{ padding: '8px 12px', fontFamily: 'monospace', color: C.gray500 }}>
+                <Td muted>
                   {r.count.toLocaleString()}
-                </td>
-                <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'monospace', color: C.gray700 }}>
+                </Td>
+                <Td num>
                   {fmt(r.gross)}
-                </td>
-                <td
-                  style={{
-                    padding: '8px 12px',
-                    textAlign: 'right',
-                    fontFamily: 'monospace',
-                    color: r.cost > 0 ? C.red : C.gray300,
-                  }}
-                >
+                </Td>
+                <Td
+ num tone={r.cost > 0 ? "bad" : undefined}
+ >
                   {r.cost ? `−${fmt(r.cost)}` : '—'}
-                </td>
-                <td
-                  style={{
-                    padding: '8px 12px',
-                    textAlign: 'right',
-                    fontFamily: 'monospace',
-                    fontWeight: 800,
-                    color: r.net >= 0 ? C.green : C.red,
-                  }}
-                >
+                </Td>
+                <Td
+ num strong tone={r.net >= 0 ? "good" : "bad"}
+ >
                   {fmt(r.net)}
-                </td>
+                </Td>
               </tr>
             );
           })}
-          <tr style={{ background: '#F8FAFC' }}>
-            <td style={{ padding: '9px 12px', fontWeight: 800, color: C.gray800, fontSize: 13 }}>Total</td>
-            <td style={{ padding: '9px 12px', fontFamily: 'monospace', fontWeight: 700, color: C.gray600 }}>
+          <tr>
+            <Td strong>Total</Td>
+            <Td strong>
               {total.count.toLocaleString()}
-            </td>
-            <td
-              style={{
-                padding: '9px 12px',
-                textAlign: 'right',
-                fontFamily: 'monospace',
-                fontWeight: 700,
-                color: C.gray700,
-              }}
-            >
+            </Td>
+            <Td
+ num strong
+ >
               {fmt(total.gross)}
-            </td>
-            <td
-              style={{
-                padding: '9px 12px',
-                textAlign: 'right',
-                fontFamily: 'monospace',
-                fontWeight: 700,
-                color: C.red,
-              }}
-            >
+            </Td>
+            <Td
+ num strong tone="bad"
+ >
               {total.cost ? `−${fmt(total.cost)}` : '—'}
-            </td>
-            <td
-              style={{
-                padding: '9px 12px',
-                textAlign: 'right',
-                fontFamily: 'monospace',
-                fontWeight: 800,
-                color: total.net >= 0 ? C.green : C.red,
-              }}
-            >
+            </Td>
+            <Td
+ num strong tone={total.net >= 0 ? "good" : "bad"}
+ >
               {fmt(total.net)}
-            </td>
+            </Td>
           </tr>
         </tbody>
-      </table>
-    </div>
+      </Table>
+
   );
 }
 
@@ -271,24 +198,14 @@ function StatusBreakdownTable({ rows }) {
 function SimpleBreakdownTable({ rows, nameHeader }) {
   if (!rows.length) return null;
   return (
-    <div style={{ overflowX: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 480 }}>
+
+      <Table minWidth={480}>
         <thead>
-          <tr style={{ background: '#F8FAFC' }}>
+          <tr>
             {[nameHeader, 'Orders', 'Settlement', 'Cost Deducted', 'Net P&L'].map((h, i) => (
               <th
                 key={h}
-                style={{
-                  padding: '7px 12px',
-                  textAlign: i <= 1 ? 'left' : 'right',
-                  fontSize: 10,
-                  fontWeight: 700,
-                  color: C.gray500,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  borderBottom: '2px solid #E2E8F0',
-                }}
-              >
+ >
                 {h}
               </th>
             ))}
@@ -296,40 +213,29 @@ function SimpleBreakdownTable({ rows, nameHeader }) {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.label} style={{ borderBottom: i < rows.length - 1 ? '1px solid #F1F5F9' : 'none' }}>
-              <td style={{ padding: '8px 12px', fontWeight: 600, color: C.gray700 }}>{r.label}</td>
-              <td style={{ padding: '8px 12px', fontFamily: 'monospace', color: C.gray500 }}>
+            <tr key={r.label}>
+              <td>{r.label}</td>
+              <Td muted>
                 {r.count.toLocaleString()}
-              </td>
-              <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'monospace', color: C.gray700 }}>
+              </Td>
+              <Td num>
                 {fmt(r.gross)}
-              </td>
-              <td
-                style={{
-                  padding: '8px 12px',
-                  textAlign: 'right',
-                  fontFamily: 'monospace',
-                  color: r.cost > 0 ? C.red : C.gray300,
-                }}
-              >
+              </Td>
+              <Td
+ num tone={r.cost > 0 ? "bad" : undefined}
+ >
                 {r.cost ? `−${fmt(r.cost)}` : '—'}
-              </td>
-              <td
-                style={{
-                  padding: '8px 12px',
-                  textAlign: 'right',
-                  fontFamily: 'monospace',
-                  fontWeight: 800,
-                  color: r.net >= 0 ? C.green : C.red,
-                }}
-              >
+              </Td>
+              <Td
+ num strong tone={r.net >= 0 ? "good" : "bad"}
+ >
                 {fmt(r.net)}
-              </td>
+              </Td>
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
+
   );
 }
 
@@ -356,19 +262,19 @@ const PAYMENT_DEDUCTION_ROWS = [
 
 function PaymentBreakdownTable({ breakdown }) {
   const row = (key, label, bold) => (
-    <tr key={key} style={{ borderBottom: '1px solid #F1F5F9' }}>
-      <td style={{ padding: '7px 12px', fontWeight: bold ? 800 : 500, color: bold ? C.gray800 : C.gray600 }}>
+    <tr key={key} style={{ borderBottom: `1px solid ${C.line}` }}>
+      <td style={{ padding: '7px 12px', fontWeight: bold ? 600 : 500, color: bold ? C.ink : C.ink2 }}>
         {label}
       </td>
       <td
         style={{
           padding: '7px 12px',
           textAlign: 'right',
-          fontFamily: 'monospace',
-          fontWeight: bold ? 800 : 600,
-          color: breakdown[key] < 0 ? C.red : bold ? C.gray800 : C.gray700,
+          fontFamily: MONO,
+          fontWeight: bold ? 600 : 500,
+          color: breakdown[key] < 0 ? C.bad : bold ? C.ink : C.ink2,
         }}
-      >
+ >
         {fmt(breakdown[key] || 0)}
       </td>
     </tr>
@@ -376,18 +282,18 @@ function PaymentBreakdownTable({ breakdown }) {
   return (
     <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
       <div style={{ overflowX: 'auto', flex: '1 1 320px' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+        <Table>
           <tbody>
             {PAYMENT_COMPONENT_ROWS.map((r) => row(r.key, r.label))}
             {row('settlement_value', 'Bank Settlement Value', true)}
           </tbody>
-        </table>
+        </Table>
       </div>
       <div style={{ overflowX: 'auto', flex: '1 1 220px' }}>
         <p style={{ ...T.label, marginBottom: 6 }}>Withheld at Source</p>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+        <Table>
           <tbody>{PAYMENT_DEDUCTION_ROWS.map((r) => row(r.key, r.label))}</tbody>
-        </table>
+        </Table>
       </div>
     </div>
   );
@@ -448,89 +354,87 @@ export function SkuPaymentDetailRows({ sku, dateQuery, colSpan }) {
   const thD = {
     padding: '5px 8px',
     textAlign: 'right',
-    fontSize: 9.5,
-    fontWeight: 700,
-    color: C.gray400,
-    textTransform: 'uppercase',
-    letterSpacing: '0.03em',
-    borderBottom: '1.5px solid #E2E8F0',
+    fontSize: 11,
+    fontWeight: 600,
+    color: C.faint,
+    borderBottom: `1px solid ${C.line}`,
     whiteSpace: 'nowrap',
   };
-  const tdD = { padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: 11, color: C.gray600, whiteSpace: 'nowrap' };
+  const tdD = { padding: '5px 8px', textAlign: 'right', fontFamily: MONO, fontSize: 11, color: C.ink2, whiteSpace: 'nowrap' };
 
   return (
     <tr>
-      <td colSpan={colSpan} style={{ padding: 0, background: '#FBFBFD', borderBottom: '1px solid #F1F5F9' }}>
+      <td colSpan={colSpan} style={{ padding: 0, background: C.brandSoft, borderBottom: `1px solid ${C.line}` }}>
         <div style={{ padding: '10px 16px 16px 40px' }}>
-          {state.loading && <p style={{ fontSize: 11.5, color: C.gray400 }}>Loading payments…</p>}
-          {state.error && <p style={{ fontSize: 11.5, color: C.red }}>⚠ {state.error}</p>}
+          {state.loading && <p style={{ fontSize: 12, color: C.faint }}>Loading payments…</p>}
+          {state.error && <p style={{ fontSize: 12, color: C.bad }}>{state.error}</p>}
           {!state.loading && !state.error && (
             <div style={{ overflowX: 'auto' }}>
-              <p style={{ fontSize: 11, fontWeight: 700, color: C.gray500, marginBottom: 6 }}>
+              <p style={{ fontSize: 11, fontWeight: 600, color: C.muted, marginBottom: 6 }}>
                 {state.orders.length} order{state.orders.length === 1 ? '' : 's'} for {sku}
               </p>
-              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1280 }}>
+              <Table minWidth={1280}>
                 <thead>
                   <tr>
-                    <th style={{ ...thD, textAlign: 'left' }}>Order ID</th>
-                    <th style={{ ...thD, textAlign: 'left' }}>Order Date</th>
+                    <th style={thD}>Order ID</th>
+                    <th style={thD}>Order Date</th>
                     <th style={thD}>Qty</th>
-                    <th style={{ ...thD, textAlign: 'left' }}>Status</th>
+                    <th style={thD}>Status</th>
                     {PAYMENT_LIST_COLUMNS.map((c) => (
                       <th key={c.key} style={thD}>{c.label}</th>
                     ))}
-                    <th style={{ ...thD, color: C.gray700 }}>Settlement</th>
-                    <th style={{ ...thD, color: C.red }}>Cost</th>
-                    <th style={{ ...thD, color: C.gray700 }}>Net P&L</th>
+                    <th style={thD}>Settlement</th>
+                    <th style={thD}>Cost</th>
+                    <th style={thD}>Net P&L</th>
                   </tr>
                 </thead>
                 <tbody>
                   {state.orders.length === 0 && (
                     <tr>
-                      <td colSpan={18} style={{ padding: 16, textAlign: 'center', color: C.gray400, fontSize: 11.5 }}>
+                      <Td colSpan={18} muted style={{ textAlign: 'center' }}>
                         No orders found for this period.
-                      </td>
+                      </Td>
                     </tr>
                   )}
                   {state.orders.map((o) => (
                     <React.Fragment key={o.order_item_id}>
-                      <tr style={{ borderBottom: o.payments.length > 1 ? 'none' : '1px solid #F1F5F9' }}>
-                        <td style={{ padding: '5px 8px', fontFamily: 'monospace', fontSize: 10.5, color: C.gray600, whiteSpace: 'nowrap' }}>
+                      <tr>
+                        <Td nowrap style={{ fontFamily: MONO }}>
                           {o.order_id}
-                        </td>
-                        <td style={{ padding: '5px 8px', fontSize: 10.5, color: C.gray500, whiteSpace: 'nowrap' }}>
+                        </Td>
+                        <Td nowrap muted>
                           {o.order_date || '—'}
-                        </td>
+                        </Td>
                         <td style={tdD}>{o.quantity}</td>
-                        <td style={{ padding: '5px 8px', fontSize: 10.5, whiteSpace: 'nowrap' }}>
+                        <Td nowrap>
                           {o.is_return ? (
-                            <span style={{ color: C.red }}>↩ {o.return_type}</span>
+                            <span style={{ color: C.bad }}>{o.return_type}</span>
                           ) : (
-                            <span style={{ color: C.green }}>✅ Delivered</span>
+                            <span style={{ color: C.good }}>Delivered</span>
                           )}
                           {o.excluded_reason && (
-                            <span style={{ marginLeft: 4, color: C.gray400, fontStyle: 'italic' }}>
+                            <span style={{ marginLeft: 4, color: C.faint, fontStyle: 'italic' }}>
                               ({o.excluded_reason === 'missing_price' ? 'no price set' : 'not a loss'})
                             </span>
                           )}
-                        </td>
+                        </Td>
                         {PAYMENT_LIST_COLUMNS.map((c) => (
-                          <td key={c.key} style={{ ...tdD, color: o[c.key] < 0 ? C.red : C.gray600 }}>
+                          <Td key={c.key} tone={o[c.key] < 0 ? "bad" : undefined} style={tdD}>
                             {fmt(o[c.key])}
-                          </td>
+                          </Td>
                         ))}
-                        <td style={{ ...tdD, fontWeight: 700, color: o.settlement_value >= 0 ? C.green : C.red }}>
+                        <Td strong tone={o.settlement_value >= 0 ? "good" : "bad"} style={tdD}>
                           {fmt(o.settlement_value)}
-                        </td>
-                        <td style={{ ...tdD, color: o.cost > 0 ? C.red : C.gray300 }}>{o.cost ? `−${fmt(o.cost)}` : '—'}</td>
-                        <td style={{ ...tdD, fontWeight: 800, color: o.net_profit >= 0 ? C.green : C.red }}>
+                        </Td>
+                        <Td tone={o.cost > 0 ? "bad" : undefined} style={tdD}>{o.cost ? `−${fmt(o.cost)}` : '—'}</Td>
+                        <Td strong tone={o.net_profit >= 0 ? "good" : "bad"} style={tdD}>
                           {fmt(o.net_profit)}
-                        </td>
+                        </Td>
                       </tr>
                       {o.payments.length > 1 && (
-                        <tr style={{ borderBottom: '1px solid #F1F5F9' }}>
-                          <td colSpan={18} style={{ padding: '2px 8px 8px 28px' }}>
-                            <span style={{ fontSize: 10, color: C.gray400 }}>
+                        <tr>
+                          <td colSpan={18}>
+                            <span style={{ fontSize: 11, color: C.faint }}>
                               settled across {o.payments.length} instalments:{' '}
                               {o.payments.map((p, i) => (
                                 <span key={p.neft_id}>
@@ -547,7 +451,7 @@ export function SkuPaymentDetailRows({ sku, dateQuery, colSpan }) {
                     </React.Fragment>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           )}
         </div>
@@ -585,15 +489,13 @@ function SkuPaymentListTable({ rows, onRelinked, dateQuery }) {
   const thR = {
     padding: '8px 10px',
     textAlign: 'right',
-    fontSize: 10,
-    fontWeight: 700,
-    color: C.gray500,
-    textTransform: 'uppercase',
-    letterSpacing: '0.04em',
-    borderBottom: '2px solid #E2E8F0',
+    fontSize: 11,
+    fontWeight: 600,
+    color: C.muted,
+    borderBottom: `2px solid ${C.line}`,
     whiteSpace: 'nowrap',
   };
-  const tdR = { padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', color: C.gray600, whiteSpace: 'nowrap' };
+  const tdR = { padding: '8px 10px', textAlign: 'right', fontFamily: MONO, color: C.ink2, whiteSpace: 'nowrap' };
 
   return (
     <div>
@@ -606,121 +508,89 @@ function SkuPaymentListTable({ rows, onRelinked, dateQuery }) {
           flexWrap: 'wrap',
           gap: 10,
         }}
-      >
-        <p style={{ fontSize: 12, fontWeight: 700, color: C.gray600 }}>
+ >
+        <p style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>
           {filtered.length.toLocaleString()} SKUs{' '}
-          <span style={{ fontWeight: 500, color: C.gray400 }}>· click a row to see every individual payment</span>
+          <span style={{ fontWeight: 500, color: C.faint }}>· click a row to see every individual payment</span>
         </p>
-        <input
+        <Input
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
             setPage(1);
           }}
           placeholder="Search SKU…"
-          style={{
-            padding: '7px 12px',
-            borderRadius: 8,
-            border: '1.5px solid #E2E8F0',
-            fontSize: 12,
-            width: 220,
-            fontFamily: 'inherit',
-          }}
-        />
+ size="sm" style={{ width: 220 }}
+ />
       </div>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 1180 }}>
+
+        <Table minWidth={1180}>
           <thead>
-            <tr style={{ background: '#F8FAFC' }}>
+            <tr>
               <th
-                style={{
-                  padding: '8px 10px',
-                  textAlign: 'left',
-                  fontSize: 10,
-                  fontWeight: 700,
-                  color: C.gray500,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                  borderBottom: '2px solid #E2E8F0',
-                  whiteSpace: 'nowrap',
-                }}
-              >
+ >
                 SKU ID
               </th>
-              <th style={{ padding: '8px 10px', textAlign: 'left', fontSize: 10, fontWeight: 700, color: C.gray500,
-                           textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '2px solid #E2E8F0' }}>
+              <th>
                 Pricing
               </th>
-              <th
-                style={{ ...thR, cursor: 'pointer', userSelect: 'none' }}
+              <Th
+ style={thR}
                 onClick={() => toggleSort('order_count')}
-              >
+ >
                 Orders{sortKey === 'order_count' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
-              </th>
+              </Th>
               {PAYMENT_LIST_COLUMNS.map((c) => (
-                <th
+                <Th
                   key={c.key}
-                  style={{ ...thR, cursor: c.key === 'sale_amount' ? 'pointer' : 'default', userSelect: 'none' }}
+ style={thR}
                   onClick={c.key === 'sale_amount' ? () => toggleSort('sale_amount') : undefined}
-                >
+ >
                   {c.label}
                   {sortKey === c.key ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
-                </th>
+                </Th>
               ))}
-              <th
-                style={{ ...thR, cursor: 'pointer', userSelect: 'none', color: C.gray700 }}
+              <Th
+ style={thR}
                 onClick={() => toggleSort('settlement_value')}
-              >
+ >
                 Settlement Value{sortKey === 'settlement_value' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
-              </th>
+              </Th>
             </tr>
           </thead>
           <tbody>
             {visible.length === 0 && (
               <tr>
-                <td colSpan={15} style={{ padding: 30, textAlign: 'center', color: C.gray400, fontSize: 12 }}>
+                <Td colSpan={15} muted style={{ textAlign: 'center' }}>
                   No SKUs match your search.
-                </td>
+                </Td>
               </tr>
             )}
             {visible.map((r, i) => (
               <React.Fragment key={r.sku_id}>
                 <tr
                   onClick={() => setExpanded((e) => ({ ...e, [r.sku_id]: !e[r.sku_id] }))}
-                  style={{
-                    background: expanded[r.sku_id] ? '#FFF8F0' : i % 2 === 0 ? '#fff' : '#FAFBFC',
-                    borderBottom: expanded[r.sku_id] ? 'none' : '1px solid #F1F5F9',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <td style={{ padding: '8px 10px' }}>
+ style={{ cursor: 'pointer' }}
+ >
+                  <td>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <span style={{ fontSize: 10, color: C.gray400, width: 10, display: 'inline-block' }}>
-                        {expanded[r.sku_id] ? '▾' : '▸'}
+                      <span style={{ fontSize: 11, color: C.faint, width: 10, display: 'inline-block' }}>
+                        {<Icon name={expanded[r.sku_id] ? "down" : "right"} size={16} />}
                       </span>
-                      <span
-                        style={{
-                          fontFamily: 'monospace',
-                          fontSize: 11,
-                          color: C.orange,
-                          fontWeight: 600,
-                          background: C.orangeLight,
-                          padding: '2px 6px',
-                          borderRadius: 4,
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
+                      <UiBadge
+ tone="brand"
+ >
                         {r.sku_id}
-                      </span>
+                      </UiBadge>
                     </span>
                   </td>
-                  <td style={{ padding: '8px 10px' }} onClick={(e) => e.stopPropagation()}>
+                  <td onClick={(e) => e.stopPropagation()}>
                     {r.parent_id ? (
-                      <span style={{ fontSize: 10.5, color: C.gray500, whiteSpace: 'nowrap' }}>
-                        ↳ <span style={{ fontWeight: 700, color: C.gray700 }}>{r.parent_id}</span>
+                      <span style={{ fontSize: 11, color: C.muted, whiteSpace: 'nowrap' }}>
+                        ↳ <span style={{ fontWeight: 600, color: C.ink2 }}>{r.parent_id}</span>
                       </span>
                     ) : (
-                      <span style={{ fontSize: 10.5, color: C.gray400, fontStyle: 'italic', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize: 11, color: C.faint, fontStyle: 'italic', whiteSpace: 'nowrap' }}>
                         standalone
                       </span>
                     )}
@@ -730,20 +600,20 @@ function SkuPaymentListTable({ rows, onRelinked, dateQuery }) {
                     {/* No price yet: either add one here, or link it to a parent (above) to inherit that parent's. */}
                     {r.missing_price && (
                       <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: 10.5, fontWeight: 700, color: C.red }}>⚠ no price</span>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: C.bad }}>no price</span>
                         <MissingPriceSkuRow sku={r.sku_id} showSku={false} onSaved={() => onRelinked?.()} />
                       </div>
                     )}
                   </td>
                   <td style={tdR}>{r.order_count}</td>
                   {PAYMENT_LIST_COLUMNS.map((c) => (
-                    <td key={c.key} style={{ ...tdR, color: r[c.key] < 0 ? C.red : C.gray600 }}>
+                    <Td key={c.key} tone={r[c.key] < 0 ? "bad" : undefined} style={tdR}>
                       {fmt(r[c.key])}
-                    </td>
+                    </Td>
                   ))}
-                  <td style={{ ...tdR, fontWeight: 800, color: r.settlement_value >= 0 ? C.green : C.red }}>
+                  <Td strong tone={r.settlement_value >= 0 ? "good" : "bad"} style={tdR}>
                     {fmt(r.settlement_value)}
-                  </td>
+                  </Td>
                 </tr>
                 {expanded[r.sku_id] && (
                   <SkuPaymentDetailRows sku={r.sku_id} dateQuery={dateQuery} colSpan={15} />
@@ -751,8 +621,8 @@ function SkuPaymentListTable({ rows, onRelinked, dateQuery }) {
               </React.Fragment>
             ))}
           </tbody>
-        </table>
-      </div>
+        </Table>
+
       {totalPages > 1 && (
         <div
           style={{
@@ -761,10 +631,10 @@ function SkuPaymentListTable({ rows, onRelinked, dateQuery }) {
             justifyContent: 'space-between',
             marginTop: 12,
             padding: '10px 0 0',
-            borderTop: '1px solid #F1F5F9',
+            borderTop: `1px solid ${C.line}`,
           }}
-        >
-          <span style={{ fontSize: 12, color: C.gray400 }}>
+ >
+          <span style={{ fontSize: 12, color: C.faint }}>
             {Math.min((pageSafe - 1) * PAGE_SIZE + 1, filtered.length)}–
             {Math.min(pageSafe * PAGE_SIZE, filtered.length)} of {filtered.length}
           </span>
@@ -772,14 +642,14 @@ function SkuPaymentListTable({ rows, onRelinked, dateQuery }) {
             <button onClick={() => setPage((p) => p - 1)} disabled={pageSafe === 1} style={pagerBtn(pageSafe === 1)}>
               ← Prev
             </button>
-            <span style={{ fontSize: 12, color: C.gray500, alignSelf: 'center', padding: '0 4px' }}>
+            <span style={{ fontSize: 12, color: C.muted, alignSelf: 'center', padding: '0 4px' }}>
               Page {pageSafe} / {totalPages}
             </span>
             <button
               onClick={() => setPage((p) => p + 1)}
               disabled={pageSafe >= totalPages}
               style={pagerBtn(pageSafe >= totalPages)}
-            >
+ >
               Next →
             </button>
           </div>
@@ -828,12 +698,10 @@ function SkuProfitTable({ rows, onRelinked }) {
   const thR = {
     padding: '8px 10px',
     textAlign: 'right',
-    fontSize: 10,
-    fontWeight: 700,
-    color: C.gray500,
-    textTransform: 'uppercase',
-    letterSpacing: '0.04em',
-    borderBottom: '2px solid #E2E8F0',
+    fontSize: 11,
+    fontWeight: 600,
+    color: C.muted,
+    borderBottom: `2px solid ${C.line}`,
     cursor: 'pointer',
     userSelect: 'none',
     whiteSpace: 'nowrap',
@@ -850,150 +718,117 @@ function SkuProfitTable({ rows, onRelinked }) {
           flexWrap: 'wrap',
           gap: 10,
         }}
-      >
-        <p style={{ fontSize: 12, fontWeight: 700, color: C.gray600 }}>
+ >
+        <p style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>
           {filtered.length.toLocaleString()} SKUs · sorted by profit
         </p>
-        <input
+        <Input
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
             setPage(1);
           }}
           placeholder="Search SKU…"
-          style={{
-            padding: '7px 12px',
-            borderRadius: 8,
-            border: '1.5px solid #E2E8F0',
-            fontSize: 12,
-            width: 220,
-            fontFamily: 'inherit',
-          }}
-        />
+ size="sm" style={{ width: 220 }}
+ />
       </div>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 980 }}>
+
+        <Table minWidth={980}>
           <thead>
-            <tr style={{ background: '#F8FAFC' }}>
+            <tr>
               <th
-                style={{
-                  padding: '8px 10px',
-                  textAlign: 'left',
-                  fontSize: 10,
-                  fontWeight: 700,
-                  color: C.gray500,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                  borderBottom: '2px solid #E2E8F0',
-                }}
-              >
+ >
                 SKU ID
               </th>
-              <th style={{ padding: '8px 10px', textAlign: 'left', fontSize: 10, fontWeight: 700, color: C.gray500,
-                           textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '2px solid #E2E8F0' }}>
+              <th>
                 Pricing
               </th>
-              <th style={{ ...thR, textAlign: 'center', cursor: 'default' }}>Outcomes</th>
+              <th style={{ ...thR, textAlign: 'center' }}>Outcomes</th>
               {SORT_OPTIONS.map((opt) => (
-                <th key={opt.key} style={thR} onClick={() => toggleSort(opt.key)}>
+                <Th key={opt.key} style={thR} onClick={() => toggleSort(opt.key)}>
                   {opt.label}
                   {sortKey === opt.key ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
-                </th>
+                </Th>
               ))}
-              <th style={{ ...thR, cursor: 'default', textAlign: 'left' }}>To Break Even</th>
+              <th style={thR}>To Break Even</th>
             </tr>
           </thead>
           <tbody>
             {visible.length === 0 && (
               <tr>
-                <td colSpan={8} style={{ padding: 30, textAlign: 'center', color: C.gray400, fontSize: 12 }}>
+                <Td colSpan={8} muted style={{ textAlign: 'center' }}>
                   No SKUs match your search.
-                </td>
+                </Td>
               </tr>
             )}
             {visible.map((r, i) => (
               <tr
                 key={r.sku_id}
-                style={{ background: i % 2 === 0 ? '#fff' : '#FAFBFC', borderBottom: '1px solid #F1F5F9' }}
-              >
-                <td style={{ padding: '8px 10px' }}>
-                  <span
-                    style={{
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                      color: C.orange,
-                      fontWeight: 600,
-                      background: C.orangeLight,
-                      padding: '2px 6px',
-                      borderRadius: 4,
-                    }}
-                  >
+ >
+                <td>
+                  <UiBadge
+ tone="brand"
+ >
                     {r.sku_id}
-                  </span>
+                  </UiBadge>
                 </td>
-                <td style={{ padding: '8px 10px' }}>
+                <td>
                   {r.parent_id ? (
-                    <span style={{ fontSize: 10.5, color: C.gray500 }}>
-                      ↳ <span style={{ fontWeight: 700, color: C.gray700 }}>{r.parent_id}</span>
+                    <span style={{ fontSize: 11, color: C.muted }}>
+                      ↳ <span style={{ fontWeight: 600, color: C.ink2 }}>{r.parent_id}</span>
                     </span>
                   ) : (
-                    <span style={{ fontSize: 10.5, color: C.gray400, fontStyle: 'italic' }}>standalone price</span>
+                    <span style={{ fontSize: 11, color: C.faint, fontStyle: 'italic' }}>standalone price</span>
                   )}
                   <div style={{ marginTop: 2 }}>
                     <ParentLinkInline
                       sku={r.sku_id}
                       currentParent={r.parent_id}
                       onDone={() => onRelinked?.()}
-                    />
+ />
                   </div>
                 </td>
-                <td style={{ padding: '8px 10px', textAlign: 'center' }}>
+                <td style={{ textAlign: 'center' }}>
                   <div style={{ display: 'flex', gap: 4, justifyContent: 'center', flexWrap: 'wrap' }}>
-                    {r.delivered_count > 0 && <Badge icon="✅" n={r.delivered_count} color={C.green} />}
-                    {r.return_count > 0 && <Badge icon="↩" n={r.return_count} color={C.red} />}
+                    {r.delivered_count > 0 && <Badge icon="checkCircle" n={r.delivered_count} color={C.good} />}
+                    {r.return_count > 0 && <Badge icon="returns" n={r.return_count} color={C.bad} />}
                   </div>
                 </td>
-                <td
-                  style={{
-                    padding: '8px 10px',
-                    textAlign: 'right',
-                    fontFamily: 'monospace',
-                    fontWeight: 800,
-                    color: r.net_profit >= 0 ? C.green : C.red,
-                  }}
-                >
+                <Td
+ num strong tone={r.net_profit >= 0 ? "good" : "bad"}
+ >
                   {fmt(r.net_profit)}
-                </td>
-                <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', color: C.gray600 }}>
+                </Td>
+                <Td num>
                   {r.order_count}
-                </td>
-                <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', color: C.gray600 }}>
+                </Td>
+                <Td num>
                   {fmt(r.gross_payout)}
-                </td>
-                <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', color: C.red }}>
+                </Td>
+                <Td num tone="bad">
                   {r.total_cost ? fmt(r.total_cost) : '—'}
-                </td>
-                <td style={{ padding: '8px 10px', textAlign: 'left' }}>
+                </Td>
+                <td>
                   {!r.is_loss_making ? (
-                    <span style={{ fontSize: 11, color: C.green, fontWeight: 700 }}>✓ already profitable</span>
+                    <span style={{ fontSize: 11, color: C.good, fontWeight: 600 }}>already profitable</span>
                   ) : r.loss_all_from_returns ? (
-                    <span style={{ fontSize: 11, color: C.red }}>
+                    <span style={{ fontSize: 11, color: C.bad }}>
                       no delivered orders — loss is entirely returns, not fixable by price/cost
                     </span>
                   ) : (
-                    <span style={{ fontSize: 11, color: C.red }}>
+                    <span style={{ fontSize: 11, color: C.bad }}>
                       cut cost (or raise price) by{' '}
-                      <strong style={{ fontFamily: 'monospace' }}>{fmt(r.required_adjustment_per_unit)}</strong>
+                      <strong >{fmt(r.required_adjustment_per_unit)}</strong>
                       /unit across {r.delivered_count} delivered order{r.delivered_count === 1 ? '' : 's'}
-                      <span style={{ color: C.gray400 }}> ({fmt(r.required_total_adjustment)} total)</span>
+                      <span style={{ color: C.faint }}> ({fmt(r.required_total_adjustment)} total)</span>
                     </span>
                   )}
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </Table>
+
       {totalPages > 1 && (
         <div
           style={{
@@ -1002,10 +837,10 @@ function SkuProfitTable({ rows, onRelinked }) {
             justifyContent: 'space-between',
             marginTop: 12,
             padding: '10px 0 0',
-            borderTop: '1px solid #F1F5F9',
+            borderTop: `1px solid ${C.line}`,
           }}
-        >
-          <span style={{ fontSize: 12, color: C.gray400 }}>
+ >
+          <span style={{ fontSize: 12, color: C.faint }}>
             {Math.min((pageSafe - 1) * PAGE_SIZE + 1, filtered.length)}–
             {Math.min(pageSafe * PAGE_SIZE, filtered.length)} of {filtered.length}
           </span>
@@ -1013,14 +848,14 @@ function SkuProfitTable({ rows, onRelinked }) {
             <button onClick={() => setPage((p) => p - 1)} disabled={pageSafe === 1} style={pagerBtn(pageSafe === 1)}>
               ← Prev
             </button>
-            <span style={{ fontSize: 12, color: C.gray500, alignSelf: 'center', padding: '0 4px' }}>
+            <span style={{ fontSize: 12, color: C.muted, alignSelf: 'center', padding: '0 4px' }}>
               Page {pageSafe} / {totalPages}
             </span>
             <button
               onClick={() => setPage((p) => p + 1)}
               disabled={pageSafe >= totalPages}
               style={pagerBtn(pageSafe >= totalPages)}
-            >
+ >
               Next →
             </button>
           </div>
@@ -1034,14 +869,13 @@ function pagerBtn(disabled) {
   return {
     padding: '5px 13px',
     fontSize: 12,
-    borderRadius: 10,
+    borderRadius: R.md,
     cursor: disabled ? 'default' : 'pointer',
     background: 'transparent',
-    color: C.gray600,
-    border: '1.5px solid #E2E8F0',
+    color: C.ink2,
+    border: `1px solid ${C.line}`,
     opacity: disabled ? 0.4 : 1,
-    fontFamily: 'inherit',
-    fontWeight: 600,
+    fontWeight: 500,
   };
 }
 
@@ -1049,15 +883,15 @@ function Badge({ icon, n, color }) {
   return (
     <span
       style={{
-        fontSize: 10,
-        fontWeight: 700,
+        fontSize: 11,
+        fontWeight: 600,
         color,
         background: `${color}14`,
         border: `1px solid ${color}33`,
         padding: '1px 5px',
-        borderRadius: 20,
+        borderRadius: R.full,
       }}
-    >
+ >
       {icon} {n}
     </span>
   );
@@ -1069,10 +903,9 @@ function Badge({ icon, n, color }) {
 const inputStyle = {
   width: 90,
   padding: '5px 8px',
-  borderRadius: 7,
-  border: '1.5px solid #E2E8F0',
+  borderRadius: R.sm,
+  border: `1px solid ${C.line}`,
   fontSize: 12,
-  fontFamily: 'inherit',
 };
 
 export function MissingPriceSkuRow({ sku, onSaved, showSku = true }) {
@@ -1121,28 +954,28 @@ export function MissingPriceSkuRow({ sku, onSaved, showSku = true }) {
           display: 'inline-flex',
           alignItems: 'center',
           gap: 6,
-          background: '#fff',
-          border: `1px solid ${C.redBorder}`,
+          background: C.surface,
+          border: `1px solid ${C.badLine}`,
           padding: '2px 7px',
-          borderRadius: 6,
+          borderRadius: R.sm,
         }}
-      >
-        {showSku && <span style={{ fontFamily: 'monospace', fontSize: 11, color: C.red, fontWeight: 600 }}>{sku}</span>}
+ >
+        {showSku && <span style={{ fontFamily: MONO, fontSize: 11, color: C.bad, fontWeight: 500 }}>{sku}</span>}
         {showSku && <ParentLinkInline sku={sku} currentParent={null} onDone={() => onSaved()} />}
         <button
           onClick={() => setOpen(true)}
           style={{
-            fontFamily: 'monospace',
+            fontFamily: MONO,
             fontSize: 11,
-            color: C.orange,
+            color: C.brand,
             background: 'transparent',
             border: 'none',
             cursor: 'pointer',
-            fontWeight: 800,
+            fontWeight: 600,
             padding: 0,
           }}
-        >
-          ＋ Add Price
+ >
+          Add Price
         </button>
       </div>
     );
@@ -1154,14 +987,14 @@ export function MissingPriceSkuRow({ sku, onSaved, showSku = true }) {
         display: 'flex',
         flexDirection: 'column',
         gap: 6,
-        background: '#fff',
-        border: `1.5px solid ${C.orangeBorder}`,
-        borderRadius: 10,
+        background: C.surface,
+        border: `1px solid ${C.brandLine}`,
+        borderRadius: R.md,
         padding: '10px 12px',
       }}
-    >
-      <span style={{ fontFamily: 'monospace', fontSize: 11, fontWeight: 700, color: C.gray700 }}>{sku}</span>
-      <p style={{ fontSize: 10.5, color: C.gray400, margin: 0 }}>
+ >
+      <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 600, color: C.ink2 }}>{sku}</span>
+      <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
         Setting a price here makes it standalone — use "link to parent" above instead if this SKU shares pricing
         with an existing product.
       </p>
@@ -1172,36 +1005,36 @@ export function MissingPriceSkuRow({ sku, onSaved, showSku = true }) {
           value={itemPrice}
           onChange={(e) => setItemPrice(e.target.value)}
           style={inputStyle}
-        />
+ />
         <input
           type="number"
           placeholder="Packaging"
           value={packagingCost}
           onChange={(e) => setPackagingCost(e.target.value)}
           style={inputStyle}
-        />
+ />
         <input
           type="number"
           placeholder="Tax %"
           value={taxPercent}
           onChange={(e) => setTaxPercent(e.target.value)}
           style={inputStyle}
-        />
+ />
         <button
           onClick={save}
           disabled={saving}
           style={{
             padding: '6px 12px',
-            borderRadius: 7,
+            borderRadius: R.sm,
             border: 'none',
             cursor: saving ? 'default' : 'pointer',
-            background: C.green,
-            color: '#fff',
-            fontWeight: 700,
+            background: C.good,
+            color: C.onBrand,
+            fontWeight: 600,
             fontSize: 12,
             opacity: saving ? 0.6 : 1,
           }}
-        >
+ >
           {saving ? 'Saving…' : 'Save'}
         </button>
         <button
@@ -1209,19 +1042,19 @@ export function MissingPriceSkuRow({ sku, onSaved, showSku = true }) {
           disabled={saving}
           style={{
             padding: '6px 10px',
-            borderRadius: 7,
-            border: '1.5px solid #E2E8F0',
+            borderRadius: R.sm,
+            border: `1px solid ${C.line}`,
             cursor: 'pointer',
             background: 'transparent',
-            color: C.gray500,
-            fontWeight: 600,
+            color: C.muted,
+            fontWeight: 500,
             fontSize: 12,
           }}
-        >
+ >
           Cancel
         </button>
       </div>
-      {err && <span style={{ fontSize: 11, color: C.red, fontWeight: 600 }}>⚠ {err}</span>}
+      {err && <span style={{ fontSize: 11, color: C.bad, fontWeight: 500 }}>{err}</span>}
     </div>
   );
 }
@@ -1309,7 +1142,7 @@ export function FlipkartProfitTab() {
     id: i,
     value: r.count,
     label: r.status,
-    color: (statusMeta[r.status] || {}).color || C.gray400,
+    color: (statusMeta[r.status] || {}).color || C.faint,
   }));
 
   const topProfit = result?.top_profit_skus || [];
@@ -1320,10 +1153,10 @@ export function FlipkartProfitTab() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div>
-        <h2 style={{ fontSize: 18, fontWeight: 800, color: C.gray800, marginBottom: 4 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 600, color: C.ink, marginBottom: 4 }}>
           Flipkart Profit — Settlement Report Upload
         </h2>
-        <p style={{ fontSize: 12, color: C.gray400 }}>
+        <p style={{ fontSize: 12, color: C.faint }}>
           Upload a Flipkart Settlement Report (.xlsx) and each order item's Bank Settlement Value is matched to its
           Seller SKU's cost (same SKU pricing used for Meesho) to compute profit or loss. A returned item deducts no
           cost, and only counts if the settlement itself was actually negative. Rows are saved — re-uploading the same
@@ -1336,8 +1169,8 @@ export function FlipkartProfitTab() {
 
       {loading && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '50px 0', gap: 12 }}>
-          <CircularProgress color="primary" />
-          <span style={{ fontSize: 13, color: C.gray400 }}>Matching SKUs and computing profit…</span>
+          <Spinner />
+          <span style={{ fontSize: 13, color: C.faint }}>Matching SKUs and computing profit…</span>
         </div>
       )}
 
@@ -1346,8 +1179,8 @@ export function FlipkartProfitTab() {
           <div
             style={{
               ...T.card,
-              background: `linear-gradient(135deg, ${pos ? '#ECFDF5' : '#FFF1F2'} 0%, #fff 65%)`,
-              border: `1.5px solid ${pos ? C.greenBorder : C.redBorder}`,
+              background: `linear-gradient(135deg, ${pos ? C.goodSoft : C.badSoft} 0%, #fff 65%)`,
+              border: `1px solid ${pos ? C.goodLine : C.badLine}`,
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'flex-start',
@@ -1355,78 +1188,50 @@ export function FlipkartProfitTab() {
               gap: 24,
               padding: '22px 26px',
             }}
-          >
+ >
             <div>
               <p
                 style={{
                   fontSize: 11,
-                  fontWeight: 700,
-                  color: C.gray400,
-                  letterSpacing: '0.12em',
+                  fontWeight: 600,
+                  color: C.faint,
                   marginBottom: 8,
-                  textTransform: 'uppercase',
                 }}
-              >
+ >
                 Net P&L — {fileName}
               </p>
               <p
                 style={{
                   fontSize: 42,
-                  fontWeight: 900,
-                  fontFamily: 'monospace',
-                  color: pos ? C.green : C.red,
+                  fontWeight: 700,
+
+                  color: pos ? C.good : C.bad,
                   lineHeight: 1,
-                  letterSpacing: '-0.03em',
                 }}
-              >
+ >
                 {pos ? '+' : ''}
                 {fmt(netProfit)}
               </p>
               <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                <span
-                  style={{
-                    background: pos ? C.greenLight : C.redLight,
-                    color: pos ? C.green : C.red,
-                    border: `1px solid ${pos ? C.greenBorder : C.redBorder}`,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    padding: '3px 12px',
-                    borderRadius: 20,
-                  }}
-                >
-                  {pos ? '✅ Profitable' : '❌ Loss'}
-                </span>
-                <span
-                  style={{
-                    background: '#F8FAFC',
-                    color: C.gray600,
-                    border: '1px solid #E2E8F0',
-                    fontSize: 11,
-                    fontWeight: 600,
-                    padding: '3px 12px',
-                    borderRadius: 20,
-                  }}
-                >
+                <UiBadge
+ tone={pos ? "good" : "bad"}
+ >
+                  {pos ? "Profitable" : "Loss"}
+                </UiBadge>
+                <UiBadge
+ >
                   {(totals.order_count ?? 0).toLocaleString()} order items scored
-                </span>
+                </UiBadge>
                 {result.created != null && (
-                  <span
-                    style={{
-                      background: '#EFF6FF',
-                      color: C.blue,
-                      border: '1px solid #BFDBFE',
-                      fontSize: 11,
-                      fontWeight: 600,
-                      padding: '3px 12px',
-                      borderRadius: 20,
-                    }}
-                  >
-                    💾 saved — {result.created} new · {result.updated} updated
-                  </span>
+                  <UiBadge
+ tone="info"
+ >
+                    saved — {result.created} new · {result.updated} updated
+                  </UiBadge>
                 )}
               </div>
               {totals.is_loss_making && (
-                <p style={{ fontSize: 12, color: C.gray600, marginTop: 12, maxWidth: 520, lineHeight: 1.5 }}>
+                <p style={{ fontSize: 12, color: C.ink2, marginTop: 12, maxWidth: 520, lineHeight: 1.5 }}>
                   {totals.loss_all_from_returns ? (
                     <>
                       This loss has <strong>no delivered orders</strong> behind it — every scored order item was a
@@ -1436,9 +1241,9 @@ export function FlipkartProfitTab() {
                   ) : (
                     <>
                       To break even, cut cost (or raise selling price) by{' '}
-                      <strong style={{ color: C.red }}>{fmt(totals.required_adjustment_per_unit)}</strong> per
+                      <strong style={{ color: C.bad }}>{fmt(totals.required_adjustment_per_unit)}</strong> per
                       delivered unit, averaged across every delivered order this period — that closes the{' '}
-                      <strong style={{ color: C.red }}>{fmt(totals.required_total_adjustment)}</strong> gap. See the
+                      <strong style={{ color: C.bad }}>{fmt(totals.required_total_adjustment)}</strong> gap. See the
                       "To Break Even" column in the SKU-wise table below for which SKUs need it most.
                     </>
                   )}
@@ -1447,82 +1252,55 @@ export function FlipkartProfitTab() {
             </div>
             <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap' }}>
               {[
-                { label: 'Settlement Value', value: fmt(totals.gross_payout), color: C.gray800 },
-                { label: 'Cost Deducted', value: fmt(totals.total_cost), color: C.red },
+                { label: 'Settlement Value', value: fmt(totals.gross_payout), color: C.ink },
+                { label: 'Cost Deducted', value: fmt(totals.total_cost), color: C.bad },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{ textAlign: 'right' }}>
                   <p
                     style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      color: C.gray400,
-                      letterSpacing: '0.07em',
-                      textTransform: 'uppercase',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: C.faint,
                       marginBottom: 5,
                     }}
-                  >
+ >
                     {label}
                   </p>
-                  <p style={{ fontSize: 20, fontWeight: 800, fontFamily: 'monospace', color }}>{value}</p>
+                  <p style={{ fontSize: 20, fontWeight: 600, color }}>{value}</p>
                 </div>
               ))}
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-            <KPICard
-              label="Order Items Saved"
-              value={(result.saved_order_count ?? 0).toLocaleString()}
-              accent={C.gray600}
-              sub="persisted across uploads"
-            />
-            <KPICard
-              label="Order Items Scored"
-              value={(totals.order_count ?? 0).toLocaleString()}
-              accent={C.blue}
-              sub="Delivered / Returned"
-            />
+          <StatGrid>
+            <Stat label="Order Items Saved" value={(result.saved_order_count ?? 0).toLocaleString()} sub="persisted across uploads" />
+            <Stat label="Order Items Scored" value={(totals.order_count ?? 0).toLocaleString()} sub="Delivered / Returned" />
             {result.total_rows != null && (
-              <KPICard label="Rows in Last Upload" value={result.total_rows.toLocaleString()} accent={C.gray400} />
+              <Stat label="Rows in Last Upload" value={result.total_rows.toLocaleString()} />
             )}
             {result.invalid_rows != null && (
-              <KPICard
-                label="Invalid Rows Skipped"
-                value={result.invalid_rows.toLocaleString()}
-                accent={C.gray400}
-                sub="missing Seller SKU"
-              />
+              <Stat label="Invalid Rows Skipped" value={result.invalid_rows.toLocaleString()} sub="missing Seller SKU" />
             )}
-            <KPICard
-              label="SKUs Missing Pricing"
-              value={result.missing_price_count.toLocaleString()}
-              accent={result.missing_price_count > 0 ? C.red : C.green}
-              sub={
+            <Stat label="SKUs Missing Pricing" value={result.missing_price_count.toLocaleString()} sub={
                 result.missing_price_count > 0
                   ? `${fmt(result.missing_price_settlement_sum)} settlement excluded`
                   : 'all matched'
-              }
-            />
+              } />
             {result.non_loss_excluded_count > 0 && (
-              <KPICard
-                label="Non-Loss Returns Excluded"
-                value={result.non_loss_excluded_count.toLocaleString()}
-                accent={C.gray400}
-                sub={`${fmt(result.non_loss_excluded_sum)} — returned, settlement wasn't negative`}
-              />
+              <Stat label="Non-Loss Returns Excluded" value={result.non_loss_excluded_count.toLocaleString()} sub={`${fmt(result.non_loss_excluded_sum)} — returned, settlement wasn't negative`} />
             )}
-          </div>
+          </StatGrid>
 
           {result.missing_price_count > 0 && (
             <div
-              style={{ ...T.card, background: '#FFF1F2', border: `1.5px solid ${C.redBorder}`, padding: '14px 20px' }}
-            >
-              <p style={{ fontSize: 13, fontWeight: 700, color: C.red, marginBottom: 6 }}>
-                ⚠ {result.missing_price_count} order item(s) excluded — SKU has no pricing set, so cost couldn't be
+              style={{ ...T.card, background: C.badSoft, border: `1px solid ${C.badLine}`, padding: '14px 20px' }}
+ >
+              <p style={{ fontSize: 13, fontWeight: 600, color: C.bad, marginBottom: 6 }}>
+                {result.missing_price_count} order item(s) excluded — SKU has no pricing set, so cost couldn't be
                 computed
-                {refreshing && <span style={{ fontWeight: 500, color: C.gray400 }}> · refreshing…</span>}
+                {refreshing && <span style={{ fontWeight: 500, color: C.faint }}> · refreshing…</span>}
               </p>
-              <p style={{ fontSize: 12, color: C.gray600, marginBottom: 10 }}>
+              <p style={{ fontSize: 12, color: C.ink2, marginBottom: 10 }}>
                 {fmt(result.missing_price_settlement_sum)} of settlement from these items is <strong>not</strong>{' '}
                 included above. Add a price below and the profit updates immediately — no re-upload needed.
               </p>
@@ -1548,7 +1326,7 @@ export function FlipkartProfitTab() {
                   diverging
                   valueFormatter={fmt}
                   height={230}
-                />
+ />
               </SectionCard>
             )}
             {pieData.length > 0 && (
@@ -1562,7 +1340,7 @@ export function FlipkartProfitTab() {
             <SectionCard
               title="Biggest Winners & Losers"
               subtitle="Top loss-making and top profit-making SKUs across all saved order items"
-            >
+ >
               <AppBarChart
                 dataset={tornadoData}
                 indexKey="sku"
@@ -1571,7 +1349,7 @@ export function FlipkartProfitTab() {
                 layout="horizontal"
                 valueFormatter={fmt}
                 height={Math.max(160, tornadoData.length * 28)}
-              />
+ />
             </SectionCard>
           )}
 
@@ -1581,12 +1359,12 @@ export function FlipkartProfitTab() {
                 dataset={result.monthly_trend}
                 indexKey="month"
                 series={[
-                  { dataKey: 'gross', label: 'Settlement', color: C.blue },
-                  { dataKey: 'net', label: 'Net P&L', color: C.green },
+                  { dataKey: 'gross', label: 'Settlement', color: C.info },
+                  { dataKey: 'net', label: 'Net P&L', color: C.good },
                 ]}
                 valueFormatter={fmt}
                 height={240}
-              />
+ />
             </SectionCard>
           )}
 
@@ -1594,7 +1372,7 @@ export function FlipkartProfitTab() {
             <SectionCard
               title="Payment Reconciliation"
               subtitle="How the Bank Settlement Value was made up, straight from the settlement report — independent of SKU pricing"
-            >
+ >
               <PaymentBreakdownTable breakdown={result.payment_breakdown} />
             </SectionCard>
           )}
@@ -1603,7 +1381,7 @@ export function FlipkartProfitTab() {
             <SectionCard
               title="Full Payment List — SKU-wise"
               subtitle="Every SKU that was settled, with the full breakdown of how its amount was settled and the final Bank Settlement Value — includes SKUs with no price set yet and return-only SKUs"
-            >
+ >
               <SkuPaymentListTable rows={result.sku_payment_list} onRelinked={refresh} dateQuery={dateQuery()} />
             </SectionCard>
           )}
@@ -1628,7 +1406,7 @@ export function FlipkartProfitTab() {
       )}
 
       {!loading && !error && result?.saved_order_count === 0 && (
-        <p style={{ fontSize: 12, color: C.gray400, textAlign: 'center', padding: '20px 0' }}>
+        <p style={{ fontSize: 12, color: C.faint, textAlign: 'center', padding: '20px 0' }}>
           {result.has_any_rows
             ? `No Flipkart order items fall within ${periodLabel} — try a different period above.`
             : `Upload a Flipkart Settlement Report to see the profit / loss breakdown for ${periodLabel}.`}

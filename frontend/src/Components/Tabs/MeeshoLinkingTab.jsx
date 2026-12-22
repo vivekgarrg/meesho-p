@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { API, C, S, btn, Tag, useIsMobile } from "../../App";
-import { CircularProgress } from "@mui/material";
+import {
+  Alert, Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Spinner, Stat, StatGrid, Table, Tabs, Td, confirm, useIsMobile,
+} from "../../ui";
+import { API } from "../../lib/apiBase";
 import { Photo, courierTone } from "./OrderScanTab";
 import { sounds, isMuted, setMuted } from "../../lib/sounds";
-import { SubTabs, useTabParam } from "../shared/SubTabs";
+import { useTabParam } from "../shared/TabbedPage";
 import { BarcodeScanner } from "../shared/BarcodeScanner";
 
 /*
@@ -30,15 +32,15 @@ const time = (iso) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "
 const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 // Where each link stands on Meesho now (meesho_linking.link_state), from its latest Ready to ship / Shipped lists.
 const STATE = {
-  linked: { label: "Linked on Meesho", tag: "green" },
-  other_packet: { label: "Different packet on Meesho", tag: "red" },
-  linked_here_only: { label: "Not on Meesho yet", tag: "amber" },
-  not_seen: { label: "Not in Meesho's lists", tag: "gray" },
+  linked: { label: "Linked on Meesho", tone: "good" },
+  other_packet: { label: "Different packet on Meesho", tone: "bad" },
+  linked_here_only: { label: "Not on Meesho yet", tone: "warn" },
+  not_seen: { label: "Not in Meesho's lists", tone: "neutral" },
 };
 const CHECK = {
-  MATCH: { label: "Matches Meesho", tag: "green" },
-  UNKNOWN: { label: "Not in Meesho data yet", tag: "gray" },
-  OVERRIDDEN: { label: "Linked anyway", tag: "amber" },
+  MATCH: { label: "Matches Meesho", tone: "good" },
+  UNKNOWN: { label: "Not in Meesho data yet", tone: "neutral" },
+  OVERRIDDEN: { label: "Linked anyway", tone: "warn" },
 };
 
 const TIMEOUT_MS = 30000;
@@ -66,27 +68,27 @@ function LinkedCard({ r }) {
   const l = r.link;
   const t = courierTone(l.courier || "");
   return (
-    <div role="status" style={{ background: C.greenLight, border: `2px solid ${C.greenBorder}`, borderRadius: 14, padding: 12,
-      display: "flex", gap: 12, alignItems: "center", color: "#166534" }}>
+    <div role="status" style={{ background: C.goodSoft, border: `2px solid ${C.goodLine}`, borderRadius: R.lg, padding: 12,
+      display: "flex", gap: 12, alignItems: "center", color: C.good }}>
       <Photo url={p.image_url} fallback={p.image_fallback_url} size={72} />
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: 17, fontWeight: 900 }}>✓ {r.relinked ? "Relinked on Meesho" : "Linked"} & packed{r.ms != null ? <span style={{ fontSize: 12, fontWeight: 700, color: "#15803D" }}> · {secs(r.ms)}</span> : null}</div>
+        <div style={{ fontSize: 16, fontWeight: 700 }}>{r.relinked ? "Relinked on Meesho" : "Linked"} & packed{r.ms != null ? <span style={{ fontSize: 12, fontWeight: 600, color: C.good }}> · {secs(r.ms)}</span> : null}</div>
         <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap", marginTop: 2 }}>
-          <span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: 16, color: C.gray900, wordBreak: "break-all" }}>{p.sku || l.sku || "—"}</span>
-          {p.size ? <span style={{ fontSize: 13, fontWeight: 700, color: C.gray600 }}>{p.size}</span> : null}
-          <span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: 15, borderRadius: 6, padding: "0 7px",
-            color: (p.qty || 1) > 1 ? "#fff" : C.orange, background: (p.qty || 1) > 1 ? C.red : C.orangeLight }}>×{p.qty || 1}</span>
+          <span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 16, color: C.ink, wordBreak: "break-all" }}>{p.sku || l.sku || "—"}</span>
+          {p.size ? <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>{p.size}</span> : null}
+          <span style={{ fontWeight: 700, fontSize: 16, borderRadius: R.sm, padding: "0 7px",
+            color: (p.qty || 1) > 1 ? C.onBrand : C.brand, background: (p.qty || 1) > 1 ? C.bad : C.brandSoft }}>×{p.qty || 1}</span>
         </div>
-        <div style={{ fontSize: 12.5, color: C.gray700, marginTop: 3, wordBreak: "break-word" }}>
-          <span style={{ fontWeight: 800, color: t.fg, background: t.bg, border: `1px solid ${t.border}`, borderRadius: 6, padding: "0 6px", marginRight: 6 }}>
+        <div style={{ fontSize: 13, color: C.ink2, marginTop: 3, wordBreak: "break-word" }}>
+          <span style={{ fontWeight: 600, color: t.fg, background: t.bg, border: `1px solid ${t.border}`, borderRadius: R.sm, padding: "0 6px", marginRight: 6 }}>
             {l.courier || (l.carrier_id ? `Courier #${l.carrier_id}` : "Courier not known")}</span>
-          <span style={{ fontFamily: "monospace" }}>{l.awb}</span> ↔ <span style={{ fontFamily: "monospace" }}>{l.packet_id}</span>
+          <span style={{ fontFamily: MONO }}>{l.awb}</span> <span style={{ fontFamily: MONO }}>{l.packet_id}</span>
           {" · "}{l.business_name}{l.sub_order_no ? ` · ${l.sub_order_no}` : ""}
         </div>
-        {" "}{CHECK[l.check] && l.check !== "MATCH" && <Tag variant={CHECK[l.check].tag}>{CHECK[l.check].label}</Tag>}
-        {r.previous_packet && r.previous_packet !== l.packet_id && <div style={{ fontSize: 12.5 }}>Was linked to {r.previous_packet} before.</div>}
-        {r.already_scanned && <div style={{ fontSize: 12.5 }}>Scanned before at the desk — now marked packed.</div>}
-        {r.via && r.via !== l.business_name && <div style={{ fontSize: 12.5 }}>Sent through {r.via}'s Meesho session — {l.business_name}'s isn't connected right now.</div>}
+        {" "}{CHECK[l.check] && l.check !== "MATCH" && <Badge tone={CHECK[l.check].tone}>{CHECK[l.check].label}</Badge>}
+        {r.previous_packet && r.previous_packet !== l.packet_id && <div style={{ fontSize: 13 }}>Was linked to {r.previous_packet} before.</div>}
+        {r.already_scanned && <div style={{ fontSize: 13 }}>Scanned before at the desk — now marked packed.</div>}
+        {r.via && r.via !== l.business_name && <div style={{ fontSize: 13 }}>Sent through {r.via}'s Meesho session — {l.business_name}'s isn't connected right now.</div>}
       </div>
     </div>
   );
@@ -126,65 +128,65 @@ function Logs({ onChanged }) {
   };
 
   return (
-    <div style={{ ...S.card, padding: 0, overflow: "hidden" }}>
-      <div style={{ padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.gray100}` }}>
-        <span style={{ fontWeight: 800, fontSize: 14.5, flex: 1, minWidth: 140 }}>Log</span>
-        <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 13, fontWeight: 700 }}>
+    <Card pad={false}>
+      <div style={{ padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.sunken}` }}>
+        <span style={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 140 }}>Log</span>
+        <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 13, fontWeight: 600 }}>
           <input type="checkbox" checked={errorsOnly} onChange={(e) => setErrorsOnly(e.target.checked)} /> Open problems only
         </label>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search AWB, packet, error…" style={{ ...S.inp, width: 220 }} />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search AWB, packet, error…" style={{ width: 220 }} />
       </div>
       {note && (
-        <div style={{ padding: "8px 14px", fontSize: 13, fontWeight: 700, color: note.ok ? C.green : C.red, display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ padding: "8px 14px", fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad, display: "flex", gap: 8, alignItems: "center" }}>
           {note.text}
-          {note.canRelink && <button onClick={() => retry(note.log, false, true)} style={{ ...btn("ghost", "sm"), color: "#7C3AED" }}>↻ Relink on Meesho</button>}
-          {note.canOverride && !note.canRelink && <button onClick={() => retry(note.log, true)} style={{ ...btn("ghost", "sm"), color: "#B45309" }}>Link anyway</button>}
+          {note.canRelink && <Button icon="refresh" onClick={() => retry(note.log, false, true)} size="sm">Relink on Meesho</Button>}
+          {note.canOverride && !note.canRelink && <Button onClick={() => retry(note.log, true)} size="sm">Link anyway</Button>}
         </div>
       )}
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
-          <thead><tr>{["When", "What", "AWB", "Packet", "Result", "By", ""].map((h) => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
+
+        <Table>
+          <thead><tr>{["When", "What", "AWB", "Packet", "Result", "By", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
-            {data?.logs.length === 0 && <tr><td colSpan={7} style={{ ...S.td, textAlign: "center", color: C.gray400, padding: 20 }}>{errorsOnly ? "No open problems." : "Nothing logged yet."}</td></tr>}
+            {data?.logs.length === 0 && <tr><Td colSpan={7} muted style={{ textAlign: "center" }}>{errorsOnly ? "No open problems." : "Nothing logged yet."}</Td></tr>}
             {data?.logs.map((l) => {
               const e = editing[l.id];
               const fixable = !l.ok && !l.resolved && ["LINK", "RELINK", "RETRY"].includes(l.action);
               return (
-                <tr key={l.id} style={{ background: !l.ok && !l.resolved ? "#FEF2F2" : undefined }}>
-                  <td style={{ ...S.td, whiteSpace: "nowrap", color: C.gray500 }}>{when(l.at)}</td>
-                  <td style={S.td}>{l.action.toLowerCase()}{l.business_name ? <div style={{ fontSize: 11, color: C.gray400 }}>{l.business_name}</div> : null}</td>
-                  <td style={{ ...S.td, fontFamily: "monospace" }}>
-                    {e ? <input value={e.awb} onChange={(ev) => setEditing({ ...editing, [l.id]: { ...e, awb: clean(ev.target.value) } })} style={{ ...S.inp, width: 150, padding: "3px 6px" }} />
+                <tr key={l.id} style={{ background: !l.ok && !l.resolved ? C.badSoft : undefined }}>
+                  <Td nowrap muted>{when(l.at)}</Td>
+                  <td>{l.action.toLowerCase()}{l.business_name ? <div style={{ fontSize: 11, color: C.faint }}>{l.business_name}</div> : null}</td>
+                  <td style={{ fontFamily: MONO }}>
+                    {e ? <Input value={e.awb} onChange={(ev) => setEditing({ ...editing, [l.id]: { ...e, awb: clean(ev.target.value) } })} style={{ width: 150 }} />
                       : l.awb || "—"}
                   </td>
-                  <td style={{ ...S.td, fontFamily: "monospace" }}>
-                    {e ? <input value={e.packet_id} onChange={(ev) => setEditing({ ...editing, [l.id]: { ...e, packet_id: clean(ev.target.value) } })} style={{ ...S.inp, width: 150, padding: "3px 6px" }} />
+                  <td style={{ fontFamily: MONO }}>
+                    {e ? <Input value={e.packet_id} onChange={(ev) => setEditing({ ...editing, [l.id]: { ...e, packet_id: clean(ev.target.value) } })} style={{ width: 150 }} />
                       : l.packet_id || "—"}
                   </td>
-                  <td style={{ ...S.td, maxWidth: 380 }}>
-                    {l.ok ? <Tag variant="green">OK</Tag> : l.resolved ? <Tag variant="gray">Handled</Tag> : <Tag variant="red">Failed</Tag>}
-                    {l.error && <div style={{ fontSize: 12, color: l.ok || l.resolved ? C.gray500 : C.red, marginTop: 3 }}>{l.error}</div>}
+                  <td style={{ maxWidth: 380 }}>
+                    {l.ok ? <Badge tone="good">OK</Badge> : l.resolved ? <Badge>Handled</Badge> : <Badge tone="bad">Failed</Badge>}
+                    {l.error && <div style={{ fontSize: 12, color: l.ok || l.resolved ? C.muted : C.bad, marginTop: 3 }}>{l.error}</div>}
                   </td>
-                  <td style={{ ...S.td, color: C.gray500 }}>{l.user || "—"}</td>
-                  <td style={{ ...S.td, whiteSpace: "nowrap" }}>
-                    {fixable && !e && <button onClick={() => setEditing({ ...editing, [l.id]: { awb: l.awb, packet_id: l.packet_id } })} style={btn("ghost", "sm")}>Edit</button>}
-                    {fixable && <button onClick={() => retry(l)} disabled={busy === l.id} style={{ ...btn("primary", "sm"), marginLeft: 4 }}>{busy === l.id ? "…" : "Retry"}</button>}
-                    {!l.ok && <button onClick={() => handled(l)} style={{ ...btn("ghost", "sm"), marginLeft: 4 }}>{l.resolved ? "Reopen" : "Mark handled"}</button>}
-                  </td>
+                  <Td muted>{l.user || "—"}</Td>
+                  <Td nowrap>
+                    {fixable && !e && <Button onClick={() => setEditing({ ...editing, [l.id]: { awb: l.awb, packet_id: l.packet_id } })} size="sm">Edit</Button>}
+                    {fixable && <Button onClick={() => retry(l)} disabled={busy === l.id} variant="primary" size="sm" style={{ marginLeft: 4 }}>{busy === l.id ? "…" : "Retry"}</Button>}
+                    {!l.ok && <Button onClick={() => handled(l)} size="sm" style={{ marginLeft: 4 }}>{l.resolved ? "Reopen" : "Mark handled"}</Button>}
+                  </Td>
                 </tr>
               );
             })}
           </tbody>
-        </table>
-      </div>
+        </Table>
+
       {data && data.total > data.page_size && (
-        <div style={{ padding: 10, display: "flex", gap: 8, justifyContent: "center", alignItems: "center", fontSize: 12.5 }}>
-          <button disabled={page <= 1} onClick={() => setPage(page - 1)} style={btn("ghost", "sm")}>‹ Newer</button>
+        <div style={{ padding: 10, display: "flex", gap: 8, justifyContent: "center", alignItems: "center", fontSize: 13 }}>
+          <Button icon="back" disabled={page <= 1} onClick={() => setPage(page - 1)} size="sm">Newer</Button>
           Page {page} of {Math.ceil(data.total / data.page_size)}
-          <button disabled={page * data.page_size >= data.total} onClick={() => setPage(page + 1)} style={btn("ghost", "sm")}>Older ›</button>
+          <Button iconRight="next" disabled={page * data.page_size >= data.total} onClick={() => setPage(page + 1)} size="sm">Older</Button>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -206,29 +208,29 @@ function BlockingError({ e, onOk, onOverride, onRelink }) {
   return (
     <div role="alertdialog" aria-modal="true" aria-labelledby="link-error-title"
       style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(127,29,29,.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div style={{ ...S.card, maxWidth: 520, width: "100%", padding: 22, display: "flex", flexDirection: "column", gap: 12, borderTop: `6px solid ${already ? "#D97706" : C.red}` }}>
-        <div id="link-error-title" style={{ fontSize: 20, fontWeight: 900, color: already ? "#92400E" : C.red }}>
+      <Card style={{ maxWidth: 520, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
+        <div id="link-error-title" style={{ fontSize: 20, fontWeight: 700, color: already ? C.warn : C.bad }}>
           {e.code === "already_linked_here" ? "⚠ Already linked here" : already ? "⚠ Already linked on Meesho" : cancelled ? "✕ Order cancelled" : "✕ Not linked"} — not marked packed
         </div>
-        <div style={{ fontSize: 15, color: C.gray800, lineHeight: 1.5, fontWeight: 600 }}>{e.error || "Meesho didn't link it."}</div>
-        <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 12px", fontSize: 13.5 }}>
-          <span style={{ color: C.gray500 }}>AWB</span><b style={{ fontFamily: "monospace" }}>{e.awb || "—"}</b>
-          <span style={{ color: C.gray500 }}>Packet</span><b style={{ fontFamily: "monospace" }}>{e.packet || "—"}</b>
-          {e.meesho_code && <><span style={{ color: C.gray500 }}>Meesho said</span><span style={{ fontFamily: "monospace" }}>{e.meesho_code}</span></>}
+        <div style={{ fontSize: 16, color: C.ink, lineHeight: 1.5, fontWeight: 500 }}>{e.error || "Meesho didn't link it."}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 12px", fontSize: 13 }}>
+          <span style={{ color: C.muted }}>AWB</span><b style={{ fontFamily: MONO }}>{e.awb || "—"}</b>
+          <span style={{ color: C.muted }}>Packet</span><b style={{ fontFamily: MONO }}>{e.packet || "—"}</b>
+          {e.meesho_code && <><span style={{ color: C.muted }}>Meesho said</span><span >{e.meesho_code}</span></>}
         </div>
         {onRelink ? (
-          <div style={{ fontSize: 13, color: "#5B21B6", background: "#F5F3FF", border: "1px solid #DDD6FE", borderRadius: 10, padding: "8px 10px", lineHeight: 1.45 }}>
-            Packed with another label? <b>Relink on Meesho</b> moves packet <b style={{ fontFamily: "monospace" }}>{e.packet}</b> to
-            AWB <b style={{ fontFamily: "monospace" }}>{e.awb}</b> on Meesho (its own relink) — and marks it packed here.
-          </div>
+          <Alert tone="brand">
+            Packed with another label? <b>Relink on Meesho</b> moves packet <b style={{ fontFamily: MONO }}>{e.packet}</b> to
+            AWB <b style={{ fontFamily: MONO }}>{e.awb}</b> on Meesho (its own relink) — and marks it packed here.
+          </Alert>
         ) : null}
-        <div style={{ fontSize: 12.5, color: C.gray500 }}>Put this parcel aside and check it. It's in the log below{onRelink ? " — or relink it if this label is the right one" : onOverride ? " — or link it anyway if the packet is right" : ""}.</div>
+        <div style={{ fontSize: 13, color: C.muted }}>Put this parcel aside and check it. It's in the log below{onRelink ? " — or relink it if this label is the right one" : onOverride ? " — or link it anyway if the packet is right" : ""}.</div>
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-          {onRelink && <button onClick={onRelink} onKeyDown={stopKeys} style={{ ...btn("ghost", "lg"), color: "#6D28D9", borderColor: "#C4B5FD" }}>↻ Relink on Meesho</button>}
-          {onOverride && !onRelink && <button onClick={onOverride} onKeyDown={stopKeys} style={btn("ghost", "lg")}>Link anyway</button>}
-          <button onClick={onOk} onKeyDown={stopKeys} style={{ ...btn("primary", "lg"), minWidth: 140 }}>OK — next</button>
+          {onRelink && <Button icon="refresh" onClick={onRelink} onKeyDown={stopKeys} size="lg">Relink on Meesho</Button>}
+          {onOverride && !onRelink && <Button onClick={onOverride} onKeyDown={stopKeys} size="lg">Link anyway</Button>}
+          <Button onClick={onOk} onKeyDown={stopKeys} variant="primary" size="lg" style={{ minWidth: 140 }}>OK — next</Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -248,25 +250,10 @@ const named = (c) => !UNNAMED.has(String(c || "").trim().toLowerCase());
 
 // The board's kinds of parcel, in the order a desk deals with them.
 const KINDS = [
-  { k: "to_pack", label: "To pack", hint: "Label made, not scanned here yet", color: C.orange },
-  { k: "packed", label: "Packed · waiting pickup", hint: "Scanned here, or already linked to a packet on Meesho; the courier hasn't picked it up yet", color: "#15803D" },
-  { k: "cancelled_after", label: "Packed, then cancelled", hint: "Cancelled after packing — the parcel is here: keep it aside", color: C.red },
+  { k: "to_pack", label: "To pack", hint: "Label made, not scanned here yet", color: C.brand },
+  { k: "packed", label: "Packed · waiting pickup", hint: "Scanned here, or already linked to a packet on Meesho; the courier hasn't picked it up yet", color: C.good },
+  { k: "cancelled_after", label: "Packed, then cancelled", hint: "Cancelled after packing — the parcel is here: keep it aside", color: C.bad },
 ];
-
-/** One big number with its label — the board's tiles. */
-function Tile({ label, value, sub, color, on, onClick, big }) {
-  return (
-    <button onClick={onClick} aria-pressed={on} title={sub}
-      style={{ textAlign: "left", fontFamily: "inherit", cursor: onClick ? "pointer" : "default", minWidth: 0,
-        background: on ? `${color}14` : C.white, border: `2px solid ${on ? color : C.gray200}`, borderLeft: `6px solid ${color}`,
-        borderRadius: 12, padding: big ? "12px 14px" : "9px 12px", display: "flex", flexDirection: "column", gap: 2 }}>
-      <span style={{ fontSize: 12, fontWeight: 800, color: C.gray600 }}>{label}</span>
-      <span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: big ? 34 : 26, color: value ? color : C.gray300, lineHeight: 1.1,
-        fontVariantNumeric: "tabular-nums", transition: "color .2s" }}>{value ?? "—"}</span>
-      {sub && <span style={{ fontSize: 11.5, color: C.gray500, lineHeight: 1.3 }}>{sub}</span>}
-    </button>
-  );
-}
 
 /** Everything still here: the totals, and each courier with its packed parcels by the day they were packed. */
 function WithUsBoard({ w, kind, setKind, courier, setCourier, isMobile }) {
@@ -274,30 +261,29 @@ function WithUsBoard({ w, kind, setKind, courier, setCourier, isMobile }) {
   const t = w.totals;
   const done = t.with_us > 0 && t.to_pack + t.no_label + t.meesho_only === 0;
   return (
-    <section style={{ ...S.card, padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
+    <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-        <span style={{ fontSize: 16, fontWeight: 900, color: C.gray900 }}>With us now</span>
-        <span style={{ fontSize: 12.5, color: C.gray500, flex: 1, minWidth: 200 }}>
+        <span style={{ fontSize: 16, fontWeight: 700, color: C.ink }}>With us now</span>
+        <span style={{ fontSize: 13, color: C.muted, flex: 1, minWidth: 200 }}>
           Every Meesho order not picked up by the courier yet, whatever day it's from — from Meesho's Ready to ship
           {w.read_at ? ` (read ${when(w.read_at)})` : ""} and every scan here, counted the moment it's linked.
         </span>
-        <span style={{ fontSize: 14, fontWeight: 900, color: done ? C.green : C.orange }}>
+        <span style={{ fontSize: 14, fontWeight: 700, color: done ? C.good : C.brand }}>
           {t.with_us === 0 ? "Nothing waiting" : done ? "✓ Everything here is packed" : `${t.to_pack + t.no_label + t.meesho_only} still to pack`}
         </span>
       </div>
-      <div style={{ display: "grid", gap: 10, gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fit, minmax(150px, 1fr))" }}>
-        <Tile big label="With us" value={t.with_us} color={C.gray900} sub="packed + to pack" on={!kind} onClick={() => setKind(null)} />
+      <StatGrid>
+        <Stat label="With us" value={t.with_us} sub="packed + to pack" onClick={() => setKind(null)} active={!kind} />
         {KINDS.map((x) => (
-          <Tile key={x.k} label={x.label} value={t[x.k]} color={x.color} on={kind === x.k}
-            sub={x.k === "to_pack" && t.overdue ? `${t.overdue} past dispatch-by` : x.hint} onClick={() => setKind(kind === x.k ? null : x.k)} />
+          <Stat key={x.k} label={x.label} value={t[x.k]} sub={x.k === "to_pack" && t.overdue ? `${t.overdue} past dispatch-by` : x.hint} onClick={() => setKind(kind === x.k ? null : x.k)} active={kind === x.k} tone={x.color} />
         ))}
-      </div>
+      </StatGrid>
       {w.packed_by_day.length > 0 && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontSize: 12.5 }}>
-          <span style={{ fontWeight: 800, color: C.gray600 }}>Packed, waiting pickup:</span>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
+          <span style={{ fontWeight: 600, color: C.ink2 }}>Packed, waiting pickup:</span>
           {w.packed_by_day.map((d) => (
-            <span key={d.day} style={{ background: C.greenLight, color: "#166534", borderRadius: 999, padding: "2px 10px", fontWeight: 800 }}>
-              {dayName(d.day)} · {d.count}</span>
+            <Badge key={d.day} tone="good">
+              {dayName(d.day)} · {d.count}</Badge>
           ))}
         </div>
       )}
@@ -310,28 +296,27 @@ function WithUsBoard({ w, kind, setKind, courier, setCourier, isMobile }) {
             const pct = c.with_us ? (100 * c.packed) / c.with_us : 0;
             return (
               <button key={c.courier} onClick={() => setCourier(on ? null : c.courier)} aria-pressed={on}
-                style={{ textAlign: "left", fontFamily: "inherit", cursor: "pointer", minWidth: 0, background: on ? tone.bg : C.white,
-                  border: `2px solid ${on ? tone.solid : tone.border}`, borderTop: `5px solid ${tone.solid}`, borderRadius: 12, padding: "10px 12px",
+                style={{ textAlign: "left", cursor: "pointer", minWidth: 0, background: on ? tone.bg : C.surface,
+                  border: `2px solid ${on ? tone.solid : tone.border}`, borderRadius: R.lg, padding: "10px 12px",
                   display: "flex", flexDirection: "column", gap: 6 }}>
                 <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                  <span style={{ fontWeight: 900, color: tone.fg, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.courier}</span>
-                  <span style={{ fontFamily: "monospace", fontWeight: 900, color: C.gray900 }}>{c.with_us} with us</span>
+                  <span style={{ fontWeight: 700, color: tone.fg, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.courier}</span>
+                  <span style={{ fontWeight: 700, color: C.ink }}>{c.with_us} with us</span>
                 </span>
                 <span style={{ display: "flex", gap: 12, alignItems: "baseline" }}>
-                  <span><span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: 26, color: "#15803D" }}>{c.packed}</span>
-                    <span style={{ fontSize: 12, color: C.gray500 }}> packed</span></span>
-                  <span><span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: 26, color: left ? C.orange : C.gray300 }}>{left}</span>
-                    <span style={{ fontSize: 12, color: C.gray500 }}> to pack</span></span>
+                  <span><span style={{ fontWeight: 700, fontSize: 24, color: C.good }}>{c.packed}</span>
+                    <span style={{ fontSize: 12, color: C.muted }}> packed</span></span>
+                  <span><span style={{ fontWeight: 700, fontSize: 24, color: left ? C.brand : C.lineStrong }}>{left}</span>
+                    <span style={{ fontSize: 12, color: C.muted }}> to pack</span></span>
                 </span>
-                <span style={{ height: 6, borderRadius: 99, background: C.gray100, overflow: "hidden" }}>
-                  <span style={{ display: "block", height: "100%", width: `${pct}%`, background: left ? tone.solid : C.green, transition: "width .3s" }} /></span>
+                <span style={{ height: 6, borderRadius: R.full, background: C.sunken, overflow: "hidden" }}>
+                  <span style={{ display: "block", height: "100%", width: `${pct}%`, background: left ? tone.solid : C.good }} /></span>
                 {c.packed_by_day.length > 0 && (
                   <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                    {c.packed_by_day.map((d) => <span key={d.day} style={{ fontSize: 11.5, fontWeight: 800, background: C.greenLight, color: "#166534",
-                      borderRadius: 999, padding: "1px 8px" }}>{dayName(d.day)} {d.count}</span>)}
+                    {c.packed_by_day.map((d) => <Badge key={d.day} tone="good">{dayName(d.day)} {d.count}</Badge>)}
                   </span>
                 )}
-                <span style={{ fontSize: 11.5, color: C.gray500 }}>
+                <span style={{ fontSize: 12, color: C.muted }}>
                   {[c.to_pack && `${c.to_pack} labelled`, c.no_label && `${c.no_label} no label`, c.meesho_only && `${c.meesho_only} on Meesho only`,
                     c.overdue && `${c.overdue} overdue`, c.cancelled_after && `${c.cancelled_after} cancelled after packing`].filter(Boolean).join(" · ") || (left ? "" : "✓ all packed")}
                 </span>
@@ -340,7 +325,7 @@ function WithUsBoard({ w, kind, setKind, courier, setCourier, isMobile }) {
           })}
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -363,23 +348,23 @@ function BoardOrders({ w, kind, setKind, courier, setCourier, isMobile }) {
   KINDS.forEach((x) => (w.orders[x.k] || []).forEach((o) => kindOf.set(o, x)));
   const tabs = [{ k: null, label: "Still to pack", n: w.totals.to_pack + w.totals.no_label + w.totals.meesho_only }, ...KINDS.map((x) => ({ k: x.k, label: x.label, n: w.totals[x.k] }))];
   return (
-    <section id="not-scanned" style={{ ...S.card, padding: 0, overflow: "hidden", scrollMarginTop: 12 }}>
-      <div style={{ padding: "10px 14px", display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", borderBottom: `1px solid ${C.gray100}` }}>
+    <Card id="not-scanned" pad={false} style={{ scrollMarginTop: 12 }}>
+      <div style={{ padding: "10px 14px", display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", borderBottom: `1px solid ${C.sunken}` }}>
         {tabs.map((t) => (
-          <button key={t.k || "all"} onClick={() => setKind(t.k)} aria-pressed={kind === t.k}
-            style={{ ...btn(kind === t.k ? "ghostOrange" : "ghost", "sm"), minHeight: 36 }}>{t.label} · {t.n}</button>
+          <Button key={t.k || "all"} onClick={() => setKind(t.k)} aria-pressed={kind === t.k}
+ variant={kind === t.k ? "soft" : "secondary"} size="sm">{t.label} · {t.n}</Button>
         ))}
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, AWB, sub-order, packet…"
-          style={{ ...S.inp, width: isMobile ? "100%" : 240, minHeight: 38, marginLeft: isMobile ? 0 : "auto" }} />
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, AWB, sub-order, packet…"
+ style={{ width: isMobile ? "100%" : 240, marginLeft: isMobile ? 0 : "auto" }} />
       </div>
       {courier && (
-        <div style={{ padding: "6px 14px", fontSize: 12.5, borderBottom: `1px solid ${C.gray100}` }}>
-          Showing {courier} only · <button onClick={() => setCourier(null)} style={{ ...btn("ghost", "sm"), padding: "0 8px" }}>All couriers</button>
+        <div style={{ padding: "6px 14px", fontSize: 13, borderBottom: `1px solid ${C.sunken}` }}>
+          Showing {courier} only · <Button onClick={() => setCourier(null)} size="sm">All couriers</Button>
         </div>
       )}
-      {meta && <div style={{ padding: "6px 14px", fontSize: 12, color: C.gray500 }}>{meta.hint}</div>}
+      {meta && <div style={{ padding: "6px 14px", fontSize: 12, color: C.muted }}>{meta.hint}</div>}
       {rows.length === 0 ? (
-        <div style={{ padding: 22, textAlign: "center", fontSize: 14, fontWeight: 800, color: list.length ? C.gray500 : C.green }}>
+        <div style={{ padding: 22, textAlign: "center", fontSize: 14, fontWeight: 600, color: list.length ? C.muted : C.good }}>
           {list.length ? "Nothing matches." : k === "to_pack_all" ? "✓ Every parcel here is packed." : "None."}</div>
       ) : (
         <div style={{ maxHeight: isMobile ? "none" : 640, overflowY: isMobile ? "visible" : "auto" }}>
@@ -387,30 +372,30 @@ function BoardOrders({ w, kind, setKind, courier, setCourier, isMobile }) {
             const t = courierTone(items[0].courier);
             return (
               <div key={name}>
-                <div style={{ position: "sticky", top: 0, zIndex: 1, padding: "6px 14px", background: t.bg, color: t.fg, fontWeight: 900, fontSize: 13,
+                <div style={{ position: "sticky", top: 0, zIndex: 1, padding: "6px 14px", background: t.bg, color: t.fg, fontWeight: 700, fontSize: 13,
                   borderTop: `1px solid ${t.border}`, borderBottom: `1px solid ${t.border}` }}>{name} · {items.length}</div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 290px), 1fr))" }}>
                   {items.map((o) => {
                     const ko = kindOf.get(o);
                     return (
                       <div key={`${o.business_id}-${o.sub_order_no}-${o.awb}`} style={{ display: "flex", gap: 10, alignItems: "center", padding: "9px 12px",
-                        borderBottom: `1px solid ${C.gray100}`, borderRight: `1px solid ${C.gray100}`, minWidth: 0,
-                        background: o.overdue ? "#FFF7ED" : undefined }}>
+                        borderBottom: `1px solid ${C.sunken}`, borderRight: `1px solid ${C.sunken}`, minWidth: 0,
+                        background: o.overdue ? C.warnSoft : undefined }}>
                         <Photo url={o.image_url} fallback={o.image_fallback_url} size={48} />
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 14, color: C.gray900, wordBreak: "break-all" }}>
-                            {o.sku || "—"}{o.size && o.size !== "Free Size" ? <span style={{ fontWeight: 700, color: C.gray500, fontSize: 12 }}> · {o.size}</span> : null}
-                            {(o.qty || 1) > 1 && <span style={{ marginLeft: 6, color: "#fff", background: C.red, borderRadius: 6, padding: "0 6px" }}>×{o.qty}</span>}
+                          <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 14, color: C.ink, wordBreak: "break-all" }}>
+                            {o.sku || "—"}{o.size && o.size !== "Free Size" ? <span style={{ fontWeight: 600, color: C.muted, fontSize: 12 }}> · {o.size}</span> : null}
+                            {(o.qty || 1) > 1 && <span style={{ marginLeft: 6, color: C.onBrand, background: C.bad, borderRadius: R.sm, padding: "0 6px" }}>×{o.qty}</span>}
                           </div>
-                          <div style={{ fontSize: 12, color: C.gray600, marginTop: 2, wordBreak: "break-all" }}>
-                            <span style={{ fontFamily: "monospace" }}>{o.awb || "no AWB yet"}</span>
-                            {o.packet_id ? <> ↔ <span style={{ fontFamily: "monospace" }}>{o.packet_id}</span></> : null}
+                          <div style={{ fontSize: 12, color: C.ink2, marginTop: 2, wordBreak: "break-all" }}>
+                            <span style={{ fontFamily: MONO }}>{o.awb || "no AWB yet"}</span>
+                            {o.packet_id ? <> <span style={{ fontFamily: MONO }}>{o.packet_id}</span></> : null}
                             {o.business_name ? ` · ${o.business_name}` : ""}</div>
-                          <div style={{ fontSize: 11.5, color: C.gray400, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                            <span style={{ fontFamily: "monospace" }}>{o.sub_order_no}</span>
-                            {o.dispatch_by && <span style={{ color: o.overdue ? C.red : C.gray500, fontWeight: o.overdue ? 800 : 600 }}>dispatch by {dayName(o.dispatch_by)}</span>}
+                          <div style={{ fontSize: 12, color: C.faint, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            <span style={{ fontFamily: MONO }}>{o.sub_order_no}</span>
+                            {o.dispatch_by && <span style={{ color: o.overdue ? C.bad : C.muted, fontWeight: o.overdue ? 600 : 500 }}>dispatch by {dayName(o.dispatch_by)}</span>}
                             {o.linked_at && <span>packed {when(o.linked_at)}</span>}
-                            {k === "to_pack_all" && ko && ko.k !== "to_pack" && <span style={{ color: ko.color, fontWeight: 800 }}>{ko.label.toLowerCase()}</span>}
+                            {k === "to_pack_all" && ko && ko.k !== "to_pack" && <span style={{ color: ko.color, fontWeight: 600 }}>{ko.label.toLowerCase()}</span>}
                           </div>
                         </div>
                       </div>
@@ -422,7 +407,7 @@ function BoardOrders({ w, kind, setKind, courier, setCourier, isMobile }) {
           })}
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -445,34 +430,34 @@ function TodayProgress({ w, plan, count, cancelledAfter, session, at, courier, s
   const couriers = w.by_courier.filter((c) => named(c.courier) && c.with_us > 0)
     .map((c) => ({ courier: c.courier, total: c.with_us, linked: c.packed, left: c.to_pack + c.no_label + c.meesho_only }));
   return (
-    <section style={{ ...S.card, padding: isMobile ? 12 : 16, display: "flex", flexDirection: "column", gap: 12 }}>
+    <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 13, fontWeight: 800, color: C.gray600 }}>With us now</span>
+        <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>With us now</span>
         <LiveDot at={at} />
-        <span style={{ marginLeft: "auto", fontSize: 12.5, color: C.gray600 }}><b style={{ color: "#15803D" }}>{count ?? 0}</b> packed today</span>
+        <span style={{ marginLeft: "auto", fontSize: 13, color: C.ink2 }}><b style={{ color: C.good }}>{count ?? 0}</b> packed today</span>
       </div>
       <div style={{ display: "flex", alignItems: "flex-end", gap: 14, flexWrap: "wrap" }}>
         <div style={{ lineHeight: 1 }}>
-          <span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: isMobile ? 40 : 48, color: done ? "#15803D" : C.gray900 }}>{packed}</span>
-          <span style={{ fontSize: 16, fontWeight: 800, color: C.gray400 }}> / {total} packed</span>
+          <span style={{ fontWeight: 700, fontSize: isMobile ? 40 : 48, color: done ? C.good : C.ink }}>{packed}</span>
+          <span style={{ fontSize: 16, fontWeight: 600, color: C.faint }}> / {total} packed</span>
         </div>
-        <div style={{ fontSize: 15, fontWeight: 900, color: done ? "#15803D" : left ? C.orange : C.gray400, paddingBottom: 4 }}>
+        <div style={{ fontSize: 16, fontWeight: 700, color: done ? C.good : left ? C.brand : C.faint, paddingBottom: 4 }}>
           {total === 0 ? "Nothing waiting" : done ? "✓ All packed" : `${left} left to pack`}
         </div>
       </div>
-      <div style={{ height: 10, borderRadius: 99, background: C.gray100, overflow: "hidden" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div style={{ width: `${pct}%`, height: "100%", borderRadius: 99, background: done ? "#16A34A" : C.orange, transition: "width .4s" }} />
+      <div style={{ height: 10, borderRadius: R.full, background: C.sunken, overflow: "hidden" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div style={{ width: `${pct}%`, height: "100%", borderRadius: R.full, background: done ? C.good : C.brand }} />
       </div>
-      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12.5, color: C.gray600 }}>
-        <span>This session <b style={{ color: C.gray900 }}>{session.length}</b>{recent ? ` · ${(recent / 10).toFixed(1)}/min` : ""}</span>
-        <span>Last scan <b style={{ color: C.gray900 }}>{since == null ? "—" : since < 60 ? `${since}s ago` : since < 3600 ? `${Math.floor(since / 60)} min ago` : time(new Date(lastAt).toISOString())}</b></span>
-        {t0.overdue ? <span style={{ color: C.red, fontWeight: 700 }}>{t0.overdue} past dispatch-by</span> : null}
-        {t0.cancelled_after || cancelledAfter ? <span style={{ color: C.red, fontWeight: 700 }}>{t0.cancelled_after || cancelledAfter} cancelled after packing — keep aside</span> : null}
-        {plan?.total ? <span>Today's labels <b style={{ color: C.gray900 }}>{plan.linked}/{plan.total}</b></span> : null}
+      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13, color: C.ink2 }}>
+        <span>This session <b style={{ color: C.ink }}>{session.length}</b>{recent ? ` · ${(recent / 10).toFixed(1)}/min` : ""}</span>
+        <span>Last scan <b style={{ color: C.ink }}>{since == null ? "—" : since < 60 ? `${since}s ago` : since < 3600 ? `${Math.floor(since / 60)} min ago` : time(new Date(lastAt).toISOString())}</b></span>
+        {t0.overdue ? <span style={{ color: C.bad, fontWeight: 600 }}>{t0.overdue} past dispatch-by</span> : null}
+        {t0.cancelled_after || cancelledAfter ? <span style={{ color: C.bad, fontWeight: 600 }}>{t0.cancelled_after || cancelledAfter} cancelled after packing — keep aside</span> : null}
+        {plan?.total ? <span>Today's labels <b style={{ color: C.ink }}>{plan.linked}/{plan.total}</b></span> : null}
       </div>
       {couriers.length > 0 && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: "4px 16px",
-          borderTop: `1px solid ${C.gray100}`, paddingTop: 10 }}>
+          borderTop: `1px solid ${C.sunken}`, paddingTop: 10 }}>
           {couriers.map((c) => {
             const t = courierTone(c.courier);
             const on = courier === c.courier;
@@ -480,22 +465,22 @@ function TodayProgress({ w, plan, count, cancelledAfter, session, at, courier, s
             return (
               <button key={c.courier} onClick={() => setCourier(on ? null : c.courier)} aria-pressed={on}
                 style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "2px 10px", alignItems: "center", textAlign: "left",
-                  border: `1.5px solid ${on ? t.solid : "transparent"}`, background: on ? t.bg : "transparent", borderRadius: 10,
-                  padding: "6px 8px", cursor: "pointer", fontFamily: "inherit", minHeight: 0 }}>
-                <span style={{ fontWeight: 800, fontSize: 13.5, color: t.fg, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.courier}</span>
-                <span style={{ fontSize: 12.5, color: C.gray600, whiteSpace: "nowrap" }}>
-                  <b style={{ fontFamily: "monospace", color: c.left ? C.gray900 : "#15803D" }}>{c.linked}/{c.total}</b>
-                  {c.left ? <span style={{ color: C.orange, fontWeight: 800 }}> · {c.left} left</span> : " ✓"}
+                  border: `1px solid ${on ? t.solid : "transparent"}`, background: on ? t.bg : "transparent", borderRadius: R.md,
+                  padding: "6px 8px", cursor: "pointer", minHeight: 0 }}>
+                <span style={{ fontWeight: 600, fontSize: 13, color: t.fg, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.courier}</span>
+                <span style={{ fontSize: 13, color: C.ink2, whiteSpace: "nowrap" }}>
+                  <b style={{ color: c.left ? C.ink : C.good }}>{c.linked}/{c.total}</b>
+                  {c.left ? <span style={{ color: C.brand, fontWeight: 600 }}> · {c.left} left</span> : " ✓"}
                 </span>
-                <span style={{ gridColumn: "1 / -1", height: 5, borderRadius: 99, background: C.gray100, overflow: "hidden" }}>
-                  <span style={{ display: "block", height: "100%", width: `${cp}%`, background: c.left ? t.solid : "#16A34A", transition: "width .4s" }} />
+                <span style={{ gridColumn: "1 / -1", height: 5, borderRadius: R.full, background: C.sunken, overflow: "hidden" }}>
+                  <span style={{ display: "block", height: "100%", width: `${cp}%`, background: c.left ? t.solid : C.good }} />
                 </span>
               </button>
             );
           })}
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -516,23 +501,22 @@ function ScanLists({ w, courier, setCourier, isMobile }) {
   const rows = show === "left" ? left : packed;
   const seg = (k, label, n, color) => (
     <button key={k} onClick={() => setShow(k)} aria-pressed={show === k}
-      style={{ flex: 1, border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13.5, fontWeight: 800, cursor: "pointer", fontFamily: "inherit",
-        background: show === k ? C.white : "transparent", color: show === k ? color : C.gray500,
-        boxShadow: show === k ? "0 1px 3px rgba(15,23,42,.12)" : "none" }}>{label} · {n}</button>
+      style={{ flex: 1, border: "none", borderRadius: R.md, padding: "8px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer",
+        background: show === k ? C.surface : "transparent", color: show === k ? color : C.muted }}>{label} · {n}</button>
   );
   return (
-    <section style={{ ...S.card, padding: 0, overflow: "hidden" }}>
-      <div style={{ padding: isMobile ? 10 : 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", borderBottom: `1px solid ${C.gray100}` }}>
-        <div role="tablist" style={{ display: "flex", gap: 3, padding: 3, borderRadius: 10, background: C.gray100, flex: isMobile ? "1 1 100%" : "0 0 300px" }}>
-          {seg("left", "Left to pack", nLeft, C.orange)}
+    <Card pad={false}>
+      <div style={{ padding: isMobile ? 10 : 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", borderBottom: `1px solid ${C.sunken}` }}>
+        <div role="tablist" style={{ display: "flex", gap: 3, padding: 3, borderRadius: R.md, background: C.sunken, flex: isMobile ? "1 1 100%" : "0 0 300px" }}>
+          {seg("left", "Left to pack", nLeft, C.brand)}
           {seg("packed", "Packed", w.totals.packed, "#15803D")}
         </div>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, AWB, sub-order…" aria-label="Search parcels"
-          style={{ ...S.inp, flex: 1, minWidth: 160, minHeight: 38 }} />
-        {courier && <button onClick={() => setCourier(null)} style={{ ...btn("ghost", "sm") }}>{courier} ✕</button>}
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, AWB, sub-order…" aria-label="Search parcels"
+ style={{ flex: 1, minWidth: 160 }} />
+        {courier && <Button onClick={() => setCourier(null)} size="sm">{courier} </Button>}
       </div>
       {rows.length === 0 ? (
-        <div style={{ padding: 22, textAlign: "center", fontSize: 14, fontWeight: 800, color: show === "left" && !needle && !courier ? C.green : C.gray500 }}>
+        <div style={{ padding: 22, textAlign: "center", fontSize: 14, fontWeight: 600, color: show === "left" && !needle && !courier ? C.good : C.muted }}>
           {needle || courier ? "Nothing matches." : show === "left" ? "✓ Every parcel with us is packed." : "Nothing packed and waiting for pickup."}
         </div>
       ) : (
@@ -542,25 +526,25 @@ function ScanLists({ w, courier, setCourier, isMobile }) {
             const t = courierTone(o.courier || "");
             return (
               <div key={`${o.business_id}-${o.sub_order_no}-${o.awb}`}
-                style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 12px", borderBottom: `1px solid ${C.gray100}`,
-                  borderRight: isMobile ? "none" : `1px solid ${C.gray100}`, minWidth: 0,
-                  background: o.overdue && show === "left" ? "#FFF7ED" : undefined }}>
+                style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 12px", borderBottom: `1px solid ${C.sunken}`,
+                  borderRight: isMobile ? "none" : `1px solid ${C.sunken}`, minWidth: 0,
+                  background: o.overdue && show === "left" ? C.warnSoft : undefined }}>
                 <Photo url={o.image_url} fallback={o.image_fallback_url} size={44} />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
-                    <span style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 13.5, color: C.gray900, wordBreak: "break-all" }}>{o.sku || "—"}</span>
-                    {o.size && o.size !== "Free Size" ? <span style={{ fontSize: 12, color: C.gray500, fontWeight: 700 }}>{o.size}</span> : null}
-                    {(o.qty || 1) > 1 && <span style={{ fontSize: 12, fontWeight: 900, color: "#fff", background: C.red, borderRadius: 6, padding: "0 6px" }}>×{o.qty}</span>}
+                    <span style={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: C.ink, wordBreak: "break-all" }}>{o.sku || "—"}</span>
+                    {o.size && o.size !== "Free Size" ? <span style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{o.size}</span> : null}
+                    {(o.qty || 1) > 1 && <span style={{ fontSize: 12, fontWeight: 700, color: C.onBrand, background: C.bad, borderRadius: R.sm, padding: "0 6px" }}>×{o.qty}</span>}
                   </div>
-                  <div style={{ fontSize: 12, color: C.gray500, display: "flex", gap: 6, flexWrap: "wrap", marginTop: 2 }}>
-                    {named(o.courier) && <span style={{ fontWeight: 800, color: t.fg }}>{o.courier}</span>}
-                    <span style={{ fontFamily: "monospace", wordBreak: "break-all" }}>{o.awb || "no label yet"}{show === "packed" && o.packet_id ? ` ↔ ${o.packet_id}` : ""}</span>
+                  <div style={{ fontSize: 12, color: C.muted, display: "flex", gap: 6, flexWrap: "wrap", marginTop: 2 }}>
+                    {named(o.courier) && <span style={{ fontWeight: 600, color: t.fg }}>{o.courier}</span>}
+                    <span style={{ fontFamily: MONO, wordBreak: "break-all" }}>{o.awb || "no label yet"}{show === "packed" && o.packet_id ? ` ↔ ${o.packet_id}` : ""}</span>
                     {o.business_name && <span>· {o.business_name}</span>}
                   </div>
-                  <div style={{ fontSize: 11.5, color: C.gray400, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {show === "packed" && o.linked_at && <span style={{ color: "#15803D", fontWeight: 700 }}>packed {when(o.linked_at)}</span>}
-                    {show === "left" && o.dispatch_by && <span style={{ color: o.overdue ? C.red : C.gray500, fontWeight: o.overdue ? 800 : 600 }}>dispatch by {dayName(o.dispatch_by)}</span>}
-                    {show === "packed" && o.on_meesho && <span style={{ color: "#15803D", fontWeight: 700 }}>linked on Meesho</span>}
+                  <div style={{ fontSize: 12, color: C.faint, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {show === "packed" && o.linked_at && <span style={{ color: C.good, fontWeight: 600 }}>packed {when(o.linked_at)}</span>}
+                    {show === "left" && o.dispatch_by && <span style={{ color: o.overdue ? C.bad : C.muted, fontWeight: o.overdue ? 600 : 500 }}>dispatch by {dayName(o.dispatch_by)}</span>}
+                    {show === "packed" && o.on_meesho && <span style={{ color: C.good, fontWeight: 600 }}>linked on Meesho</span>}
                   </div>
                 </div>
               </div>
@@ -568,7 +552,7 @@ function ScanLists({ w, courier, setCourier, isMobile }) {
           })}
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -579,9 +563,9 @@ function LiveDot({ at }) {
   const stale = !at || Date.now() - at.getTime() > 20000;
   return (
     <span title={at ? `Counts read at ${at.toLocaleTimeString("en-IN")}` : "Not read yet"}
-      style={{ display: "inline-flex", gap: 4, alignItems: "center", fontSize: 10.5, fontWeight: 800, color: stale ? C.gray400 : C.green,
-        textTransform: "uppercase", letterSpacing: ".05em" }}>
-      <span aria-hidden style={{ width: 7, height: 7, borderRadius: 99, background: stale ? C.gray300 : C.green }} />
+      style={{ display: "inline-flex", gap: 4, alignItems: "center", fontSize: 11, fontWeight: 600, color: stale ? C.faint : C.good,
+         }}>
+      <span aria-hidden style={{ width: 7, height: 7, borderRadius: R.full, background: stale ? C.lineStrong : C.good }} />
       {stale ? "Reconnecting" : "Live"}
     </span>
   );
@@ -876,7 +860,7 @@ export function MeeshoLinkingTab() {
     setChecking(false);
   };
   const unlink = async (l) => {
-    if (!window.confirm(`Unlink AWB ${l.awb} from packet ${l.packet_id}? (It stays packed in Order Scan.)`)) return;
+    if (!(await confirm(`Unlink AWB ${l.awb} from packet ${l.packet_id}? (It stays packed in Order Scan.)`))) return;
     await call(`${l.id}/`, "DELETE");
     load(); setLogKey((k) => k + 1);
   };
@@ -894,7 +878,7 @@ export function MeeshoLinkingTab() {
   };
 
   blockedRef.current = blocked;
-  if (!data) return <div style={{ display: "flex", justifyContent: "center", padding: 60 }}><CircularProgress style={{ color: C.orange }} /></div>;
+  if (!data) return <Loading />;
   const r = result;
 
   return (
@@ -914,159 +898,156 @@ export function MeeshoLinkingTab() {
           onClose={() => { setCamera(false); camPending.current = { awb: null, packet: null }; setCamStep(null); }}
           latestAction={blocked ? (
             <div style={{ display: "flex", gap: 8 }}>
-              <button onClick={acknowledge} style={{ ...btn("primary", "md"), flex: 1 }}>OK — next parcel</button>
+              <Button onClick={acknowledge} variant="primary" style={{ flex: 1 }}>OK — next parcel</Button>
               {blocked.can_relink
-                ? <button onClick={relinkBlocked} style={{ ...btn("ghost", "md"), color: "#fff", borderColor: "rgba(196,181,253,.8)" }}>↻ Relink</button>
-                : blocked.can_override && <button onClick={() => link(blocked.awb, blocked.packet, true)} style={{ ...btn("ghost", "md"), color: "#fff", borderColor: "rgba(255,255,255,.5)" }}>Link anyway</button>}
+                ? <Button icon="refresh" onClick={relinkBlocked} >Relink</Button>
+                : blocked.can_override && <Button onClick={() => link(blocked.awb, blocked.packet, true)} >Link anyway</Button>}
             </div>
           ) : camStep ? (
-            <button onClick={() => { camPending.current = { awb: null, packet: null }; setCamStep(null); }}
-              style={{ ...btn("ghost", "sm"), color: "#fff", borderColor: "rgba(255,255,255,.4)", alignSelf: "flex-start" }}>Start this parcel again</button>
+            <Button onClick={() => { camPending.current = { awb: null, packet: null }; setCamStep(null); }}
+ size="sm" style={{ alignSelf: "flex-start" }}>Start this parcel again</Button>
           ) : null}
-        />
+ />
       )}
 
-      <SubTabs value={view} onChange={setView} tabs={[
-        { key: "scan", label: "Scan", icon: "⌗", count: data.with_us ? `${data.with_us.totals.packed}/${data.with_us.totals.with_us}` : null, color: "#9F2089" },
-        { key: "with-us", label: "With us", icon: "📦", count: data.with_us?.totals.with_us ?? null, color: "#9F2089" },
+      <Tabs value={view} onChange={setView} tabs={[
+        { key: "scan", label: "Scan", icon: "scan", count: data.with_us ? `${data.with_us.totals.packed}/${data.with_us.totals.with_us}` : null },
+        { key: "with-us", label: "With us", icon: "inventory", count: data.with_us?.totals.with_us ?? null },
       ]} />
 
       {view === "scan" && <>
         {/* The scanner: AWB, then packet — Enter (a scanner sends it) moves on and links. */}
-        <div style={{ ...S.card, padding: isMobile ? 12 : 16, display: "flex", flexDirection: "column", gap: 10, borderTop: `4px solid #9F2089` }}>
+        <Card style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 12.5, color: C.gray500, flex: 1 }}>Scan the label's AWB, then the packet QR. A chirp means linked; an alarm means stop and look.</span>
-            <button onClick={() => { const m = !muted; setMuted(m); setMute(m); if (!m) sounds.ok(); }} aria-pressed={!muted} aria-label={muted ? "Sound off" : "Sound on"}
-              style={{ ...btn("ghost", "sm"), minHeight: 34, padding: "4px 10px" }}>{muted ? "🔇" : "🔊"}</button>
+            <span style={{ fontSize: 13, color: C.muted, flex: 1 }}>Scan the label's AWB, then the packet QR. A chirp means linked; an alarm means stop and look.</span>
+            <Button icon="soundOff" onClick={() => { const m = !muted; setMuted(m); setMute(m); if (!m) sounds.ok(); }} aria-pressed={!muted} aria-label={muted ? "Sound off" : "Sound on"}
+ size="sm">{muted ? "" : ""}</Button>
           </div>
           <div style={{ display: "grid", gap: 10, gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr) auto", alignItems: "end" }}>
             <form onSubmit={onAwbEnter} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <label htmlFor="link-awb" style={{ fontSize: 12.5, fontWeight: 800, color: C.gray600 }}>1 · AWB</label>
-              <input id="link-awb" ref={awbRef} value={awb} onChange={onType("awb", setAwb)} autoFocus readOnly={sending} disabled={!!blocked}
+              <label htmlFor="link-awb" style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>1 · AWB</label>
+              <Input id="link-awb" ref={awbRef} value={awb} onChange={onType("awb", setAwb)} autoFocus readOnly={sending} disabled={!!blocked}
                 inputMode={isMobile ? "text" : undefined} enterKeyHint="next"
                 autoComplete="off" placeholder="Scan the AWB…"
-                style={{ ...S.inp, fontSize: 18, fontFamily: "monospace", padding: "12px 14px",
-                  borderColor: r && !r.ok && (AWB_ERRORS.includes(r.code) || (r.code === "missing" && !awb)) ? C.red : undefined }} />
+ mono />
             </form>
             <form onSubmit={onPacketEnter} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <label htmlFor="link-packet" style={{ fontSize: 12.5, fontWeight: 800, color: C.gray600 }}>2 · Packet QR (KP…)</label>
-              <input id="link-packet" ref={packetRef} value={packet} onChange={onType("packet", setPacket)} readOnly={sending} disabled={!!blocked}
+              <label htmlFor="link-packet" style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>2 · Packet QR (KP…)</label>
+              <Input id="link-packet" ref={packetRef} value={packet} onChange={onType("packet", setPacket)} readOnly={sending} disabled={!!blocked}
                 enterKeyHint="go"
                 autoComplete="off" placeholder="Scan the packet QR…"
-                style={{ ...S.inp, fontSize: 18, fontFamily: "monospace", padding: "12px 14px",
-                  borderColor: r && !r.ok && !AWB_ERRORS.includes(r.code) && !(r.code === "missing" && !awb) ? C.red : undefined }} />
+ mono />
             </form>
             <div style={{ display: "flex", gap: 8 }}>
-              <button onClick={() => (clean(awb) && clean(packet) ? link(clean(awb), clean(packet)) : focusField(clean(awb) ? packetRef : awbRef))}
-                disabled={sending} style={{ ...btn("primary", "md"), flex: isMobile ? 1 : "none", minWidth: 110, padding: "12px 16px" }}>
+              <Button onClick={() => (clean(awb) && clean(packet) ? link(clean(awb), clean(packet)) : focusField(clean(awb) ? packetRef : awbRef))}
+                disabled={sending} variant="primary" style={{ flex: isMobile ? 1 : "none", minWidth: 110 }}>
                 {sending ? "Linking…" : "Link"}
-              </button>
-              {(awb || packet || r) && <button onClick={clearAll} style={{ ...btn("ghost", "md"), padding: "12px 14px" }}>Clear</button>}
+              </Button>
+              {(awb || packet || r) && <Button onClick={clearAll} >Clear</Button>}
             </div>
           </div>
-          <button onClick={() => { setResult(null); setCamera(true); }} disabled={!!blocked}
-            style={{ ...btn(isMobile ? "primary" : "ghost", isMobile ? "lg" : "sm"), alignSelf: isMobile ? "stretch" : "flex-start",
-              background: isMobile ? "#9F2089" : undefined, display: "flex", gap: 8, alignItems: "center", justifyContent: "center" }}>
-            📷 Scan with the camera
-          </button>
+          <Button icon="camera" onClick={() => { setResult(null); setCamera(true); }} disabled={!!blocked}
+ variant={isMobile ? "primary" : "secondary"} size={isMobile ? "lg" : "sm"} style={{ alignSelf: isMobile ? "stretch" : "flex-start" }}>
+            Scan with the camera
+          </Button>
           {sending && (
-            <div role="status" style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, fontWeight: 800, color: C.gray600, padding: "4px 2px" }}>
-              <CircularProgress size={18} style={{ color: C.orange }} /> Linking on Meesho…
+            <div role="status" style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, fontWeight: 600, color: C.ink2, padding: "4px 2px" }}>
+              <Spinner size={18} /> Linking on Meesho…
             </div>
           )}
           {!sending && r?.ok && <LinkedCard r={r} />}
           {data.open_errors > 0 && (
-            <button onClick={() => { setShowMore(true); setTimeout(() => document.getElementById("link-log")?.scrollIntoView({ behavior: "smooth" }), 50); }}
-              style={{ ...btn("ghost", "sm"), color: C.red, alignSelf: "flex-start" }}>⚠ {data.open_errors} scan problem{data.open_errors === 1 ? "" : "s"} to look at</button>
+            <Button icon="alert" onClick={() => { setShowMore(true); setTimeout(() => document.getElementById("link-log")?.scrollIntoView({ behavior: "smooth" }), 50); }}
+ variant="danger" size="sm" style={{ alignSelf: "flex-start" }}>{data.open_errors} scan problem{data.open_errors === 1 ? "" : "s"} to look at</Button>
           )}
-        </div>
+        </Card>
 
         <TodayProgress w={data.with_us} plan={data.plan} count={data.count} cancelledAfter={data.cancelled_after} session={session} at={countsAt}
           courier={pick} setCourier={setPick} isMobile={isMobile} />
         <ScanLists w={data.with_us} courier={pick} setCourier={setPick} isMobile={isMobile} />
 
         {/* Everything else, out of the way: every link with its state on Meesho (relink / unlink), courier names, the log. */}
-        <button onClick={() => setShowMore((x) => !x)} aria-expanded={showMore}
-          style={{ ...btn("ghost", "sm"), alignSelf: "flex-start", minHeight: 36 }}>{showMore ? "▾ Less" : "▸ More — today's links on Meesho, couriers, log"}</button>
+        <Button icon="down" onClick={() => setShowMore((x) => !x)} aria-expanded={showMore}
+ size="sm" style={{ alignSelf: "flex-start" }}>{showMore ? "Less" : "More — today's links on Meesho, couriers, log"}</Button>
         {showMore && <>
-      <div style={{ ...S.card, padding: 0, overflow: "hidden" }}>
-        <div style={{ padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.gray100}` }}>
-          <button onClick={() => setShowLinks((x) => !x)} style={{ ...btn("ghost", "sm"), minHeight: 32 }}>{showLinks ? "▾" : "▸"}</button>
-          <span style={{ fontWeight: 800, fontSize: 14.5, flex: 1 }}>
+      <Card pad={false}>
+        <div style={{ padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.sunken}` }}>
+          <Button icon="down" onClick={() => setShowLinks((x) => !x)} size="sm">{showLinks ? "" : ""}</Button>
+          <span style={{ fontWeight: 600, fontSize: 14, flex: 1 }}>
             Today's links · {data.links.length}
-            {data.states && <span style={{ fontSize: 12, fontWeight: 600, color: C.gray500, marginLeft: 8 }}>
+            {data.states && <span style={{ fontSize: 12, fontWeight: 500, color: C.muted, marginLeft: 8 }}>
               {Object.entries(data.states).map(([k, n]) => `${n} ${(STATE[k]?.label || k).toLowerCase()}`).join(" · ")}
               {data.checked_at ? ` · Meesho checked ${when(data.checked_at)}` : ""}
             </span>}
           </span>
-          <button onClick={checkMeesho} disabled={checking} style={{ ...btn("ghost", "sm"), opacity: checking ? 0.6 : 1 }}>
-            {checking ? "Checking with Meesho…" : "↻ Check with Meesho"}
-          </button>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search AWB, packet, sub-order, SKU…" style={{ ...S.inp, width: 240 }} />
+          <Button icon="refresh" onClick={checkMeesho} disabled={checking} size="sm">
+            {checking ? "Checking with Meesho…" : "Check with Meesho"}
+          </Button>
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search AWB, packet, sub-order, SKU…" style={{ width: 240 }} />
         </div>
-        {rowNote && <div role="status" style={{ padding: "8px 14px", fontSize: 13, fontWeight: 700, color: rowNote.ok ? "#15803D" : C.red, borderBottom: `1px solid ${C.gray100}` }}>
-          {rowNote.ok ? "✓ " : "✕ "}{rowNote.text}</div>}
-        {showLinks && <div style={{ overflowX: "auto", maxHeight: 460, overflowY: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
-            <thead><tr>{["Time", "AWB", "Packet", "Business", "Sub-order / SKU", "Courier", "On Meesho now", "Order Scan", ""].map((h) => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
+        {rowNote && <div role="status" style={{ padding: "8px 14px", fontSize: 13, fontWeight: 600, color: rowNote.ok ? C.good : C.bad, borderBottom: `1px solid ${C.sunken}` }}>
+          {rowNote.ok ? "" : ""}{rowNote.text}</div>}
+        {showLinks &&
+          <Table maxHeight={460}>
+            <thead><tr>{["Time", "AWB", "Packet", "Business", "Sub-order / SKU", "Courier", "On Meesho now", "Order Scan", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>
-              {data.links.length === 0 && <tr><td colSpan={9} style={{ ...S.td, textAlign: "center", color: C.gray400, padding: 20 }}>Nothing linked yet today.</td></tr>}
+              {data.links.length === 0 && <tr><Td colSpan={9} muted style={{ textAlign: "center" }}>Nothing linked yet today.</Td></tr>}
               {data.links.map((l) => (
                 <tr key={l.id}>
-                  <td style={{ ...S.td, whiteSpace: "nowrap", color: C.gray500 }}>{time(l.linked_at)}</td>
-                  <td style={{ ...S.td, fontFamily: "monospace" }}>{l.awb}</td>
-                  <td style={{ ...S.td, fontFamily: "monospace" }}>
+                  <Td nowrap muted>{time(l.linked_at)}</Td>
+                  <td style={{ fontFamily: MONO }}>{l.awb}</td>
+                  <td style={{ fontFamily: MONO }}>
                     {relinking?.id === l.id ? (
                       <span style={{ display: "inline-flex", gap: 4 }}>
-                        <input autoFocus value={relinking.packet} onChange={(e) => setRelinking({ id: l.id, packet: e.target.value.toUpperCase() })}
+                        <Input autoFocus value={relinking.packet} onChange={(e) => setRelinking({ id: l.id, packet: e.target.value.toUpperCase() })}
                           onKeyDown={(e) => { if (e.key === "Enter") relink(l, relinking.packet.trim()); if (e.key === "Escape") setRelinking(null); }}
-                          placeholder="New KP…" style={{ ...S.inp, width: 150, padding: "4px 8px", fontFamily: "monospace" }} />
-                        <button onClick={() => relink(l, relinking.packet.trim())} style={btn("primary", "sm")}>Send</button>
+                          placeholder="New KP…" size="sm" mono style={{ width: 150 }} />
+                        <Button onClick={() => relink(l, relinking.packet.trim())} variant="primary" size="sm">Send</Button>
                       </span>
                     ) : l.packet_id}
                   </td>
-                  <td style={S.td}>{l.business_name}</td>
-                  <td style={S.td}><span style={{ fontFamily: "monospace" }}>{l.sub_order_no || "—"}</span><div style={{ fontSize: 11.5, color: C.gray500 }}>{l.sku}</div></td>
-                  <td style={S.td}>{l.courier || (l.carrier_id ? `#${l.carrier_id}` : "—")}</td>
-                  <td style={S.td}>
+                  <td>{l.business_name}</td>
+                  <td><span style={{ fontFamily: MONO }}>{l.sub_order_no || "—"}</span><div style={{ fontSize: 12, color: C.muted }}>{l.sku}</div></td>
+                  <td>{l.courier || (l.carrier_id ? `#${l.carrier_id}` : "—")}</td>
+                  <td>
                     <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
-                      {STATE[l.state] ? <Tag variant={STATE[l.state].tag}>{STATE[l.state].label}</Tag> : <Tag variant="gray">{l.meesho_status || "Not sent"}</Tag>}
-                      {l.state === "other_packet" && <span style={{ fontSize: 11, fontFamily: "monospace", color: C.gray600 }}>Meesho has {l.meesho_packet}</span>}
-                      {l.check === "OVERRIDDEN" && <Tag variant="amber">Linked anyway</Tag>}
+                      {STATE[l.state] ? <Badge tone={STATE[l.state].tone}>{STATE[l.state].label}</Badge> : <Badge>{l.meesho_status || "Not sent"}</Badge>}
+                      {l.state === "other_packet" && <span style={{ fontSize: 11, fontFamily: MONO, color: C.ink2 }}>Meesho has {l.meesho_packet}</span>}
+                      {l.check === "OVERRIDDEN" && <Badge tone="warn">Linked anyway</Badge>}
                       {["linked_here_only", "other_packet"].includes(l.state) && (
                         <span style={{ display: "inline-flex", gap: 4 }}>
-                          <button onClick={() => relink(l)} title="Send this AWB and packet to Meesho again" style={{ ...btn("ghost", "sm"), padding: "2px 8px" }}>↻ Relink</button>
-                          <button onClick={() => setRelinking({ id: l.id, packet: "" })} title="Link a different packet" style={{ ...btn("ghost", "sm"), padding: "2px 8px" }}>New packet</button>
+                          <Button icon="refresh" onClick={() => relink(l)} title="Send this AWB and packet to Meesho again" size="sm">Relink</Button>
+                          <Button onClick={() => setRelinking({ id: l.id, packet: "" })} title="Link a different packet" size="sm">New packet</Button>
                         </span>
                       )}
                     </div>
                   </td>
-                  <td style={S.td}>{l.scan_status ? <Tag variant={l.scan_status === "PACKED" ? "green" : "blue"}>{l.scan_status.toLowerCase()}</Tag> : "—"}</td>
-                  <td style={S.td}><button onClick={() => unlink(l)} title="Unlink" style={{ border: "none", background: "none", color: C.gray400, cursor: "pointer", fontSize: 16 }}>×</button></td>
+                  <td>{l.scan_status ? <Badge tone={l.scan_status === "PACKED" ? "good" : "info"}>{l.scan_status.toLowerCase()}</Badge> : "—"}</td>
+                  <td><button onClick={() => unlink(l)} title="Unlink" style={{ border: "none", background: "none", color: C.faint, cursor: "pointer", fontSize: 16 }}>×</button></td>
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>}
-      </div>
+          </Table>
+        }
+      </Card>
 
-      <div style={{ ...S.card, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
+      <Card style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{ fontWeight: 800, fontSize: 14.5, flex: 1 }}>Courier partners</span>
-          <button onClick={refreshCouriers} disabled={courierBusy} style={btn("ghost", "sm")}>{courierBusy ? "Reading…" : "↻ Learn from shipments & labels"}</button>
+          <span style={{ fontWeight: 600, fontSize: 14, flex: 1 }}>Courier partners</span>
+          <Button icon="refresh" onClick={refreshCouriers} disabled={courierBusy} size="sm">{courierBusy ? "Reading…" : "Learn from shipments & labels"}</Button>
         </div>
-        <span style={{ fontSize: 12, color: C.gray500 }}>Meesho names couriers only by id; each id's name is read off the labels of its shipments.{data.is_admin ? " Click a name to change it." : ""}</span>
+        <span style={{ fontSize: 12, color: C.muted }}>Meesho names couriers only by id; each id's name is read off the labels of its shipments.{data.is_admin ? " Click a name to change it." : ""}</span>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {data.couriers.length === 0 && <span style={{ fontSize: 12.5, color: C.gray400 }}>None yet — press “Learn from shipments & labels”.</span>}
+          {data.couriers.length === 0 && <span style={{ fontSize: 13, color: C.faint }}>None yet — press “Learn from shipments & labels”.</span>}
           {data.couriers.map((c) => (
             <button key={c.carrier_id} onClick={data.is_admin ? () => renameCourier(c) : undefined}
-              style={{ border: `1px solid ${C.gray200}`, background: C.white, borderRadius: 10, padding: "6px 10px", fontSize: 12.5, cursor: data.is_admin ? "pointer" : "default", textAlign: "left" }}>
-              <span style={{ color: C.gray400, fontFamily: "monospace" }}>#{c.carrier_id}</span> <b>{c.name || "name not known"}</b>
-              <span style={{ color: C.gray400 }}> · {c.shipments} shipments{c.source === "manual" ? " · set by hand" : ""}</span>
+              style={{ border: `1px solid ${C.line}`, background: C.surface, borderRadius: R.md, padding: "6px 10px", fontSize: 13, cursor: data.is_admin ? "pointer" : "default", textAlign: "left" }}>
+              <span style={{ color: C.faint }}>#{c.carrier_id}</span> <b>{c.name || "name not known"}</b>
+              <span style={{ color: C.faint }}> · {c.shipments} shipments{c.source === "manual" ? " · set by hand" : ""}</span>
             </button>
           ))}
         </div>
-      </div>
+      </Card>
 
           <div id="link-log"><Logs key={logKey} onChanged={load} /></div>
         </>}
@@ -1087,8 +1068,8 @@ export function MeeshoLinkingTab() {
 export function MeeshoLinkingPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 1440 }}>
-      <h1 style={{ fontSize: 22, fontWeight: 900, color: C.gray900, margin: 0, letterSpacing: "-0.02em" }}>
-        <span aria-hidden>🔗 </span>Order linking
+      <h1 style={{ fontSize: 24, fontWeight: 700, color: C.ink, margin: 0 }}>
+        <Icon name="link" size={18} />Order linking
       </h1>
       <MeeshoLinkingTab />
     </div>

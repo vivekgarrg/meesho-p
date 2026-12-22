@@ -1,15 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { C, Icon, MONO, Spinner, Stat, StatGrid } from "../../ui";
+import { API } from "../../lib/apiBase";
 import JsBarcode from "jsbarcode";
-import {
-  Alert, Box, Button, Checkbox, Chip, CircularProgress, IconButton,
-  Paper, Snackbar, Stack, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
-} from "@mui/material";
-import PrintIcon from "@mui/icons-material/Print";
-import DeleteIcon from "@mui/icons-material/Delete";
-import RefreshIcon from "@mui/icons-material/Refresh";
+import { Alert, Box, Button, Checkbox, Chip, IconButton, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
 import QrCode2Icon from "@mui/icons-material/QrCode2";
-import { API, C } from "../../App";
 
 // ── Label sizes ────────────────────────────────────────────────────────────────
 const LABEL_SIZES = {
@@ -20,31 +14,19 @@ const LABEL_SIZES = {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function StockChip({ value, label }) {
   const n = Number(value) || 0;
-  const color = n <= 0 ? C.red : n <= 5 ? C.amber : C.green;
-  const bg = n <= 0 ? "#FFF1F2" : n <= 5 ? "#FFFBEB" : "#ECFDF5";
+  const color = n <= 0 ? C.bad : n <= 5 ? C.warn : C.good;
+  const bg = n <= 0 ? C.badSoft : n <= 5 ? C.warnSoft : C.goodSoft;
   return (
     <Chip label={`${label}: ${n}`} size="small"
-      sx={{ bgcolor: bg, color, border: `1px solid ${color}40`, fontWeight: 700, fontSize: 11 }} />
+      sx={{ bgcolor: bg, color, border: `1px solid ${color}40`, fontWeight: 600, fontSize: 11 }} />
   );
 }
 
 function SectionLoader() {
   return (
     <Box display="flex" justifyContent="center" alignItems="center" py={8}>
-      <CircularProgress size={36} sx={{ color: C.orange }} />
+      <Spinner size={36} />
     </Box>
-  );
-}
-
-function KpiCard({ label, value, sub, color = C.orange }) {
-  return (
-    <Paper variant="outlined" sx={{ flex: 1, minWidth: 150, p: 2, borderRadius: 3, borderColor: "#E2E8F0" }}>
-      <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase" letterSpacing={0.5}>
-        {label}
-      </Typography>
-      <Typography variant="h5" fontWeight={800} color={color}>{value}</Typography>
-      {sub && <Typography variant="caption" color="text.secondary">{sub}</Typography>}
-    </Paper>
   );
 }
 
@@ -78,9 +60,9 @@ function PrintLabel({ sku, sizeKey }) {
         justifyContent: "center",
         gap: big ? 8 : 2,
       }}
-    >
+ >
       <div style={{
-        fontSize: big ? 22 : 8, fontWeight: 800, fontFamily: "monospace",
+        fontSize: big ? 24 : 11, fontWeight: 600, fontFamily: MONO,
         textAlign: "center", wordBreak: "break-all", lineHeight: 1.15,
       }}>
         {sku}
@@ -167,7 +149,7 @@ function PrintLabelsSection({ rows }) {
         <TextField size="small" placeholder="Search SKU…" value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 220 }} />
         <ToggleButtonGroup exclusive size="small" value={sizeKey} onChange={(_, v) => v && setSizeKey(v)}>
           {Object.values(LABEL_SIZES).map(s => (
-            <ToggleButton key={s.key} value={s.key} sx={{ textTransform: "none", fontSize: 12, fontWeight: 600, px: 1.5 }}>
+            <ToggleButton key={s.key} value={s.key} sx={{ textTransform: "none", fontSize: 12, fontWeight: 500, px: 1.5 }}>
               {s.title}
             </ToggleButton>
           ))}
@@ -181,20 +163,20 @@ function PrintLabelsSection({ rows }) {
           {selectedCount} SKU{selectedCount === 1 ? "" : "s"} selected · {totalCopies} label{totalCopies === 1 ? "" : "s"} to print
         </Typography>
         <Button
-          variant="contained" startIcon={<PrintIcon />} onClick={handlePrint} disabled={totalCopies === 0}
-          sx={{ bgcolor: C.orange, "&:hover": { bgcolor: "#5B21B6" }, textTransform: "none" }}
-        >
+          variant="contained" startIcon={<Icon name="printer" />} onClick={handlePrint} disabled={totalCopies === 0}
+          sx={{ bgcolor: C.brand, "&:hover": { bgcolor: "#5B21B6" }, textTransform: "none" }}
+ >
           Print {totalCopies || ""} Label{totalCopies === 1 ? "" : "s"}
         </Button>
       </Stack>
 
-      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: "#E2E8F0" }}>
+      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: C.line }}>
         <Table size="small">
           <TableHead>
             <TableRow sx={{ bgcolor: "#F8FAFC" }}>
               <TableCell padding="checkbox" />
               {["Parent SKU (barcode value)", "Current Stock", "Packed Stock", "Copies"].map(h => (
-                <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12, color: "#64748B", py: 1.5 }}>{h}</TableCell>
+                <TableCell key={h} sx={{ fontWeight: 600, fontSize: 12, color: C.muted, py: 1.5 }}>{h}</TableCell>
               ))}
             </TableRow>
           </TableHead>
@@ -208,7 +190,7 @@ function PrintLabelsSection({ rows }) {
                   <TableCell padding="checkbox">
                     <Checkbox size="small" checked={isSel} onChange={() => toggleRow(row.sku_id)} />
                   </TableCell>
-                  <TableCell sx={{ fontWeight: 700, color: C.orange, fontSize: 13, fontFamily: "monospace" }}>{row.sku_id}</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: C.brand, fontSize: 13, fontFamily: MONO }}>{row.sku_id}</TableCell>
                   <TableCell><StockChip value={row.current_stock} label="Stock" /></TableCell>
                   <TableCell><StockChip value={row.packed_stock} label="Packed" /></TableCell>
                   <TableCell>
@@ -217,7 +199,7 @@ function PrintLabelsSection({ rows }) {
                       onChange={e => setQty(row.sku_id, e.target.value)}
                       disabled={!isSel}
                       inputProps={{ min: 1, style: { width: 56, padding: "4px 8px" } }}
-                    />
+ />
                   </TableCell>
                 </TableRow>
               );
@@ -259,14 +241,14 @@ function PackedStockSection({ rows, packedTotals, events, onAdd, onUndo, adding 
 
   return (
     <Stack spacing={2}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-        <KpiCard label="SKUs Labelled & Packed" value={Object.keys(packedTotals).length} color={C.blue} />
-        <KpiCard label="Total Units Packed" value={totalPacked} color={C.green} />
-      </Stack>
+      <StatGrid>
+        <Stat label="SKUs Labelled & Packed" value={Object.keys(packedTotals).length} />
+        <Stat label="Total Units Packed" value={totalPacked} tone="good" />
+      </StatGrid>
 
-      <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, borderColor: "#E2E8F0" }}>
+      <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, borderColor: C.line }}>
         <Typography variant="subtitle2" fontWeight={700} mb={1.5}>
-          <QrCode2Icon fontSize="small" sx={{ verticalAlign: "middle", mr: 0.5, color: C.orange }} />
+          <QrCode2Icon fontSize="small" sx={{ verticalAlign: "middle", mr: 0.5, color: C.brand }} />
           Scan or type a printed label's code to add it to packed stock
         </Typography>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
@@ -274,28 +256,28 @@ function PackedStockSection({ rows, packedTotals, events, onAdd, onUndo, adding 
             inputRef={codeRef} autoFocus fullWidth size="small" label="Barcode / Parent SKU"
             placeholder="Scan with a USB barcode scanner, or type and press Enter"
             value={code} onChange={e => setCode(e.target.value)} onKeyDown={handleKeyDown}
-          />
+ />
           <TextField
             size="small" label="Qty" type="number" value={qty}
             onChange={e => setQty(e.target.value)} sx={{ width: { xs: "100%", sm: 100 } }}
             inputProps={{ min: 1 }}
-          />
+ />
           <Button
             variant="contained" onClick={submit} disabled={adding || !code.trim()}
-            sx={{ bgcolor: C.green, "&:hover": { bgcolor: "#047857" }, textTransform: "none", whiteSpace: "nowrap" }}
-          >
-            {adding ? <CircularProgress size={18} color="inherit" /> : "Add to Packed"}
+            sx={{ bgcolor: C.good, "&:hover": { bgcolor: "#047857" }, textTransform: "none", whiteSpace: "nowrap" }}
+ >
+            {adding ? <Spinner size={18} /> : "Add to Packed"}
           </Button>
         </Stack>
       </Paper>
 
       <Typography variant="subtitle2" fontWeight={700}>Packed Stock by SKU</Typography>
-      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: "#E2E8F0" }}>
+      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: C.line }}>
         <Table size="small">
           <TableHead>
             <TableRow sx={{ bgcolor: "#F8FAFC" }}>
               {["Parent SKU", "Current Stock", "Packed Stock", "Still to Pack"].map(h => (
-                <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12, color: "#64748B", py: 1.5 }}>{h}</TableCell>
+                <TableCell key={h} sx={{ fontWeight: 600, fontSize: 12, color: C.muted, py: 1.5 }}>{h}</TableCell>
               ))}
             </TableRow>
           </TableHead>
@@ -306,13 +288,13 @@ function PackedStockSection({ rows, packedTotals, events, onAdd, onUndo, adding 
               const remaining = Math.max(0, (r.current_stock || 0) - (r.packed_stock || 0));
               return (
                 <TableRow key={r.sku_id} hover>
-                  <TableCell sx={{ fontWeight: 700, color: C.orange, fontSize: 13, fontFamily: "monospace" }}>{r.sku_id}</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: C.brand, fontSize: 13, fontFamily: MONO }}>{r.sku_id}</TableCell>
                   <TableCell>{r.current_stock}</TableCell>
-                  <TableCell sx={{ fontWeight: 700, color: C.green }}>{r.packed_stock}</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: C.good }}>{r.packed_stock}</TableCell>
                   <TableCell>
                     {remaining > 0
-                      ? <Chip label={remaining} size="small" sx={{ bgcolor: "#FFFBEB", color: C.amber, fontWeight: 700 }} />
-                      : <Chip label="✓ Done" size="small" sx={{ bgcolor: "#ECFDF5", color: C.green, fontWeight: 700 }} />}
+                      ? <Chip label={remaining} size="small" sx={{ bgcolor: C.warnSoft, color: C.warn, fontWeight: 600 }} />
+                      : <Chip label="Done" size="small" sx={{ bgcolor: C.goodSoft, color: C.good, fontWeight: 600 }} />}
                   </TableCell>
                 </TableRow>
               );
@@ -322,12 +304,12 @@ function PackedStockSection({ rows, packedTotals, events, onAdd, onUndo, adding 
       </TableContainer>
 
       <Typography variant="subtitle2" fontWeight={700}>Recent Scans</Typography>
-      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: "#E2E8F0" }}>
+      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: C.line }}>
         <Table size="small">
           <TableHead>
             <TableRow sx={{ bgcolor: "#F8FAFC" }}>
               {["Time", "Parent SKU", "Qty", "Notes", ""].map(h => (
-                <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12, color: "#64748B", py: 1.5 }}>{h}</TableCell>
+                <TableCell key={h} sx={{ fontWeight: 600, fontSize: 12, color: C.muted, py: 1.5 }}>{h}</TableCell>
               ))}
             </TableRow>
           </TableHead>
@@ -339,15 +321,15 @@ function PackedStockSection({ rows, packedTotals, events, onAdd, onUndo, adding 
                 <TableCell sx={{ fontSize: 12, whiteSpace: "nowrap" }}>
                   {new Date(e.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700, color: C.orange, fontSize: 13, fontFamily: "monospace" }}>{e.sku_id}</TableCell>
-                <TableCell sx={{ fontWeight: 700, color: e.quantity >= 0 ? C.green : C.red }}>
+                <TableCell sx={{ fontWeight: 600, color: C.brand, fontSize: 13, fontFamily: MONO }}>{e.sku_id}</TableCell>
+                <TableCell sx={{ fontWeight: 600, color: e.quantity >= 0 ? C.good : C.bad }}>
                   {e.quantity >= 0 ? `+${e.quantity}` : e.quantity}
                 </TableCell>
                 <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>{e.notes || "—"}</TableCell>
                 <TableCell>
                   <Tooltip title="Undo this entry">
-                    <IconButton size="small" onClick={() => onUndo(e.id)} sx={{ color: C.red }}>
-                      <DeleteIcon fontSize="small" />
+                    <IconButton size="small" onClick={() => onUndo(e.id)} sx={{ color: C.bad }}>
+                      <Icon name="trash" size={18} />
                     </IconButton>
                   </Tooltip>
                 </TableCell>
@@ -441,20 +423,19 @@ export function InventoryLabelsTab() {
           </Typography>
         </Box>
         <Tooltip title="Refresh">
-          <IconButton onClick={loadAll}><RefreshIcon fontSize="small" /></IconButton>
+          <IconButton onClick={loadAll}><Icon name="refresh" size={18} /></IconButton>
         </Tooltip>
       </Stack>
 
-      <Stack direction="row" spacing={0.5} mb={3} p={0.5} sx={{ bgcolor: "#F1F5F9", borderRadius: 2.5, display: "inline-flex" }}>
+      <Stack direction="row" spacing={0.5} mb={3} p={0.5} sx={{ bgcolor: C.sunken, borderRadius: 2.5, display: "inline-flex" }}>
         {sections.map((s, i) => (
           <Button key={s} onClick={() => setSection(i)}
             sx={{
-              textTransform: "none", fontWeight: 700, fontSize: 14, px: 2.5, py: 0.75,
-              borderRadius: 2, transition: "all 0.15s",
-              bgcolor: section === i ? "#fff" : "transparent",
-              color: section === i ? C.orange : "#64748B",
-              boxShadow: section === i ? "0 1px 4px rgba(0,0,0,0.1)" : "none",
-              "&:hover": { bgcolor: section === i ? "#fff" : "#E2E8F0" },
+              textTransform: "none", fontWeight: 600, fontSize: 14, px: 2.5, py: 0.75,
+              borderRadius: 2,
+              bgcolor: section === i ? C.surface : "transparent",
+              color: section === i ? C.brand : C.muted,
+              "&:hover": { bgcolor: section === i ? C.surface : C.line },
             }}>
             {s}
           </Button>

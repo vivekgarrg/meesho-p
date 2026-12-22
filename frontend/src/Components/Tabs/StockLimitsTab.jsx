@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { API, C, S, btn, useIsMobile } from "../../App";
+import { Button, C, Card, Input, Loading, R, Table, Td, confirm, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
+import { S } from "../../legacy";
 
 /*
  * Meesho Inventory → Stock limits: "I have 5 mufflers — stop selling when they're gone."
@@ -9,11 +11,11 @@ import { API, C, S, btn, useIsMobile } from "../../App";
  */
 
 const STATUS = {
-  ACTIVE: { label: "Selling", color: "#15803D", bg: "#DCFCE7" },
-  STOPPING: { label: "Pausing on Meesho…", color: "#B45309", bg: "#FEF3C7" },
-  STOPPED: { label: "Stopped — stock gone", color: "#B91C1C", bg: "#FEE2E2" },
-  RESUMING: { label: "Bringing back…", color: "#B45309", bg: "#FEF3C7" },
-  ENDED: { label: "Ended", color: C.gray600, bg: C.gray100 },
+  ACTIVE: { label: "Selling", color: C.good, bg: C.goodSoft },
+  STOPPING: { label: "Pausing on Meesho…", color: C.warn, bg: C.warnLine },
+  STOPPED: { label: "Stopped — stock gone", color: C.bad, bg: C.badSoft },
+  RESUMING: { label: "Bringing back…", color: C.warn, bg: C.warnLine },
+  ENDED: { label: "Ended", color: C.ink2, bg: C.sunken },
 };
 const at = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 
@@ -26,7 +28,7 @@ async function call(path, method = "GET", body) {
 
 function Chip({ status }) {
   const s = STATUS[status] || STATUS.ACTIVE;
-  return <span style={{ fontSize: 12, fontWeight: 800, color: s.color, background: s.bg, borderRadius: 999, padding: "3px 10px", whiteSpace: "nowrap" }}>{s.label}</span>;
+  return <span style={{ fontSize: 12, fontWeight: 600, color: s.color, background: s.bg, borderRadius: R.full, padding: "3px 10px", whiteSpace: "nowrap" }}>{s.label}</span>;
 }
 
 function LimitCard({ l, image, admin, reload, setNote }) {
@@ -34,7 +36,7 @@ function LimitCard({ l, image, admin, reload, setNote }) {
   const [busy, setBusy] = useState(false);
   const pct = l.quantity ? Math.min(100, Math.round((l.sold / l.quantity) * 100)) : 0;
   const out = l.left === 0;
-  const color = out ? C.red : l.left <= Math.max(1, Math.ceil(l.quantity * 0.2)) ? C.amber : C.green;
+  const color = out ? C.bad : l.left <= Math.max(1, Math.ceil(l.quantity * 0.2)) ? C.warn : C.good;
 
   const addStock = async () => {
     const n = parseInt(add, 10);
@@ -49,7 +51,7 @@ function LimitCard({ l, image, admin, reload, setNote }) {
   };
   const end = async () => {
     const paused = ["STOPPED", "STOPPING"].includes(l.status) && l.paused > 0;
-    if (!window.confirm(`Stop counting ${l.parent}'s stock?${paused ? "\n\nIts paused listings stay paused — choose OK, then bring them back from Live stock, or add stock instead." : ""}`)) return;
+    if (!(await confirm(`Stop counting ${l.parent}'s stock?${paused ? "\n\nIts paused listings stay paused — choose OK, then bring them back from Live stock, or add stock instead." : ""}`))) return;
     setBusy(true);
     const r = await call(`${l.id}/end/`, "POST", {});
     setBusy(false);
@@ -58,35 +60,35 @@ function LimitCard({ l, image, admin, reload, setNote }) {
   };
 
   return (
-    <div style={{ ...S.card, padding: 14, display: "flex", flexDirection: "column", gap: 10, borderTop: `4px solid ${color}`, minWidth: 0 }}>
+    <Card style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
       <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
-        {image ? <img src={image} alt="" loading="lazy" style={{ width: 44, height: 44, borderRadius: 8, objectFit: "cover", flex: "none", background: C.gray100 }} />
-          : <div style={{ width: 44, height: 44, borderRadius: 8, background: C.gray100, flex: "none" }} />}
+        {image ? <img src={image} alt="" loading="lazy" style={{ width: 44, height: 44, borderRadius: R.md, objectFit: "cover", flex: "none", background: C.sunken }} />
+          : <div style={{ width: 44, height: 44, borderRadius: R.md, background: C.sunken, flex: "none" }} />}
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontWeight: 800, fontSize: 14.5, color: C.gray900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={l.parent}>{l.parent}</div>
-          <div style={{ fontSize: 11.5, color: C.gray500 }}>since {at(l.started_at)}</div>
+          <div style={{ fontWeight: 600, fontSize: 14, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={l.parent}>{l.parent}</div>
+          <div style={{ fontSize: 12, color: C.muted }}>since {at(l.started_at)}</div>
         </div>
         <Chip status={l.status} />
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 30, fontWeight: 900, color, lineHeight: 1 }}>{l.left}</span>
-        <span style={{ fontSize: 13, color: C.gray600 }}>left of {l.quantity} · {l.sold} sold</span>
+        <span style={{ fontSize: 30, fontWeight: 700, color, lineHeight: 1 }}>{l.left}</span>
+        <span style={{ fontSize: 13, color: C.ink2 }}>left of {l.quantity} · {l.sold} sold</span>
       </div>
-      <div style={{ height: 8, borderRadius: 999, background: C.gray100, overflow: "hidden" }} aria-label={`${l.sold} of ${l.quantity} sold`}>
-        <div style={{ width: `${pct}%`, height: "100%", background: color, borderRadius: 999 }} />
+      <div style={{ height: 8, borderRadius: R.full, background: C.sunken, overflow: "hidden" }} aria-label={`${l.sold} of ${l.quantity} sold`}>
+        <div style={{ width: `${pct}%`, height: "100%", background: color, borderRadius: R.full }} />
       </div>
-      {l.message && <div style={{ fontSize: 12.5, color: C.gray700 }}>{l.message}</div>}
+      {l.message && <div style={{ fontSize: 13, color: C.ink2 }}>{l.message}</div>}
       {admin && (
         <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-          <input type="number" min={1} inputMode="numeric" value={add} onChange={(e) => setAdd(e.target.value)} placeholder="Pieces"
+          <Input type="number" min={1} inputMode="numeric" value={add} onChange={(e) => setAdd(e.target.value)} placeholder="Pieces"
                  aria-label={`Pieces to add to ${l.parent}`} onKeyDown={(e) => e.key === "Enter" && addStock()}
-                 style={{ ...S.inp, width: 96, padding: "6px 9px" }} />
-          <button onClick={addStock} disabled={busy || !(parseInt(add, 10) > 0)} style={btn(out ? "success" : "ghostOrange", "sm")}>
-            {out ? "＋ Add stock — sell again" : "＋ Add stock"}</button>
-          <button onClick={end} disabled={busy} style={{ ...btn("ghost", "sm"), marginLeft: "auto" }}>End</button>
+ size="sm" style={{ width: 96 }} />
+          <Button icon="add" onClick={addStock} disabled={busy || !(parseInt(add, 10) > 0)} variant={out ? "primary" : "soft"} size="sm">
+            {out ? "Add stock — sell again" : "Add stock"}</Button>
+          <Button onClick={end} disabled={busy} size="sm" style={{ marginLeft: "auto" }}>End</Button>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -113,8 +115,8 @@ export function StockLimitsTab() {
   }, [load, moving]);
 
   const images = useMemo(() => Object.fromEntries((d?.parents || []).map((p) => [p.item_id.toLowerCase(), p.image_url])), [d]);
-  if (!d) return err ? <div role="alert" style={{ ...S.card, color: C.red, fontWeight: 700 }}>✕ {err}</div>
-    : <div style={{ padding: 40, textAlign: "center", color: C.gray400 }}>Loading…</div>;
+  if (!d) return err ? <Card role="alert" style={{ color: C.bad, fontWeight: 600 }}>{err}</Card>
+    : <Loading />;
 
   const limited = new Set(d.limits.map((l) => l.parent.toLowerCase()));
   const known = d.parents.find((p) => p.item_id.toLowerCase() === parent.trim().toLowerCase());
@@ -132,18 +134,18 @@ export function StockLimitsTab() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <p style={{ fontSize: 13, color: C.gray500, margin: 0, maxWidth: 900 }}>
+      <p style={{ fontSize: 13, color: C.muted, margin: 0, maxWidth: 900 }}>
         Set how many pieces you have of a product. Every order of its SKUs — in {d.businesses.join(" and ")}{d.businesses.length > 1 ? ", the same parent name" : ""} — counts
         them down (a cancelled order gives its pieces back). When none are left, every listing of it live on Meesho is paused at once and
         kept paused; add stock to bring it back. Flipkart orders count, but Flipkart listings are stopped on Seller Hub.
       </p>
-      {note && <div role="status" style={{ fontSize: 13, fontWeight: 700, color: note.ok ? "#15803D" : C.red }}>{note.ok ? "✓ " : "✕ "}{note.text}</div>}
+      {note && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad }}>{note.ok ? "" : ""}{note.text}</div>}
 
       {d.can_edit && (
-        <div style={{ ...S.card, padding: 14, display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+        <Card style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
           <label style={{ flex: mobile ? "1 1 100%" : "1 1 320px", minWidth: 0 }}>
             <span style={S.label}>Product (parent)</span>
-            <input list="stock-limit-parents" value={parent} onChange={(e) => setParent(e.target.value)} placeholder="Type to find a parent…" style={S.inp} />
+            <Input list="stock-limit-parents" value={parent} onChange={(e) => setParent(e.target.value)} placeholder="Type to find a parent…" />
             <datalist id="stock-limit-parents">
               {d.parents.filter((p) => !limited.has(p.item_id.toLowerCase())).map((p) => (
                 <option key={p.item_id} value={p.item_id}>{p.skus} SKU{p.skus === 1 ? "" : "s"}</option>
@@ -152,24 +154,24 @@ export function StockLimitsTab() {
           </label>
           <label style={{ flex: mobile ? "1 1 40%" : "0 0 140px" }}>
             <span style={S.label}>Pieces in hand</span>
-            <input type="number" min={1} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="e.g. 5"
-                   onKeyDown={(e) => e.key === "Enter" && known && qty && set()} style={S.inp} />
+            <Input type="number" min={1} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="e.g. 5"
+                   onKeyDown={(e) => e.key === "Enter" && known && qty && set()} />
           </label>
-          <button onClick={set} disabled={busy || !known || !(parseInt(qty, 10) > 0) || limited.has(known.item_id.toLowerCase())}
-                  style={{ ...btn("primary"), flex: mobile ? "1 1 40%" : "none" }}>Set limit</button>
-          {parent && !known && <div style={{ flexBasis: "100%", fontSize: 12, color: C.gray500 }}>Choose a parent from the list.</div>}
-          {known && limited.has(known.item_id.toLowerCase()) && <div style={{ flexBasis: "100%", fontSize: 12, color: C.amber }}>{known.item_id} has a limit already — add stock on its card.</div>}
-        </div>
+          <Button onClick={set} disabled={busy || !known || !(parseInt(qty, 10) > 0) || limited.has(known.item_id.toLowerCase())}
+ variant="primary" style={{ flex: mobile ? "1 1 40%" : "none" }}>Set limit</Button>
+          {parent && !known && <div style={{ flexBasis: "100%", fontSize: 12, color: C.muted }}>Choose a parent from the list.</div>}
+          {known && limited.has(known.item_id.toLowerCase()) && <div style={{ flexBasis: "100%", fontSize: 12, color: C.warn }}>{known.item_id} has a limit already — add stock on its card.</div>}
+        </Card>
       )}
 
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <b style={{ fontSize: 14 }}>{d.limits.length} product{d.limits.length === 1 ? "" : "s"} counted</b>
-        {counts.out > 0 && <span style={{ fontSize: 12.5, fontWeight: 700, color: C.red }}>● {counts.out} out of stock</span>}
-        {counts.low > 0 && <span style={{ fontSize: 12.5, fontWeight: 700, color: C.amber }}>● {counts.low} running low</span>}
-        {d.limits.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find…" style={{ ...S.inp, width: mobile ? "100%" : 220, padding: "6px 10px", marginLeft: mobile ? 0 : "auto" }} />}
+        {counts.out > 0 && <span style={{ fontSize: 13, fontWeight: 600, color: C.bad }}>● {counts.out} out of stock</span>}
+        {counts.low > 0 && <span style={{ fontSize: 13, fontWeight: 600, color: C.warn }}>● {counts.low} running low</span>}
+        {d.limits.length > 6 && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find…" size="sm" style={{ width: mobile ? "100%" : 220, marginLeft: mobile ? 0 : "auto" }} />}
       </div>
       {d.limits.length === 0 ? (
-        <div style={{ ...S.card, padding: 24, textAlign: "center", color: C.gray500, fontSize: 13 }}>No stock limits yet — set one above for a product you have only a few of.</div>
+        <Card style={{ textAlign: "center", color: C.muted, fontSize: 13 }}>No stock limits yet — set one above for a product you have only a few of.</Card>
       ) : (
         <div style={{ display: "grid", gap: 12, gridTemplateColumns: `repeat(auto-fill, minmax(${mobile ? 240 : 280}px, 1fr))` }}>
           {shown.map((l) => <LimitCard key={l.id} l={l} image={images[l.parent.toLowerCase()]} admin={d.can_edit} reload={load} setNote={setNote} />)}
@@ -178,25 +180,25 @@ export function StockLimitsTab() {
 
       {d.ended.length > 0 && (
         <div>
-          <button onClick={() => setShowEnded(!showEnded)} style={btn("ghost", "sm")}>{showEnded ? "Hide" : "Show"} ended ({d.ended.length})</button>
+          <Button onClick={() => setShowEnded(!showEnded)} size="sm">{showEnded ? "Hide" : "Show"} ended ({d.ended.length})</Button>
           {showEnded && (
-            <div className="scroll-x" style={{ ...S.card, padding: 0, marginTop: 8 }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
-                <thead><tr>{["Product", "Pieces", "Sold", "Started", "Ended", ""].map((h) => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
+            <Card className="scroll-x" pad={false} style={{ marginTop: 8 }}>
+              <Table>
+                <thead><tr>{["Product", "Pieces", "Sold", "Started", "Ended", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
                 <tbody>
                   {d.ended.map((l) => (
                     <tr key={l.id}>
-                      <td style={{ ...S.td, fontWeight: 700 }}>{l.parent}</td>
-                      <td style={S.td}>{l.quantity}</td>
-                      <td style={S.td}>{l.sold}</td>
-                      <td style={S.td}>{at(l.started_at)}</td>
-                      <td style={S.td}>{at(l.ended_at)}</td>
-                      <td style={{ ...S.td, color: C.gray500 }}>{l.message}</td>
+                      <Td strong>{l.parent}</Td>
+                      <td>{l.quantity}</td>
+                      <td>{l.sold}</td>
+                      <td>{at(l.started_at)}</td>
+                      <td>{at(l.ended_at)}</td>
+                      <Td muted>{l.message}</Td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </Table>
+            </Card>
           )}
         </div>
       )}

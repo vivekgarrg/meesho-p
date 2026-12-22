@@ -1,15 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { API, C, S, btn, Tag, useIsMobile } from "../../App";
-import UploadFileIcon from "@mui/icons-material/UploadFile";
-import DownloadIcon from "@mui/icons-material/Download";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
-import SaveIcon from "@mui/icons-material/Save";
-import ChangeCircleIcon from "@mui/icons-material/ChangeCircle";
-import TipsAndUpdatesIcon from "@mui/icons-material/TipsAndUpdates";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import { CircularProgress } from "@mui/material";
+import {
+  Alert, Badge, Button, C, Card, Field as UiField, Icon, Input, MONO, R, SHADOW, Select, Spinner, Textarea, confirm, useIsMobile,
+} from "../../ui";
+import { API } from "../../lib/apiBase";
+import { S, btn } from "../../legacy";
 import { BulkListingBatchesPanel } from "./BulkListingBatchesPanel";
 import { useSearchParams } from "react-router-dom";
 import { SubmitToMeesho, allTargets, confirmListing, downloadFrom, saveBlob, sendSheet } from "../shared/MeeshoCatalog";
@@ -152,11 +146,10 @@ function PriceModeQuestion({ label, mode, onChange }) {
     { k: "fixed", title: `One ${label} for all`, sub: "Enter the price once; every listing uses it." },
   ];
   return (
-    <div role="radiogroup" aria-label={`How is the ${label} set?`}
-      style={{ marginBottom: 16, padding: 14, borderRadius: 10, background: mode ? C.gray50 : "#FFFBEB",
-        border: `1px solid ${mode ? C.border : "#FDE68A"}` }}>
-      <div style={{ fontSize: 13.5, fontWeight: 800, color: C.gray900, marginBottom: 2 }}>Randomise the {label}? *</div>
-      <div style={{ fontSize: 11.5, color: C.gray500, marginBottom: 10 }}>
+    <Alert aria-label={`How is the ${label} set?`}
+ tone={mode ? "neutral" : "warn"} style={{ marginBottom: 16 }}>
+      <div style={{ fontSize: 13, fontWeight: 600, color: C.ink, marginBottom: 2 }}>Randomise the {label}? *</div>
+      <div style={{ fontSize: 12, color: C.muted, marginBottom: 10 }}>
         {mode ? "Change it any time." : "Choose first — the product details follow."}
       </div>
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
@@ -164,15 +157,15 @@ function PriceModeQuestion({ label, mode, onChange }) {
           const on = mode === o.k;
           return (
             <button key={o.k} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.k)}
-              style={{ textAlign: "left", padding: "10px 12px", borderRadius: 10, cursor: "pointer", fontFamily: "inherit",
-                background: on ? "#fff" : "transparent", border: `2px solid ${on ? C.orange : C.border}` }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: on ? C.orange : C.gray800 }}>{on ? "● " : "○ "}{o.title}</div>
-              <div style={{ fontSize: 11.5, color: C.gray500, marginTop: 2 }}>{o.sub}</div>
+              style={{ textAlign: "left", padding: "10px 12px", borderRadius: R.md, cursor: "pointer",
+                background: on ? C.surface : "transparent", border: `2px solid ${on ? C.brand : C.line}` }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: on ? C.brand : C.ink }}>{on ? "" : ""}{o.title}</div>
+              <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{o.sub}</div>
             </button>
           );
         })}
       </div>
-    </div>
+    </Alert>
   );
 }
 
@@ -232,7 +225,7 @@ function Section({ title, right, children, flat }) {
     <div style={flat ? undefined : S.card}>
       {(title || right) && (
         <div style={{ display: "flex", alignItems: "center", marginBottom: 15 }}>
-          <div style={{ ...S.cardTitle, marginBottom: 0 }}>{title}</div>
+          <h3 className="ui-card__title">{title}</h3>
           {right && <div style={{ marginLeft: "auto" }}>{right}</div>}
         </div>
       )}
@@ -254,38 +247,38 @@ function Section({ title, right, children, flat }) {
  */
 function Step({ n, title, status, done, open, onToggle, right, children, disabled }) {
   return (
-    <div style={{ ...S.card, opacity: disabled ? 0.55 : 1, padding: 0, overflow: "hidden" }}>
+    <Card pad={false} style={{ opacity: disabled ? 0.55 : 1 }}>
       <div
         onClick={disabled ? undefined : onToggle}
         style={{ display: "flex", alignItems: "center", gap: 11, padding: "13px 18px",
           cursor: disabled ? "default" : "pointer", userSelect: "none" }}
-      >
+ >
         <span style={{
           flexShrink: 0, width: 23, height: 23, borderRadius: "50%",
-          background: done ? C.green : C.gray200,
-          color: done ? C.white : C.gray600,
-          fontSize: 11.5, fontWeight: 800,
+          background: done ? C.good : C.line,
+          color: done ? C.surface : C.ink2,
+          fontSize: 12, fontWeight: 600,
           display: "flex", alignItems: "center", justifyContent: "center",
         }}>
           {done ? "✓" : n}
         </span>
-        <span style={{ fontSize: 13.5, fontWeight: 800, color: C.gray800 }}>{title}</span>
+        <span style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{title}</span>
         {status && (
-          <span style={{ fontSize: 11.5, color: C.gray400, fontWeight: 600 }}>{status}</span>
+          <span style={{ fontSize: 12, color: C.faint, fontWeight: 500 }}>{status}</span>
         )}
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
           {right && <div onClick={(e) => e.stopPropagation()}>{right}</div>}
           {!disabled && (
-            <span style={{ fontSize: 11, color: C.gray400, fontWeight: 700 }}>{open ? "▾" : "▸"}</span>
+            <span style={{ fontSize: 11, color: C.faint, fontWeight: 600 }}>{<Icon name={open ? "down" : "right"} size={16} />}</span>
           )}
         </div>
       </div>
       {open && !disabled && (
-        <div style={{ padding: "0 18px 18px", borderTop: `1px solid ${C.gray100}`, paddingTop: 16 }}>
+        <div style={{ padding: "0 18px 18px", borderTop: `1px solid ${C.sunken}`, paddingTop: 16 }}>
           {children}
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -303,18 +296,18 @@ function Field({ def, value, onChange }) {
   const empty = def.required && !String(value ?? "").trim();
   const moneyInvalid = def.money_max != null && !validateMoney(value, def.money_max);
   const invalid = empty || moneyInvalid;
-  const inpStyle = invalid ? { ...S.inp, borderColor: C.red } : S.inp;
+  const inpStyle = invalid ? { ...S.inp, borderColor: C.bad } : S.inp;
   return (
     <div style={wide ? { gridColumn: "1 / -1" } : undefined}>
-      <label style={S.label}>{def.label}{def.required ? " *" : ""}</label>
+      <label className="ui-field__label">{def.label}{def.required ? " *" : ""}</label>
       {def.type === "select" ? (
         <select value={value ?? ""} onChange={(e) => onChange(e.target.value)} style={inpStyle}>
           <option value="">—</option>
           {options.map((o) => <option key={o} value={o}>{o}</option>)}
         </select>
       ) : def.type === "textarea" ? (
-        <textarea value={value ?? ""} onChange={(e) => onChange(e.target.value)} rows={2}
-          style={{ ...inpStyle, resize: "vertical" }} />
+        <Textarea value={value ?? ""} onChange={(e) => onChange(e.target.value)} rows={2}
+ style={{ ...inpStyle, resize: "vertical" }} />
       ) : def.type === "number" ? (
         // A native <input type="number"> silently reports an empty .value for
         // perfectly normal in-progress text — a bare "-", a trailing ".", a
@@ -330,7 +323,7 @@ function Field({ def, value, onChange }) {
           type="text" style={inpStyle} />
       )}
       {moneyInvalid && (
-        <div style={{ fontSize: 10.5, color: C.red, marginTop: 3, fontWeight: 600 }}>
+        <div style={{ fontSize: 11, color: C.bad, marginTop: 3, fontWeight: 500 }}>
           Must be a positive number under {def.money_max.toLocaleString("en-IN")}, with at most 2 decimal places.
         </div>
       )}
@@ -342,10 +335,10 @@ function ImageThumb({ url, index, isOwn }) {
   return (
     <div style={{ position: "relative", width: 64, height: 64 }}>
       <img src={url} alt={`photo ${index + 1}`} onError={(e) => { e.target.style.opacity = 0.15; }}
-        style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border: `1px solid ${C.border}` }} />
-      <span style={{ position: "absolute", top: -6, left: -6, height: 18, borderRadius: 9,
+        style={{ width: 64, height: 64, objectFit: "cover", borderRadius: R.md, border: `1px solid ${C.line}` }} />
+      <span style={{ position: "absolute", top: -6, left: -6, height: 18, borderRadius: R.md,
         padding: isOwn ? "0 6px" : 0, width: isOwn ? "auto" : 18,
-        background: isOwn ? C.green : C.orange, color: C.white, fontSize: 10.5, fontWeight: 800,
+        background: isOwn ? C.good : C.brand, color: C.surface, fontSize: 11, fontWeight: 600,
         display: "flex", alignItems: "center", justifyContent: "center" }}>
         {isOwn ? `row ${index + 1}` : index + 1}
       </span>
@@ -407,15 +400,15 @@ function MsgBanner({ msg, onClose }) {
   // reusing saved fields that only partly match this template is worth saying
   // out loud, but painting it red would read as "something went wrong".
   const tone = msg.type === "success"
-    ? { bg: C.greenLight, fg: C.green, border: C.greenBorder }
+    ? { bg: C.goodSoft, fg: C.good, border: C.goodLine }
     : msg.type === "info"
-      ? { bg: C.amberLight, fg: C.amber, border: C.amberBorder }
-      : { bg: C.redLight, fg: C.red, border: C.redBorder };
+      ? { bg: C.warnSoft, fg: C.warn, border: C.warnLine }
+      : { bg: C.badSoft, fg: C.bad, border: C.badLine };
   return (
-    <div style={{ padding: "11px 16px", borderRadius: 10, fontSize: 13, fontWeight: 600,
+    <div style={{ padding: "11px 16px", borderRadius: R.md, fontSize: 13, fontWeight: 500,
       background: tone.bg, color: tone.fg, border: `1px solid ${tone.border}`,
       display: "flex", alignItems: "center", gap: 8 }}>
-      {msg.type === "success" ? <CheckCircleIcon style={{ fontSize: 17 }} /> : <ErrorOutlineIcon style={{ fontSize: 17 }} />}
+      {msg.type === "success" ? <Icon name="checkCircle" size={16} /> : <Icon name="error" size={16} />}
       <span style={{ flex: 1 }}>{msg.text}</span>
       <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", fontSize: 16 }}>×</button>
     </div>
@@ -448,31 +441,30 @@ function TitleFormatHint() {
   };
 
   return (
-    <div style={{ marginTop: 8, padding: "10px 12px", borderRadius: 10,
-      background: C.amberLight, border: "1px solid #FDE68A" }}>
+    <Alert tone="warn" style={{ marginTop: 8 }}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-        <TipsAndUpdatesIcon style={{ fontSize: 16, color: C.amber, marginTop: 1, flexShrink: 0 }} />
+        <Icon name="info" size={16} style={{ color: C.warn, marginTop: 1, flexShrink: 0 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: C.amber, marginBottom: 4 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: C.warn, marginBottom: 4 }}>
             Titles go in brackets — one after another: [Title one] [Title two] [Title three]
           </div>
-          <div style={{ fontSize: 11, color: C.gray600, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 11, color: C.ink2, lineHeight: 1.5 }}>
             That way a title can have its own commas or sizes without breaking the split. Generating
             titles with an AI tool? Ask it to reply in this exact format and paste its answer straight in:
           </div>
           <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 6 }}>
-            <div style={{ flex: 1, fontSize: 11, fontFamily: "monospace", color: C.gray700,
-              background: C.white, border: `1px solid ${C.border}`, borderRadius: 7, padding: "7px 9px" }}>
+            <div style={{ flex: 1, fontSize: 11, color: C.ink2,
+              background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.sm, padding: "7px 9px" }}>
               {TITLE_PROMPT_EXAMPLE}
             </div>
-            <button onClick={copyPrompt} title="Copy this prompt"
-              style={{ ...btn("ghost", "sm"), flexShrink: 0, padding: "6px 9px" }}>
-              <ContentCopyIcon style={{ fontSize: 14, verticalAlign: "-2px" }} />&nbsp;{copied ? "Copied" : "Copy"}
-            </button>
+            <Button onClick={copyPrompt} title="Copy this prompt"
+ size="sm" style={{ flexShrink: 0 }}>
+              <Icon name="copy" size={14} style={{ verticalAlign: "-2px" }} />&nbsp;{copied ? "Copied" : "Copy"}
+            </Button>
           </div>
         </div>
       </div>
-    </div>
+    </Alert>
   );
 }
 
@@ -489,16 +481,16 @@ function DraggableThumb({ url, index, isMain, onDragStart, onDrop }) {
       style={{ position: "relative", width: 64, height: 64, cursor: url ? "grab" : "default" }}>
       {url ? (
         <img src={url} alt={`slot ${index + 1}`} onError={(e) => { e.target.style.opacity = 0.15; }}
-          style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8,
-            border: `2px solid ${isMain ? C.green : C.border}` }} />
+          style={{ width: 64, height: 64, objectFit: "cover", borderRadius: R.md,
+            border: `2px solid ${isMain ? C.good : C.line}` }} />
       ) : (
-        <div style={{ width: 64, height: 64, borderRadius: 8, border: `2px dashed ${C.border}`,
-          display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9.5, color: C.gray400 }}>
+        <div style={{ width: 64, height: 64, borderRadius: R.md, border: `2px dashed ${C.line}`,
+          display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: C.faint }}>
           empty
         </div>
       )}
-      <span style={{ position: "absolute", top: -6, left: -6, height: 18, minWidth: 18, borderRadius: 9,
-        padding: "0 5px", background: isMain ? C.green : C.gray400, color: C.white, fontSize: 10, fontWeight: 800,
+      <span style={{ position: "absolute", top: -6, left: -6, height: 18, minWidth: 18, borderRadius: R.md,
+        padding: "0 5px", background: isMain ? C.good : C.faint, color: C.surface, fontSize: 11, fontWeight: 600,
         display: "flex", alignItems: "center", justifyContent: "center" }}>
         {isMain ? "Main" : index + 1}
       </span>
@@ -705,7 +697,7 @@ function FlipkartFlow() {
   };
 
   const deleteTemplate = async (id, name) => {
-    if (!window.confirm(`Delete the saved template "${name}"?`)) return;
+    if (!(await confirm(`Delete the saved template "${name}"?`))) return;
     try {
       const res = await fetch(`${API}/bulk-listing/flipkart-templates/${id}/`, { method: "DELETE" });
       if (!res.ok) { setMsg({ type: "error", text: "Could not delete that template." }); return; }
@@ -783,7 +775,7 @@ function FlipkartFlow() {
   };
 
   const deletePreset = async (id, name) => {
-    if (!window.confirm(`Delete the saved preset "${name}"?`)) return;
+    if (!(await confirm(`Delete the saved preset "${name}"?`))) return;
     try {
       const res = await fetch(`${API}/bulk-listing/flipkart-presets/${id}/`, { method: "DELETE" });
       if (!res.ok) { setMsg({ type: "error", text: "Could not delete that preset." }); return; }
@@ -925,33 +917,33 @@ function FlipkartFlow() {
       <Section title="Template">
         {spec ? (
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <Tag variant="green" fontSize={12}>{spec.category_label}</Tag>
-            <span style={{ fontSize: 11.5, color: C.gray400 }}>
+            <Badge tone="good">{spec.category_label}</Badge>
+            <span style={{ fontSize: 12, color: C.faint }}>
               {source?.type === "file" ? `from ${source.file.name}` : `saved template "${source.name}"`}
               {" "}· {spec.fields.length} fields detected · {rows.length} row{rows.length === 1 ? "" : "s"} found
             </span>
             {source?.type === "file" && (
-              <button onClick={saveTemplate} disabled={savingTemplate} style={btn("ghost", "sm")}>
-                <SaveIcon style={{ fontSize: 14, verticalAlign: "-3px" }} />&nbsp;Save this template for reuse
-              </button>
+              <Button onClick={saveTemplate} disabled={savingTemplate} size="sm">
+                <Icon name="save" size={14} style={{ verticalAlign: "-3px" }} />&nbsp;Save this template for reuse
+              </Button>
             )}
-            <button onClick={changeTemplate} style={{ ...btn("ghost", "sm"), marginLeft: source?.type === "file" ? 0 : "auto" }}>
-              <ChangeCircleIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;Change template
-            </button>
+            <Button onClick={changeTemplate} size="sm" style={{ marginLeft: source?.type === "file" ? 0 : "auto" }}>
+              <Icon name="refresh" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Change template
+            </Button>
             {/* The columns this seller never picks. Shown rather than just
                 missing from the form — "where is Fullfilment by?" is a fair
                 question otherwise. */}
             {Object.keys(spec.forced_attributes || {}).length > 0 && (
               <div style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: 7,
-                flexWrap: "wrap", fontSize: 11, color: C.gray500, marginTop: 2 }}>
-                <span style={{ fontWeight: 700, color: C.gray400 }}>Fixed on every row:</span>
+                flexWrap: "wrap", fontSize: 11, color: C.muted, marginTop: 2 }}>
+                <span style={{ fontWeight: 600, color: C.faint }}>Fixed on every row:</span>
                 {Object.entries(spec.forced_attributes).map(([label, value]) => (
-                  <span key={label} style={{ background: C.gray50, border: `1px solid ${C.border}`,
-                    borderRadius: 7, padding: "2px 8px" }}>
-                    {label} = <strong style={{ color: C.gray700 }}>{value}</strong>
+                  <span key={label} style={{ background: C.subtle, border: `1px solid ${C.line}`,
+                    borderRadius: R.sm, padding: "2px 8px" }}>
+                    {label} = <strong style={{ color: C.ink2 }}>{value}</strong>
                   </span>
                 ))}
-                <span style={{ color: C.gray400 }}>
+                <span style={{ color: C.faint }}>
                   — Flipkart locks procurement type, SLA and stock on Flipkart-fulfilled listings,
                   so these stay pinned.
                 </span>
@@ -962,11 +954,11 @@ function FlipkartFlow() {
           <>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
               <input ref={fileInputRef} type="file" accept=".xls,.xlsx" onChange={onFilePicked}
-                disabled={parsing} style={{ fontSize: 12.5 }} />
+                disabled={parsing} style={{ fontSize: 13 }} />
               {approvedTemplates.length > 0 && (
                 <>
-                  <span style={{ fontSize: 11.5, color: C.gray400 }}>or</span>
-                  <select disabled={parsing} defaultValue="" style={{ ...S.inp, maxWidth: 260, width: "auto" }}
+                  <span style={{ fontSize: 12, color: C.faint }}>or</span>
+                  <Select disabled={parsing} defaultValue="" style={{ maxWidth: 260 }}
                     onChange={(e) => {
                       const t = approvedTemplates.find((x) => String(x.id) === e.target.value);
                       if (t) parseSource({ type: "template", id: t.id, name: t.name, originalFilename: t.original_filename });
@@ -976,12 +968,12 @@ function FlipkartFlow() {
                     {approvedTemplates.map((t) => (
                       <option key={t.id} value={t.id}>{t.name} ({t.category_label})</option>
                     ))}
-                  </select>
+                  </Select>
                 </>
               )}
-              {parsing && <CircularProgress size={18} style={{ color: C.orange }} />}
+              {parsing && <Spinner size={18} />}
             </div>
-            <div style={{ fontSize: 11, color: C.gray400, marginTop: 8 }}>
+            <div style={{ fontSize: 11, color: C.faint, marginTop: 8 }}>
               Upload the category template you download from Flipkart's seller panel — one that
               already has each row's Seller SKU ID and images filled in (e.g. straight after using
               Flipkart's own bulk image upload tool). Its own fields, dropdowns, and required
@@ -993,30 +985,28 @@ function FlipkartFlow() {
                   const badge = t.status === "APPROVED" ? "green" : t.status === "REJECTED" ? "red" : "amber";
                   const label = t.status === "APPROVED" ? "Approved" : t.status === "REJECTED" ? "Rejected" : "Pending";
                   return (
-                    <span key={t.id} style={{ display: "inline-flex", alignItems: "center", gap: 6,
-                      fontSize: 11, color: C.gray500, background: C.gray50, border: `1px solid ${C.border}`,
-                      borderRadius: 8, padding: "3px 5px 3px 9px" }}>
+                    <Badge key={t.id}>
                       {t.name}
-                      <Tag variant={badge} fontSize={10}>{label}</Tag>
+                      <Badge tone={badge}>{label}</Badge>
                       {isSuperAdmin && t.status === "PENDING" && (
                         <>
                           <button onClick={() => reviewTemplate(t.id, "APPROVE")} disabled={reviewingId === t.id}
                             title="Approve this template" style={{ background: "none", border: "none",
-                            cursor: "pointer", color: C.green, fontSize: 11, fontWeight: 700, padding: "0 3px" }}>
-                            ✓ Approve
+                            cursor: "pointer", color: C.good, fontSize: 11, fontWeight: 600, padding: "0 3px" }}>
+                            Approve
                           </button>
                           <button onClick={() => reviewTemplate(t.id, "REJECT")} disabled={reviewingId === t.id}
                             title="Reject this template" style={{ background: "none", border: "none",
-                            cursor: "pointer", color: C.red, fontSize: 11, fontWeight: 700, padding: "0 3px" }}>
-                            ✕ Reject
+                            cursor: "pointer", color: C.bad, fontSize: 11, fontWeight: 600, padding: "0 3px" }}>
+                            Reject
                           </button>
                         </>
                       )}
                       <button onClick={() => deleteTemplate(t.id, t.name)} title="Delete this saved template"
-                        style={{ background: "none", border: "none", cursor: "pointer", color: C.gray400, fontSize: 14, padding: "0 3px" }}>
+                        style={{ background: "none", border: "none", cursor: "pointer", color: C.faint, fontSize: 14, padding: "0 3px" }}>
                         ×
                       </button>
-                    </span>
+                    </Badge>
                   );
                 })}
               </div>
@@ -1028,12 +1018,12 @@ function FlipkartFlow() {
       {spec && (
         <>
           <Section title="Saved presets" right={
-            <button onClick={savePreset} disabled={savingPreset || rows.length === 0} style={btn("ghost", "sm")}>
-              <SaveIcon style={{ fontSize: 14, verticalAlign: "-3px" }} />&nbsp;Save Row 1 as preset
-            </button>
+            <Button onClick={savePreset} disabled={savingPreset || rows.length === 0} size="sm">
+              <Icon name="save" size={14} style={{ verticalAlign: "-3px" }} />&nbsp;Save Row 1 as preset
+            </Button>
           }>
             {presets.length === 0 ? (
-              <div style={{ fontSize: 12.5, color: C.gray400 }}>
+              <div style={{ fontSize: 13, color: C.faint }}>
                 No presets for <strong>{spec?.category_label || "this category"}</strong> yet — fill in
                 Row 1's attribute values below, then "Save Row 1 as preset" to reuse them on a future
                 product in this category.
@@ -1045,27 +1035,25 @@ function FlipkartFlow() {
               </div>
             ) : (
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <select value={presetId} onChange={(e) => loadPreset(e.target.value)} style={{ ...S.inp, maxWidth: 360 }}>
+                <Select value={presetId} onChange={(e) => loadPreset(e.target.value)} style={{ maxWidth: 360 }}>
                   <option value="">— pick a saved preset to apply to Row 1 —</option>
                   {presets.map((p) => (
                     <option key={p.id} value={p.id}>{p.name} ({p.field_count} fields{p.source_label ? ` · ${p.source_label}` : ""})</option>
                   ))}
-                </select>
+                </Select>
                 {presetsOther > 0 && (
-                  <span style={{ fontSize: 11, color: C.gray400 }}>
+                  <span style={{ fontSize: 11, color: C.faint }}>
                     {presetsOther} from other categories hidden
                   </span>
                 )}
                 {presets.map((p) => (
-                  <span key={p.id} style={{ display: "inline-flex", alignItems: "center", gap: 5,
-                    fontSize: 11, color: C.gray500, background: C.gray50, border: `1px solid ${C.border}`,
-                    borderRadius: 8, padding: "3px 5px 3px 9px" }}>
+                  <Badge key={p.id}>
                     {p.name}
                     <button onClick={() => deletePreset(p.id, p.name)} title="Delete this preset"
-                      style={{ background: "none", border: "none", cursor: "pointer", color: C.gray400, fontSize: 14, padding: "0 3px" }}>
+                      style={{ background: "none", border: "none", cursor: "pointer", color: C.faint, fontSize: 14, padding: "0 3px" }}>
                       ×
                     </button>
-                  </span>
+                  </Badge>
                 ))}
               </div>
             )}
@@ -1075,13 +1063,13 @@ function FlipkartFlow() {
             {rows.length === 0 ? (
               // "None found" and "you removed them all" are different problems
               // with different fixes, so don't report the first for the second.
-              <div style={{ fontSize: 12.5, color: C.gray400 }}>
+              <div style={{ fontSize: 13, color: C.faint }}>
                 {(spec?.prefilled_rows?.length || 0) > 0 ? (
                   <>
                     Every row has been removed, so there is nothing to generate.{" "}
                     <button onClick={() => source && parseSource(source)}
-                      style={{ background: "none", border: "none", padding: 0, color: C.orange,
-                        fontWeight: 700, cursor: "pointer", fontSize: 12.5, textDecoration: "underline" }}>
+                      style={{ background: "none", border: "none", padding: 0, color: C.brand,
+                        fontWeight: 600, cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>
                       Reload the template
                     </button>{" "}to start over.
                   </>
@@ -1090,15 +1078,15 @@ function FlipkartFlow() {
             ) : (
               <>
                 {rows.length > 1 && (
-                  <div style={{ marginBottom: 14, padding: 12, borderRadius: 10,
-                    background: C.gray50, border: `1px solid ${C.border}`,
+                  <div style={{ marginBottom: 14, padding: 12, borderRadius: R.md,
+                    background: C.subtle, border: `1px solid ${C.line}`,
                     display: "flex", alignItems: "flex-start", gap: 9 }}>
                     <input type="checkbox" id="fk-sync-row1" checked={syncFromRow1}
                       onChange={(e) => setSyncFromRow1(e.target.checked)}
                       style={{ marginTop: 2, cursor: "pointer" }} />
-                    <label htmlFor="fk-sync-row1" style={{ fontSize: 12, color: C.gray600, fontWeight: 600, cursor: "pointer" }}>
+                    <label htmlFor="fk-sync-row1" style={{ fontSize: 12, color: C.ink2, fontWeight: 500, cursor: "pointer" }}>
                       Copy Row 1's attributes to every other row (SKU id and images stay their own)
-                      <div style={{ fontSize: 11, color: C.gray400, fontWeight: 500, marginTop: 2 }}>
+                      <div style={{ fontSize: 11, color: C.faint, fontWeight: 500, marginTop: 2 }}>
                         Fill in Row 1 while this is checked — the rest mirror it live. Uncheck it
                         when you're ready to edit only what's different, row by row.
                       </div>
@@ -1111,63 +1099,61 @@ function FlipkartFlow() {
                   const errs = rowErrors[i] || [];
                   const filledCount = attributeFields.filter((f) => String(row.attributes[f.key] ?? "").trim()).length;
                   return (
-                    <div key={i} style={{ border: `1px solid ${errs.length ? C.redBorder : row.error ? C.orangeBorder : C.border}`, borderRadius: 10, padding: 12 }}>
+                    <div key={i} style={{ border: `1px solid ${errs.length ? C.badLine : row.error ? C.brandLine : C.line}`, borderRadius: R.md, padding: 12 }}>
                       <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
-                        <Tag variant="blue" fontSize={11}>Row {i + 1}</Tag>
-                        {row.error && <Tag variant="orange" fontSize={11}>Rejected by Flipkart</Tag>}
+                        <Badge tone="info">Row {i + 1}</Badge>
+                        {row.error && <Badge tone="brand">Rejected by Flipkart</Badge>}
                         <div style={{ display: "flex", gap: 4 }}>
                           {row.images.map((u, idx) => (
                             u ? (
                               <img key={idx} src={u} alt="" onError={(e) => { e.target.style.opacity = 0.15; }}
-                                style={{ width: 30, height: 30, objectFit: "cover", borderRadius: 6,
-                                  border: `2px solid ${idx === 0 ? C.green : C.border}` }}
+                                style={{ width: 30, height: 30, objectFit: "cover", borderRadius: R.sm,
+                                  border: `2px solid ${idx === 0 ? C.good : C.line}` }}
                                 title={idx === 0 ? "Main image" : `Other image ${idx}`} />
                             ) : (
-                              <div key={idx} style={{ width: 30, height: 30, borderRadius: 6, background: C.gray100 }} />
+                              <div key={idx} style={{ width: 30, height: 30, borderRadius: R.sm, background: C.sunken }} />
                             )
                           ))}
                         </div>
-                        <div style={{ flex: 1, minWidth: 160 }}>
-                          <label style={S.label}>SKU id *</label>
-                          <input value={row.sku} onChange={(e) => setRowSku(i)(e.target.value)}
-                            style={{ ...S.inp, fontFamily: "monospace" }} />
-                        </div>
-                        <button onClick={() => toggleExpanded(i)} style={btn("secondary", "sm")}>
+                        <UiField label="SKU id" required style={{ flex: 1, minWidth: 160 }}>
+                          <Input value={row.sku} onChange={(e) => setRowSku(i)(e.target.value)}
+ mono />
+                        </UiField>
+                        <Button onClick={() => toggleExpanded(i)} size="sm">
                           {isOpen ? "Done editing" : `Edit attributes (${filledCount}/${attributeFields.length})`}
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (window.confirm(`Remove row ${i + 1}${row.sku ? ` (${row.sku})` : ""} from this batch? It won't be listed.`)) removeRow(i);
+                        </Button>
+                        <Button
+                          onClick={async () => {
+                            if (await confirm(`Remove row ${i + 1}${row.sku ? ` (${row.sku})` : ""} from this batch? It won't be listed.`)) removeRow(i);
                           }}
                           title="Leave this product out of the generated sheet"
-                          style={{ ...btn("ghost", "sm"), color: C.red, borderColor: C.redBorder }}>
+ variant="danger" size="sm">
                           Remove
-                        </button>
+                        </Button>
                       </div>
 
                       {row.error && (
-                        <div style={{ marginTop: 10, padding: "9px 12px", borderRadius: 8,
-                          background: C.orangeLight, border: `1px solid ${C.orangeBorder}` }}>
-                          <div style={{ fontSize: 11.5, color: C.orange, fontWeight: 700 }}>
+                        <Alert tone="brand" style={{ marginTop: 10 }}>
+                          <div style={{ fontSize: 12, color: C.brand, fontWeight: 600 }}>
                             Flipkart rejected this row{row.error.status ? ` — ${row.error.status}` : ""}:
                           </div>
                           {row.error.message && (
-                            <div style={{ fontSize: 11, color: C.gray600, marginTop: 4, whiteSpace: "pre-line", lineHeight: 1.5 }}>
+                            <div style={{ fontSize: 11, color: C.ink2, marginTop: 4, whiteSpace: "pre-line", lineHeight: 1.5 }}>
                               {row.error.message}
                             </div>
                           )}
-                        </div>
+                        </Alert>
                       )}
 
                       {errs.length > 0 && (
-                        <div style={{ fontSize: 11, color: C.red, marginTop: 8, fontWeight: 600 }}>
+                        <div style={{ fontSize: 11, color: C.bad, marginTop: 8, fontWeight: 500 }}>
                           Missing: {errs.join(", ")}
                         </div>
                       )}
 
                       {isOpen && (
-                        <div style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${C.border}` }}>
-                          <label style={S.label}>Images — drag to reorder (first is the Main Image)</label>
+                        <div style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${C.line}` }}>
+                          <label className="ui-field__label">Images — drag to reorder (first is the Main Image)</label>
                           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
                             {row.images.map((u, idx) => (
                               <DraggableThumb key={idx} url={u} index={idx} isMain={idx === 0}
@@ -1177,11 +1163,11 @@ function FlipkartFlow() {
                           </div>
 
                           <div style={{ display: "flex", alignItems: "center", marginBottom: 10, gap: 10, flexWrap: "wrap" }}>
-                            <label style={{ ...S.label, marginBottom: 0 }}>Product attributes</label>
-                            <button onClick={() => copyRowToOthers(i)} disabled={rows.length < 2}
-                              style={{ ...btn("ghost", "sm"), marginLeft: "auto" }}>
+                            <label className="ui-field__label">Product attributes</label>
+                            <Button onClick={() => copyRowToOthers(i)} disabled={rows.length < 2}
+ size="sm" style={{ marginLeft: "auto" }}>
                               Copy to all other rows (fills blanks only)
-                            </button>
+                            </Button>
                           </div>
                           <FieldGrid>
                             {attributeFields.map((f) => (
@@ -1199,11 +1185,11 @@ function FlipkartFlow() {
           </Section>
 
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <button onClick={generate} disabled={busy || rows.length === 0} style={btn("primary", "lg")}>
+            <Button onClick={generate} disabled={busy || rows.length === 0} variant="primary" size="lg">
               {busy
                 ? "Generating…"
-                : <><DownloadIcon style={{ fontSize: 17, verticalAlign: "-3px" }} />&nbsp;Generate &amp; download sheet</>}
-            </button>
+                : <><Icon name="download" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Generate &amp; download sheet</>}
+            </Button>
           </div>
         </>
       )}
@@ -2152,41 +2138,41 @@ export function BulkListingTab() {
     <div style={{ display: "flex", flexDirection: "column", gap: 14, flex: 1, minWidth: 0 }}>
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-          <UploadFileIcon style={{ color: C.orange, fontSize: 21 }} />
-          <h1 style={{ fontSize: 19, fontWeight: 800, color: C.gray800 }}>Bulk Listing</h1>
+          <Icon name="upload" size={20} style={{ color: C.brand }} />
+          <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Bulk Listing</h1>
         </div>
-        <p style={{ fontSize: 12, color: C.gray400, marginTop: 3 }}>
+        <p style={{ fontSize: 12, color: C.faint, marginTop: 3 }}>
           Fill one product's details once, give a set of photos, and get back a
           ready-to-upload sheet with one unique listing per photo.
         </p>
       </div>
       {catalog && (
-        <div style={{ ...S.card, padding: 14, borderLeft: `4px solid ${catalog.status === "FAILED" ? C.red : catalog.status === "READY" ? C.green : C.amber}` }}>
-          <div style={{ fontSize: 13.5, fontWeight: 800, color: C.gray800 }}>
+        <Card>
+          <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>
             Meesho catalog upload — {catalog.category_label || `category ${catalog.sscat_id}`}
           </div>
-          <div style={{ fontSize: 12.5, color: catalog.status === "FAILED" ? C.red : C.gray600, marginTop: 3, display: "flex", gap: 8, alignItems: "center" }}>
-            {catalog.status === "PREFILLING" && <CircularProgress size={13} />}
+          <div style={{ fontSize: 13, color: catalog.status === "FAILED" ? C.bad : C.ink2, marginTop: 3, display: "flex", gap: 8, alignItems: "center" }}>
+            {catalog.status === "PREFILLING" && <Spinner size={13} />}
             {catalog.status === "READY"
               ? `✓ Meesho's sheet with your ${catalog.photos} photo${catalog.photos === 1 ? "" : "s"} is open below (on ${catalog.account}'s account) — fill in the details and generate.`
               : catalog.message || "Working…"}
             {catalog.status === "PREFILLING" && catalog.photos > 0 && catalog.uploaded < catalog.photos && (
-              <span style={{ color: C.gray500 }}>({Math.round((100 * catalog.uploaded) / catalog.photos)}%)</span>
+              <span style={{ color: C.muted }}>({Math.round((100 * catalog.uploaded) / catalog.photos)}%)</span>
             )}
             {catalog.status === "FAILED" && (
-              <button onClick={retryCatalog} disabled={catalogRetrying} style={{ ...btn("secondary", "sm"), marginLeft: "auto" }}>
+              <Button onClick={retryCatalog} disabled={catalogRetrying} size="sm" style={{ marginLeft: "auto" }}>
                 {catalogRetrying ? "Asking…" : "Try again"}
-              </button>
+              </Button>
             )}
             {catalog.status === "READY" && (
-              <button style={{ ...btn("secondary", "sm"), marginLeft: "auto", flexShrink: 0 }}
+              <Button size="sm" style={{ marginLeft: "auto", flexShrink: 0 }}
                 onClick={() => downloadFrom(`/meesho-catalog/${catalog.id}/sheet/`, "meesho-sheet.xlsx")
                   .catch((e) => setMsg({ type: "error", text: e.message }))}>
                 Download Meesho's sheet
-              </button>
+              </Button>
             )}
           </div>
-        </div>
+        </Card>
       )}
       {generatedBatch && catalog && (
         <SubmitToMeesho batchId={generatedBatch.id} sscatId={catalog.sscat_id}
@@ -2196,17 +2182,16 @@ export function BulkListingTab() {
       {/* Platform only. Where the photos come from is Meesho's own choice and
           now lives inside its Template step, not alongside this. */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: C.gray400 }}>Platform</span>
-        <div style={{ display: "inline-flex", background: C.gray100, borderRadius: 10, padding: 3,
-          border: `1px solid ${C.border}`, width: "fit-content" }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: C.faint }}>Platform</span>
+        <div style={{ display: "inline-flex", background: C.sunken, borderRadius: R.md, padding: 3,
+          border: `1px solid ${C.line}`, width: "fit-content" }}>
           {PLATFORMS.map((pl) => (
             <button key={pl.id} onClick={() => switchPlatform(pl.id)} title={pl.hint}
-              style={{ border: "none", cursor: "pointer", fontFamily: "inherit",
-                background: platform === pl.id ? C.white : "transparent",
-                color: platform === pl.id ? C.gray800 : C.gray500,
-                fontWeight: platform === pl.id ? 800 : 600, fontSize: 12.5,
-                padding: "7px 18px", borderRadius: 8,
-                boxShadow: platform === pl.id ? "0 1px 3px rgba(0,0,0,0.10)" : "none" }}>
+              style={{ border: "none", cursor: "pointer",
+                background: platform === pl.id ? C.surface : "transparent",
+                color: platform === pl.id ? C.ink : C.muted,
+                fontWeight: platform === pl.id ? 600 : 500, fontSize: 13,
+                padding: "7px 18px", borderRadius: R.md }}>
               {pl.label}
             </button>
           ))}
@@ -2224,23 +2209,22 @@ export function BulkListingTab() {
             status={spec ? spec.category_label : "not chosen yet"}
             done={!!spec}
             open={openSteps.has(1)} onToggle={() => toggleStep(1)}
-          >
+ >
             {/* Where the photos come from — a Meesho decision about this
                 template, which is why it lives here now rather than next to
                 the platform switch. */}
             {!spec && (
               <div style={{ marginBottom: 14 }}>
-                <label style={S.label}>Start from</label>
-                <div style={{ display: "inline-flex", background: C.gray100, borderRadius: 10, padding: 3,
-                  border: `1px solid ${C.border}`, width: "fit-content" }}>
+                <label className="ui-field__label">Start from</label>
+                <div style={{ display: "inline-flex", background: C.sunken, borderRadius: R.md, padding: 3,
+                  border: `1px solid ${C.line}`, width: "fit-content" }}>
                   {SOURCE_MODES.map((m) => (
                     <button key={m.id} onClick={() => switchMode(m.id)} title={m.hint}
-                      style={{ border: "none", cursor: "pointer", fontFamily: "inherit",
-                        background: mode === m.id ? C.white : "transparent",
-                        color: mode === m.id ? C.gray800 : C.gray500,
-                        fontWeight: mode === m.id ? 800 : 600, fontSize: 12.5,
-                        padding: "7px 14px", borderRadius: 8,
-                        boxShadow: mode === m.id ? "0 1px 3px rgba(0,0,0,0.10)" : "none" }}>
+                      style={{ border: "none", cursor: "pointer",
+                        background: mode === m.id ? C.surface : "transparent",
+                        color: mode === m.id ? C.ink : C.muted,
+                        fontWeight: mode === m.id ? 600 : 500, fontSize: 13,
+                        padding: "7px 14px", borderRadius: R.md }}>
                       {m.label}
                     </button>
                   ))}
@@ -2249,35 +2233,35 @@ export function BulkListingTab() {
             )}
             {spec ? (
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <Tag variant="green" fontSize={12}>{spec.category_label}</Tag>
-                <span style={{ fontSize: 11.5, color: C.gray400 }}>
+                <Badge tone="good">{spec.category_label}</Badge>
+                <span style={{ fontSize: 12, color: C.faint }}>
                   {source?.type === "file" ? `from ${source.file.name}`
                     : source?.type === "batch" ? "loaded from a previous batch" : "bundled quick-start"} · {spec.fields.length} fields detected
                   {mode === "prefilled" && ` · ${prefilledImages.length} photo(s) found`}
                 </span>
-                <button onClick={changeTemplate} style={{ ...btn("ghost", "sm"), marginLeft: "auto" }}>
-                  <ChangeCircleIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;Change template
-                </button>
+                <Button onClick={changeTemplate} size="sm" style={{ marginLeft: "auto" }}>
+                  <Icon name="refresh" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Change template
+                </Button>
               </div>
             ) : (
               <>
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
                   <input ref={fileInputRef} type="file" accept=".xlsx" onChange={onFilePicked}
-                    disabled={parsing} style={{ fontSize: 12.5 }} />
+                    disabled={parsing} style={{ fontSize: 13 }} />
                   {mode === "new" && builtIns.length > 0 && (
                     <>
-                      <span style={{ fontSize: 11.5, color: C.gray400 }}>or</span>
+                      <span style={{ fontSize: 12, color: C.faint }}>or</span>
                       {builtIns.map((b) => (
-                        <button key={b.id} onClick={() => parseSource({ type: "built_in", key: b.id })}
-                          disabled={parsing} style={btn("secondary", "sm")}>
+                        <Button key={b.id} onClick={() => parseSource({ type: "built_in", key: b.id })}
+                          disabled={parsing} size="sm">
                           Use {b.label}
-                        </button>
+                        </Button>
                       ))}
                     </>
                   )}
-                  {parsing && <CircularProgress size={18} style={{ color: C.orange }} />}
+                  {parsing && <Spinner size={18} />}
                 </div>
-                <div style={{ fontSize: 11, color: C.gray400, marginTop: 8 }}>
+                <div style={{ fontSize: 11, color: C.faint, marginTop: 8 }}>
                   {mode === "new"
                     ? 'Upload the category template you download from Meesho’s supplier panel (Bulk Upload → download template), or start from a bundled one. Its own fields, dropdowns, and required markers drive everything below — nothing here is hardcoded to one category.'
                     : "Upload a sheet where you've already dropped one photo per row into its Image 1 (Front) column — e.g. straight after using Meesho's Image Link Generator. We'll read those photos out and build fresh listings from them, keeping each row's own photo as that listing's front image."}
@@ -2293,15 +2277,15 @@ export function BulkListingTab() {
                 status={imageUrls.length ? `${imageUrls.length} photo${imageUrls.length === 1 ? "" : "s"}` : "none yet"}
                 done={imageUrls.length > 0}
                 open={openSteps.has(2)} onToggle={() => toggleStep(2)}
-              >
+ >
               {mode === "new" ? (
                 <Section flat title="Paste photo links">
-                  <label style={S.label}>Paste your image links (one per line)</label>
-                  <textarea value={imageText} onChange={(e) => setImageText(e.target.value)} rows={5}
+                  <label className="ui-field__label">Paste your image links (one per line)</label>
+                  <Textarea value={imageText} onChange={(e) => setImageText(e.target.value)} rows={5}
                     placeholder={"https://…/photo1.jpg\nhttps://…/photo2.jpg\nhttps://…/photo3.jpg\n…"}
-                    style={{ ...S.inp, resize: "vertical", fontFamily: "monospace", fontSize: 12.5 }} />
-                  <div style={{ fontSize: 11.5, color: C.gray500, marginTop: 6, lineHeight: 1.6 }}>
-                    <b style={{ color: imageUrls.length ? C.green : C.gray400 }}>
+ mono style={{ resize: "vertical" }} />
+                  <div style={{ fontSize: 12, color: C.muted, marginTop: 6, lineHeight: 1.6 }}>
+                    <b style={{ color: imageUrls.length ? C.good : C.faint }}>
                       {imageUrls.length} link{imageUrls.length === 1 ? "" : "s"} pasted
                     </b>
                     {imageSlotCount > 0 && <> · this category has {imageSlotCount} photo slot{imageSlotCount === 1 ? "" : "s"}</>}
@@ -2318,8 +2302,8 @@ export function BulkListingTab() {
                 </Section>
               ) : (
                 <Section flat title="Photos found in this sheet">
-                  <div style={{ fontSize: 11.5, color: C.gray500, lineHeight: 1.6 }}>
-                    <b style={{ color: C.green }}>{imageUrls.length} photo{imageUrls.length === 1 ? "" : "s"} found</b>,
+                  <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.6 }}>
+                    <b style={{ color: C.good }}>{imageUrls.length} photo{imageUrls.length === 1 ? "" : "s"} found</b>,
                     {" "}one per row from the uploaded sheet. Each stays that row's own front
                     image; the rest of its gallery is a random pick from the others — shuffle,
                     delete, or add a different photo per row below.
@@ -2342,16 +2326,16 @@ export function BulkListingTab() {
                 done={countableFields.length > 0 && missingRequired.length === 0 && invalidMoney.length === 0
                   && (!meeshoPriceField || !!priceMode)}
                 open={openSteps.has(3)} onToggle={() => toggleStep(3)}
-              >
+ >
               {meeshoPriceField && (
                 <PriceModeQuestion label={meeshoPriceField.label} mode={priceMode}
                   onChange={(m) => { if (m === "fixed") clearPriceRange(); setPriceMode(m); }} />
               )}
               {(priceMode || !meeshoPriceField) && (<>
               <Section flat title={`Saved fields for ${spec.category_label}`} right={
-                <button onClick={savePreset} disabled={savingPreset} style={btn("ghost", "sm")}>
-                  <SaveIcon style={{ fontSize: 14, verticalAlign: "-3px" }} />&nbsp;Save current fields as preset
-                </button>
+                <Button onClick={savePreset} disabled={savingPreset} size="sm">
+                  <Icon name="save" size={14} style={{ verticalAlign: "-3px" }} />&nbsp;Save current fields as preset
+                </Button>
               }>
                 {(() => {
                   // Two kinds in one picker: presets saved by hand, and sheets
@@ -2361,7 +2345,7 @@ export function BulkListingTab() {
                   const pastListings = presets.filter((p) => p.kind === "batch");
                   if (presets.length === 0) {
                     return (
-                      <div style={{ fontSize: 12.5, color: C.gray400 }}>
+                      <div style={{ fontSize: 13, color: C.faint }}>
                         Nothing saved for <strong>{spec.category_label}</strong> yet — fill in the
                         product details below, then "Save current fields as preset". Every sheet you
                         generate for this category also becomes reusable here on its own.
@@ -2374,9 +2358,9 @@ export function BulkListingTab() {
                   }
                   return (
                     <>
-                      <label style={S.label}>Reuse fields from</label>
-                      <select value={presetId} onChange={(e) => loadPreset(e.target.value)}
-                        style={{ ...S.inp, maxWidth: 420 }}>
+                      <label className="ui-field__label">Reuse fields from</label>
+                      <Select value={presetId} onChange={(e) => loadPreset(e.target.value)}
+ style={{ maxWidth: 420 }}>
                         <option value="">— pick saved fields to fill the form —</option>
                         {savedPresets.length > 0 && (
                           <optgroup label="Saved presets">
@@ -2397,8 +2381,8 @@ export function BulkListingTab() {
                             ))}
                           </optgroup>
                         )}
-                      </select>
-                      <div style={{ fontSize: 11, color: C.gray400, marginTop: 6 }}>
+                      </Select>
+                      <div style={{ fontSize: 11, color: C.faint, marginTop: 6 }}>
                         {savedPresets.length} preset{savedPresets.length === 1 ? "" : "s"} ·
                         {" "}{pastListings.length} previous listing{pastListings.length === 1 ? "" : "s"} for this category
                         {sourcesOther > 0 && ` · ${sourcesOther} from other categories hidden`}
@@ -2407,16 +2391,16 @@ export function BulkListingTab() {
                   );
                 })()}
                 {hiddenByPreset.length > 0 && (
-                  <div style={{ marginTop: 10, padding: "9px 12px", borderRadius: 8,
-                    background: C.greenLight, border: `1px solid ${C.greenBorder}`,
+                  <div style={{ marginTop: 10, padding: "9px 12px", borderRadius: R.md,
+                    background: C.goodSoft, border: `1px solid ${C.goodLine}`,
                     display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                    <span style={{ fontSize: 12.5, color: C.green, fontWeight: 700 }}>
+                    <span style={{ fontSize: 13, color: C.good, fontWeight: 600 }}>
                       Prefilled from "{presets.find((p) => String(p.key ?? p.id) === String(presetId))?.name}" —
                       {" "}{hiddenByPreset.length} field(s) set and hidden below.
                     </span>
-                    <button onClick={() => setCoveredKeys(new Set())} style={{ ...btn("ghost", "sm"), marginLeft: "auto" }}>
+                    <Button onClick={() => setCoveredKeys(new Set())} size="sm" style={{ marginLeft: "auto" }}>
                       Edit these fields
-                    </button>
+                    </Button>
                   </div>
                 )}
               </Section>
@@ -2428,51 +2412,49 @@ export function BulkListingTab() {
                   ))}
                 </FieldGrid>
                 {discCheck.sharedRows.length > 0 && (
-                  <div role="alert" style={{ fontSize: 11.5, color: C.red, marginTop: 8, fontWeight: 700 }}>
+                  <div role="alert" style={{ fontSize: 12, color: C.bad, marginTop: 8, fontWeight: 600 }}>
                     {discField.label} ₹{discCheck.disc} is more than 30% of the {meeshoPriceField.label} ₹{discCheck.price} — Meesho allows at most ₹{Math.floor(discCheck.price * 0.3 * 100) / 100}.
                   </div>
                 )}
                 {discCheck.adjusted.length > 0 && (
-                  <div role="status" style={{ fontSize: 11.5, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "6px 10px", marginTop: 8 }}>
+                  <Alert tone="warn" style={{ marginTop: 8 }}>
                     Row{discCheck.adjusted.length === 1 ? "" : "s"} {rowList(discCheck.adjusted)}: ₹{discCheck.disc} is more than 30% of the random {meeshoPriceField.label},
                     so {discCheck.adjusted.length === 1 ? "it gets" : "each gets"} Meesho's default discount for its price instead.
-                  </div>
+                  </Alert>
                 )}
                 {discField && !shared[discField.key] && (
-                  <div style={{ fontSize: 11, color: C.gray400, marginTop: 8 }}>
+                  <div style={{ fontSize: 11, color: C.faint, marginTop: 8 }}>
                     {priceMode === "random" || !discPlaceholder
                       ? `Leave "${discField.label}" blank for Meesho's default — 30% of each listing's price, at most ₹20.`
                       : `Leave "${discField.label}" blank for Meesho's default: ₹${discPlaceholder} (30% of the price, at most ₹20).`}
                   </div>
                 )}
                 {meeshoPriceField && priceMode === "random" && (
-                  <div style={{ marginTop: 14, padding: 12, borderRadius: 10, background: C.gray50, border: `1px solid ${C.border}` }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: C.gray800 }}>Random {meeshoPriceField.label} per listing</div>
-                    <div style={{ fontSize: 11, color: C.gray500, margin: "4px 0 8px" }}>Each listing gets its own price between these.</div>
+                  <div style={{ marginTop: 14, padding: 12, borderRadius: R.md, background: C.subtle, border: `1px solid ${C.line}` }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>Random {meeshoPriceField.label} per listing</div>
+                    <div style={{ fontSize: 11, color: C.muted, margin: "4px 0 8px" }}>Each listing gets its own price between these.</div>
                     <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
-                      <div style={{ width: 120 }}>
-                        <label style={{ ...S.label, fontSize: 11 }}>Min ₹</label>
-                        <input value={priceMin} onChange={(e) => setPriceMin(e.target.value)} inputMode="decimal" placeholder="e.g. 199" style={S.inp} />
-                      </div>
-                      <div style={{ width: 120 }}>
-                        <label style={{ ...S.label, fontSize: 11 }}>Max ₹</label>
-                        <input value={priceMax} onChange={(e) => setPriceMax(e.target.value)} inputMode="decimal" placeholder="e.g. 249" style={S.inp} />
-                      </div>
-                      <button onClick={applyPriceRange} disabled={!rows.length || !!priceRangeError || !String(priceMin).trim() || !String(priceMax).trim()}
-                        style={btn("secondary", "sm")}>
-                        <AutoAwesomeIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;{priceRange ? "Shuffle prices again" : `Set random prices for all ${rows.length}`}
-                      </button>
+                      <UiField label="Min ₹" style={{ width: 120 }}>
+                        <Input value={priceMin} onChange={(e) => setPriceMin(e.target.value)} inputMode="decimal" placeholder="e.g. 199" />
+                      </UiField>
+                      <UiField label="Max ₹" style={{ width: 120 }}>
+                        <Input value={priceMax} onChange={(e) => setPriceMax(e.target.value)} inputMode="decimal" placeholder="e.g. 249" />
+                      </UiField>
+                      <Button onClick={applyPriceRange} disabled={!rows.length || !!priceRangeError || !String(priceMin).trim() || !String(priceMax).trim()}
+ size="sm">
+                        <Icon name="sparkle" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;{priceRange ? "Shuffle prices again" : `Set random prices for all ${rows.length}`}
+                      </Button>
                     </div>
-                    {priceRangeError ? <div style={{ fontSize: 11, color: C.red, marginTop: 6, fontWeight: 600 }}>{priceRangeError}</div>
-                      : priceRange ? <div style={{ fontSize: 11, color: C.gray500, marginTop: 6 }}>
+                    {priceRangeError ? <div style={{ fontSize: 11, color: C.bad, marginTop: 6, fontWeight: 500 }}>{priceRangeError}</div>
+                      : priceRange ? <div style={{ fontSize: 11, color: C.muted, marginTop: 6 }}>
                         Every listing has its own price from ₹{Math.ceil(priceRange.min)} to ₹{Math.floor(priceRange.max)} (shown on each row in step 4, where it can be changed).
                         {" "}Listings added later get one too.
                       </div>
-                      : <div style={{ fontSize: 11, color: C.gray400, marginTop: 6 }}>
+                      : <div style={{ fontSize: 11, color: C.faint, marginTop: 6 }}>
                         {rows.length ? "Whole rupees; all different while the range allows." : "Add the photos first — every listing then gets its own price."}
                       </div>}
                     {discCheck.disc != null && String(priceMin).trim() && !discountFits(discCheck.disc, Number(priceMin)) && (
-                      <div style={{ fontSize: 11, color: "#92400E", marginTop: 6, fontWeight: 600 }}>
+                      <div style={{ fontSize: 11, color: C.warn, marginTop: 6, fontWeight: 500 }}>
                         ₹{discCheck.disc} is more than 30% of Min ₹{priceMin} — a listing priced that low gets Meesho's default discount instead.
                         Keep Min at ₹{Math.ceil(discCheck.disc / 0.3)} or more to use ₹{discCheck.disc} on every listing.
                       </div>
@@ -2490,7 +2472,7 @@ export function BulkListingTab() {
                       ))}
                     </FieldGrid>
                   ) : (
-                    <div style={{ fontSize: 11, color: C.gray400 }}>
+                    <div style={{ fontSize: 11, color: C.faint }}>
                       "Not Required" — {countryField ? countryField.label : "Country of Origin"} is India.
                     </div>
                   )}
@@ -2508,14 +2490,14 @@ export function BulkListingTab() {
                   : "waiting on photos"}
                 done={rowCount > 0 && skusSet === rowCount && rowProblemCount === 0 && parentChoiceReady(parentChoice)}
                 open={openSteps.has(4)} onToggle={() => toggleStep(4)}
-              >
+ >
               {/* Every listing generated here goes under one parent SKU, and is
                   priced like it — chosen here, next to the SKU ids it applies to. */}
-              <div style={{ marginBottom: 18, padding: 14, borderRadius: 10,
-                background: C.gray50, border: `1px solid ${parentChoiceReady(parentChoice) ? C.border : C.amberBorder}` }}>
+              <div style={{ marginBottom: 18, padding: 14, borderRadius: R.md,
+                background: C.subtle, border: `1px solid ${parentChoiceReady(parentChoice) ? C.line : C.warnLine}` }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 13, fontWeight: 800, color: C.gray800 }}>Parent SKU *</span>
-                  <span style={{ fontSize: 11.5, color: C.gray500 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>Parent SKU *</span>
+                  <span style={{ fontSize: 12, color: C.muted }}>
                     Every SKU below is linked under it and priced like it.
                   </span>
                 </div>
@@ -2529,32 +2511,32 @@ export function BulkListingTab() {
                       ? { ...next, newId: suggestParentId(prefix || rows[0]?.title || "") }
                       : next
                   )}
-                />
+ />
               </div>
 
               <Section flat>
                 {rowCount === 0 ? (
-                  <div style={{ fontSize: 12.5, color: C.gray400 }}>
+                  <div style={{ fontSize: 13, color: C.faint }}>
                     {mode === "new" ? "Paste some photo links above to create listings." : "No photos to build listings from."}
                   </div>
                 ) : (
                   <>
                     {titleField && (
                       <div style={{ marginBottom: 14 }}>
-                        <label style={S.label}>Paste titles ([title] [title] format) — fills the Title column for every row</label>
+                        <label className="ui-field__label">Paste titles ([title] [title] format) — fills the Title column for every row</label>
                         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
-                          <textarea value={titlesPaste} onChange={(e) => setTitlesPaste(e.target.value)} rows={2}
+                          <Textarea value={titlesPaste} onChange={(e) => setTitlesPaste(e.target.value)} rows={2}
                             placeholder="[Red Cotton Kurti, Size M] [Blue Cotton Kurti, Pack of 2] [Green Cotton Kurti] …"
-                            style={{ ...S.inp, resize: "vertical", flex: "1 1 260px", minWidth: 220 }} />
-                          <button onClick={applyTitles} disabled={!titlesPaste.trim()} style={btn("secondary", "sm")}>
-                            <AutoAwesomeIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;Fill titles for all {rowCount}
-                          </button>
+ style={{ resize: "vertical", flex: "1 1 260px", minWidth: 220 }} />
+                          <Button onClick={applyTitles} disabled={!titlesPaste.trim()} size="sm">
+                            <Icon name="sparkle" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Fill titles for all {rowCount}
+                          </Button>
                         </div>
                         <TitleFormatHint />
                         {titlesPaste.trim() && (() => {
                           const n = parseTitlesPaste(titlesPaste).length;
                           return (
-                            <div style={{ fontSize: 11, color: n === rowCount ? C.gray400 : C.amber, marginTop: 6 }}>
+                            <div style={{ fontSize: 11, color: n === rowCount ? C.faint : C.warn, marginTop: 6 }}>
                               {n} title{n === 1 ? "" : "s"} pasted
                               {n !== rowCount && ` — ${rowCount} row${rowCount === 1 ? "" : "s"} to fill, applied in order`}
                             </div>
@@ -2565,30 +2547,30 @@ export function BulkListingTab() {
 
                     {descField && (
                       <div style={{ marginBottom: 14 }}>
-                        <label style={S.label}>Paste descriptions ([description] [description] format) — every listing gets its own {descField.label}</label>
+                        <label className="ui-field__label">Paste descriptions ([description] [description] format) — every listing gets its own {descField.label}</label>
                         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
-                          <textarea value={descPaste} onChange={(e) => setDescPaste(e.target.value)} rows={3}
+                          <Textarea value={descPaste} onChange={(e) => setDescPaste(e.target.value)} rows={3}
                             placeholder="[Handmade brass diya, 4 inch, for puja and gifting…] [Pure copper lota with lid, 500 ml…] …"
-                            style={{ ...S.inp, resize: "vertical", flex: "1 1 260px", minWidth: 220 }} />
-                          <button onClick={applyDescriptions} disabled={!descPaste.trim()} style={btn("secondary", "sm")}>
-                            <AutoAwesomeIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;Fill descriptions for all {rowCount}
-                          </button>
+ style={{ resize: "vertical", flex: "1 1 260px", minWidth: 220 }} />
+                          <Button onClick={applyDescriptions} disabled={!descPaste.trim()} size="sm">
+                            <Icon name="sparkle" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Fill descriptions for all {rowCount}
+                          </Button>
                         </div>
-                        <div style={{ fontSize: 11, color: C.gray400, marginTop: 6 }}>
+                        <div style={{ fontSize: 11, color: C.faint, marginTop: 6 }}>
                           Same as titles: each description in square brackets, one after another, in the order of the rows below.
                           A description can have its own commas and full stops.
                         </div>
                         {descPaste.trim() && (() => {
                           const n = parseTitlesPaste(descPaste).length;
                           return (
-                            <div style={{ fontSize: 11, color: n === rowCount ? C.gray400 : C.amber, marginTop: 4 }}>
+                            <div style={{ fontSize: 11, color: n === rowCount ? C.faint : C.warn, marginTop: 4 }}>
                               {n} description{n === 1 ? "" : "s"} pasted
                               {n !== rowCount && ` — ${rowCount} row${rowCount === 1 ? "" : "s"} to fill, applied in order`}
                             </div>
                           );
                         })()}
                         {descRepeats > 0 && (
-                          <div style={{ fontSize: 11, color: C.amber, marginTop: 4 }}>
+                          <div style={{ fontSize: 11, color: C.warn, marginTop: 4 }}>
                             {descRepeats} listing{descRepeats === 1 ? " repeats" : "s repeat"} another's description — each catalog reads better with its own.
                           </div>
                         )}
@@ -2596,15 +2578,14 @@ export function BulkListingTab() {
                     )}
 
                     {duplicatedFrom && (
-                      <div style={{ marginBottom: 14, padding: "10px 13px", borderRadius: 10,
-                        background: C.amberLight, border: `1px solid ${C.amberBorder}` }}>
+                      <Alert tone="warn" style={{ marginBottom: 14 }}>
                         {duplicatedFrom.fieldsOnly ? (
                           <>
-                            <div style={{ fontSize: 12.5, fontWeight: 700, color: C.amber }}>
+                            <div style={{ fontSize: 13, fontWeight: 600, color: C.warn }}>
                               Fields copied from "{duplicatedFrom.filename}" — your {duplicatedFrom.photoCount} uploaded
                               photo{duplicatedFrom.photoCount === 1 ? "" : "s"} were kept.
                             </div>
-                            <div style={{ fontSize: 11.5, color: C.gray600, marginTop: 5, lineHeight: 1.6 }}>
+                            <div style={{ fontSize: 12, color: C.ink2, marginTop: 5, lineHeight: 1.6 }}>
                               {duplicatedFrom.fieldCount} product detail{duplicatedFrom.fieldCount === 1 ? "" : "s"} replaced.
                               {duplicatedFrom.skipped > 0 && (
                                 <> {duplicatedFrom.skipped} didn't match this template's fields and were left out.</>
@@ -2615,17 +2596,17 @@ export function BulkListingTab() {
                           </>
                         ) : (
                           <>
-                            <div style={{ fontSize: 12.5, fontWeight: 700, color: C.amber }}>
+                            <div style={{ fontSize: 13, fontWeight: 600, color: C.warn }}>
                               Copied from "{duplicatedFrom.filename}" — the SKU ids are the only thing that
                               can't be reused.
                             </div>
-                            <div style={{ fontSize: 11.5, color: C.gray600, marginTop: 5, lineHeight: 1.6 }}>
+                            <div style={{ fontSize: 12, color: C.ink2, marginTop: 5, lineHeight: 1.6 }}>
                               Fields and photos both came across, because nothing was loaded at the time.
                               Each SKU below is a suggestion bumped from the original
                               {duplicatedFrom.skus.length > 0 && (
                                 <>
                                   {" "}(
-                                  <span style={{ fontFamily: "monospace" }}>
+                                  <span style={{ fontFamily: MONO }}>
                                     {duplicatedFrom.skus.slice(0, 4).join(", ")}
                                     {duplicatedFrom.skus.length > 4 ? `, +${duplicatedFrom.skus.length - 4} more` : ""}
                                   </span>
@@ -2637,48 +2618,46 @@ export function BulkListingTab() {
                             </div>
                           </>
                         )}
-                      </div>
+                      </Alert>
                     )}
 
                     <div style={{ display: "flex", alignItems: "flex-end", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-                      <div style={{ maxWidth: 260 }}>
-                        <label style={S.label}>SKU / Style prefix</label>
-                        <input value={prefix} onChange={(e) => setPrefix(e.target.value)}
-                          placeholder="e.g. BRS" style={{ ...S.inp, fontFamily: "monospace" }} />
-                      </div>
-                      <button onClick={applyPrefix} disabled={!prefix.trim()} style={btn("secondary", "sm")}>
-                        <AutoAwesomeIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;Suggest SKU ids for all {rowCount}
-                      </button>
+                      <UiField label="SKU / Style prefix" style={{ maxWidth: 260 }}>
+                        <Input value={prefix} onChange={(e) => setPrefix(e.target.value)}
+                          placeholder="e.g. BRS" mono />
+                      </UiField>
+                      <Button onClick={applyPrefix} disabled={!prefix.trim()} size="sm">
+                        <Icon name="sparkle" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Suggest SKU ids for all {rowCount}
+                      </Button>
                     </div>
 
                     {groupIdField && (
-                      <div style={{ marginBottom: 14, padding: 12, borderRadius: 10,
-                        background: C.gray50, border: `1px solid ${C.border}` }}>
-                        <label style={S.label}>Listing type</label>
+                      <div style={{ marginBottom: 14, padding: 12, borderRadius: R.md,
+                        background: C.subtle, border: `1px solid ${C.line}` }}>
+                        <label className="ui-field__label">Listing type</label>
                         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" }}>
-                          <div style={{ display: "inline-flex", background: C.white, borderRadius: 10, padding: 3,
-                            border: `1px solid ${C.border}` }}>
+                          <div style={{ display: "inline-flex", background: C.surface, borderRadius: R.md, padding: 3,
+                            border: `1px solid ${C.line}` }}>
                             {LISTING_TYPES.map((t) => (
                               <button key={t.id} onClick={() => setListingType(t.id)} title={t.hint}
-                                style={{ border: "none", cursor: "pointer", fontFamily: "inherit",
-                                  background: listingType === t.id ? C.orange : "transparent",
-                                  color: listingType === t.id ? C.white : C.gray600,
-                                  fontWeight: listingType === t.id ? 800 : 600, fontSize: 12.5,
-                                  padding: "6px 13px", borderRadius: 8 }}>
+                                style={{ border: "none", cursor: "pointer",
+                                  background: listingType === t.id ? C.brand : "transparent",
+                                  color: listingType === t.id ? C.surface : C.ink2,
+                                  fontWeight: listingType === t.id ? 600 : 500, fontSize: 13,
+                                  padding: "6px 13px", borderRadius: R.md }}>
                                 {t.label}
                               </button>
                             ))}
                           </div>
-                          <div style={{ maxWidth: 180 }}>
-                            <label style={S.label}>Group ID base</label>
-                            <input value={groupIdBase} onChange={(e) => setGroupIdBase(e.target.value)}
-                              placeholder="Group" style={S.inp} />
-                          </div>
-                          <button onClick={applyGroupIds} style={btn("secondary", "sm")}>
-                            <AutoAwesomeIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;Apply group ids
-                          </button>
+                          <UiField label="Group ID base" style={{ maxWidth: 180 }}>
+                            <Input value={groupIdBase} onChange={(e) => setGroupIdBase(e.target.value)}
+                              placeholder="Group" />
+                          </UiField>
+                          <Button onClick={applyGroupIds} size="sm">
+                            <Icon name="sparkle" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Apply group ids
+                          </Button>
                         </div>
-                        <div style={{ fontSize: 11, color: C.gray400, marginTop: 8 }}>
+                        <div style={{ fontSize: 11, color: C.faint, marginTop: 8 }}>
                           {listingType === "unique"
                             ? `Unique Listing — every row gets its own group (${planGroupIds(Math.min(rowCount, 3), "unique", groupIdBase).join(", ")}${rowCount > 3 ? ", …" : ""}), so each becomes its own catalog.`
                             : `Variation Listing — every row shares one group (${planGroupIds(1, "variation", groupIdBase)[0]}), so Meesho treats them as variants of the same product.`}
@@ -2692,64 +2671,57 @@ export function BulkListingTab() {
                         const frontMissing = frontImageField?.required && !rowImages[0];
                         const hasEmptySlot = rowImages.some((u) => !u);
                         return (
-                          <div key={i} style={{ border: `1px solid ${frontMissing ? C.redBorder : C.border}`, borderRadius: 10, padding: 12 }}>
+                          <div key={i} style={{ border: `1px solid ${frontMissing ? C.badLine : C.line}`, borderRadius: R.md, padding: 12 }}>
                             <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", gap: 10, alignItems: isMobile ? "stretch" : "flex-end" }}>
-                              <Tag variant="blue" fontSize={11}>Row {i + 1}</Tag>
+                              <Badge tone="info">Row {i + 1}</Badge>
                               {titleField && (
-                                <div style={{ flex: 2, minWidth: 160 }}>
-                                  <label style={S.label}>Title *</label>
-                                  <input value={row.title} onChange={(e) => setRow(i, "title")(e.target.value)}
-                                    style={S.inp} placeholder={`Unique product name for listing ${i + 1}`} />
-                                </div>
+                                <UiField label="Title" required style={{ flex: 2, minWidth: 160 }}>
+                                  <Input value={row.title} onChange={(e) => setRow(i, "title")(e.target.value)} placeholder={`Unique product name for listing ${i + 1}`} />
+                                </UiField>
                               )}
-                              <div style={{ flex: 1, minWidth: 120 }}>
-                                <label style={S.label}>SKU id *</label>
-                                <input value={row.sku} onChange={(e) => setRow(i, "sku")(e.target.value)}
-                                  style={{ ...S.inp, fontFamily: "monospace" }} />
-                              </div>
-                              <div style={{ flex: 1, minWidth: 120 }}>
-                                <label style={S.label}>Style ID</label>
-                                <input value={row.style} onChange={(e) => setRow(i, "style")(e.target.value)}
-                                  style={{ ...S.inp, fontFamily: "monospace" }} placeholder="defaults to SKU id" />
-                              </div>
+                              <UiField label="SKU id" required style={{ flex: 1, minWidth: 120 }}>
+                                <Input value={row.sku} onChange={(e) => setRow(i, "sku")(e.target.value)}
+ mono />
+                              </UiField>
+                              <UiField label="Style ID" style={{ flex: 1, minWidth: 120 }}>
+                                <Input value={row.style} onChange={(e) => setRow(i, "style")(e.target.value)}
+ mono placeholder="defaults to SKU id" />
+                              </UiField>
                               {meeshoPriceField && (priceRange || row.overrides?.[meeshoPriceField.key] !== undefined) && (
-                                <div style={{ width: 110 }}>
-                                  <label style={S.label}>{meeshoPriceField.label}</label>
-                                  <input value={row.overrides?.[meeshoPriceField.key] ?? ""} inputMode="decimal"
+                                <UiField label={meeshoPriceField.label} style={{ width: 110 }}>
+                                  <Input value={row.overrides?.[meeshoPriceField.key] ?? ""} inputMode="decimal"
                                     onChange={(e) => setRowOverride(i, meeshoPriceField.key)(e.target.value)}
-                                    placeholder={String(shared[meeshoPriceField.key] ?? "")} style={S.inp} />
-                                </div>
+                                    placeholder={String(shared[meeshoPriceField.key] ?? "")} />
+                                </UiField>
                               )}
                               {groupIdField && (
-                                <div style={{ flex: 1, minWidth: 120 }}>
-                                  <label style={S.label}>Group ID</label>
-                                  <input value={row.groupId} onChange={(e) => setRow(i, "groupId")(e.target.value)}
-                                    style={{ ...S.inp, fontFamily: "monospace" }} placeholder="e.g. Group 1" />
-                                </div>
+                                <UiField label="Group ID" style={{ flex: 1, minWidth: 120 }}>
+                                  <Input value={row.groupId} onChange={(e) => setRow(i, "groupId")(e.target.value)}
+ mono placeholder="e.g. Group 1" />
+                                </UiField>
                               )}
                             </div>
 
                             {descField && (
-                              <div style={{ marginTop: 10 }}>
-                                <label style={S.label}>{descField.label}{descField.required ? " *" : ""} — this listing's own</label>
-                                <textarea value={rowDesc(row)} rows={2}
+                              <UiField label={<>{descField.label}{descField.required ? " *" : ""} — this listing's own</>} style={{ marginTop: 10 }}>
+                                <Textarea value={rowDesc(row)} rows={2}
                                   onChange={(e) => setRowOverride(i, descField.key)(e.target.value)}
                                   placeholder={`Description for listing ${i + 1}`}
-                                  style={{ ...S.inp, resize: "vertical", ...(descMissingRows.includes(i) ? { borderColor: C.red } : {}) }} />
-                              </div>
+ style={{ ...(descMissingRows.includes(i) ? { borderColor: C.bad } : {}), resize: "vertical" }} />
+                              </UiField>
                             )}
 
-                            <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
+                            <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.line}` }}>
                               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-                                <label style={{ ...S.label, marginBottom: 0 }}>Photos for this row — drag to reorder</label>
+                                <label className="ui-field__label">Photos for this row — drag to reorder</label>
                                 <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
-                                  <button onClick={() => shuffleRowImages(i)} disabled={imageUrls.length < 2} style={btn("ghost", "sm")}>
-                                    <ChangeCircleIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;Shuffle
-                                  </button>
-                                  <button onClick={() => setAddPickerFor(addPickerFor === i ? null : i)}
-                                    disabled={!hasEmptySlot} style={btn("ghost", "sm")}>
-                                    + Add photo
-                                  </button>
+                                  <Button onClick={() => shuffleRowImages(i)} disabled={imageUrls.length < 2} size="sm">
+                                    <Icon name="refresh" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Shuffle
+                                  </Button>
+                                  <Button icon="add" onClick={() => setAddPickerFor(addPickerFor === i ? null : i)}
+                                    disabled={!hasEmptySlot} size="sm">
+                                    Add photo
+                                  </Button>
                                 </div>
                               </div>
                               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -2760,9 +2732,9 @@ export function BulkListingTab() {
                                       onDrop={(to) => handleRowImageDrop(i, to)} />
                                     {u && (
                                       <button onClick={() => deleteRowImage(i, idx)} title="Remove this photo"
-                                        style={{ position: "absolute", top: -6, right: -6, width: 18, height: 18, borderRadius: 9,
-                                          background: C.red, color: C.white, border: `1.5px solid ${C.white}`, cursor: "pointer",
-                                          fontSize: 11, fontWeight: 800, lineHeight: 1, padding: 0,
+                                        style={{ position: "absolute", top: -6, right: -6, width: 18, height: 18, borderRadius: R.md,
+                                          background: C.bad, color: C.surface, border: `1px solid ${C.surface}`, cursor: "pointer",
+                                          fontSize: 11, fontWeight: 600, lineHeight: 1, padding: 0,
                                           display: "flex", alignItems: "center", justifyContent: "center" }}>
                                         ×
                                       </button>
@@ -2771,19 +2743,19 @@ export function BulkListingTab() {
                                 ))}
                               </div>
                               {frontMissing && (
-                                <div style={{ fontSize: 11, color: C.red, marginTop: 8, fontWeight: 600 }}>
+                                <div style={{ fontSize: 11, color: C.bad, marginTop: 8, fontWeight: 500 }}>
                                   Missing: {frontImageField.label}
                                 </div>
                               )}
                               {addPickerFor === i && (
-                                <div style={{ marginTop: 10, padding: 10, borderRadius: 8,
-                                  background: C.gray50, border: `1px solid ${C.border}` }}>
+                                <div style={{ marginTop: 10, padding: 10, borderRadius: R.md,
+                                  background: C.subtle, border: `1px solid ${C.line}` }}>
                                   <div style={{ display: "flex", alignItems: "center", marginBottom: 8 }}>
-                                    <span style={{ fontSize: 11, color: C.gray500, fontWeight: 600 }}>
+                                    <span style={{ fontSize: 11, color: C.muted, fontWeight: 500 }}>
                                       Pick a photo to add to this row
                                     </span>
                                     <button onClick={() => setAddPickerFor(null)}
-                                      style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: C.gray400, fontSize: 14 }}>
+                                      style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: C.faint, fontSize: 14 }}>
                                       ×
                                     </button>
                                   </div>
@@ -2791,8 +2763,8 @@ export function BulkListingTab() {
                                     {imageUrls.map((u, pi) => (
                                       <img key={pi} src={u} alt="" onClick={() => addRowImage(i, u)}
                                         onError={(e) => { e.target.style.opacity = 0.15; }}
-                                        style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 6,
-                                          border: `1px solid ${C.border}`, cursor: "pointer" }} />
+                                        style={{ width: 48, height: 48, objectFit: "cover", borderRadius: R.sm,
+                                          border: `1px solid ${C.line}`, cursor: "pointer" }} />
                                     ))}
                                   </div>
                                 </div>
@@ -2804,29 +2776,29 @@ export function BulkListingTab() {
                               const overrideErrs = rowOverrideErrors[i] || [];
                               const isOverrideOpen = expandedOverrides.has(i);
                               return (
-                                <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
+                                <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.line}` }}>
                                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                                    <button onClick={() => setExpandedOverrides((prev) => {
+                                    <Button onClick={() => setExpandedOverrides((prev) => {
                                       const next = new Set(prev);
                                       next.has(i) ? next.delete(i) : next.add(i);
                                       return next;
-                                    })} style={btn("secondary", "sm")}>
+                                    })} size="sm">
                                       {isOverrideOpen ? "Done editing" : `Edit this row's details${overrideCount ? ` (${overrideCount} overridden)` : ""}`}
-                                    </button>
+                                    </Button>
                                     {overrideCount > 0 && (
-                                      <button onClick={() => resetRowOverrides(i)} style={btn("ghost", "sm")}>
+                                      <Button onClick={() => resetRowOverrides(i)} size="sm">
                                         Reset to shared defaults
-                                      </button>
+                                      </Button>
                                     )}
                                   </div>
                                   {overrideErrs.length > 0 && (
-                                    <div style={{ fontSize: 11, color: C.red, marginTop: 8, fontWeight: 600 }}>
+                                    <div style={{ fontSize: 11, color: C.bad, marginTop: 8, fontWeight: 500 }}>
                                       Missing/invalid: {overrideErrs.join(", ")}
                                     </div>
                                   )}
                                   {isOverrideOpen && (
                                     <div style={{ marginTop: 10 }}>
-                                      <div style={{ fontSize: 11, color: C.gray400, marginBottom: 8 }}>
+                                      <div style={{ fontSize: 11, color: C.faint, marginBottom: 8 }}>
                                         Starts from the shared Product Details values above — change
                                         anything here to override it just for this row.
                                       </div>
@@ -2857,12 +2829,12 @@ export function BulkListingTab() {
                   took scrolling back up to work out. */}
               <div style={{
                 position: "sticky", bottom: 0, zIndex: 5,
-                background: C.white, border: `1px solid ${C.border}`,
-                borderRadius: 12, padding: "11px 16px",
-                boxShadow: "0 -2px 14px rgba(19,17,28,0.08)",
+                background: C.surface, border: `1px solid ${C.line}`,
+                borderRadius: R.lg, padding: "11px 16px",
+                boxShadow: SHADOW.pop,
                 display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap",
               }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 11.5 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 12 }}>
                   {[
                     { label: "photos", value: imageUrls.length, ok: imageUrls.length > 0 },
                     { label: "fields", value: `${fieldsFilled}/${countableFields.length}`, ok: missingRequired.length === 0 && invalidMoney.length === 0 },
@@ -2873,14 +2845,14 @@ export function BulkListingTab() {
                     <span key={bit.label} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                       <span style={{
                         width: 7, height: 7, borderRadius: "50%",
-                        background: bit.ok ? C.green : C.amber,
+                        background: bit.ok ? C.good : C.warn,
                       }} />
-                      <strong style={{ color: C.gray700, fontWeight: 800 }}>{bit.value}</strong>
-                      <span style={{ color: C.gray400 }}>{bit.label}</span>
+                      <strong style={{ color: C.ink2, fontWeight: 600 }}>{bit.value}</strong>
+                      <span style={{ color: C.faint }}>{bit.label}</span>
                     </span>
                   ))}
                   {missingRequired.length > 0 && (
-                    <span style={{ color: C.amber, fontWeight: 700 }}>
+                    <span style={{ color: C.warn, fontWeight: 600 }}>
                       {missingRequired.length} required field{missingRequired.length === 1 ? "" : "s"} empty
                     </span>
                   )}
@@ -2890,12 +2862,12 @@ export function BulkListingTab() {
                     style={catalog && isSuperAdmin ? btn("secondary", "md") : btn("primary", "lg")}>
                     {busy
                       ? "Generating…"
-                      : <><DownloadIcon style={{ fontSize: 17, verticalAlign: "-3px" }} />&nbsp;Generate &amp; download sheet</>}
+                      : <><Icon name="download" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Generate &amp; download sheet</>}
                   </button>
                   {catalog && isSuperAdmin && (
-                    <button onClick={() => generate({ toAll: true })} disabled={busy || rowCount === 0} style={btn("primary", "md")}>
-                      <UploadFileIcon style={{ fontSize: 17, verticalAlign: "-3px" }} />&nbsp;Generate &amp; upload to all businesses
-                    </button>
+                    <Button onClick={() => generate({ toAll: true })} disabled={busy || rowCount === 0} variant="primary">
+                      <Icon name="upload" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Generate &amp; upload to all businesses
+                    </Button>
                   )}
                 </div>
               </div>
@@ -2910,7 +2882,7 @@ export function BulkListingTab() {
       onLoadToEdit={loadBatchToEdit}
       onDuplicate={duplicateBatch}
       platform={platform}
-    />
+ />
     </div>
   );
 }

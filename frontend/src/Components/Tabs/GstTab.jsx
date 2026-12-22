@@ -1,11 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { API, C, S, btn, Tag, fmt, useIsMobile } from "../../App";
-import UploadFileIcon from "@mui/icons-material/UploadFile";
-import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import { CircularProgress, Tooltip } from "@mui/material";
+import { Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Select, Spinner, Stat, StatGrid, Table, Td, Th, fmt, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
+import { Tooltip } from "@mui/material";
 
 // Meesho ships three separate exports; all of them are needed for a complete
 // picture, so the tab tracks which ones have landed.
@@ -17,51 +13,25 @@ const EXPECTED_FILES = [
 
 const money = (v) => fmt(Number(v || 0));
 
-function Kpi({ label, value, sub, accent = C.orange, big }) {
-  return (
-    <div style={{
-      background: C.white, border: `1px solid ${C.border}`,
-      borderTop: `3px solid ${accent}`, borderRadius: 12,
-      padding: big ? "18px 24px" : "13px 18px", minWidth: 0, flex: "1 1 170px",
-    }}>
-      <div style={{
-        fontSize: 10, fontWeight: 700, color: C.gray400,
-        letterSpacing: "0.07em", textTransform: "uppercase", marginBottom: 5,
-      }}>{label}</div>
-      <div style={{
-        fontSize: big ? 30 : 20, fontWeight: 800, fontFamily: "monospace",
-        color: accent, lineHeight: 1.1, wordBreak: "break-all",
-      }}>{value}</div>
-      {sub && <div style={{ fontSize: 11, color: C.gray400, marginTop: 4 }}>{sub}</div>}
-    </div>
-  );
-}
-
 function Section({ title, count, hint, children, actions }) {
   return (
-    <div style={{ ...S.card, padding: 0, overflow: "hidden" }}>
+    <Card pad={false}>
       <div style={{
-        padding: "12px 18px", borderBottom: `1px solid ${C.gray100}`,
+        padding: "12px 18px", borderBottom: `1px solid ${C.sunken}`,
         display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
       }}>
-        <span style={{ fontWeight: 700, fontSize: 13, color: C.gray800 }}>{title}</span>
+        <span style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>{title}</span>
         {count !== undefined && (
-          <span style={{
-            fontSize: 11, fontWeight: 700, color: C.gray500,
-            background: C.gray100, borderRadius: 10, padding: "2px 8px",
-          }}>{count}</span>
+          <Badge>{count}</Badge>
         )}
-        {hint && <span style={{ fontSize: 11, color: C.gray400, flex: 1, minWidth: 120 }}>{hint}</span>}
+        {hint && <span style={{ fontSize: 11, color: C.faint, flex: 1, minWidth: 120 }}>{hint}</span>}
         {actions}
       </div>
       {children}
-    </div>
+    </Card>
   );
 }
 
-const th = { ...S.th, whiteSpace: "nowrap" };
-const thR = { ...th, textAlign: "right" };
-const tdR = { ...S.td, textAlign: "right", fontFamily: "monospace", whiteSpace: "nowrap" };
 
 export function GstTab() {
   const isMobile = useIsMobile();
@@ -148,33 +118,33 @@ export function GstTab() {
       {/* ── Header ── */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div>
-          <h1 style={{ fontSize: 20, fontWeight: 800, color: C.gray800, display: "flex", alignItems: "center", gap: 8 }}>
-            <AccountBalanceIcon style={{ color: C.orange, fontSize: 22 }} /> GST
+          <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink, display: "flex", alignItems: "center", gap: 8 }}>
+            <Icon name="bank" size={24} style={{ color: C.brand }} /> GST
           </h1>
-          <p style={{ fontSize: 12, color: C.gray400, marginTop: 4 }}>
+          <p style={{ fontSize: 12, color: C.faint, marginTop: 4 }}>
             Monthly GST from Meesho's TCS exports — output tax on sales less returns, with rate and HSN checks.
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           {periods.length > 0 && (
-            <select
+            <Select
               value={period ? `${period.financial_year}-${period.month_number}` : ""}
               onChange={(e) => {
                 const [fy, mn] = e.target.value.split("-").map(Number);
                 setPeriod({ financial_year: fy, month_number: mn });
               }}
-              style={{ ...S.inp, maxWidth: 230 }}
-            >
+ style={{ maxWidth: 230 }}
+ >
               {periods.map(p => (
                 <option key={`${p.financial_year}-${p.month_number}`} value={`${p.financial_year}-${p.month_number}`}>
                   {p.label} — {p.sale_lines} sales / {p.return_lines} returns
                 </option>
               ))}
-            </select>
+            </Select>
           )}
-          <button onClick={() => fileRef.current?.click()} disabled={uploading} style={btn("ghostOrange", "md")}>
-            <UploadFileIcon style={{ fontSize: 16, verticalAlign: "-3px" }} />&nbsp;Upload files
-          </button>
+          <Button onClick={() => fileRef.current?.click()} disabled={uploading} variant="soft">
+            <Icon name="upload" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Upload files
+          </Button>
         </div>
       </div>
 
@@ -185,37 +155,37 @@ export function GstTab() {
         onDrop={(e) => { e.preventDefault(); setDragging(false); handleFiles(e.dataTransfer.files); }}
         onClick={() => fileRef.current?.click()}
         style={{
-          border: `2px dashed ${dragging ? C.orange : C.gray200}`,
-          borderRadius: 14, padding: isMobile ? "18px 14px" : "22px 20px",
-          background: dragging ? C.orangeLight : C.gray50,
+          border: `2px dashed ${dragging ? C.brand : C.line}`,
+          borderRadius: R.lg, padding: isMobile ? "18px 14px" : "22px 20px",
+          background: dragging ? C.brandSoft : C.subtle,
           textAlign: "center", cursor: "pointer",
         }}
-      >
+ >
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" multiple style={{ display: "none" }}
           onChange={(e) => { const f = e.target.files; handleFiles(f); e.target.value = ""; }} />
         {uploading ? (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
-            <CircularProgress size={18} style={{ color: C.orange }} />
-            <span style={{ color: C.gray500, fontSize: 13 }}>Reading files…</span>
+            <Spinner size={18} />
+            <span style={{ color: C.muted, fontSize: 13 }}>Reading files…</span>
           </div>
         ) : (
           <>
-            <UploadFileIcon style={{ fontSize: 30, color: C.gray300 }} />
-            <p style={{ fontSize: 13, fontWeight: 600, color: C.gray600, marginTop: 4 }}>
+            <Icon name="upload" size={30} style={{ color: C.lineStrong }} />
+            <p style={{ fontSize: 13, fontWeight: 500, color: C.ink2, marginTop: 4 }}>
               Drop all three Meesho GST exports here — or click to browse
             </p>
             <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 8 }}>
               {EXPECTED_FILES.map(f => (
                 <Tooltip key={f.key} title={f.why}>
                   <span>
-                    <Tag variant={loadedTypes.has(f.key) ? "green" : "gray"}>
-                      {loadedTypes.has(f.key) ? "✓ " : ""}{f.label}
-                    </Tag>
+                    <Badge tone={loadedTypes.has(f.key) ? "good" : "neutral"}>
+                      {loadedTypes.has(f.key) ? "" : ""}{f.label}
+                    </Badge>
                   </span>
                 </Tooltip>
               ))}
             </div>
-            <p style={{ fontSize: 11, color: C.gray400, marginTop: 8 }}>
+            <p style={{ fontSize: 11, color: C.faint, marginTop: 8 }}>
               Each file is identified automatically. Re-uploading a month replaces that month's rows, so a corrected export supersedes the old one.
             </p>
           </>
@@ -226,13 +196,13 @@ export function GstTab() {
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {uploadLog.map((l, i) => (
             <div key={i} style={{
-              padding: "10px 16px", borderRadius: 10, fontSize: 13, fontWeight: 500,
-              background: l.type === "success" ? C.greenLight : C.redLight,
-              color: l.type === "success" ? C.green : C.red,
-              border: `1px solid ${l.type === "success" ? C.greenBorder : C.redBorder}`,
+              padding: "10px 16px", borderRadius: R.md, fontSize: 13, fontWeight: 500,
+              background: l.type === "success" ? C.goodSoft : C.badSoft,
+              color: l.type === "success" ? C.good : C.bad,
+              border: `1px solid ${l.type === "success" ? C.goodLine : C.badLine}`,
               display: "flex", alignItems: "flex-start", gap: 8,
             }}>
-              {l.type === "success" ? <CheckCircleIcon style={{ fontSize: 17 }} /> : <WarningAmberIcon style={{ fontSize: 17 }} />}
+              {l.type === "success" ? <Icon name="checkCircle" size={16} /> : <Icon name="alert" size={16} />}
               <span style={{ minWidth: 0 }}>{l.text}</span>
             </div>
           ))}
@@ -240,58 +210,52 @@ export function GstTab() {
       )}
 
       {loading && (
-        <div style={{ display: "flex", justifyContent: "center", padding: 36 }}>
-          <CircularProgress style={{ color: C.orange }} />
-        </div>
+        <Loading />
       )}
 
       {!loading && !summary && periods.length === 0 && (
-        <div style={{ ...S.card, textAlign: "center", padding: 40, color: C.gray400, fontSize: 13 }}>
+        <Card style={{ textAlign: "center", padding: 40, color: C.faint, fontSize: 13 }}>
           No GST data yet — upload the three Meesho exports above to see the monthly position.
-        </div>
+        </Card>
       )}
 
       {!loading && summary && (
         <>
           {/* ── Headline ── */}
-          <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
-            <Kpi big label="GST payable this month" value={money(summary.net.gst_payable)}
-              accent={C.orange} sub="output tax on sales, less returns" />
-            <Kpi label="Net taxable value" value={money(summary.net.taxable)} accent={C.blue}
-              sub={`${summary.sales.lines} sale lines − ${summary.returns.lines} return lines`} />
-            <Kpi label="Output tax on sales" value={money(summary.sales.tax)} accent={C.green}
-              sub={`on ${money(summary.sales.taxable)} taxable`} />
-            <Kpi label="Tax reversed on returns" value={money(summary.returns.tax)} accent={C.red}
-              sub={`on ${money(summary.returns.taxable)} taxable`} />
-          </div>
+          <StatGrid>
+            <Stat label="GST payable this month" value={money(summary.net.gst_payable)} sub="output tax on sales, less returns" />
+            <Stat label="Net taxable value" value={money(summary.net.taxable)} sub={`${summary.sales.lines} sale lines − ${summary.returns.lines} return lines`} />
+            <Stat label="Output tax on sales" value={money(summary.sales.tax)} sub={`on ${money(summary.sales.taxable)} taxable`} tone="good" />
+            <Stat label="Tax reversed on returns" value={money(summary.returns.tax)} sub={`on ${money(summary.returns.taxable)} taxable`} tone="bad" />
+          </StatGrid>
 
           {/* ── Place of supply ── */}
           <Section title="Split by place of supply"
             hint={`Your GSTIN is registered in ${summary.supplier_state || "—"}, so sales there are CGST+SGST and the rest is IGST.`}>
             <div style={{ padding: 18, display: "grid", gap: 14, gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr" }}>
-              <div style={{ background: C.gray50, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14, minWidth: 0 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: C.gray500, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+              <div style={{ background: C.subtle, border: `1px solid ${C.line}`, borderRadius: R.md, padding: 14, minWidth: 0 }}>
+                <div style={{ fontSize: 11, fontWeight: 600, color: C.muted }}>
                   Intra-state ({summary.supplier_state || "—"})
                 </div>
-                <div style={{ fontSize: 12, color: C.gray500, margin: "8px 0" }}>
-                  Taxable <strong style={{ fontFamily: "monospace" }}>{money(summary.place_of_supply.intra_state.taxable)}</strong>
+                <div style={{ fontSize: 12, color: C.muted, margin: "8px 0" }}>
+                  Taxable <strong >{money(summary.place_of_supply.intra_state.taxable)}</strong>
                 </div>
                 <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
-                  <div><div style={{ fontSize: 10, color: C.gray400, fontWeight: 700 }}>CGST</div>
-                    <div style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 16, color: C.gray800 }}>{money(summary.place_of_supply.intra_state.cgst)}</div></div>
-                  <div><div style={{ fontSize: 10, color: C.gray400, fontWeight: 700 }}>SGST</div>
-                    <div style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 16, color: C.gray800 }}>{money(summary.place_of_supply.intra_state.sgst)}</div></div>
+                  <div><div style={{ fontSize: 11, color: C.faint, fontWeight: 600 }}>CGST</div>
+                    <div style={{ fontWeight: 600, fontSize: 16, color: C.ink }}>{money(summary.place_of_supply.intra_state.cgst)}</div></div>
+                  <div><div style={{ fontSize: 11, color: C.faint, fontWeight: 600 }}>SGST</div>
+                    <div style={{ fontWeight: 600, fontSize: 16, color: C.ink }}>{money(summary.place_of_supply.intra_state.sgst)}</div></div>
                 </div>
               </div>
-              <div style={{ background: C.gray50, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14, minWidth: 0 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: C.gray500, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+              <div style={{ background: C.subtle, border: `1px solid ${C.line}`, borderRadius: R.md, padding: 14, minWidth: 0 }}>
+                <div style={{ fontSize: 11, fontWeight: 600, color: C.muted }}>
                   Inter-state
                 </div>
-                <div style={{ fontSize: 12, color: C.gray500, margin: "8px 0" }}>
-                  Taxable <strong style={{ fontFamily: "monospace" }}>{money(summary.place_of_supply.inter_state.taxable)}</strong>
+                <div style={{ fontSize: 12, color: C.muted, margin: "8px 0" }}>
+                  Taxable <strong >{money(summary.place_of_supply.inter_state.taxable)}</strong>
                 </div>
-                <div><div style={{ fontSize: 10, color: C.gray400, fontWeight: 700 }}>IGST</div>
-                  <div style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 16, color: C.gray800 }}>{money(summary.place_of_supply.inter_state.igst)}</div></div>
+                <div><div style={{ fontSize: 11, color: C.faint, fontWeight: 600 }}>IGST</div>
+                  <div style={{ fontWeight: 600, fontSize: 16, color: C.ink }}>{money(summary.place_of_supply.inter_state.igst)}</div></div>
               </div>
             </div>
           </Section>
@@ -300,19 +264,19 @@ export function GstTab() {
           <Section title="TCS collected by Meesho — estimate"
             actions={
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 11, color: C.gray400 }}>rate %</span>
-                <input value={tcsRate} onChange={(e) => setTcsRate(e.target.value)}
-                  style={{ ...S.inp, width: 78, padding: "5px 9px", fontSize: 12, fontFamily: "monospace" }} />
+                <span style={{ fontSize: 11, color: C.faint }}>rate %</span>
+                <Input value={tcsRate} onChange={(e) => setTcsRate(e.target.value)}
+ size="sm" mono style={{ width: 78 }} />
               </div>
             }>
             <div style={{ padding: 18, display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-              <div style={{ fontSize: 26, fontWeight: 800, fontFamily: "monospace", color: C.blue }}>
+              <div style={{ fontSize: 24, fontWeight: 600, color: C.info }}>
                 {money(summary.tcs.estimated_credit)}
               </div>
               <div style={{
-                flex: 1, minWidth: 200, fontSize: 12, color: "#92400E",
-                background: C.amberLight, border: `1px solid ${C.amberBorder}`,
-                borderRadius: 8, padding: "9px 12px",
+                flex: 1, minWidth: 200, fontSize: 12, color: C.warn,
+                background: C.warnSoft, border: `1px solid ${C.warnLine}`,
+                borderRadius: R.md, padding: "9px 12px",
               }}>
                 <strong>Estimate only.</strong> {summary.tcs.note}
               </div>
@@ -322,40 +286,40 @@ export function GstTab() {
           {/* ── Rate-wise ── */}
           <Section title="Rate-wise summary" count={summary.by_rate.length}
             hint="Net of returns — the shape GSTR-1 asks for">
-            <div className="scroll-x">
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+
+              <Table>
                 <thead><tr>
-                  <th style={th}>GST rate</th><th style={thR}>Lines</th>
-                  <th style={thR}>Sale taxable</th><th style={thR}>Sale tax</th>
-                  <th style={thR}>Return taxable</th><th style={thR}>Return tax</th>
-                  <th style={thR}>Net taxable</th><th style={thR}>Net tax</th>
+                  <th>GST rate</th><Th num>Lines</Th>
+                  <Th num>Sale taxable</Th><Th num>Sale tax</Th>
+                  <Th num>Return taxable</Th><Th num>Return tax</Th>
+                  <Th num>Net taxable</Th><Th num>Net tax</Th>
                 </tr></thead>
                 <tbody>
                   {summary.by_rate.map((r, i) => (
-                    <tr key={r.gst_rate} style={{ background: i % 2 ? C.gray50 : C.white }}>
-                      <td style={S.td}><Tag variant="blue">{r.gst_rate}%</Tag></td>
-                      <td style={tdR}>{r.lines}</td>
-                      <td style={tdR}>{money(r.sale_taxable)}</td>
-                      <td style={tdR}>{money(r.sale_tax)}</td>
-                      <td style={{ ...tdR, color: C.red }}>{money(r.return_taxable)}</td>
-                      <td style={{ ...tdR, color: C.red }}>{money(r.return_tax)}</td>
-                      <td style={{ ...tdR, fontWeight: 700 }}>{money(r.net_taxable)}</td>
-                      <td style={{ ...tdR, fontWeight: 800, color: C.orange }}>{money(r.net_tax)}</td>
+                    <tr key={r.gst_rate}>
+                      <td><Badge tone="info">{r.gst_rate}%</Badge></td>
+                      <Td num>{r.lines}</Td>
+                      <Td num>{money(r.sale_taxable)}</Td>
+                      <Td num>{money(r.sale_tax)}</Td>
+                      <Td num tone="bad">{money(r.return_taxable)}</Td>
+                      <Td num tone="bad">{money(r.return_tax)}</Td>
+                      <Td num strong>{money(r.net_taxable)}</Td>
+                      <Td num strong style={{ color: C.brand }}>{money(r.net_tax)}</Td>
                     </tr>
                   ))}
-                  <tr style={{ background: C.gray100, fontWeight: 800 }}>
-                    <td style={{ ...S.td, fontWeight: 800 }}>Total</td>
-                    <td style={tdR}>{summary.by_rate.reduce((a, r) => a + r.lines, 0)}</td>
-                    <td style={tdR}>{money(summary.sales.taxable)}</td>
-                    <td style={tdR}>{money(summary.sales.tax)}</td>
-                    <td style={tdR}>{money(summary.returns.taxable)}</td>
-                    <td style={tdR}>{money(summary.returns.tax)}</td>
-                    <td style={tdR}>{money(summary.net.taxable)}</td>
-                    <td style={{ ...tdR, color: C.orange }}>{money(summary.net.tax)}</td>
+                  <tr style={{ background: C.sunken, fontWeight: 600 }}>
+                    <Td strong>Total</Td>
+                    <Td num>{summary.by_rate.reduce((a, r) => a + r.lines, 0)}</Td>
+                    <Td num>{money(summary.sales.taxable)}</Td>
+                    <Td num>{money(summary.sales.tax)}</Td>
+                    <Td num>{money(summary.returns.taxable)}</Td>
+                    <Td num>{money(summary.returns.tax)}</Td>
+                    <Td num>{money(summary.net.taxable)}</Td>
+                    <Td num style={{ color: C.brand }}>{money(summary.net.tax)}</Td>
                   </tr>
                 </tbody>
-              </table>
-            </div>
+              </Table>
+
           </Section>
 
           {/* ── DIFFERENCES: rate mismatch vs your catalogue ── */}
@@ -364,22 +328,22 @@ export function GstTab() {
               title="Differences — GST rate filed vs your product rate"
               count={mm.rate_mismatches.length}
               hint={`${mm.coverage.lines_checked} lines checked · ${mm.coverage.lines_on_unpriced_skus} on SKUs with no rate set · ${mm.coverage.lines_without_matching_sub_order} sub-orders not in Order Payments`}
-            >
+ >
               {mm.rate_mismatches.length === 0 ? (
-                <div style={{ padding: 26, textAlign: "center", color: C.green, fontSize: 13, fontWeight: 600 }}>
-                  <CheckCircleIcon style={{ fontSize: 18, verticalAlign: "-4px" }} />&nbsp;
+                <div style={{ padding: 26, textAlign: "center", color: C.good, fontSize: 13, fontWeight: 500 }}>
+                  <Icon name="checkCircle" size={20} style={{ verticalAlign: "-4px" }} />&nbsp;
                   Every filed line matches the GST rate configured for its SKU.
                 </div>
               ) : (
                 <>
                   <div style={{
-                    margin: 14, padding: "11px 15px", borderRadius: 10, fontSize: 13,
-                    background: Number(mm.rate_mismatch_total_difference) < 0 ? C.redLight : C.amberLight,
-                    border: `1px solid ${Number(mm.rate_mismatch_total_difference) < 0 ? C.redBorder : C.amberBorder}`,
-                    color: Number(mm.rate_mismatch_total_difference) < 0 ? C.red : "#92400E",
-                    fontWeight: 600, display: "flex", alignItems: "flex-start", gap: 8,
+                    margin: 14, padding: "11px 15px", borderRadius: R.md, fontSize: 13,
+                    background: Number(mm.rate_mismatch_total_difference) < 0 ? C.badSoft : C.warnSoft,
+                    border: `1px solid ${Number(mm.rate_mismatch_total_difference) < 0 ? C.badLine : C.warnLine}`,
+                    color: Number(mm.rate_mismatch_total_difference) < 0 ? C.bad : C.warn,
+                    fontWeight: 500, display: "flex", alignItems: "flex-start", gap: 8,
                   }}>
-                    <ErrorOutlineIcon style={{ fontSize: 18, flexShrink: 0 }} />
+                    <Icon name="error" size={20} style={{ flexShrink: 0 }} />
                     <span>
                       Net tax difference across these lines: <strong>{money(mm.rate_mismatch_total_difference)}</strong>.
                       {Number(mm.rate_mismatch_total_difference) < 0
@@ -387,44 +351,44 @@ export function GstTab() {
                         : " Positive means less GST was charged than your catalogue expects."}
                     </span>
                   </div>
-                  <div className="scroll-x">
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+
+                    <Table>
                       <thead><tr>
-                        <th style={th}>SKU</th><th style={th}>HSN</th>
-                        <th style={th}>Filed</th><th style={th}>Your rate</th>
-                        <th style={thR}>Lines</th><th style={thR}>Net taxable</th>
-                        <th style={thR}>Tax filed</th><th style={thR}>At your rate</th>
-                        <th style={thR}>Difference</th>
+                        <th>SKU</th><th>HSN</th>
+                        <th>Filed</th><th>Your rate</th>
+                        <Th num>Lines</Th><Th num>Net taxable</Th>
+                        <Th num>Tax filed</Th><Th num>At your rate</Th>
+                        <Th num>Difference</Th>
                       </tr></thead>
                       <tbody>
                         {mm.rate_mismatches.map((r, i) => {
                           const diff = Number(r.difference);
                           return (
-                            <tr key={`${r.sku}-${r.filed_rate}-${r.configured_rate}`} style={{ background: i % 2 ? C.gray50 : C.white }}>
-                              <td style={{ ...S.td, maxWidth: 230 }}>
-                                <span style={{ fontFamily: "monospace", fontSize: 12, fontWeight: 700, color: C.orange }}>{r.sku}</span>
+                            <tr key={`${r.sku}-${r.filed_rate}-${r.configured_rate}`}>
+                              <td style={{ maxWidth: 230 }}>
+                                <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 600, color: C.brand }}>{r.sku}</span>
                                 {!!r.sample_sub_orders?.length && (
-                                  <div style={{ fontSize: 10, color: C.gray400, fontFamily: "monospace" }}>
+                                  <div style={{ fontSize: 11, color: C.faint, fontFamily: MONO }}>
                                     e.g. {r.sample_sub_orders[0]}
                                   </div>
                                 )}
                               </td>
-                              <td style={{ ...S.td, fontFamily: "monospace", fontSize: 12 }}>{r.hsn || "—"}</td>
-                              <td style={S.td}><Tag variant="red">{r.filed_rate}%</Tag></td>
-                              <td style={S.td}><Tag variant="green">{r.configured_rate}%</Tag></td>
-                              <td style={tdR}>{r.lines}</td>
-                              <td style={tdR}>{money(r.net_taxable)}</td>
-                              <td style={tdR}>{money(r.tax_filed)}</td>
-                              <td style={tdR}>{money(r.tax_at_configured_rate)}</td>
-                              <td style={{ ...tdR, fontWeight: 800, color: diff < 0 ? C.red : C.green }}>
+                              <td style={{ fontFamily: MONO }}>{r.hsn || "—"}</td>
+                              <td><Badge tone="bad">{r.filed_rate}%</Badge></td>
+                              <td><Badge tone="good">{r.configured_rate}%</Badge></td>
+                              <Td num>{r.lines}</Td>
+                              <Td num>{money(r.net_taxable)}</Td>
+                              <Td num>{money(r.tax_filed)}</Td>
+                              <Td num>{money(r.tax_at_configured_rate)}</Td>
+                              <Td num strong tone={diff < 0 ? "bad" : "good"}>
                                 {diff > 0 ? "+" : ""}{money(r.difference)}
-                              </td>
+                              </Td>
                             </tr>
                           );
                         })}
                       </tbody>
-                    </table>
-                  </div>
+                    </Table>
+
                 </>
               )}
             </Section>
@@ -435,30 +399,30 @@ export function GstTab() {
             <Section title="Differences — same HSN filed at more than one rate"
               count={mm.hsn_rate_conflicts.length}
               hint="An HSN code has a single statutory rate, so these are worth explaining before they're queried">
-              <div className="scroll-x">
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+
+                <Table>
                   <thead><tr>
-                    <th style={th}>HSN</th><th style={th}>Rates it was filed at</th><th style={thR}>Total lines</th>
+                    <th>HSN</th><th>Rates it was filed at</th><Th num>Total lines</Th>
                   </tr></thead>
                   <tbody>
                     {mm.hsn_rate_conflicts.map((h, i) => (
-                      <tr key={h.hsn} style={{ background: i % 2 ? C.gray50 : C.white }}>
-                        <td style={{ ...S.td, fontFamily: "monospace", fontWeight: 700 }}>{h.hsn}</td>
-                        <td style={S.td}>
+                      <tr key={h.hsn}>
+                        <Td strong style={{ fontFamily: MONO }}>{h.hsn}</Td>
+                        <td>
                           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                             {h.rates.map(r => (
-                              <Tag key={r.gst_rate} variant="amber">
+                              <Badge key={r.gst_rate} tone="warn">
                                 {r.gst_rate}% · {r.lines} lines · {money(r.net_taxable)}
-                              </Tag>
+                              </Badge>
                             ))}
                           </div>
                         </td>
-                        <td style={tdR}>{h.total_lines}</td>
+                        <Td num>{h.total_lines}</Td>
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                </Table>
+
             </Section>
           )}
 
@@ -467,37 +431,37 @@ export function GstTab() {
             hint="Recomputes taxable × rate for every line and compares it with the tax in Meesho's file">
             <div style={{ padding: 18 }}>
               {summary.file_arithmetic_issues.length === 0 ? (
-                <span style={{ color: C.green, fontSize: 13, fontWeight: 600 }}>
-                  <CheckCircleIcon style={{ fontSize: 18, verticalAlign: "-4px" }} />&nbsp;
+                <span style={{ color: C.good, fontSize: 13, fontWeight: 500 }}>
+                  <Icon name="checkCircle" size={20} style={{ verticalAlign: "-4px" }} />&nbsp;
                   All {summary.sales.lines + summary.returns.lines} lines reconcile — taxable × rate equals the tax stated in the file.
                 </span>
               ) : (
                 <>
-                  <div style={{ color: C.red, fontSize: 13, fontWeight: 600, marginBottom: 10 }}>
+                  <div style={{ color: C.bad, fontSize: 13, fontWeight: 500, marginBottom: 10 }}>
                     {summary.file_arithmetic_issues.length} line(s) where the file's tax doesn't match taxable × rate:
                   </div>
-                  <div className="scroll-x">
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+
+                    <Table>
                       <thead><tr>
-                        <th style={th}>Sub-order</th><th style={th}>Kind</th><th style={thR}>Rate</th>
-                        <th style={thR}>Taxable</th><th style={thR}>Tax in file</th>
-                        <th style={thR}>Recomputed</th><th style={thR}>Diff</th>
+                        <th>Sub-order</th><th>Kind</th><Th num>Rate</Th>
+                        <Th num>Taxable</Th><Th num>Tax in file</Th>
+                        <Th num>Recomputed</Th><Th num>Diff</Th>
                       </tr></thead>
                       <tbody>
                         {summary.file_arithmetic_issues.map((r, i) => (
-                          <tr key={i} style={{ background: i % 2 ? C.gray50 : C.white }}>
-                            <td style={{ ...S.td, fontFamily: "monospace", fontSize: 11 }}>{r.sub_order_num}</td>
-                            <td style={S.td}><Tag variant={r.kind === "RETURN" ? "red" : "gray"}>{r.kind}</Tag></td>
-                            <td style={tdR}>{r.gst_rate}%</td>
-                            <td style={tdR}>{money(r.taxable)}</td>
-                            <td style={tdR}>{money(r.tax_in_file)}</td>
-                            <td style={tdR}>{money(r.tax_recomputed)}</td>
-                            <td style={{ ...tdR, color: C.red, fontWeight: 700 }}>{money(r.difference)}</td>
+                          <tr key={i}>
+                            <td style={{ fontFamily: MONO }}>{r.sub_order_num}</td>
+                            <td><Badge tone={r.kind === "RETURN" ? "bad" : "neutral"}>{r.kind}</Badge></td>
+                            <Td num>{r.gst_rate}%</Td>
+                            <Td num>{money(r.taxable)}</Td>
+                            <Td num>{money(r.tax_in_file)}</Td>
+                            <Td num>{money(r.tax_recomputed)}</Td>
+                            <Td num strong tone="bad">{money(r.difference)}</Td>
                           </tr>
                         ))}
                       </tbody>
-                    </table>
-                  </div>
+                    </Table>
+
                 </>
               )}
             </div>
@@ -505,52 +469,52 @@ export function GstTab() {
 
           {/* ── HSN summary ── */}
           <Section title="HSN summary" count={summary.by_hsn.length} hint="Net of returns">
-            <div className="scroll-x">
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+
+              <Table>
                 <thead><tr>
-                  <th style={th}>HSN</th><th style={th}>Rate(s)</th><th style={thR}>Lines</th>
-                  <th style={thR}>Net qty</th><th style={thR}>Net taxable</th><th style={thR}>Net tax</th>
+                  <th>HSN</th><th>Rate(s)</th><Th num>Lines</Th>
+                  <Th num>Net qty</Th><Th num>Net taxable</Th><Th num>Net tax</Th>
                 </tr></thead>
                 <tbody>
                   {summary.by_hsn.map((h, i) => (
-                    <tr key={h.hsn} style={{ background: i % 2 ? C.gray50 : C.white }}>
-                      <td style={{ ...S.td, fontFamily: "monospace", fontWeight: 700 }}>{h.hsn}</td>
-                      <td style={S.td}>
+                    <tr key={h.hsn}>
+                      <Td strong style={{ fontFamily: MONO }}>{h.hsn}</Td>
+                      <td>
                         {h.rates.map(r => (
-                          <Tag key={r} variant={h.rates.length > 1 ? "amber" : "gray"}>{r}%</Tag>
+                          <Badge key={r} tone={h.rates.length > 1 ? "warn" : "neutral"}>{r}%</Badge>
                         ))}
                       </td>
-                      <td style={tdR}>{h.lines}</td>
-                      <td style={tdR}>{h.qty}</td>
-                      <td style={tdR}>{money(h.net_taxable)}</td>
-                      <td style={tdR}>{money(h.net_tax)}</td>
+                      <Td num>{h.lines}</Td>
+                      <Td num>{h.qty}</Td>
+                      <Td num>{money(h.net_taxable)}</Td>
+                      <Td num>{money(h.net_tax)}</Td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </Table>
+
           </Section>
 
           {/* ── State summary ── */}
           <Section title="By customer state" count={summary.by_state.length} hint="Net of returns">
-            <div className="scroll-x">
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+
+              <Table>
                 <thead><tr>
-                  <th style={th}>State</th><th style={thR}>Lines</th>
-                  <th style={thR}>Net taxable</th><th style={thR}>Net tax</th>
+                  <th>State</th><Th num>Lines</Th>
+                  <Th num>Net taxable</Th><Th num>Net tax</Th>
                 </tr></thead>
                 <tbody>
                   {summary.by_state.map((s, i) => (
-                    <tr key={s.state} style={{ background: i % 2 ? C.gray50 : C.white }}>
-                      <td style={S.td}>{s.state}</td>
-                      <td style={tdR}>{s.lines}</td>
-                      <td style={tdR}>{money(s.net_taxable)}</td>
-                      <td style={tdR}>{money(s.net_tax)}</td>
+                    <tr key={s.state}>
+                      <td>{s.state}</td>
+                      <Td num>{s.lines}</Td>
+                      <Td num>{money(s.net_taxable)}</Td>
+                      <Td num>{money(s.net_tax)}</Td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </Table>
+
           </Section>
         </>
       )}

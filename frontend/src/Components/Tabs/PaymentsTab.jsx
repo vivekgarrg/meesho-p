@@ -1,31 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Badge, Button, C, Card, Icon, Input, Loading, R, Stat, StatGrid, Table, Td, fmt, num } from "../../ui";
+import { API } from "../../lib/apiBase";
 // Seller Hub as it is now — loaded only when its tab opens.
 const FlipkartLive = (name) => React.lazy(() => import("./FlipkartSellerTab").then((m) => ({ default: m[name] })));
-import { TabbedPage } from "../shared/SubTabs";
+import { TabbedPage } from "../shared/TabbedPage";
 import { useAccess } from "../../contexts/AccessContext";
 import { MismatchTab } from "./MismatchTab";
 import { UnsettledOrdersTab } from "./UnsettledOrdersTab";
 import { UnscheduledPaymentTab } from "./UnscheduledPaymentTab";
-import { withPlatformSplit } from '../Flipkart/FlipkartShared';
+import { withPlatformSplit } from "../shared/Platform";
 import { FlipkartPaymentsPanel } from '../Flipkart/FlipkartPaymentsPanel';
 import { useSearchParams } from 'react-router-dom';
-import { API, C, S, btn, Tag } from '../../App';
 import { useDateFilter } from '../../contexts/DateFilterContext';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import SearchIcon from '@mui/icons-material/Search';
-import { CircularProgress } from '@mui/material';
 
 // ── constants ─────────────────────────────────────────────────────────────────
 
 const STATUS_META = {
-  DELIVERED: { label: 'Delivered', bg: '#059669', light: '#D1FAE5', border: '#6EE7B7' },
-  RETURN: { label: 'Returned', bg: '#E11D48', light: '#FFF1F2', border: '#FECDD3' },
-  RTO: { label: 'RTO', bg: '#7C3AED', light: '#F5F3FF', border: '#DDD6FE' },
-  EXCHANGE: { label: 'Exchange', bg: '#2563EB', light: '#EFF6FF', border: '#BFDBFE' },
-  CLAIM: { label: 'Claim', bg: '#D97706', light: '#FFFBEB', border: '#FDE68A' },
-  SHIPPED: { label: 'Shipped', bg: '#64748B', light: '#F1F5F9', border: '#CBD5E1' },
-  UNKNOWN: { label: 'Unknown', bg: '#94A3B8', light: '#F8FAFC', border: '#E2E8F0' },
+  DELIVERED: { label: 'Delivered', bg: C.good, light: C.goodLine, border: C.good },
+  RETURN: { label: 'Returned', bg: C.bad, light: C.badSoft, border: C.badLine },
+  RTO: { label: 'RTO', bg: C.brand, light: C.brandSoft, border: C.brandLine },
+  EXCHANGE: { label: 'Exchange', bg: C.info, light: C.infoSoft, border: C.infoLine },
+  CLAIM: { label: 'Claim', bg: C.warn, light: C.warnSoft, border: C.warnLine },
+  SHIPPED: { label: 'Shipped', bg: C.muted, light: C.sunken, border: C.line },
+  UNKNOWN: { label: 'Unknown', bg: C.faint, light: C.subtle, border: C.line },
 };
 
 const ALL_STATUSES = ['DELIVERED', 'RETURN', 'RTO', 'EXCHANGE', 'CLAIM', 'SHIPPED', 'UNKNOWN'];
@@ -43,15 +40,14 @@ function StatusBadge({ status }) {
       style={{
         display: 'inline-block',
         padding: '3px 10px',
-        borderRadius: 20,
+        borderRadius: R.full,
         background: m.light,
         color: m.bg,
         border: `1px solid ${m.border}`,
-        fontWeight: 700,
+        fontWeight: 600,
         fontSize: 11,
-        letterSpacing: '0.04em',
       }}
-    >
+ >
       {m.label}
     </span>
   );
@@ -62,55 +58,15 @@ function SettlementAmt({ value }) {
   return (
     <span
       style={{
-        fontFamily: 'monospace',
-        fontWeight: 700,
+
+        fontWeight: 600,
         fontSize: 13,
-        color: n < 0 ? C.red : n > 0 ? C.green : C.gray400,
+        color: n < 0 ? C.bad : n > 0 ? C.good : C.faint,
       }}
-    >
+ >
       {n >= 0 ? '+' : ''}
       {fmt2(n)}
     </span>
-  );
-}
-
-function KpiCard({ label, value, isAmount, color, bg, sub }) {
-  return (
-    <div
-      style={{
-        flex: '1 1 150px',
-        padding: '14px 18px',
-        borderRadius: 14,
-        background: bg || C.white,
-        border: `1.5px solid ${C.gray200}`,
-        borderTop: `3px solid ${color || C.orange}`,
-      }}
-    >
-      <div
-        style={{
-          fontSize: 10,
-          fontWeight: 700,
-          color: C.gray400,
-          textTransform: 'uppercase',
-          letterSpacing: '0.07em',
-          marginBottom: 5,
-        }}
-      >
-        {label}
-      </div>
-      <div
-        style={{
-          fontSize: isAmount ? 17 : 24,
-          fontWeight: 800,
-          fontFamily: 'monospace',
-          color: color || C.gray800,
-          lineHeight: 1.1,
-        }}
-      >
-        {isAmount ? fmt2(value) : (value ?? 0).toLocaleString('en-IN')}
-      </div>
-      {sub && <div style={{ fontSize: 11, color: C.gray400, marginTop: 3 }}>{sub}</div>}
-    </div>
   );
 }
 
@@ -118,7 +74,7 @@ function ExpandedRows({ rows }) {
   if (!rows || rows.length === 0)
     return (
       <tr>
-        <td colSpan={7} style={{ padding: '14px 24px', color: C.gray400, fontSize: 12, fontStyle: 'italic' }}>
+        <td colSpan={7} style={{ padding: '14px 24px', color: C.faint, fontSize: 12, fontStyle: 'italic' }}>
           No detail rows.
         </td>
       </tr>
@@ -127,48 +83,48 @@ function ExpandedRows({ rows }) {
     const status = (r.live_order_status || '').toUpperCase();
     const m = STATUS_META[status];
     return (
-      <tr key={r.id ?? i} style={{ background: '#F0F9FF', borderBottom: `1px solid ${C.gray100}` }}>
-        <td style={{ ...S.td, paddingLeft: 40, fontSize: 11, color: C.gray400, width: 32 }}>↳</td>
-        <td style={{ ...S.td }}>
+      <tr key={r.id ?? i} style={{ background: C.infoSoft, borderBottom: `1px solid ${C.sunken}` }}>
+        <Td muted style={{ width: 32 }}>↳</Td>
+        <td>
           {m ? (
             <span
               style={{
                 fontSize: 11,
-                fontWeight: 600,
+                fontWeight: 500,
                 color: m.bg,
                 background: m.light,
                 padding: '2px 8px',
-                borderRadius: 6,
+                borderRadius: R.sm,
                 border: `1px solid ${m.border}`,
               }}
-            >
+ >
               {r.live_order_status || '—'}
             </span>
           ) : (
-            <span style={{ color: C.gray400, fontSize: 11 }}>{r.live_order_status || '—'}</span>
+            <span style={{ color: C.faint, fontSize: 11 }}>{r.live_order_status || '—'}</span>
           )}
         </td>
-        <td style={{ ...S.td, color: C.gray500, fontSize: 11 }}>{r.payment_date || '—'}</td>
-        <td style={{ ...S.td, fontFamily: 'monospace', fontSize: 12, color: C.gray600 }}>
+        <Td muted>{r.payment_date || '—'}</Td>
+        <td>
           {fmt2(r.total_sale_amount)}
         </td>
-        <td style={{ ...S.td, fontFamily: 'monospace', fontSize: 12 }}>
-          <span style={{ color: Number(r.final_settlement_amount) < 0 ? C.red : C.green }}>
+        <td>
+          <span style={{ color: Number(r.final_settlement_amount) < 0 ? C.bad : C.good }}>
             {fmt2(r.final_settlement_amount)}
           </span>
         </td>
-        <td style={{ ...S.td, fontFamily: 'monospace', fontSize: 11, color: C.orange }}>
+        <td style={{ color: C.brand }}>
           {fmt2(r.meesho_commission_incl_gst)}
         </td>
-        <td style={{ ...S.td }}>
+        <td>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {r.tcs ? <span style={{ fontSize: 10, color: C.gray400 }}>TCS {fmt2(r.tcs)}</span> : null}
-            {r.tds ? <span style={{ fontSize: 10, color: C.gray400 }}>TDS {fmt2(r.tds)}</span> : null}
+            {r.tcs ? <span style={{ fontSize: 11, color: C.faint }}>TCS {fmt2(r.tcs)}</span> : null}
+            {r.tds ? <span style={{ fontSize: 11, color: C.faint }}>TDS {fmt2(r.tds)}</span> : null}
             {r.claims > 0 ? (
-              <span style={{ fontSize: 10, fontWeight: 700, color: '#D97706' }}>Claim {fmt2(r.claims)}</span>
+              <span style={{ fontSize: 11, fontWeight: 600, color: C.warn }}>Claim {fmt2(r.claims)}</span>
             ) : null}
             {r.return_shipping_charge ? (
-              <span style={{ fontSize: 10, color: C.red }}>RetShip {fmt2(r.return_shipping_charge)}</span>
+              <span style={{ fontSize: 11, color: C.bad }}>RetShip {fmt2(r.return_shipping_charge)}</span>
             ) : null}
           </div>
         </td>
@@ -263,54 +219,35 @@ function MeeshoPaymentsTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* ── Header ── */}
       <div>
-        <h1 style={{ fontSize: 20, fontWeight: 800, color: C.gray800, margin: 0 }}>Payments</h1>
-        <p style={{ color: C.gray400, fontSize: 13, margin: '4px 0 0' }}>
+        <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink, margin: 0 }}>Payments</h1>
+        <p style={{ color: C.faint, fontSize: 13, margin: '4px 0 0' }}>
           Orders grouped by sub-order number · classified by effective outcome
         </p>
       </div>
 
       {/* ── KPI cards ── */}
       {kpi && (
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <KpiCard label="Total Orders" value={kpi.total_groups} color={C.blue} sub={periodLabel} />
-          <KpiCard
-            label="Net Settlement"
-            value={kpi.total_settlement}
-            isAmount
-            color={kpi.total_settlement >= 0 ? C.green : C.red}
-            bg={kpi.total_settlement >= 0 ? '#ECFDF5' : '#FFF1F2'}
-            sub="after deductions"
-          />
+        <StatGrid>
+          <Stat label="Total Orders" value={num(kpi.total_groups ?? 0)} sub={periodLabel} />
+          <Stat label="Net Settlement" value={fmt(kpi.total_settlement)} sub="after deductions" tone={kpi.total_settlement >= 0 ? "good" : "bad"} />
           {byStatus.map((s) => {
             const m = STATUS_META[s.status] || STATUS_META.UNKNOWN;
             return (
-              <KpiCard
-                key={s.status}
-                label={m.label}
-                value={s.count}
-                color={m.bg}
-                bg={m.light}
-                sub={fmt2(s.settlement)}
-              />
+              <Stat key={s.status} label={m.label} value={num(s.count ?? 0)} sub={fmt2(s.settlement)} tone={m.bg} />
             );
           })}
-        </div>
+        </StatGrid>
       )}
 
       {/* ── Filters row ── */}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         {/* Status pills */}
-        <button
+        <Button
           onClick={() => setStatus('')}
-          style={{
-            ...btn(query.status === '' ? 'primary' : 'ghost', 'sm'),
-            borderRadius: 20,
-            padding: '5px 14px',
-            fontSize: 12,
-          }}
-        >
+ variant={query.status === '' ? "primary" : "secondary"} size="sm"
+ >
           All
-        </button>
+        </Button>
         {ALL_STATUSES.map((s) => {
           const m = STATUS_META[s];
           const active = query.status === s;
@@ -320,17 +257,15 @@ function MeeshoPaymentsTab() {
               onClick={() => setStatus(s)}
               style={{
                 padding: '5px 14px',
-                borderRadius: 20,
+                borderRadius: R.full,
                 fontSize: 12,
-                fontWeight: active ? 700 : 500,
+                fontWeight: active ? 600 : 500,
                 cursor: 'pointer',
-                fontFamily: 'inherit',
                 background: active ? m.bg : m.light,
-                color: active ? '#fff' : m.bg,
+                color: active ? C.onBrand : m.bg,
                 border: `1px solid ${active ? m.bg : m.border}`,
-                transition: 'all 0.15s',
               }}
-            >
+ >
               {m.label}
             </button>
           );
@@ -338,65 +273,46 @@ function MeeshoPaymentsTab() {
 
         {/* Search */}
         <div style={{ position: 'relative', marginLeft: 'auto', minWidth: 220 }}>
-          <SearchIcon
-            style={{
-              position: 'absolute',
-              left: 10,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              fontSize: 16,
-              color: C.gray400,
-            }}
-          />
-          <input
+          <Icon name="search" size={16} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: C.faint }} />
+          <Input
             value={query.search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Sub-order / SKU / product…"
-            style={{ ...S.inp, paddingLeft: 32, fontSize: 12 }}
-          />
+ size="sm"
+ />
         </div>
       </div>
 
       {/* ── Table ── */}
-      <div style={{ ...S.card, padding: 0, overflow: 'hidden' }}>
+      <Card pad={false}>
         <div
           style={{
             padding: '12px 20px',
-            borderBottom: `1px solid ${C.gray100}`,
+            borderBottom: `1px solid ${C.sunken}`,
             display: 'flex',
             alignItems: 'center',
             gap: 10,
           }}
-        >
-          <span style={{ fontWeight: 700, fontSize: 13, color: C.gray800 }}>Order Groups</span>
-          <span
-            style={{
-              fontSize: 12,
-              color: C.gray400,
-              background: C.gray100,
-              borderRadius: 10,
-              padding: '2px 8px',
-              fontWeight: 600,
-            }}
-          >
+ >
+          <span style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>Order Groups</span>
+          <Badge
+ >
             {loading ? '…' : total.toLocaleString('en-IN')}
-          </span>
-          <span style={{ marginLeft: 'auto', fontSize: 12, color: C.gray400 }}>
+          </Badge>
+          <span style={{ marginLeft: 'auto', fontSize: 12, color: C.faint }}>
             {!loading && `Page ${query.page} / ${totalPages}`}
           </span>
         </div>
 
         {loading ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}>
-            <CircularProgress style={{ color: C.orange }} />
-          </div>
+          <Loading />
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+
+            <Table>
               <thead>
                 <tr>
                   {['', 'Sub-Order No', 'Status', 'SKU / Product', 'Order Date', 'Settlement', 'Rows', 'Updated at'].map((h) => (
-                    <th key={h} style={{ ...S.th, fontSize: 10, whiteSpace: 'nowrap' }}>
+                    <th key={h}>
                       {h}
                     </th>
                   ))}
@@ -405,118 +321,100 @@ function MeeshoPaymentsTab() {
               <tbody>
                 {groups.length === 0 ? (
                   <tr>
-                    <td colSpan={8} style={{ ...S.td, textAlign: 'center', padding: 56, color: C.gray400 }}>
+                    <Td colSpan={8} muted style={{ textAlign: 'center' }}>
                       No payment groups found for the selected filters.
-                    </td>
+                    </Td>
                   </tr>
                 ) : (
                   groups.map((g, idx) => {
                     const isOpen = expanded.has(g.sub_order_no);
-                    const rowBg = idx % 2 === 0 ? C.white : C.gray50;
                     return (
                       <React.Fragment key={g.sub_order_no}>
-                        <tr style={{ background: rowBg, borderBottom: isOpen ? 'none' : `1px solid ${C.gray100}` }}>
+                        <tr>
                           {/* Expand toggle */}
-                          <td style={{ ...S.td, width: 40, textAlign: 'center' }}>
+                          <td style={{ width: 40, textAlign: 'center' }}>
                             <button
                               onClick={() => toggleExpand(g.sub_order_no)}
                               style={{
                                 background: 'none',
                                 border: 'none',
                                 cursor: 'pointer',
-                                color: C.orange,
+                                color: C.brand,
                                 padding: 4,
                                 display: 'flex',
                                 alignItems: 'center',
                               }}
-                            >
+ >
                               {isOpen ? (
-                                <ExpandLessIcon style={{ fontSize: 18 }} />
+                                <Icon name="up" size={20} />
                               ) : (
-                                <ExpandMoreIcon style={{ fontSize: 18 }} />
+                                <Icon name="down" size={20} />
                               )}
                             </button>
                           </td>
                           {/* Sub-order no */}
-                          <td style={{ ...S.td }}>
-                            <span
-                              style={{
-                                fontFamily: 'monospace',
-                                fontWeight: 700,
-                                fontSize: 12,
-                                color: C.blue,
-                                background: '#EFF6FF',
-                                padding: '2px 7px',
-                                borderRadius: 5,
-                              }}
-                            >
+                          <td>
+                            <Badge
+ tone="info"
+ >
                               {g.sub_order_no}
-                            </span>
+                            </Badge>
                           </td>
                           {/* Status */}
-                          <td style={{ ...S.td }}>
+                          <td>
                             <StatusBadge status={g.status} />
-                            {g.outstanding && <div style={{ marginTop: 3 }}><Tag variant="amber">Outstanding · not paid yet</Tag></div>}
+                            {g.outstanding && <div style={{ marginTop: 3 }}><Badge tone="warn">Outstanding · not paid yet</Badge></div>}
                           </td>
                           {/* SKU + Product */}
-                          <td style={{ ...S.td, maxWidth: 220 }}>
+                          <td style={{ maxWidth: 220 }}>
                             {g.sku && (
-                              <span
-                                style={{
-                                  fontSize: 11,
-                                  fontFamily: 'monospace',
-                                  color: C.orange,
-                                  background: C.orangeLight,
-                                  padding: '1px 6px',
-                                  borderRadius: 4,
-                                  display: 'inline-block',
-                                  marginBottom: 3,
-                                }}
-                              >
+                              <Badge
+ tone="brand" style={{ marginBottom: 3 }}
+ >
                                 {g.sku}
-                              </span>
+                              </Badge>
                             )}
                             <div
                               style={{
                                 fontSize: 11,
-                                color: C.gray600,
+                                color: C.ink2,
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
                                 whiteSpace: 'nowrap',
                                 maxWidth: 210,
                               }}
                               title={g.product_name}
-                            >
+ >
                               {g.product_name || '—'}
                             </div>
                           </td>
                           {/* Order date */}
-                          <td style={{ ...S.td, color: C.gray500, fontSize: 11, whiteSpace: 'nowrap' }}>
+                          <Td nowrap muted>
                             {g.order_date || '—'}
-                          </td>
+                          </Td>
                           {/* Settlement */}
-                          <td style={{ ...S.td, textAlign: 'right' }}>
+                          <Td num>
                             <SettlementAmt value={g.settlement} />
-                          </td>
+                          </Td>
                           {/* Row count */}
-                          <td style={{ ...S.td, textAlign: 'center' }}>
-                            <Tag variant={g.row_count > 1 ? 'amber' : 'gray'}>{g.row_count}</Tag>
+                          <td style={{ textAlign: 'center' }}>
+                            <Badge tone={g.row_count > 1 ? "warn" : "neutral"}>{g.row_count}</Badge>
                           </td>
                           {/* When it was last written — by an upload or the Meesho payments read */}
-                          <td style={{ ...S.td, color: C.gray500, fontSize: 11, whiteSpace: 'nowrap' }}
+                          <Td nowrap muted
                             title={g.updated_at ? new Date(g.updated_at).toLocaleString('en-IN') : ''}>
                             {g.updated_at ? new Date(g.updated_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'}
-                          </td>
+                          </Td>
                         </tr>
 
                         {/* Expanded rows */}
                         {isOpen && (
                           <>
-                            <tr style={{ background: '#F0F9FF' }}>
-                              <td colSpan={8} style={{ padding: 0 }}>
-                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+                            <tr style={{ background: C.infoSoft }}>
+                              <td colSpan={8}>
+                                <Table>
                                   <thead>
-                                    <tr style={{ background: '#E0F2FE' }}>
+                                    <tr>
                                       {[
                                         '',
                                         'Status',
@@ -526,7 +424,7 @@ function MeeshoPaymentsTab() {
                                         'Commission',
                                         'Misc',
                                       ].map((h) => (
-                                        <th key={h} style={{ ...S.th, fontSize: 10, padding: '6px 12px' }}>
+                                        <th key={h}>
                                           {h}
                                         </th>
                                       ))}
@@ -535,10 +433,10 @@ function MeeshoPaymentsTab() {
                                   <tbody>
                                     <ExpandedRows rows={g.rows} />
                                   </tbody>
-                                </table>
+                                </Table>
                               </td>
                             </tr>
-                            <tr style={{ height: 4, background: C.gray100 }}>
+                            <tr style={{ height: 4, background: C.sunken }}>
                               <td colSpan={7} />
                             </tr>
                           </>
@@ -548,8 +446,8 @@ function MeeshoPaymentsTab() {
                   })
                 )}
               </tbody>
-            </table>
-          </div>
+            </Table>
+
         )}
 
         {/* Pagination */}
@@ -560,35 +458,35 @@ function MeeshoPaymentsTab() {
               justifyContent: 'space-between',
               alignItems: 'center',
               padding: '12px 20px',
-              borderTop: `1px solid ${C.gray100}`,
+              borderTop: `1px solid ${C.sunken}`,
             }}
-          >
-            <span style={{ fontSize: 12, color: C.gray400 }}>
+ >
+            <span style={{ fontSize: 12, color: C.faint }}>
               {Math.min((query.page - 1) * PAGE_SIZE + 1, total)}–{Math.min(query.page * PAGE_SIZE, total)} of{' '}
               {total.toLocaleString('en-IN')}
             </span>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button
+              <Button icon="back"
                 onClick={() => setPage(query.page - 1)}
                 disabled={query.page === 1}
-                style={{ ...btn('ghost', 'sm'), opacity: query.page === 1 ? 0.4 : 1 }}
-              >
-                ← Prev
-              </button>
-              <span style={{ fontSize: 12, color: C.gray500, alignSelf: 'center', padding: '0 4px' }}>
+ size="sm"
+ >
+                Prev
+              </Button>
+              <span style={{ fontSize: 12, color: C.muted, alignSelf: 'center', padding: '0 4px' }}>
                 {query.page} / {totalPages}
               </span>
-              <button
+              <Button iconRight="next"
                 onClick={() => setPage(query.page + 1)}
                 disabled={query.page >= totalPages}
-                style={{ ...btn('ghost', 'sm'), opacity: query.page >= totalPages ? 0.4 : 1 }}
-              >
-                Next →
-              </button>
+ size="sm"
+ >
+                Next
+              </Button>
             </div>
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }
@@ -603,11 +501,11 @@ function MeeshoPaymentsSections() {
   const { isPathVisible } = useAccess();
   return (
   <TabbedPage tabs={[
-    { key: "payments", label: "Payments", icon: "◎", Component: MeeshoPaymentsTab },
-    { key: "panel", label: "On Meesho now", icon: "₹", Component: MeeshoPanelPayments, hidden: !isPathVisible("/meesho-orders") },
-    { key: "mismatch", label: "Pay Mismatch", icon: "⊝", Component: MismatchTab },
-    { key: "unsettled", label: "Unsettled", icon: "⚡", Component: UnsettledOrdersTab },
-    { key: "unscheduled", label: "Unscheduled Pay", icon: "◷", Component: UnscheduledPaymentTab },
+    { key: "payments", label: "Payments", icon: "payments", Component: MeeshoPaymentsTab },
+    { key: "panel", label: "On Meesho now", icon: "rupee", Component: MeeshoPanelPayments, hidden: !isPathVisible("/meesho-orders") },
+    { key: "mismatch", label: "Mismatch", icon: "alert", Component: MismatchTab },
+    { key: "unsettled", label: "Unsettled", icon: "clock", Component: UnsettledOrdersTab },
+    { key: "unscheduled", label: "Unscheduled", icon: "calendar", Component: UnscheduledPaymentTab },
   ]} />
   );
 }
@@ -619,10 +517,13 @@ function FlipkartPaymentsSections() {
   const { isPathVisible } = useAccess();
   return (
     <TabbedPage tabs={[
-      { key: "payments", label: "Payments", icon: "◎", Component: FlipkartPaymentsPanel, color: "#2874F0" },
-      { key: "panel", label: "On Flipkart now", icon: "₹", Component: FlipkartLivePayments, color: "#2874F0", hidden: !isPathVisible("/flipkart-seller") },
+      { key: "payments", label: "Payments", icon: "payments", Component: FlipkartPaymentsPanel },
+      { key: "panel", label: "On Flipkart now", icon: "rupee", Component: FlipkartLivePayments, hidden: !isPathVisible("/flipkart-seller") },
     ]} />
   );
 }
 
-export const PaymentsTab = withPlatformSplit(MeeshoPaymentsSections, FlipkartPaymentsSections, { tabbed: true, flipkartTabbed: true });
+export const PaymentsTab = withPlatformSplit(MeeshoPaymentsSections, FlipkartPaymentsSections, {
+  title: "Payments",
+  desc: "What the marketplaces have paid, what's on its way, and what doesn't add up.",
+});

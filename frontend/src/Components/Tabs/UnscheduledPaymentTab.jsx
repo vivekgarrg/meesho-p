@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { API, C, S, btn, Tag } from "../../App";
+import { Badge, Button, C, Card, Icon, Input, Loading, Stat, StatGrid, Table, Td, fmt, num } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { useDateFilter } from "../../contexts/DateFilterContext";
-import SearchIcon from "@mui/icons-material/Search";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import { CircularProgress } from "@mui/material";
 
 // Unscheduled Payment = expected (not-yet-settled) payout for shipped orders.
 // Gross estimate = order's discounted price; margin = expected − SKU cost.
@@ -17,36 +15,20 @@ const fmt2 = (n) =>
     ? "—"
     : `₹${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-function KpiCard({ label, value, isAmount, color, bg, sub }) {
-  return (
-    <div style={{
-      flex: "1 1 150px", padding: "14px 18px", borderRadius: 14,
-      background: bg || C.white, border: `1.5px solid ${C.gray200}`,
-      borderTop: `3px solid ${color || C.orange}`,
-    }}>
-      <div style={{ fontSize: 10, fontWeight: 700, color: C.gray400, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 5 }}>{label}</div>
-      <div style={{ fontSize: isAmount ? 17 : 24, fontWeight: 800, fontFamily: "monospace", color: color || C.gray800, lineHeight: 1.1 }}>
-        {isAmount ? fmt2(value) : (value ?? 0).toLocaleString("en-IN")}
-      </div>
-      {sub && <div style={{ fontSize: 11, color: C.gray400, marginTop: 3 }}>{sub}</div>}
-    </div>
-  );
-}
-
 // Colour a per-unit margin by how close it is to the threshold.
 function marginColor(marginPU, threshold) {
-  if (marginPU === null || marginPU === undefined) return C.gray400;
-  if (marginPU < 0) return C.red;
+  if (marginPU === null || marginPU === undefined) return C.faint;
+  if (marginPU < 0) return C.bad;
   const ratio = marginPU / (threshold || 50);
-  if (ratio < 0.4) return C.red;
+  if (ratio < 0.4) return C.bad;
   if (ratio < 1) return "#D97706"; // amber
-  return C.green;
+  return C.good;
 }
 
 function MarginAmt({ value, threshold }) {
   const color = marginColor(value, threshold);
   return (
-    <span style={{ fontFamily: "monospace", fontWeight: 700, fontSize: 13, color }}>
+    <span style={{ fontWeight: 600, fontSize: 13, color }}>
       {value === null || value === undefined ? "—" : `${value >= 0 ? "+" : ""}${fmt2(value)}`}
     </span>
   );
@@ -57,56 +39,56 @@ function LowMarginProducts({ products, threshold }) {
   const flagged = products.filter((p) => p.is_low_margin);
   if (flagged.length === 0) {
     return (
-      <div style={{ ...S.card, padding: "16px 20px", display: "flex", alignItems: "center", gap: 10, color: C.green }}>
-        <span style={{ fontSize: 18 }}>✓</span>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>
+      <Card style={{ display: "flex", alignItems: "center", gap: 10, color: C.good }}>
+        <Icon name="check" size={24} />
+        <span style={{ fontSize: 13, fontWeight: 500 }}>
           No products below ₹{threshold}/unit margin in the shipped-order pipeline.
         </span>
-      </div>
+      </Card>
     );
   }
   return (
-    <div style={{ ...S.card, padding: 0, overflow: "hidden", border: `1.5px solid #FECACA` }}>
-      <div style={{ padding: "12px 20px", borderBottom: `1px solid ${C.gray100}`, background: "#FFF1F2", display: "flex", alignItems: "center", gap: 10 }}>
-        <WarningAmberIcon style={{ color: C.red, fontSize: 20 }} />
-        <span style={{ fontWeight: 800, fontSize: 14, color: C.red }}>
+    <Card pad={false} style={{ border: `1px solid ${C.badLine}` }}>
+      <div style={{ padding: "12px 20px", borderBottom: `1px solid ${C.sunken}`, background: C.badSoft, display: "flex", alignItems: "center", gap: 10 }}>
+        <Icon name="alert" size={20} style={{ color: C.bad }} />
+        <span style={{ fontWeight: 600, fontSize: 14, color: C.bad }}>
           Low-margin products to review ({flagged.length})
         </span>
-        <span style={{ fontSize: 12, color: C.gray500 }}>
+        <span style={{ fontSize: 12, color: C.muted }}>
           avg margin below ₹{threshold}/unit on shipped-but-unpaid orders — candidates to stop
         </span>
       </div>
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+
+        <Table>
           <thead>
             <tr>
               {["SKU", "Product", "Orders", "Units", "Avg Margin / unit", "Expected Payout", "Est. Margin"].map((h) => (
-                <th key={h} style={{ ...S.th, fontSize: 10, whiteSpace: "nowrap" }}>{h}</th>
+                <th key={h}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {flagged.map((p, i) => (
-              <tr key={p.sku} style={{ background: i % 2 === 0 ? C.white : C.gray50, borderBottom: `1px solid ${C.gray100}` }}>
-                <td style={{ ...S.td }}>
-                  <span style={{ fontSize: 11, fontFamily: "monospace", color: C.orange, background: C.orangeLight, padding: "1px 6px", borderRadius: 4 }}>{p.sku}</span>
+              <tr key={p.sku}>
+                <td>
+                  <Badge tone="brand">{p.sku}</Badge>
                 </td>
-                <td style={{ ...S.td, maxWidth: 260 }}>
-                  <div style={{ fontSize: 11, color: C.gray600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 250 }} title={p.product_name}>
+                <td style={{ maxWidth: 260 }}>
+                  <div style={{ fontSize: 11, color: C.ink2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 250 }} title={p.product_name}>
                     {p.product_name || "—"}
                   </div>
                 </td>
-                <td style={{ ...S.td, textAlign: "center" }}><Tag variant="amber">{p.order_count}</Tag></td>
-                <td style={{ ...S.td, textAlign: "center", fontFamily: "monospace" }}>{p.total_quantity}</td>
-                <td style={{ ...S.td, textAlign: "right" }}><MarginAmt value={p.avg_margin_per_unit} threshold={threshold} /></td>
-                <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", color: C.gray600 }}>{fmt2(p.total_expected)}</td>
-                <td style={{ ...S.td, textAlign: "right" }}><MarginAmt value={p.total_margin} threshold={threshold} /></td>
+                <td style={{ textAlign: "center" }}><Badge tone="warn">{p.order_count}</Badge></td>
+                <td style={{ textAlign: "center" }}>{p.total_quantity}</td>
+                <Td num><MarginAmt value={p.avg_margin_per_unit} threshold={threshold} /></Td>
+                <Td num>{fmt2(p.total_expected)}</Td>
+                <Td num><MarginAmt value={p.total_margin} threshold={threshold} /></Td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
-    </div>
+        </Table>
+
+    </Card>
   );
 }
 
@@ -155,33 +137,33 @@ export function UnscheduledPaymentTab() {
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {/* Header */}
       <div>
-        <h1 style={{ fontSize: 20, fontWeight: 800, color: C.gray800, margin: 0 }}>Unscheduled Payment</h1>
-        <p style={{ color: C.gray400, fontSize: 13, margin: "4px 0 0" }}>
+        <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink, margin: 0 }}>Unscheduled Payment</h1>
+        <p style={{ color: C.faint, fontSize: 13, margin: "4px 0 0" }}>
           Expected payout for shipped orders whose settlement hasn't landed yet · gross estimate vs SKU cost to flag low-margin products
         </p>
       </div>
 
       {/* KPI cards */}
       {data && (
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <KpiCard label="Shipped / Awaiting Pay" value={data.total} color={C.blue} sub={periodLabel} />
-          <KpiCard label="Expected Payout" value={data.total_expected} isAmount color={C.green} bg="#ECFDF5" sub="gross, before Meesho fees" />
-          <KpiCard label="Low-Margin Products" value={data.low_product_count} color={C.red} bg="#FFF1F2" sub={`below ₹${threshold}/unit`} />
-          <KpiCard label="At-Risk Margin" value={data.at_risk_margin} isAmount color={C.red} bg="#FFF1F2" sub="est. margin on flagged products" />
-        </div>
+        <StatGrid>
+          <Stat label="Shipped / Awaiting Pay" value={num(data.total ?? 0)} sub={periodLabel} />
+          <Stat label="Expected Payout" value={fmt(data.total_expected)} sub="gross, before Meesho fees" tone="good" />
+          <Stat label="Low-Margin Products" value={num(data.low_product_count ?? 0)} sub={`below ₹${threshold}/unit`} tone="bad" />
+          <Stat label="At-Risk Margin" value={fmt(data.at_risk_margin)} sub="est. margin on flagged products" tone="bad" />
+        </StatGrid>
       )}
 
       {/* Threshold + search */}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: C.gray500 }}>Flag margin below:</span>
+        <span style={{ fontSize: 12, fontWeight: 500, color: C.muted }}>Flag margin below:</span>
         {THRESHOLDS.map((t) => (
-          <button key={t} onClick={() => setThreshold(t)} style={{ ...btn(threshold === t ? "primary" : "ghost", "sm"), borderRadius: 20, padding: "5px 14px", fontSize: 12 }}>
+          <Button key={t} onClick={() => setThreshold(t)} variant={threshold === t ? "primary" : "secondary"} size="sm">
             ₹{t}
-          </button>
+          </Button>
         ))}
         <div style={{ position: "relative", marginLeft: "auto", minWidth: 220 }}>
-          <SearchIcon style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", fontSize: 16, color: C.gray400 }} />
-          <input value={query.search} onChange={(e) => setSearch(e.target.value)} placeholder="Sub-order / SKU / product…" style={{ ...S.inp, paddingLeft: 32, fontSize: 12 }} />
+          <Icon name="search" size={16} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: C.faint }} />
+          <Input value={query.search} onChange={(e) => setSearch(e.target.value)} placeholder="Sub-order / SKU / product…" size="sm" />
         </div>
       </div>
 
@@ -189,73 +171,72 @@ export function UnscheduledPaymentTab() {
       {data && !loading && <LowMarginProducts products={products} threshold={threshold} />}
 
       {/* Orders table */}
-      <div style={{ ...S.card, padding: 0, overflow: "hidden" }}>
-        <div style={{ padding: "12px 20px", borderBottom: `1px solid ${C.gray100}`, display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontWeight: 700, fontSize: 13, color: C.gray800 }}>Shipped Orders — expected payments</span>
-          <span style={{ fontSize: 12, color: C.gray400, background: C.gray100, borderRadius: 10, padding: "2px 8px", fontWeight: 600 }}>
+      <Card pad={false}>
+        <div style={{ padding: "12px 20px", borderBottom: `1px solid ${C.sunken}`, display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>Shipped Orders — expected payments</span>
+          <Badge>
             {loading ? "…" : total.toLocaleString("en-IN")}
-          </span>
-          <span style={{ marginLeft: "auto", fontSize: 12, color: C.gray400 }}>{!loading && `Page ${query.page} / ${totalPages}`}</span>
+          </Badge>
+          <span style={{ marginLeft: "auto", fontSize: 12, color: C.faint }}>{!loading && `Page ${query.page} / ${totalPages}`}</span>
         </div>
 
         {loading ? (
-          <div style={{ display: "flex", justifyContent: "center", padding: 60 }}><CircularProgress style={{ color: C.orange }} /></div>
+          <Loading />
         ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+
+            <Table>
               <thead>
                 <tr>
                   {["Sub-Order No", "SKU / Product", "Order Date", "Qty", "Expected Payout", "Cost", "Est. Margin / unit"].map((h) => (
-                    <th key={h} style={{ ...S.th, fontSize: 10, whiteSpace: "nowrap" }}>{h}</th>
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 ? (
-                  <tr><td colSpan={7} style={{ ...S.td, textAlign: "center", padding: 56, color: C.gray400 }}>No shipped orders awaiting payment for the selected filters.</td></tr>
+                  <tr><Td colSpan={7} muted style={{ textAlign: "center" }}>No shipped orders awaiting payment for the selected filters.</Td></tr>
                 ) : rows.map((r, idx) => {
                   const low = r.is_low_margin;
-                  const rowBg = low ? "#FFF5F5" : (idx % 2 === 0 ? C.white : C.gray50);
                   return (
-                    <tr key={r.sub_order_no} style={{ background: rowBg, borderBottom: `1px solid ${C.gray100}` }}>
-                      <td style={{ ...S.td }}>
-                        <span style={{ fontFamily: "monospace", fontWeight: 700, fontSize: 12, color: C.blue, background: "#EFF6FF", padding: "2px 7px", borderRadius: 5 }}>{r.sub_order_no}</span>
+                    <tr key={r.sub_order_no}>
+                      <td>
+                        <Badge tone="info">{r.sub_order_no}</Badge>
                       </td>
-                      <td style={{ ...S.td, maxWidth: 240 }}>
-                        {r.sku && <span style={{ fontSize: 11, fontFamily: "monospace", color: C.orange, background: C.orangeLight, padding: "1px 6px", borderRadius: 4, display: "inline-block", marginBottom: 3 }}>{r.sku}</span>}
-                        <div style={{ fontSize: 11, color: C.gray600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 230 }} title={r.product_name}>{r.product_name || "—"}</div>
+                      <td style={{ maxWidth: 240 }}>
+                        {r.sku && <Badge tone="brand" style={{ marginBottom: 3 }}>{r.sku}</Badge>}
+                        <div style={{ fontSize: 11, color: C.ink2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 230 }} title={r.product_name}>{r.product_name || "—"}</div>
                       </td>
-                      <td style={{ ...S.td, color: C.gray500, fontSize: 11, whiteSpace: "nowrap" }}>{r.order_date || "—"}</td>
-                      <td style={{ ...S.td, textAlign: "center", fontFamily: "monospace" }}>{r.quantity}</td>
-                      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", color: C.gray700 }}>{fmt2(r.expected_payout)}</td>
-                      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", color: r.has_cost ? C.gray500 : C.gray300 }}>
+                      <Td nowrap muted>{r.order_date || "—"}</Td>
+                      <td style={{ textAlign: "center" }}>{r.quantity}</td>
+                      <Td num>{fmt2(r.expected_payout)}</Td>
+                      <Td num tone={undefined}>
                         {r.has_cost ? fmt2(r.cost) : "no price"}
-                      </td>
-                      <td style={{ ...S.td, textAlign: "right" }}>
+                      </Td>
+                      <Td num>
                         <MarginAmt value={r.est_margin_per_unit} threshold={threshold} />
-                        {low && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 700, color: C.red, background: "#FFF1F2", border: "1px solid #FECDD3", borderRadius: 4, padding: "1px 5px" }}>LOW</span>}
-                      </td>
+                        {low && <Badge tone="bad" style={{ marginLeft: 6 }}>LOW</Badge>}
+                      </Td>
                     </tr>
                   );
                 })}
               </tbody>
-            </table>
-          </div>
+            </Table>
+
         )}
 
         {!loading && total > PAGE_SIZE && (
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 20px", borderTop: `1px solid ${C.gray100}` }}>
-            <span style={{ fontSize: 12, color: C.gray400 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 20px", borderTop: `1px solid ${C.sunken}` }}>
+            <span style={{ fontSize: 12, color: C.faint }}>
               {Math.min((query.page - 1) * PAGE_SIZE + 1, total)}–{Math.min(query.page * PAGE_SIZE, total)} of {total.toLocaleString("en-IN")}
             </span>
             <div style={{ display: "flex", gap: 8 }}>
-              <button onClick={() => setPage(query.page - 1)} disabled={query.page === 1} style={{ ...btn("ghost", "sm"), opacity: query.page === 1 ? 0.4 : 1 }}>← Prev</button>
-              <span style={{ fontSize: 12, color: C.gray500, alignSelf: "center", padding: "0 4px" }}>{query.page} / {totalPages}</span>
-              <button onClick={() => setPage(query.page + 1)} disabled={query.page >= totalPages} style={{ ...btn("ghost", "sm"), opacity: query.page >= totalPages ? 0.4 : 1 }}>Next →</button>
+              <Button icon="back" onClick={() => setPage(query.page - 1)} disabled={query.page === 1} size="sm">Prev</Button>
+              <span style={{ fontSize: 12, color: C.muted, alignSelf: "center", padding: "0 4px" }}>{query.page} / {totalPages}</span>
+              <Button iconRight="next" onClick={() => setPage(query.page + 1)} disabled={query.page >= totalPages} size="sm">Next</Button>
             </div>
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

@@ -1,8 +1,9 @@
 import React, { useRef, useState, useCallback, useEffect } from "react";
+import { Alert, Button, C, Card, Icon, Input, R, SHADOW, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
 import JSZip from "jszip";
 import { useNavigate } from "react-router-dom";
 import { MeeshoCategoryDialog } from "../shared/MeeshoCatalog";
-import { API, C, S, btn, useIsMobile } from "../../App";
 import {
   ParentPicker, emptyParentChoice, parentChoicePayload, parentChoiceReady, suggestParentId,
 } from "../shared/ParentPicker";
@@ -154,10 +155,10 @@ function ParentPickerDialog({ productName, onCancel, onConfirm, onDownloadOnly, 
     <div onClick={busy ? undefined : onCancel}
       style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 1300,
         display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()}
-        style={{ ...S.card, width: "100%", maxWidth: 480, maxHeight: "90vh", overflowY: "auto" }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: C.gray800 }}>Which parent SKU are these for?</div>
-        <div style={{ fontSize: 12, color: C.gray500, marginTop: 4, marginBottom: 14, lineHeight: 1.6 }}>
+      <Card onClick={(e) => e.stopPropagation()}
+ as="div" style={{ width: "100%", maxWidth: 480, maxHeight: "90vh", overflowY: "auto" }}>
+        <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>Which parent SKU are these for?</div>
+        <div style={{ fontSize: 12, color: C.muted, marginTop: 4, marginBottom: 14, lineHeight: 1.6 }}>
           The photos upload in the background and get linked to this parent, so they show up
           on its card in SKU Pricing. Your zip downloads straight away either way.
         </div>
@@ -165,26 +166,25 @@ function ParentPickerDialog({ productName, onCancel, onConfirm, onDownloadOnly, 
         <ParentPicker value={choice} onChange={setChoice} />
 
         {error && (
-          <div style={{ marginTop: 12, padding: "8px 11px", borderRadius: 8, fontSize: 12,
-            color: C.red, background: C.redLight, border: `1px solid ${C.redBorder}` }}>
+          <Alert tone="bad" style={{ marginTop: 12 }}>
             {error}
-          </div>
+          </Alert>
         )}
 
         <div style={{ display: "flex", gap: 8, marginTop: 18, flexWrap: "wrap", alignItems: "center" }}>
-          <button onClick={onCancel} disabled={busy} style={btn("ghost", "sm")}>Cancel</button>
-          <button onClick={onDownloadOnly} disabled={busy} style={btn("ghost", "sm")}
+          <Button onClick={onCancel} disabled={busy} size="sm">Cancel</Button>
+          <Button onClick={onDownloadOnly} disabled={busy} size="sm"
             title="Just the zip — nothing uploaded or linked">
             Download only
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => onConfirm(parentChoicePayload(choice))}
             disabled={busy || !ready}
-            style={{ ...btn("primary", "sm"), marginLeft: "auto", ...(!ready ? { opacity: 0.5 } : {}) }}>
+ variant="primary" size="sm" style={{ ...(!ready ? { opacity: 0.5 } : {}), marginLeft: "auto" }}>
             {busy ? "Preparing…" : "Upload & download"}
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -193,46 +193,45 @@ function ParentPickerDialog({ productName, onCancel, onConfirm, onDownloadOnly, 
  *  toast that fades is no use for something you have stopped watching. */
 function UploadTray({ tray, onRetry, onDismiss }) {
   const pct = tray.total ? Math.round(((tray.done + tray.failed) / tray.total) * 100) : 0;
-  const tone = tray.active ? C.amber : tray.failed ? C.red : C.green;
+  const tone = tray.active ? C.warn : tray.failed ? C.bad : C.good;
   return (
-    <div style={{ ...S.card, padding: 14, borderLeft: `4px solid ${tone}` }}>
+    <Card>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: C.gray800, flex: 1, minWidth: 200 }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: C.ink, flex: 1, minWidth: 200 }}>
           {tray.active ? (
             <>Uploading {tray.total} image{tray.total === 1 ? "" : "s"} to <code>{tray.parent}</code>…</>
           ) : tray.failed ? (
             <>{tray.done} of {tray.total} linked to <code>{tray.parent}</code> — {tray.failed} didn't upload</>
           ) : (
-            <>✓ {tray.done} image{tray.done === 1 ? "" : "s"} linked to <code>{tray.parent}</code>
-              {tray.folder && <span style={{ fontWeight: 600, color: C.gray500 }}> · folder <code>{tray.folder}</code></span>}</>
+            <>{tray.done} image{tray.done === 1 ? "" : "s"} linked to <code>{tray.parent}</code>
+              {tray.folder && <span style={{ fontWeight: 500, color: C.muted }}> · folder <code>{tray.folder}</code></span>}</>
           )}
           {tray.created && !tray.active && (
-            <span style={{ fontSize: 11.5, color: C.gray500, fontWeight: 600 }}> · new parent — set its price in SKU Pricing</span>
+            <span style={{ fontSize: 12, color: C.muted, fontWeight: 500 }}> · new parent — set its price in SKU Pricing</span>
           )}
         </div>
         {!tray.active && tray.failed > 0 && (
-          <button onClick={onRetry} style={btn("primary", "sm")}>Retry {tray.failed}</button>
+          <Button onClick={onRetry} variant="primary" size="sm">Retry {tray.failed}</Button>
         )}
         {!tray.active && (
-          <button onClick={onDismiss} style={btn("ghost", "sm")}>Dismiss</button>
+          <Button onClick={onDismiss} size="sm">Dismiss</Button>
         )}
       </div>
       {tray.active && (
-        <div style={{ height: 5, background: C.gray100, borderRadius: 99, marginTop: 10, overflow: "hidden" }}>
-          <div style={{ width: `${Math.max(pct, 6)}%`, height: "100%", background: tone,
-            transition: "width 0.3s" }} />
+        <div style={{ height: 5, background: C.sunken, borderRadius: R.full, marginTop: 10, overflow: "hidden" }}>
+          <div style={{ width: `${Math.max(pct, 6)}%`, height: "100%", background: tone }} />
         </div>
       )}
       {!tray.active && tray.failed > 0 && (
-        <div style={{ fontSize: 11.5, color: C.gray500, marginTop: 6, lineHeight: 1.6 }}>
+        <div style={{ fontSize: 12, color: C.muted, marginTop: 6, lineHeight: 1.6 }}>
           {tray.reason && (
-            <div style={{ color: C.red, fontWeight: 700, marginBottom: 3 }}>Why: {tray.reason}</div>
+            <div style={{ color: C.bad, fontWeight: 600, marginBottom: 3 }}>Why: {tray.reason}</div>
           )}
           Those photos are still below, marked "not uploaded". Nothing was linked for them, so no
           listing can end up pointing at a missing image.
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -263,10 +262,10 @@ function StorageStatus({ storage, onRecheck }) {
   };
 
   if (!storage.loaded) {
-    return <div style={{ fontSize: 12, color: C.gray400 }}>Checking image storage…</div>;
+    return <div style={{ fontSize: 12, color: C.faint }}>Checking image storage…</div>;
   }
 
-  const tone = storage.enabled ? C.green : storage.problem ? C.red : C.gray400;
+  const tone = storage.enabled ? C.good : storage.problem ? C.bad : C.faint;
   const label = storage.enabled
     ? <>Uploads <b>on</b> — images go to <code>{storage.publicBase}</code></>
     : storage.problem
@@ -274,32 +273,32 @@ function StorageStatus({ storage, onRecheck }) {
       : <>Uploads <b>off</b> — storage isn't configured, so Download just saves a zip</>;
 
   return (
-    <div style={{ ...S.card, padding: "10px 14px", borderLeft: `4px solid ${tone}` }}>
+    <Card>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <span style={{ width: 8, height: 8, borderRadius: "50%", background: tone, flexShrink: 0 }} />
-        <span style={{ fontSize: 12.5, color: C.gray700, flex: 1, minWidth: 220 }}>{label}</span>
-        <button onClick={runCheck} disabled={checking} style={btn("ghost", "sm")}>
+        <span style={{ fontSize: 13, color: C.ink2, flex: 1, minWidth: 220 }}>{label}</span>
+        <Button onClick={runCheck} disabled={checking} size="sm">
           {checking ? "Testing…" : "Test connection"}
-        </button>
+        </Button>
       </div>
       {storage.problem && (
-        <div style={{ fontSize: 11.5, color: C.red, marginTop: 7, lineHeight: 1.6 }}>{storage.problem}</div>
+        <div style={{ fontSize: 12, color: C.bad, marginTop: 7, lineHeight: 1.6 }}>{storage.problem}</div>
       )}
       {result && (
-        <div style={{ marginTop: 9, borderTop: `1px solid ${C.gray100}`, paddingTop: 8 }}>
+        <div style={{ marginTop: 9, borderTop: `1px solid ${C.sunken}`, paddingTop: 8 }}>
           {result.steps.map((st) => (
-            <div key={st.step} style={{ display: "flex", gap: 8, fontSize: 11.5, lineHeight: 1.7 }}>
-              <span style={{ color: st.ok ? C.green : C.red, fontWeight: 800, width: 14 }}>{st.ok ? "✓" : "✗"}</span>
-              <span style={{ fontWeight: 700, color: C.gray700, minWidth: 82 }}>{st.step}</span>
-              <span style={{ color: st.ok ? C.gray500 : C.red, wordBreak: "break-all" }}>{st.detail}</span>
+            <div key={st.step} style={{ display: "flex", gap: 8, fontSize: 12, lineHeight: 1.7 }}>
+              <span style={{ color: st.ok ? C.good : C.bad, fontWeight: 600, width: 14 }}>{st.ok ? "" : ""}</span>
+              <span style={{ fontWeight: 600, color: C.ink2, minWidth: 82 }}>{st.step}</span>
+              <span style={{ color: st.ok ? C.muted : C.bad, wordBreak: "break-all" }}>{st.detail}</span>
             </div>
           ))}
-          <div style={{ fontSize: 12, fontWeight: 800, marginTop: 4, color: result.ok ? C.green : C.red }}>
+          <div style={{ fontSize: 12, fontWeight: 600, marginTop: 4, color: result.ok ? C.good : C.bad }}>
             {result.ok ? "Storage is working end to end." : "Storage isn't working yet — fix the step marked ✗."}
           </div>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -694,10 +693,10 @@ export function QuadrantCropperTab() {
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-          <span style={{ fontSize: 20 }}>✂️</span>
-          <h1 style={{ fontSize: isMobile ? 17 : 19, fontWeight: 800, color: C.gray800 }}>Quadrant Cropper</h1>
+          <Icon name="crop" size={24} />
+          <h1 style={{ fontSize: isMobile ? 16 : 20, fontWeight: 600, color: C.ink }}>Quadrant Cropper</h1>
         </div>
-        <p style={{ fontSize: 12, color: C.gray400, marginTop: 3, maxWidth: 640 }}>
+        <p style={{ fontSize: 12, color: C.faint, marginTop: 3, maxWidth: 640 }}>
           Drop 2×2 grid photos and get back four individual images each — drag the crosshair if a
           grid isn't split dead-center. Name the product once: every crop and the zip itself are
           named after it. Everything downloads as one zip, never as separate save prompts.
@@ -706,16 +705,8 @@ export function QuadrantCropperTab() {
 
       <StorageStatus storage={storage} onRecheck={loadStorage} />
 
-      <div
-        style={{
-          ...S.card,
-          padding: isMobile ? 18 : 26,
-          border: `1.5px dashed ${dragOver ? C.orange : C.gray200}`,
-          background: dragOver ? C.orangeLight : C.white,
-          textAlign: "center",
-          cursor: "pointer",
-          transition: "border-color 0.15s, background 0.15s",
-        }}
+      <Card
+ as="div" tone={dragOver ? "brand" : undefined} style={{ textAlign: "center", cursor: "pointer" }}
         onClick={() => fileInputRef.current?.click()}
         onDragOver={(e) => {
           e.preventDefault();
@@ -723,9 +714,9 @@ export function QuadrantCropperTab() {
         }}
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
-      >
-        <div style={{ fontSize: 14, fontWeight: 700, color: C.gray700 }}>Drop images here, or click to browse</div>
-        <div style={{ fontSize: 12, color: C.gray400, marginTop: 4 }}>PNG or JPG · each one gets split into four</div>
+ >
+        <div style={{ fontSize: 14, fontWeight: 600, color: C.ink2 }}>Drop images here, or click to browse</div>
+        <div style={{ fontSize: 12, color: C.faint, marginTop: 4 }}>PNG or JPG · each one gets split into four</div>
         <input
           ref={fileInputRef}
           type="file"
@@ -736,8 +727,8 @@ export function QuadrantCropperTab() {
             addFiles(e.target.files);
             e.target.value = "";
           }}
-        />
-      </div>
+ />
+      </Card>
 
       {/* Outside the jobs block on purpose: a fully successful upload removes
           every photo, and the "linked to X" confirmation has to outlive them. */}
@@ -748,12 +739,12 @@ export function QuadrantCropperTab() {
           {/* One product name for the whole batch — the files and the zip both
               take it, so it sits here with the download rather than on each
               image. */}
-          <div style={{ ...S.card, padding: isMobile ? 14 : 18, border: `1.5px solid ${nameMissing ? C.redBorder : C.border}` }}>
-            <label htmlFor="qc-product-name" style={{ display: "block", fontSize: 12, fontWeight: 700, color: C.gray700, marginBottom: 5 }}>
-              Product name <span style={{ color: C.red }}>*</span>
+          <Card style={{ border: `1px solid ${nameMissing ? C.badLine : C.line}` }}>
+            <label htmlFor="qc-product-name" style={{ display: "block", fontSize: 12, fontWeight: 600, color: C.ink2, marginBottom: 5 }}>
+              Product name <span style={{ color: C.bad }}>*</span>
             </label>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <input
+              <Input
                 id="qc-product-name"
                 type="text"
                 value={productName}
@@ -761,61 +752,52 @@ export function QuadrantCropperTab() {
                 onKeyDown={(e) => { if (e.key === "Enter" && !nameMissing && !zipping && !tray?.active) onDownloadClick(); }}
                 placeholder="e.g. Brass Pooja Plate 6 inch"
                 autoFocus
-                style={{
-                  flex: "1 1 320px",
-                  maxWidth: 460,
-                  boxSizing: "border-box",
-                  padding: "9px 11px",
-                  fontSize: 13,
-                  borderRadius: 8,
-                  border: `1.5px solid ${nameMissing ? C.red : C.border}`,
-                  outline: "none",
-                }}
-              />
-              <button onClick={clearAll} style={btn("ghost", "sm")}>
+ style={{ flex: "1 1 320px", maxWidth: 460 }}
+ />
+              <Button onClick={clearAll} size="sm">
                 Clear all
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={onDownloadClick}
                 disabled={zipping || nameMissing || !!tray?.active}
                 title={nameMissing ? "Enter the product name first"
                   : tray?.active ? "Wait for the current upload to finish" : undefined}
-                style={{ ...btn("primary", "sm"), ...(nameMissing || tray?.active ? { opacity: 0.5, cursor: "not-allowed" } : {}) }}
-              >
+ variant="primary" size="sm" style={nameMissing || tray?.active ? { opacity: 0.5, cursor: "not-allowed" } : {}}
+ >
                 {zipping ? "Zipping…" : `Download all ${jobs.length * 4} as one zip`}
-              </button>
+              </Button>
             </div>
-            <div style={{ fontSize: 11.5, marginTop: 6, color: nameMissing ? C.red : C.gray400 }}>
+            <div style={{ fontSize: 12, marginTop: 6, color: nameMissing ? C.bad : C.faint }}>
               {nameMissing ? (
                 "Required — every crop and the zip are named after this."
               ) : (
                 <>
                   {jobs.length} image{jobs.length === 1 ? "" : "s"} · {jobs.length * 4} crops →{" "}
-                  <span style={{ fontFamily: "monospace", color: C.gray600 }}>{nameBase}-1.{extFor(jobs[0].mime)}</span>
+                  <span style={{ color: C.ink2 }}>{nameBase}-1.{extFor(jobs[0].mime)}</span>
                   {" … "}
-                  <span style={{ fontFamily: "monospace", color: C.gray600 }}>{nameBase}-{jobs.length * 4}.{extFor(jobs[jobs.length - 1].mime)}</span>
+                  <span style={{ color: C.ink2 }}>{nameBase}-{jobs.length * 4}.{extFor(jobs[jobs.length - 1].mime)}</span>
                   {" inside "}
-                  <span style={{ fontFamily: "monospace", color: C.gray600 }}>{nameBase}.zip</span>
+                  <span style={{ color: C.ink2 }}>{nameBase}.zip</span>
                 </>
               )}
             </div>
-          </div>
+          </Card>
 
           {status && (
             <div
               style={{
-                fontSize: 12.5,
-                fontWeight: 600,
-                color: status.kind === "ok" ? C.green : C.red,
+                fontSize: 13,
+                fontWeight: 500,
+                color: status.kind === "ok" ? C.good : C.bad,
               }}
-            >
+ >
               {status.text}
             </div>
           )}
 
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {jobs.map((job) => (
-              <div key={job.id} style={{ ...S.card, padding: isMobile ? 14 : 18 }}>
+              <Card key={job.id}>
                 <div
                   style={{
                     display: "flex",
@@ -824,10 +806,10 @@ export function QuadrantCropperTab() {
                     gap: 10,
                     marginBottom: 12,
                     paddingBottom: 10,
-                    borderBottom: `1px solid ${C.gray100}`,
+                    borderBottom: `1px solid ${C.sunken}`,
                   }}
-                >
-                  <div style={{ fontSize: 13, fontWeight: 700, color: C.gray800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+ >
+                  <div style={{ fontSize: 13, fontWeight: 600, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {job.filename}
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -836,23 +818,23 @@ export function QuadrantCropperTab() {
                       const failed = states.filter((x) => x === "failed").length;
                       const uploading = states.filter((x) => x === "uploading").length;
                       if (failed) return (
-                        <span style={{ fontSize: 11, fontWeight: 700, color: C.red, whiteSpace: "nowrap" }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: C.bad, whiteSpace: "nowrap" }}>
                           {failed} of 4 not uploaded
                         </span>
                       );
                       if (uploading) return (
-                        <span style={{ fontSize: 11, fontWeight: 700, color: C.amber, whiteSpace: "nowrap" }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: C.warn, whiteSpace: "nowrap" }}>
                           uploading…
                         </span>
                       );
                       return null;
                     })()}
-                    <span style={{ fontSize: 11, color: C.gray400, fontFamily: "monospace", whiteSpace: "nowrap" }}>
+                    <span style={{ fontSize: 11, color: C.faint, whiteSpace: "nowrap" }}>
                       {job.img.naturalWidth} × {job.img.naturalHeight}px
                     </span>
-                    <button onClick={() => removeJob(job.id)} style={{ ...btn("ghost", "sm"), color: C.red, borderColor: C.redBorder, padding: "4px 10px" }}>
+                    <Button onClick={() => removeJob(job.id)} variant="danger" size="sm">
                       Remove
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -863,11 +845,11 @@ export function QuadrantCropperTab() {
                   const start = jobs.slice(0, jobs.findIndex((j) => j.id === job.id)).length * 4 + 1;
                   const ext = extFor(job.mime);
                   return (
-                    <div style={{ fontSize: 11.5, color: C.gray400, marginBottom: 14 }}>
+                    <div style={{ fontSize: 12, color: C.faint, marginBottom: 14 }}>
                       This image →{" "}
-                      <span style={{ fontFamily: "monospace", color: C.gray600 }}>{nameBase}-{start}.{ext}</span>
+                      <span style={{ color: C.ink2 }}>{nameBase}-{start}.{ext}</span>
                       {" … "}
-                      <span style={{ fontFamily: "monospace", color: C.gray600 }}>{nameBase}-{start + 3}.{ext}</span>
+                      <span style={{ color: C.ink2 }}>{nameBase}-{start + 3}.{ext}</span>
                     </div>
                   );
                 })()}
@@ -878,22 +860,22 @@ export function QuadrantCropperTab() {
                     gridTemplateColumns: isMobile ? "1fr" : "minmax(0,1fr) minmax(0,1fr)",
                     gap: 16,
                   }}
-                >
+ >
                   {/* Source with draggable crosshair */}
                   <div>
                     <div
                       style={{
                         position: "relative",
-                        borderRadius: 10,
+                        borderRadius: R.md,
                         overflow: "hidden",
-                        background: C.gray50,
-                        border: `1px solid ${C.border}`,
+                        background: C.subtle,
+                        border: `1px solid ${C.line}`,
                         touchAction: "none",
                       }}
-                    >
+ >
                       <img src={job.objectUrl} alt={job.filename} draggable={false} style={{ display: "block", width: "100%", height: "auto" }} />
-                      <div style={{ position: "absolute", top: 0, bottom: 0, left: `${job.splitX * 100}%`, width: 2, marginLeft: -1, background: "#FF4433", pointerEvents: "none" }} />
-                      <div style={{ position: "absolute", left: 0, right: 0, top: `${job.splitY * 100}%`, height: 2, marginTop: -1, background: "#FF4433", pointerEvents: "none" }} />
+                      <div style={{ position: "absolute", top: 0, bottom: 0, left: `${job.splitX * 100}%`, width: 2, marginLeft: -1, background: C.bad, pointerEvents: "none" }} />
+                      <div style={{ position: "absolute", left: 0, right: 0, top: `${job.splitY * 100}%`, height: 2, marginTop: -1, background: C.bad, pointerEvents: "none" }} />
                       <div
                         onPointerDown={onHandlePointerDown(job)}
                         style={{
@@ -903,16 +885,16 @@ export function QuadrantCropperTab() {
                           width: 18,
                           height: 18,
                           borderRadius: "50%",
-                          background: "#FF4433",
-                          border: "2px solid #fff",
-                          boxShadow: "0 1px 4px rgba(0,0,0,0.35)",
+                          background: C.bad,
+                          border: `2px solid ${C.surface}`,
+                          boxShadow: SHADOW.pop,
                           transform: "translate(-50%, -50%)",
                           cursor: "grab",
                         }}
                         title="Drag to adjust the split"
-                      />
+ />
                     </div>
-                    <div style={{ fontSize: 11, color: C.gray400, marginTop: 6 }}>
+                    <div style={{ fontSize: 11, color: C.faint, marginTop: 6 }}>
                       Drag the dot to line up the split with the image gutters.
                     </div>
                   </div>
@@ -925,33 +907,33 @@ export function QuadrantCropperTab() {
                         style={{
                           position: "relative",
                           aspectRatio: "1 / 1",
-                          borderRadius: 8,
+                          borderRadius: R.md,
                           overflow: "hidden",
-                          background: C.gray50,
-                          border: `1px solid ${C.border}`,
+                          background: C.subtle,
+                          border: `1px solid ${C.line}`,
                         }}
-                      >
+ >
                         <img src={q.dataUrl} alt={`${job.filename} — ${q.label}`} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
                         <span
                           style={{
                             position: "absolute",
                             top: 5,
                             left: 5,
-                            fontSize: 10,
-                            fontFamily: "monospace",
+                            fontSize: 11,
+
                             background: "rgba(20,20,20,0.62)",
-                            color: "#fff",
+                            color: C.onBrand,
                             padding: "2px 6px",
-                            borderRadius: 5,
+                            borderRadius: R.sm,
                           }}
-                        >
+ >
                           {i + 1} · {q.label}
                         </span>
                       </div>
                     ))}
                   </div>
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
         </>
@@ -965,7 +947,7 @@ export function QuadrantCropperTab() {
           onCancel={() => { setPickerOpen(false); setPickerError(""); }}
           onDownloadOnly={downloadOnly}
           onConfirm={confirmParent}
-        />
+ />
       )}
       {catalogFor && !tray?.active && !pickerOpen && (
         <MeeshoCategoryDialog
@@ -974,7 +956,7 @@ export function QuadrantCropperTab() {
           error={catalogError}
           onCancel={() => { setCatalogFor(null); setCatalogError(""); }}
           onConfirm={startCatalog}
-        />
+ />
       )}
     </div>
   );

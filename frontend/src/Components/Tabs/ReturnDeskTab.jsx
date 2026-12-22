@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { Badge, Button, C, Card, Icon, Loading, MONO, R, confirm, toast, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { useNavigate } from "react-router-dom";
-import { API, C, S, btn, Tag, useIsMobile } from "../../App";
+import { S } from "../../legacy";
 import { BarcodeScanner } from "../shared/BarcodeScanner";
-import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
-import RefreshIcon from "@mui/icons-material/Refresh";
-import MenuIcon from "@mui/icons-material/Menu";
-import { CircularProgress } from "@mui/material";
 import {
   Photo, LatestPanel, StatTabs, DeskBusinesses, useDeskBusinesses, DESK_CSS, courierTone, cleanCourier, fmtDay, fmtTime,
 } from "./OrderScanTab";
@@ -47,13 +45,13 @@ const TABS = [
   { key: "missing",    label: "Missing" },
   { key: "damaged",    label: "Damaged" },
 ];
-const TONES = { pending: C.orange, received: C.green, upcoming: "#0891B2", verified: "#7C3AED", delivered: "#15803D", extra: "#2563EB", missing: C.red, damaged: "#B45309" };
+const TONES = { pending: C.brand, received: C.good, upcoming: "#0891B2", verified: "#7C3AED", delivered: "#15803D", extra: "#2563EB", missing: C.bad, damaged: "#B45309" };
 const LIVE_EVERY = 20000;   // ms — the desk refreshes itself this often while it's on screen
 const DUE = {
-  out_for_delivery: { text: "🛵 Out for delivery", variant: "amber" },
-  overdue: { text: "Overdue", variant: "red" },
-  today: { text: "Due today", variant: "blue" },
-  later: { text: "Expected", variant: "gray" },
+  out_for_delivery: { text: "Out for delivery", tone: "warn" },
+  overdue: { text: "Overdue", tone: "bad" },
+  today: { text: "Due today", tone: "info" },
+  later: { text: "Expected", tone: "neutral" },
 };
 const WHY = {
   early: "Arrived early — sheet still shows it in transit",
@@ -166,7 +164,7 @@ function useReturnDesk(platform) {
     const res = await fetch(`${API}/return-scan/${scanId}/`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
     }).catch(() => null);
-    if (!res?.ok) { window.alert("Couldn't save that — try again."); return; }
+    if (!res?.ok) { toast("Couldn't save that — try again.", "bad"); return; }
     const d = await res.json();
     const upd = (r) => (r.scan_id === scanId ? { ...r, ...d } : r);
     setQueue((q) => q && { ...q, items: q.items.map(upd), extra: (q.extra || []).map(upd), damaged: (q.damaged || []).map(upd),
@@ -176,9 +174,9 @@ function useReturnDesk(platform) {
   };
   // {scanId?, code?, label} — the packet the Damaged dialog is open for.
   const [damageFor, setDamageFor] = useState(null);
-  const markDamaged = (scanId, on = true, label = "") => {
+  const markDamaged = async (scanId, on = true, label = "") => {
     if (!on) {
-      if (!window.confirm("Take the damaged mark off this packet?")) return null;
+      if (!(await confirm("Take the damaged mark off this packet?"))) return null;
       return mark(scanId, { damaged: false });
     }
     setDamageFor({ scanId, label });
@@ -194,9 +192,9 @@ function useReturnDesk(platform) {
   };
 
   const undo = async (scanId) => {
-    if (!window.confirm("Undo this scan? The return goes back to “to receive”.")) return;
+    if (!(await confirm("Undo this scan? The return goes back to “to receive”."))) return;
     const res = await fetch(`${API}/return-scan/${scanId}/`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) { window.alert("Couldn't undo that — try again."); return; }
+    if (!res?.ok) { toast("Couldn't undo that — try again.", "bad"); return; }
     scans.current += 1;
     setQueue((q) => q && dropScan(q, scanId));
     setLatest((l) => (l && l.scanId === scanId ? null : l));
@@ -314,76 +312,76 @@ function ReturnRow({ r, desk, compact, showBusiness }) {
   const t = courierTone(r.courier);
   let tag;
   if (r.bucket === "scanned") tag = <ScannedTag r={r} />;
-  else if (r.bucket === "delivered") tag = <Tag variant="green">✓ Received {fmtDay(r.received_day)} → delivered by {cleanCourier(r.courier)} {fmtDay(r.delivered_date)}</Tag>;
-  else if (r.bucket === "received") tag = <Tag variant="green">✓ {r.received_early ? "Verified early" : "Received"} {r.received_day ? fmtDay(r.received_day) : ""}</Tag>;
+  else if (r.bucket === "delivered") tag = <Badge tone="good">Received {fmtDay(r.received_day)} → delivered by {cleanCourier(r.courier)} {fmtDay(r.delivered_date)}</Badge>;
+  else if (r.bucket === "received") tag = <Badge tone="good">{r.received_early ? "Verified early" : "Received"} {r.received_day ? fmtDay(r.received_day) : ""}</Badge>;
   else if (r.bucket === "upcoming") {
     const due = DUE[r.due] || DUE.later;
-    tag = <Tag variant={due.variant}>{due.text}{r.expected_date && r.due !== "today" ? ` · ${fmtDay(r.expected_date)}` : ""}</Tag>;
+    tag = <Badge tone={due.tone}>{due.text}{r.expected_date && r.due !== "today" ? ` · ${fmtDay(r.expected_date)}` : ""}</Badge>;
   }
-  else if (r.bucket === "verified") tag = <Tag variant="blue">✓ Received {r.received_day ? fmtDay(r.received_day) : ""} · in transit on Meesho</Tag>;
-  else if (r.bucket === "extra") tag = <Tag variant={r.why === "unknown" ? "red" : "blue"}>{WHY[r.why] || "Extra"}</Tag>;
-  else if (r.bucket === "missing") tag = <Tag variant="red">Not received · delivered {fmtDay(r.delivered_date)}</Tag>;
-  else if (r.bucket === "damaged") tag = <Tag variant="amber">⚠ Damaged · received {r.received_day ? fmtDay(r.received_day) : ""}</Tag>;
-  else tag = <Tag variant="gray">To receive</Tag>;
+  else if (r.bucket === "verified") tag = <Badge tone="info">Received {r.received_day ? fmtDay(r.received_day) : ""} · in transit on Meesho</Badge>;
+  else if (r.bucket === "extra") tag = <Badge tone={r.why === "unknown" ? "bad" : "info"}>{WHY[r.why] || "Extra"}</Badge>;
+  else if (r.bucket === "missing") tag = <Badge tone="bad">Not received · delivered {fmtDay(r.delivered_date)}</Badge>;
+  else if (r.bucket === "damaged") tag = <Badge tone="warn">Damaged · received {r.received_day ? fmtDay(r.received_day) : ""}</Badge>;
+  else tag = <Badge>To receive</Badge>;
   const label = [r.sku || r.suborder_no, r.awb].filter(Boolean).join(" · ");
-  const small = { minHeight: 36, fontSize: 12.5, padding: "6px 12px", borderRadius: 10 };
+  const small = { minHeight: 36, fontSize: 13, padding: "6px 12px", borderRadius: R.md };
 
   const actions = [];
   if (r.bucket === "damaged") {
     actions.push(
-      <button key="rep" onClick={() => desk.mark(r.scan_id, { reported: !r.reported_at })} className="os-btn"
-        style={{ ...btn(r.reported_at ? "ghost" : "primary", "sm"), ...small, ...(r.reported_at ? { color: "#15803D", borderColor: "#86EFAC" } : {}) }}>
-        {r.reported_at ? `✓ Marked tampered with delivery boy · ${fmtTime(r.reported_at)}` : "🚩 Mark tampered with delivery boy"}
-      </button>,
-      <button key="off" onClick={() => desk.markDamaged(r.scan_id, false)} className="os-btn" style={{ ...btn("ghost", "sm"), ...small }}>Not damaged</button>,
+      <Button icon="alert" key="rep" onClick={() => desk.mark(r.scan_id, { reported: !r.reported_at })} className="os-btn"
+ variant={r.reported_at ? "secondary" : "primary"} size="sm" style={{ ...small, ...(r.reported_at ? { color: C.good, borderColor: C.goodLine } : {}) }}>
+        {r.reported_at ? `✓ Marked tampered with delivery boy · ${fmtTime(r.reported_at)}` : "Mark tampered with delivery boy"}
+      </Button>,
+      <Button key="off" onClick={() => desk.markDamaged(r.scan_id, false)} className="os-btn" size="sm" style={small}>Not damaged</Button>,
     );
   } else if (r.scan_id) {
     actions.push(
-      <button key="dmg" onClick={() => desk.markDamaged(r.scan_id, !r.damaged, label)} className="os-btn"
-        style={{ ...btn("ghost", "sm"), ...small, color: "#B45309", borderColor: "#FCD34D", background: r.damaged ? "#FFFBEB" : C.white }}>
-        {r.damaged ? "✕ Not damaged" : "⚠ Damaged / tampered"}
-      </button>,
-      <button key="undo" onClick={() => desk.undo(r.scan_id)} className="os-btn" style={{ ...btn("ghost", "sm"), ...small, color: C.gray500 }}>Undo scan</button>,
+      <Button icon="close" key="dmg" onClick={() => desk.markDamaged(r.scan_id, !r.damaged, label)} className="os-btn"
+ size="sm" style={small}>
+        {r.damaged ? "Not damaged" : "Damaged / tampered"}
+      </Button>,
+      <Button key="undo" onClick={() => desk.undo(r.scan_id)} className="os-btn" size="sm" style={small}>Undo scan</Button>,
     );
   } else if ((r.bucket === "pending" || r.bucket === "missing" || r.bucket === "upcoming") && (r.awb || r.suborder_no)) {
     actions.push(
-      <button key="rcv" onClick={() => desk.receiveDamaged(r)} className="os-btn"
-        style={{ ...btn("ghost", "sm"), ...small, color: "#B45309", borderColor: "#FCD34D" }}>⚠ Received damaged</button>,
+      <Button icon="alert" key="rcv" onClick={() => desk.receiveDamaged(r)} className="os-btn"
+ size="sm" style={small}>Received damaged</Button>,
     );
   }
 
   // A return to claim for — damaged, missing, or anything received that's ours: straight to Raise Return Claim.
   if (r.id && (r.awb || r.suborder_no) && (r.damaged || ["missing", "damaged", "received", "scanned", "delivered"].includes(r.bucket))) {
     actions.push(
-      <button key="claim" onClick={() => navigate(`/return-claim?code=${encodeURIComponent(r.awb || r.suborder_no)}`)} className="os-btn"
-        style={{ ...btn("ghost", "sm"), ...small, color: "#1D4ED8", borderColor: "#93C5FD" }}>📨 Raise claim</button>,
+      <Button icon="mail" key="claim" onClick={() => navigate(`/return-claim?code=${encodeURIComponent(r.awb || r.suborder_no)}`)} className="os-btn"
+ size="sm" style={small}>Raise claim</Button>,
     );
   }
 
   return (
-    <div style={{ padding: compact ? "11px 12px" : "12px 16px", borderBottom: `1px solid ${C.gray100}`,
-      background: r.bucket === "missing" ? C.redLight : r.damaged && r.bucket !== "damaged" ? "#FFFBEB" : C.white }}>
+    <div style={{ padding: compact ? "11px 12px" : "12px 16px", borderBottom: `1px solid ${C.sunken}`,
+      background: r.bucket === "missing" ? C.badSoft : r.damaged && r.bucket !== "damaged" ? C.warnSoft : C.surface }}>
       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
         <Photo url={r.image_url} fallback={r.image_fallback_url} size={compact ? 46 : 52} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-            <span style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 14.5, color: C.gray900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.sku || r.suborder_no || "—"}</span>
-            {r.qty ? <span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: 12.5, color: C.orange, background: C.orangeLight, borderRadius: 6, padding: "1px 6px", flexShrink: 0 }}>×{r.qty}</span> : null}
-            {r.id && <span style={{ fontSize: 10.5, fontWeight: 900, borderRadius: 6, padding: "0 5px", flexShrink: 0,
-              color: r.rto ? "#B91C1C" : "#7C2D12", background: r.rto ? "#FEF2F2" : "#FFF7ED", border: `1px solid ${r.rto ? "#FCA5A5" : "#FDBA74"}` }}>{r.rto ? "RTO" : "Customer"}</span>}
+            <span style={{ fontFamily: MONO, fontWeight: 600, fontSize: 14, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.sku || r.suborder_no || "—"}</span>
+            {r.qty ? <Badge tone="brand" style={{ flexShrink: 0 }}>×{r.qty}</Badge> : null}
+            {r.id && <span style={{ fontSize: 11, fontWeight: 700, borderRadius: R.sm, padding: "0 5px", flexShrink: 0,
+              color: r.rto ? C.bad : C.bad, background: r.rto ? C.badSoft : C.warnSoft, border: `1px solid ${r.rto ? C.badLine : C.warnLine}` }}>{r.rto ? "RTO" : "Customer"}</span>}
           </div>
-          <div style={{ fontSize: 12.5, color: C.gray600, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            <span style={{ fontWeight: 800, color: t.fg, background: t.bg, border: `1px solid ${t.border}`, borderRadius: 6, padding: "0 6px", marginRight: 6 }}>{cleanCourier(r.courier)}</span>
+          <div style={{ fontSize: 13, color: C.ink2, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <span style={{ fontWeight: 600, color: t.fg, background: t.bg, border: `1px solid ${t.border}`, borderRadius: R.sm, padding: "0 6px", marginRight: 6 }}>{cleanCourier(r.courier)}</span>
             {[showBusiness && r.business_name, r.awb, r.suborder_no !== r.sku ? r.suborder_no : null].filter(Boolean).join(" · ")}
           </div>
-          {r.return_reason && !compact && <div style={{ fontSize: 12, color: C.gray500, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.return_reason}</div>}
-          {r.damaged && r.damage_note && <div style={{ fontSize: 12.5, color: "#92400E", marginTop: 3, fontWeight: 700 }}>⚠ {r.damage_note}</div>}
-          {compact && <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 5 }}>{tag}{r.damaged && r.bucket !== "damaged" && <Tag variant="amber">⚠ Damaged</Tag>}</div>}
+          {r.return_reason && !compact && <div style={{ fontSize: 12, color: C.muted, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.return_reason}</div>}
+          {r.damaged && r.damage_note && <div style={{ fontSize: 13, color: C.warn, marginTop: 3, fontWeight: 600 }}>{r.damage_note}</div>}
+          {compact && <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 5 }}>{tag}{r.damaged && r.bucket !== "damaged" && <Badge tone="warn">Damaged</Badge>}</div>}
         </div>
         {!compact && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end", flexShrink: 0 }}>
             {tag}
-            {r.damaged && r.bucket !== "damaged" && <Tag variant="amber">⚠ Damaged</Tag>}
+            {r.damaged && r.bucket !== "damaged" && <Badge tone="warn">Damaged</Badge>}
             {actions.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>{actions}</div>}
           </div>
         )}
@@ -396,14 +394,14 @@ function ReturnRow({ r, desk, compact, showBusiness }) {
 /** A parcel received this day: when, and where Meesho has it — delivered back by the courier, or still in transit. */
 function ScannedTag({ r }) {
   const at = r.received_at ? fmtTime(r.received_at) : "";
-  if (!r.id) return <Tag variant="red">Not recognised · keep aside{at ? ` · ${at}` : ""}</Tag>;
+  if (!r.id) return <Badge tone="bad">Not recognised · keep aside{at ? ` · ${at}` : ""}</Badge>;
   let meesho;
   if (r.meesho === "delivered") {
-    meesho = r.on_list || !r.delivered_date ? <Tag variant="green">Delivered · {cleanCourier(r.courier)}</Tag>
-      : <Tag variant="amber">Delivered {fmtDay(r.delivered_date)} on Meesho</Tag>;
-  } else if (r.meesho === "in_transit") meesho = <Tag variant="blue">In transit on Meesho</Tag>;
-  else meesho = <Tag variant="red">Meesho: {r.meesho}</Tag>;
-  return <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}><Tag variant="green">✓ Received {at}</Tag>{meesho}</span>;
+    meesho = r.on_list || !r.delivered_date ? <Badge tone="good">Delivered · {cleanCourier(r.courier)}</Badge>
+      : <Badge tone="warn">Delivered {fmtDay(r.delivered_date)} on Meesho</Badge>;
+  } else if (r.meesho === "in_transit") meesho = <Badge tone="info">In transit on Meesho</Badge>;
+  else meesho = <Badge tone="bad">Meesho: {r.meesho}</Badge>;
+  return <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}><Badge tone="good">Received {at}</Badge>{meesho}</span>;
 }
 
 /**
@@ -414,7 +412,7 @@ function ScannedTag({ r }) {
  */
 function CourierCards({ couriers, active, onPick, compact }) {
   if (!couriers?.length) return null;
-  const line = (color, text) => <span style={{ fontSize: 12, fontWeight: 700, color, lineHeight: 1.35 }}>{text}</span>;
+  const line = (color, text) => <span style={{ fontSize: 12, fontWeight: 600, color, lineHeight: 1.35 }}>{text}</span>;
   return (
     <div style={{ display: "grid", gap: compact ? 8 : 10, gridTemplateColumns: compact ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fill, minmax(200px, 1fr))" }}>
       {couriers.map((c) => {
@@ -423,18 +421,18 @@ function CourierCards({ couriers, active, onPick, compact }) {
         const done = c.expected > 0 && c.left === 0;
         return (
           <button key={c.courier} onClick={() => onPick(on ? null : c.courier)} aria-pressed={on} className="os-btn"
-            style={{ textAlign: "left", cursor: "pointer", fontFamily: "inherit", minWidth: 0, background: on ? t.bg : C.white,
-              border: `2px solid ${on ? t.solid : t.border}`, borderTop: `6px solid ${t.solid}`, borderRadius: 14,
+            style={{ textAlign: "left", cursor: "pointer", minWidth: 0, background: on ? t.bg : C.surface,
+              border: `2px solid ${on ? t.solid : t.border}`, borderRadius: R.lg,
               padding: compact ? "8px 12px 10px" : "10px 14px 12px", display: "flex", flexDirection: "column", gap: 3 }}>
-            <span style={{ fontSize: compact ? 13 : 14, fontWeight: 900, color: t.fg, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.courier}</span>
+            <span style={{ fontSize: compact ? 13 : 14, fontWeight: 700, color: t.fg, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.courier}</span>
             <span style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-              <span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: compact ? 32 : 36, lineHeight: 1, color: C.gray900 }}>{c.scanned}</span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: C.gray500 }}>received</span>
+              <span style={{ fontWeight: 700, fontSize: compact ? 32 : 36, lineHeight: 1, color: C.ink }}>{c.scanned}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>received</span>
             </span>
-            {c.scanned > 0 && (c.scanned_rto + c.scanned_customer) > 0 && line(C.gray700, `${c.scanned_rto} RTO · ${c.scanned_customer} customer`)}
-            {c.scanned > 0 && (c.scanned_delivered > 0 || c.scanned_in_transit > 0) && line(C.gray600,
+            {c.scanned > 0 && (c.scanned_rto + c.scanned_customer) > 0 && line(C.ink2, `${c.scanned_rto} RTO · ${c.scanned_customer} customer`)}
+            {c.scanned > 0 && (c.scanned_delivered > 0 || c.scanned_in_transit > 0) && line(C.ink2,
               [c.scanned_delivered && `${c.scanned_delivered} delivered`, c.scanned_in_transit && `${c.scanned_in_transit} in transit`].filter(Boolean).join(" · ") + " on Meesho")}
-            {c.expected > 0 && line(done ? "#15803D" : C.red, done ? `✓ Sheet: all ${c.expected} received` : `Sheet: ${c.received}/${c.expected} · ${c.left} to receive`)}
+            {c.expected > 0 && line(done ? C.good : C.bad, done ? `✓ Sheet: all ${c.expected} received` : `Sheet: ${c.received}/${c.expected} · ${c.left} to receive`)}
             {c.tracked > 0 && line("#7C3AED", `Received in transit: ${c.tracked_delivered}/${c.tracked} delivered since`)}
           </button>
         );
@@ -447,32 +445,32 @@ function CourierCards({ couriers, active, onPick, compact }) {
 function MatchLine({ s }) {
   const done = s.expected > 0 && s.left === 0;
   const pct = s.expected ? Math.min(100, (s.received / s.expected) * 100) : 0;
-  const chip = (bg, fg, text) => <span style={{ background: bg, color: fg, borderRadius: 999, padding: "2px 9px", fontSize: 12.5, fontWeight: 800, whiteSpace: "nowrap" }}>{text}</span>;
+  const chip = (bg, fg, text) => <span style={{ background: bg, color: fg, borderRadius: R.full, padding: "2px 9px", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }}>{text}</span>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
-        <span style={{ fontSize: 14, fontWeight: 800, color: C.gray800, marginRight: 4 }}>
-          <span style={{ fontFamily: "monospace", fontSize: 26, color: C.gray900 }}>{s.scanned}</span>
-          <span style={{ color: C.gray500 }}> received</span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: C.ink, marginRight: 4 }}>
+          <span style={{ fontSize: 24, color: C.ink }}>{s.scanned}</span>
+          <span style={{ color: C.muted }}> received</span>
         </span>
         {chip("#FEF2F2", "#B91C1C", `${s.scanned_rto} RTO`)}
         {chip("#FFF7ED", "#9A3412", `${s.scanned_customer} customer return`)}
-        {s.scanned_unknown > 0 && chip(C.gray100, C.gray700, `${s.scanned_unknown} not recognised`)}
+        {s.scanned_unknown > 0 && chip(C.sunken, C.ink2, `${s.scanned_unknown} not recognised`)}
         {s.scanned_in_transit > 0 && chip("#EFF6FF", "#1D4ED8", `${s.scanned_in_transit} still in transit`)}
       </div>
       <div>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "baseline", fontSize: 13, fontWeight: 700 }}>
-          <span style={{ color: C.gray600 }}>
-            Delivered sheet: <b style={{ color: C.gray900 }}>{s.received}</b> of {s.expected} received
-            {s.expected > 0 && <span style={{ color: C.gray500, fontWeight: 600 }}> · {s.rto} RTO · {s.customer} customer</span>}
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "baseline", fontSize: 13, fontWeight: 600 }}>
+          <span style={{ color: C.ink2 }}>
+            Delivered sheet: <b style={{ color: C.ink }}>{s.received}</b> of {s.expected} received
+            {s.expected > 0 && <span style={{ color: C.muted, fontWeight: 500 }}> · {s.rto} RTO · {s.customer} customer</span>}
           </span>
-          <span style={{ fontWeight: 800, color: s.expected === 0 ? C.gray500 : done ? C.green : C.orange }}>
+          <span style={{ fontWeight: 600, color: s.expected === 0 ? C.muted : done ? C.good : C.brand }}>
             {s.expected === 0 ? "No sheet for this day" : done ? "✓ Matches the sheet" : `${s.left} still to receive`}
           </span>
         </div>
         <div role="progressbar" aria-valuemin={0} aria-valuemax={s.expected} aria-valuenow={s.received} aria-label="Delivered sheet received"
-          style={{ height: 8, borderRadius: 99, background: C.gray100, overflow: "hidden", marginTop: 6 }}>
-          <div style={{ height: "100%", width: `${pct}%`, background: C.green, borderRadius: 99, transition: "width .25s" }} />
+          style={{ height: 8, borderRadius: R.full, background: C.sunken, overflow: "hidden", marginTop: 6 }}>
+          <div style={{ height: "100%", width: `${pct}%`, background: C.good, borderRadius: R.full }} />
         </div>
       </div>
     </div>
@@ -482,11 +480,11 @@ function MatchLine({ s }) {
 function MissingBanner({ n, onOpen, compact }) {
   if (!n) return null;
   return (
-    <button onClick={onOpen} className="os-btn" style={{ textAlign: "left", cursor: "pointer", fontFamily: "inherit", background: C.redLight,
-      border: `1.5px solid ${C.redBorder}`, borderRadius: 12, padding: compact ? "8px 12px" : "10px 14px", color: C.red, display: "flex", gap: 10, alignItems: "center" }}>
-      <span style={{ fontSize: 18 }}>⚠️</span>
-      <span style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>{n} return{n === 1 ? "" : "s"} delivered on earlier days never received — check, raise a claim</span>
-      <span style={{ fontSize: 12.5, fontWeight: 800 }}>View →</span>
+    <button onClick={onOpen} className="os-btn" style={{ textAlign: "left", cursor: "pointer", background: C.badSoft,
+      border: `1px solid ${C.badLine}`, borderRadius: R.lg, padding: compact ? "8px 12px" : "10px 14px", color: C.bad, display: "flex", gap: 10, alignItems: "center" }}>
+      <Icon name="alert" size={24} />
+      <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{n} return{n === 1 ? "" : "s"} delivered on earlier days never received — check, raise a claim</span>
+      <span style={{ fontSize: 13, fontWeight: 600 }}>View →</span>
     </button>
   );
 }
@@ -522,13 +520,13 @@ const EMPTY = {
 function UpcomingBanner({ s, onOpen, compact }) {
   if (!s?.upcoming_due) return null;
   return (
-    <button onClick={onOpen} className="os-btn" style={{ textAlign: "left", cursor: "pointer", fontFamily: "inherit", background: "#ECFEFF",
-      border: "1.5px solid #67E8F9", borderRadius: 12, padding: compact ? "8px 12px" : "10px 14px", color: "#155E75", display: "flex", gap: 10, alignItems: "center" }}>
-      <span style={{ fontSize: 18 }}>🛵</span>
-      <span style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>
+    <button onClick={onOpen} className="os-btn" style={{ textAlign: "left", cursor: "pointer", background: C.infoSoft,
+      border: `1px solid ${C.info}`, borderRadius: R.lg, padding: compact ? "8px 12px" : "10px 14px", color: C.info, display: "flex", gap: 10, alignItems: "center" }}>
+      <Icon name="truck" size={24} />
+      <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>
         {s.upcoming_due} upcoming return{s.upcoming_due === 1 ? "" : "s"} due{s.out_for_delivery ? ` (${s.out_for_delivery} out for delivery)` : ""}{s.upcoming_rto != null ? ` · ${s.upcoming_rto} RTO, ${s.upcoming_customer} customer on the way` : ""} — scan each as it's handed over
       </span>
-      <span style={{ fontSize: 12.5, fontWeight: 800 }}>View →</span>
+      <span style={{ fontSize: 13, fontWeight: 600 }}>View →</span>
     </button>
   );
 }
@@ -549,7 +547,7 @@ function MobileDesk({ desk, businesses, onScopeChanged, multi, platform, setPlat
   const submit = () => { if (typed.trim()) { record(typed); setTyped(""); } };
 
   return (
-    <div className="os-desk" style={{ position: "fixed", inset: 0, zIndex: 3000, background: C.gray50, display: "flex", flexDirection: "column",
+    <div className="os-desk" style={{ position: "fixed", inset: 0, zIndex: 3000, background: C.subtle, display: "flex", flexDirection: "column",
       height: "100dvh", paddingTop: "env(safe-area-inset-top)" }}>
       <style>{DESK_CSS}</style>
       <DamageDialog desk={desk} />
@@ -560,33 +558,33 @@ function MobileDesk({ desk, businesses, onScopeChanged, multi, platform, setPlat
           latestAction={<DamageLatest desk={desk} dark />} />
       )}
       <MobileTop desk={desk} businesses={businesses} onScopeChanged={onScopeChanged} platform={platform} setPlatform={setPlatform} />
-      <div style={{ padding: "8px 10px", background: C.white, borderBottom: `1px solid ${C.gray200}`, flexShrink: 0 }}>
+      <div style={{ padding: "8px 10px", background: C.surface, borderBottom: `1px solid ${C.line}`, flexShrink: 0 }}>
         <LatestPanel latest={latest} busy={busy} minHeight={76} idle="Scan a returned parcel — the result shows here." />
         {latest?.scanId && !busy && <div style={{ marginTop: 8 }}><DamageLatest desk={desk} /></div>}
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
         <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 10 }}>
           {loading && !queue ? (
-            <div style={{ display: "flex", justifyContent: "center", padding: 24 }}><CircularProgress style={{ color: C.orange }} /></div>
+            <Loading />
           ) : (
             <>
               <DamagedBanner n={s?.damaged_unreported} onOpen={() => v.setTab("damaged")} compact />
               <UpcomingBanner s={s} onOpen={() => v.setTab("upcoming")} compact />
               <MissingBanner n={s?.missing} onOpen={() => v.setTab("missing")} compact />
               <CourierCards couriers={s?.by_courier} active={v.courier} onPick={v.setCourier} compact />
-              <div style={{ background: C.white, border: `1px solid ${C.gray200}`, borderRadius: 16, padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg, padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
                 {s && <MatchLine s={s} />}
                 <StatTabs tabs={TABS} tab={v.tab} onPick={v.setTab} counts={v.counts} tones={TONES} compact columns={4} />
                 {v.courier && (
-                  <button onClick={() => v.setCourier(null)} className="os-btn" style={{ ...btn("ghostOrange", "sm"), alignSelf: "flex-start", minHeight: 36 }}>🚚 {v.courier} · all couriers ✕</button>
+                  <Button icon="truck" onClick={() => v.setCourier(null)} className="os-btn" variant="soft" size="sm" style={{ alignSelf: "flex-start" }}>{v.courier} · all couriers ✕</Button>
                 )}
               </div>
             </>
           )}
         </div>
-        <div style={{ background: C.white, borderTop: `1px solid ${C.gray200}` }}>
+        <div style={{ background: C.surface, borderTop: `1px solid ${C.line}` }}>
           {v.shown.length === 0
-            ? <div style={{ textAlign: "center", padding: 36, color: C.gray500, fontSize: 14 }}>{(s?.expected || v.tab !== "pending") ? EMPTY[v.tab] : "No returns on the Delivered sheet for this day — upload it on Returns & Claims."}</div>
+            ? <div style={{ textAlign: "center", padding: 36, color: C.muted, fontSize: 14 }}>{(s?.expected || v.tab !== "pending") ? EMPTY[v.tab] : "No returns on the Delivered sheet for this day — upload it on Returns & Claims."}</div>
             : v.shown.map((r) => <ReturnRow key={`${r.id}-${r.scan_id}`} r={r} compact showBusiness={multi} desk={desk} />)}
         </div>
       </div>
@@ -599,15 +597,15 @@ function MobileDesk({ desk, businesses, onScopeChanged, multi, platform, setPlat
 /** The phone desk's top: menu, title and day, businesses, and the Meesho / Flipkart switch. */
 export function MobileTop({ desk, businesses, onScopeChanged, platform, setPlatform }) {
   return (
-    <div style={{ background: C.white, borderBottom: `1px solid ${C.gray200}`, flexShrink: 0 }}>
+    <div style={{ background: C.surface, borderBottom: `1px solid ${C.line}`, flexShrink: 0 }}>
       <div style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 6 }}>
         <button onClick={() => window.dispatchEvent(new Event("app:open-menu"))} aria-label="Menu — other tabs" className="os-btn"
-          style={{ background: "none", border: "none", width: 44, height: 44, cursor: "pointer", lineHeight: 0, color: C.gray700, flexShrink: 0 }}>
-          <MenuIcon />
+          style={{ background: "none", border: "none", width: 44, height: 44, cursor: "pointer", lineHeight: 0, color: C.ink2, flexShrink: 0 }}>
+          <Icon name="menu" />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 17, fontWeight: 900, color: C.gray900, whiteSpace: "nowrap" }}>Receive returns</div>
-          <DaySelect desk={desk} style={{ border: "none", background: "none", fontSize: 12.5, color: C.gray600, fontWeight: 700, padding: 0, fontFamily: "inherit", maxWidth: "100%" }} />
+          <div style={{ fontSize: 16, fontWeight: 700, color: C.ink, whiteSpace: "nowrap" }}>Receive returns</div>
+          <DaySelect desk={desk} style={{ border: "none", background: "none", fontSize: 13, color: C.ink2, fontWeight: 600, padding: 0, maxWidth: "100%" }} />
         </div>
         <DeskBusinesses desk={businesses} onChanged={onScopeChanged} compact />
       </div>
@@ -619,13 +617,13 @@ export function MobileTop({ desk, businesses, onScopeChanged, platform, setPlatf
 /** The phone desk's bottom: the camera scan button and a box to type a code. */
 export function MobileScanBar({ onCamera, typed, setTyped, submit, placeholder, label = "Scan return" }) {
   return (
-    <div style={{ flexShrink: 0, padding: "8px 10px calc(8px + env(safe-area-inset-bottom))", borderTop: `1px solid ${C.gray200}`, background: C.white, display: "flex", flexDirection: "column", gap: 8 }}>
-      <button onClick={onCamera} className="os-btn" style={{ ...btn("primary", "lg"), minHeight: 56, fontSize: 18, borderRadius: 14, width: "100%" }}>
-        <QrCodeScannerIcon style={{ fontSize: 26, verticalAlign: "-7px" }} />&nbsp;{label}
-      </button>
+    <div style={{ flexShrink: 0, padding: "8px 10px calc(8px + env(safe-area-inset-bottom))", borderTop: `1px solid ${C.line}`, background: C.surface, display: "flex", flexDirection: "column", gap: 8 }}>
+      <Button onClick={onCamera} className="os-btn" variant="primary" size="lg" block>
+        <Icon name="scan" size={24} style={{ verticalAlign: "-7px" }} />&nbsp;{label}
+      </Button>
       <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={placeholder} aria-label={placeholder}
         onKeyDown={(e) => { if (e.key === "Enter") submit(); }} enterKeyHint="go" autoComplete="off" className="os-in"
-        style={{ ...S.inp, fontFamily: "monospace", minHeight: 48, fontSize: 15 }} />
+        style={{ ...S.inp, fontFamily: MONO, minHeight: 48, fontSize: 16 }} />
     </div>
   );
 }
@@ -633,21 +631,21 @@ export function MobileScanBar({ onCamera, typed, setTyped, submit, placeholder, 
 // ── Tablet & desktop ──────────────────────────────────────────────────────────
 
 /** The scan box with the last result — a side column on a wide screen, a full-width card on a tablet. */
-export function ScanPanel({ desk, input, scan, setScan, submit, refocus, placeholder, idle, footer, wide, accent = C.orange }) {
+export function ScanPanel({ desk, input, scan, setScan, submit, refocus, placeholder, idle, footer, wide, accent = C.brand }) {
   const { latest, busy } = desk;
   const box = (
     <div style={{ position: "relative" }}>
-      <QrCodeScannerIcon aria-hidden style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: accent, fontSize: 26 }} />
+      <Icon name="scan" size={24} style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: accent }} />
       <input ref={input} value={scan} onChange={(e) => setScan(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
         onBlur={(e) => { if (!e.relatedTarget) refocus(); }}
         placeholder={placeholder} aria-label={placeholder} autoComplete="off" spellCheck={false} className="os-in"
-        style={{ ...S.inp, width: "100%", boxSizing: "border-box", fontSize: 20, fontFamily: "monospace", fontWeight: 700,
-          padding: "16px 16px 16px 52px", background: C.orangeLight, borderColor: C.orangeBorder }} />
+        style={{ ...S.inp, width: "100%", boxSizing: "border-box", fontSize: 20, fontFamily: MONO, fontWeight: 600,
+          padding: "16px 16px 16px 52px", background: C.brandSoft, borderColor: C.brandLine }} />
     </div>
   );
   return (
-    <div style={{ ...S.card, padding: 18, borderTop: `4px solid ${accent}`, display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ fontSize: 16, fontWeight: 800, color: C.gray900 }}>Scan a returned parcel</div>
+    <Card style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>Scan a returned parcel</div>
       {wide ? (
         <>
           {box}
@@ -661,7 +659,7 @@ export function ScanPanel({ desk, input, scan, setScan, submit, refocus, placeho
           <LatestPanel latest={latest} busy={busy} minHeight={120} idle={idle} />
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -671,13 +669,13 @@ export function DeskHeader({ desk, businesses, onScopeChanged, platform, setPlat
     <>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 320px" }}>
-          <h1 style={{ fontSize: 22, fontWeight: 800, color: C.gray900, margin: 0 }}>Return scan</h1>
-          <p style={{ fontSize: 13, color: C.gray500, marginTop: 3, maxWidth: 760 }}>{note}</p>
+          <h1 style={{ fontSize: 24, fontWeight: 600, color: C.ink, margin: 0 }}>Return scan</h1>
+          <p style={{ fontSize: 13, color: C.muted, marginTop: 3, maxWidth: 760 }}>{note}</p>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           {extra}
           <DeskBusinesses desk={businesses} onChanged={onScopeChanged} />
-          <DaySelect desk={desk} style={{ ...S.inp, width: "auto", fontWeight: 700 }} />
+          <DaySelect desk={desk} style={{ ...S.inp, width: "auto", fontWeight: 600 }} />
         </div>
       </div>
       <div style={{ maxWidth: 560 }}><PlatformTabs platform={platform} onPick={setPlatform} /></div>
@@ -697,13 +695,13 @@ function DesktopDesk({ desk, businesses, onScopeChanged, multi, platform, setPla
   const submit = async () => { const code = scan.trim(); if (!code) return; setScan(""); await record(code); refocus(); };
 
   const footer = s && (
-    <div style={{ fontSize: 12.5, color: C.gray500, lineHeight: 1.6 }}>
-      Received: <b style={{ color: C.gray800 }}>{s.scanned}</b> ({s.scanned_rto} RTO · {s.scanned_customer} customer{s.scanned_unknown ? ` · ${s.scanned_unknown} not recognised` : ""})
-      {s.damaged ? <> · damaged <b style={{ color: "#B45309" }}>{s.damaged}</b>{s.damaged_unreported ? ` (${s.damaged_unreported} to raise with delivery boys)` : ""}</> : null}
-      <br />Upcoming: <b style={{ color: C.gray800 }}>{s.upcoming}</b>{s.out_for_delivery ? <> (<b>{s.out_for_delivery}</b> out for delivery)</> : null}
-      {" "}· received, in transit on Meesho: <b style={{ color: "#7C3AED" }}>{s.verified}</b>
-      {s.tracked_delivered ? <> · delivered since: <b style={{ color: "#15803D" }}>{s.tracked_delivered}</b></> : null}
-      <br />Missing earlier: <b style={{ color: s.missing ? C.red : C.gray800 }}>{s.missing}</b>
+    <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.6 }}>
+      Received: <b style={{ color: C.ink }}>{s.scanned}</b> ({s.scanned_rto} RTO · {s.scanned_customer} customer{s.scanned_unknown ? ` · ${s.scanned_unknown} not recognised` : ""})
+      {s.damaged ? <> · damaged <b style={{ color: C.warn }}>{s.damaged}</b>{s.damaged_unreported ? ` (${s.damaged_unreported} to raise with delivery boys)` : ""}</> : null}
+      <br />Upcoming: <b style={{ color: C.ink }}>{s.upcoming}</b>{s.out_for_delivery ? <> (<b>{s.out_for_delivery}</b> out for delivery)</> : null}
+      {" "}· received, in transit on Meesho: <b style={{ color: C.brand }}>{s.verified}</b>
+      {s.tracked_delivered ? <> · delivered since: <b style={{ color: C.good }}>{s.tracked_delivered}</b></> : null}
+      <br />Missing earlier: <b style={{ color: s.missing ? C.bad : C.ink }}>{s.missing}</b>
     </div>
   );
   const panel = (
@@ -711,33 +709,33 @@ function DesktopDesk({ desk, businesses, onScopeChanged, multi, platform, setPla
       placeholder="Scan or type AWB / sub-order / order no…" idle="Scan a returned parcel — whether it's on the day's sheet shows here." />
   );
   const couriers = (
-    <div style={{ ...S.card, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-      <span style={{ fontSize: 13.5, fontWeight: 800, color: C.gray800 }}>Received by courier · {fmtDay(desk.date)}</span>
+    <Card style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <span style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>Received by courier · {fmtDay(desk.date)}</span>
       {s?.by_courier?.length
         ? <CourierCards couriers={s.by_courier} active={v.courier} onPick={(c) => { v.setCourier(c); refocus(); }} />
-        : <div style={{ fontSize: 13, color: C.gray500 }}>Nothing received yet for {fmtDay(desk.date)}, and no Delivered sheet for it — scan a returned parcel.</div>}
+        : <div style={{ fontSize: 13, color: C.muted }}>Nothing received yet for {fmtDay(desk.date)}, and no Delivered sheet for it — scan a returned parcel.</div>}
       {s && <MatchLine s={s} />}
-    </div>
+    </Card>
   );
   const list = (
-    <div style={{ ...S.card, padding: 0, overflow: "hidden" }}>
-      <div style={{ padding: 14, borderBottom: `1px solid ${C.gray100}`, display: "flex", flexDirection: "column", gap: 10 }}>
+    <Card pad={false}>
+      <div style={{ padding: 14, borderBottom: `1px solid ${C.sunken}`, display: "flex", flexDirection: "column", gap: 10 }}>
         <StatTabs tabs={TABS} tab={v.tab} onPick={(k) => { v.setTab(k); refocus(); }} counts={v.counts} tones={TONES} columns={wide ? 8 : 4} />
         <div style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 32, flexWrap: "wrap" }}>
           {v.courier
-            ? <button onClick={() => v.setCourier(null)} className="os-btn" style={btn("ghostOrange", "sm")}>🚚 {v.courier} · all couriers ✕</button>
-            : <span style={{ fontSize: 12.5, color: C.gray500 }}>Showing {v.shown.length} · all couriers</span>}
-          <button onClick={() => { reload(); refocus(); }} className="os-btn" style={{ ...btn("ghost", "sm"), marginLeft: "auto" }}>
-            <RefreshIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />&nbsp;Refresh
-          </button>
+            ? <Button icon="truck" onClick={() => v.setCourier(null)} className="os-btn" variant="soft" size="sm">{v.courier} · all couriers ✕</Button>
+            : <span style={{ fontSize: 13, color: C.muted }}>Showing {v.shown.length} · all couriers</span>}
+          <Button onClick={() => { reload(); refocus(); }} className="os-btn" size="sm" style={{ marginLeft: "auto" }}>
+            <Icon name="refresh" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;Refresh
+          </Button>
         </div>
       </div>
       {loading && !queue
-        ? <div style={{ display: "flex", justifyContent: "center", padding: 44 }}><CircularProgress style={{ color: C.orange }} /></div>
+        ? <Loading />
         : v.shown.length === 0
-          ? <div style={{ textAlign: "center", padding: 44, color: C.gray500, fontSize: 14 }}>{EMPTY[v.tab]}</div>
+          ? <div style={{ textAlign: "center", padding: 44, color: C.muted, fontSize: 14 }}>{EMPTY[v.tab]}</div>
           : v.shown.map((r) => <ReturnRow key={`${r.id}-${r.scan_id}`} r={r} showBusiness={multi} desk={desk} />)}
-    </div>
+    </Card>
   );
 
   return (

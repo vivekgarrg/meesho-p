@@ -1,13 +1,13 @@
 import React from 'react'
-import { C, Tag } from '../../App'
+import { Badge, C } from "../../ui";
 
 export default function SkuItem({sku, onClick}) {
   return (
     <div onClick={onClick} style={{margin: "1rem", cursor: onClick && "pointer"}}>
-      <Tag fontSize={15} variant={onClick ? 'red' : 'blue'}> 
+      <Badge tone={onClick ? "bad" : "info"}>
         ↳ {sku}
-      </Tag>
-        <span style={{fontFamily: "monospace", fontWeight: 700, color: C.gray500}}>  </span>
+      </Badge>
+        <span style={{fontWeight: 600, color: C.muted}}>  </span>
     </div>
   )
 }

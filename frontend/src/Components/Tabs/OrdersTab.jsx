@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { C, Icon, MONO, R, Spinner, fmt } from "../../ui";
+import { API } from "../../lib/apiBase";
 // Seller Hub as it is now — loaded only when its tab opens.
 const FlipkartLive = (name) => React.lazy(() => import("./FlipkartSellerTab").then((m) => ({ default: m[name] })));
-import { withPlatformSplit } from '../Flipkart/FlipkartShared';
+import { withPlatformSplit } from "../shared/Platform";
 import { FlipkartOrdersPanel } from '../Flipkart/FlipkartOrdersPanel';
 import { useSearchParams } from "react-router-dom";
 
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
-import CircularProgress from "@mui/material/CircularProgress";
 import InputAdornment from "@mui/material/InputAdornment";
 import LinearProgress from "@mui/material/LinearProgress";
 import MenuItem from "@mui/material/MenuItem";
@@ -19,33 +20,29 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 
-import ClearIcon from "@mui/icons-material/Clear";
-import SearchIcon from "@mui/icons-material/Search";
 
 import { DataGrid } from "@mui/x-data-grid";
 import { AppBarChart } from "../Charts/AppBarChart";
 
-import { API, C, fmt } from "../../App";
-import { TabbedPage } from "../shared/SubTabs";
+import { TabbedPage } from "../shared/TabbedPage";
 import { useAccess } from "../../contexts/AccessContext";
 // Loaded only when its tab is opened: it brings every Meesho section with it.
 const MeeshoHubTab = React.lazy(() => import("./MeeshoHubTab").then((m) => ({ default: m.MeeshoHubTab })));
 import { BreachedOrdersTab } from "./BreachedOrdersTab";
 import { PAGE_SIZE } from "../../lib/helper";
-import { colors } from "@mui/material";
 import SkuWiseChart from "../Charts/SkuWiseChart";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const STATUS = {
-  DELIVERED: { label: "Delivered", icon: "✅", color: "#059669", bg: "#ECFDF5", border: "#A7F3D0" },
-  RTO_COMPLETE: { label: "RTO", icon: "🔄", color: "#E11D48", bg: "#FFF1F2", border: "#FECDD3" },
-  CANCELLED: { label: "Cancelled", icon: "✕", color: "#94A3B8", bg: "#F8FAFC", border: "#E2E8F0" },
+  DELIVERED: { label: "Delivered", icon: "checkCircle", color: C.good, bg: C.goodSoft, border: C.goodLine },
+  RTO_COMPLETE: { label: "RTO", icon: "refresh", color: C.bad, bg: C.badSoft, border: C.badLine },
+  CANCELLED: { label: "Cancelled", icon: "close", color: C.faint, bg: C.subtle, border: C.line },
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const pct = (n, t) => (t > 0 ? ((n / t) * 100).toFixed(1) : "0.0");
-const card = { bgcolor: "#fff", border: "1px solid #E2E8F0", borderRadius: 3, boxShadow: "0 1px 4px rgba(0,0,0,0.05)" };
+const card = { bgcolor: C.surface, border: `1px solid ${C.line}`, borderRadius: 3 };
 
 function fmtDate(v) {
   if (!v) return "—";
@@ -65,12 +62,12 @@ function buildColumns(dupeCounts) {
       const count = dupeCounts[value] || 1;
       return (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-          <Box sx={{ fontFamily: "monospace", fontSize: 11, fontWeight: 700, color: C.blue, bgcolor: C.blueLight, px: 1, py: 0.3, borderRadius: 1, border: "1px solid #BFDBFE" }}>
+          <Box sx={{ fontFamily: MONO, fontSize: 11, fontWeight: 600, color: C.info, bgcolor: C.infoSoft, px: 1, py: 0.3, borderRadius: 1, border: `1px solid ${C.infoLine}` }}>
             {value}
           </Box>
           {count > 1 && (
             <Tooltip title={`This order has ${count} lifecycle rows on this page (e.g. Shipped → Delivered) — not a duplicate, each row is a status the order passed through.`}>
-              <Chip label={`${count}×`} size="small" sx={{ height: 16, fontSize: 9, fontWeight: 800, bgcolor: C.amberLight, color: C.amber, border: `1px solid #FDE68A`, "& .MuiChip-label": { px: 0.6 } }} />
+              <Chip label={`${count}×`} size="small" sx={{ height: 16, fontSize: 11, fontWeight: 600, bgcolor: C.warnSoft, color: C.warn, border: `1px solid ${C.warnLine}`, "& .MuiChip-label": { px: 0.6 } }} />
             </Tooltip>
           )}
         </Box>
@@ -80,7 +77,7 @@ function buildColumns(dupeCounts) {
   {
     field: "order_date", headerName: "Date", width: 90,
     renderCell: ({ value }) => (
-      <Typography sx={{ fontSize: 12, color: C.gray500, fontFamily: "monospace" }}>{fmtDate(value)}</Typography>
+      <Typography sx={{ fontSize: 12, color: C.muted, fontFamily: MONO }}>{fmtDate(value)}</Typography>
     ),
   },
   {
@@ -90,7 +87,7 @@ function buildColumns(dupeCounts) {
       const s = STATUS[value] || {};
       const chip = (
         <Chip label={`${s.icon || ""} ${s.label || value || "—"}${row.history?.length ? " ↺" : ""}`} size="small"
-          sx={{ bgcolor: s.bg || C.gray100, color: s.color || C.gray600, fontWeight: 700, fontSize: 11, border: `1px solid ${s.border || C.gray200}` }} />
+          sx={{ bgcolor: s.bg || C.sunken, color: s.color || C.ink2, fontWeight: 600, fontSize: 11, border: `1px solid ${s.border || C.line}` }} />
       );
       return row.history?.length
         ? <Tooltip title={row.history.map((h) => STATUS[h]?.label || h).join(" → ")} placement="top"><span>{chip}</span></Tooltip>
@@ -100,14 +97,14 @@ function buildColumns(dupeCounts) {
   {
     field: "sku", headerName: "SKU", width: 145,
     renderCell: ({ value }) => value
-      ? <Chip label={value} size="small" sx={{ fontFamily: "monospace", fontSize: 11, fontWeight: 700, bgcolor: C.orangeLight, color: C.orange, border: `1px solid ${C.orangeBorder}`, maxWidth: 135, "& .MuiChip-label": { overflow: "hidden", textOverflow: "ellipsis" } }} />
-      : <Typography sx={{ color: C.gray300, fontSize: 12 }}>—</Typography>,
+      ? <Chip label={value} size="small" sx={{ fontFamily: MONO, fontSize: 11, fontWeight: 600, bgcolor: C.brandSoft, color: C.brand, border: `1px solid ${C.brandLine}`, maxWidth: 135, "& .MuiChip-label": { overflow: "hidden", textOverflow: "ellipsis" } }} />
+      : <Typography sx={{ color: C.lineStrong, fontSize: 12 }}>—</Typography>,
   },
   {
     field: "product_name", headerName: "Product", flex: 1, minWidth: 180,
     renderCell: ({ value }) => (
       <Tooltip title={value || ""} placement="top">
-        <Typography sx={{ fontSize: 12, color: C.gray700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <Typography sx={{ fontSize: 12, color: C.ink2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {value || "—"}
         </Typography>
       </Tooltip>
@@ -116,26 +113,26 @@ function buildColumns(dupeCounts) {
   {
     field: "quantity", headerName: "Qty", width: 58, type: "number",
     renderCell: ({ value }) => (
-      <Box sx={{ width: 26, height: 26, borderRadius: "50%", bgcolor: C.gray100, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "monospace", fontWeight: 800, fontSize: 12, color: C.gray700 }}>
+      <Box sx={{ width: 26, height: 26, borderRadius: "50%", bgcolor: C.sunken, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: MONO, fontWeight: 600, fontSize: 12, color: C.ink2 }}>
         {value ?? 1}
       </Box>
     ),
   },
   {
     field: "size", headerName: "Size", width: 65,
-    renderCell: ({ value }) => <Typography sx={{ fontSize: 12, color: C.gray500 }}>{value || "—"}</Typography>,
+    renderCell: ({ value }) => <Typography sx={{ fontSize: 12, color: C.muted }}>{value || "—"}</Typography>,
   },
   {
     field: "customer_state", headerName: "State", width: 115,
-    renderCell: ({ value }) => <Typography sx={{ fontSize: 12, color: C.gray600 }}>{value || "—"}</Typography>,
+    renderCell: ({ value }) => <Typography sx={{ fontSize: 12, color: C.ink2 }}>{value || "—"}</Typography>,
   },
   {
     field: "supplier_listed_price", headerName: "MRP ₹", width: 90, type: "number",
-    renderCell: ({ value }) => <Typography sx={{ fontFamily: "monospace", fontSize: 12, color: C.gray400 }}>{value != null ? fmt(value) : "—"}</Typography>,
+    renderCell: ({ value }) => <Typography sx={{ fontFamily: MONO, fontSize: 12, color: C.faint }}>{value != null ? fmt(value) : "—"}</Typography>,
   },
   {
     field: "supplier_discounted_price", headerName: "Sell ₹", width: 88, type: "number",
-    renderCell: ({ value }) => <Typography sx={{ fontFamily: "monospace", fontWeight: 700, fontSize: 13, color: C.gray800 }}>{value != null ? fmt(value) : "—"}</Typography>,
+    renderCell: ({ value }) => <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: C.ink }}>{value != null ? fmt(value) : "—"}</Typography>,
   },
   ];
 }
@@ -224,7 +221,7 @@ function MeeshoOrdersTab() {
   const rtoCount = getCount("RTO_COMPLETE");
   const canCount = getCount("CANCELLED");
   const drNum = Number(pct(delCount, totalOrders));
-  const drColor = drNum >= 70 ? C.green : drNum >= 45 ? C.amber : C.red;
+  const drColor = drNum >= 70 ? C.good : drNum >= 45 ? C.warn : C.bad;
 
   const topStates = analytics?.by_state?.slice(0, 6) || [];
   const topSkus = analytics?.by_sku?.slice(0, 10) || [];
@@ -238,10 +235,10 @@ function MeeshoOrdersTab() {
   // ── View toggle ──────────────────────────────────────────────────────────────
   const ViewToggle = (
     <ToggleButtonGroup value={view} exclusive onChange={(_, v) => v && setView(v)} size="small"
-      sx={{ "& .MuiToggleButton-root": { textTransform: "none", fontWeight: 600, fontSize: 12, px: 2, borderRadius: "8px !important" } }}>
+      sx={{ "& .MuiToggleButton-root": { textTransform: "none", fontWeight: 500, fontSize: 12, px: 2, borderRadius: "8px !important" } }}>
       <ToggleButton value="all">All Orders</ToggleButton>
       <ToggleButton value="breached" sx={{ color: view === "breached" ? "warning.main" : undefined }}>
-        ⚠ Breached
+        Breached
       </ToggleButton>
     </ToggleButtonGroup>
   );
@@ -263,14 +260,14 @@ function MeeshoOrdersTab() {
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
         <Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.25 }}>
-            <Typography sx={{ fontSize: 20, fontWeight: 900, color: C.gray900 }}>Orders</Typography>
+            <Typography sx={{ fontSize: 20, fontWeight: 700, color: C.ink }}>Orders</Typography>
             {totalOrders > 0 && (
               <Chip label={totalOrders?.toLocaleString("en-IN")} size="small"
-                sx={{ bgcolor: C.gray100, color: C.gray500, fontWeight: 700, fontSize: 11, border: `1px solid ${C.gray200}` }} />
+                sx={{ bgcolor: C.sunken, color: C.muted, fontWeight: 600, fontSize: 11, border: `1px solid ${C.line}` }} />
             )}
-            {listLoading && <CircularProgress size={13} sx={{ color: C.orange }} />}
+            {listLoading && <Spinner size={13} />}
           </Box>
-          <Typography sx={{ fontSize: 12, color: C.gray400 }}>
+          <Typography sx={{ fontSize: 12, color: C.faint }}>
             {periodLabel} · order lifecycle
           </Typography>
         </Box>
@@ -289,35 +286,34 @@ function MeeshoOrdersTab() {
             placeholder="Search order, product, SKU…"
             sx={{ width: 230 }}
             InputProps={{
-              startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 15, color: C.gray400 }} /></InputAdornment>,
+              startAdornment: <InputAdornment position="start"><Icon name="search" size={16} style={{ color: C.faint }} /></InputAdornment>,
               endAdornment: search
-                ? <InputAdornment position="end"><ClearIcon onClick={() => { setSearch(""); setSearchQ(""); resetPage(); }} sx={{ fontSize: 14, color: C.gray400, cursor: "pointer", "&:hover": { color: C.red } }} /></InputAdornment>
+                ? <InputAdornment position="end"><Icon name="close" size={14} style={{ color: C.faint, cursor: "pointer", "&:hover": { color: C.bad } }} /></InputAdornment>
                 : null,
               sx: { fontSize: 13 },
             }}
-          />
+ />
 
           {/* Status chips */}
           <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
             {[
-              { value: "", label: "All", color: C.gray700, bg: C.gray800 },
-              { value: "DELIVERED", label: "✅ Delivered", color: C.green, bg: C.green },
-              { value: "RTO_COMPLETE", label: "🔄 RTO", color: C.red, bg: C.red },
-              { value: "CANCELLED", label: "✕ Cancelled", color: C.gray500, bg: C.gray600 },
+              { value: "", label: "All", color: C.ink2, bg: C.ink },
+              { value: "DELIVERED", label: "Delivered", color: C.good, bg: C.good },
+              { value: "RTO_COMPLETE", label: "RTO", color: C.bad, bg: C.bad },
+              { value: "CANCELLED", label: "Cancelled", color: C.muted, bg: C.ink2 },
             ].map(opt => {
               const active = statusFilter === opt.value;
               return (
                 <Chip key={opt.value} label={opt.label} size="small"
                   onClick={() => { setStatusFilter(active ? "" : opt.value); resetPage(); }}
                   sx={{
-                    height: 28, fontSize: 11, fontWeight: active ? 700 : 500, cursor: "pointer",
+                    height: 28, fontSize: 11, fontWeight: active ? 600 : 500, cursor: "pointer",
                     bgcolor: active ? opt.bg : "transparent",
-                    color: active ? "#fff" : C.gray500,
-                    border: `1.5px solid ${active ? opt.bg : C.gray200}`,
-                    transition: "all 0.12s",
-                    "&:hover": { borderColor: opt.color, color: active ? "#fff" : opt.color },
+                    color: active ? C.onBrand : C.muted,
+                    border: `1px solid ${active ? opt.bg : C.line}`,
+                    "&:hover": { borderColor: opt.color, color: active ? C.onBrand : opt.color },
                   }}
-                />
+ />
               );
             })}
           </Box>
@@ -326,15 +322,15 @@ function MeeshoOrdersTab() {
           {topStates.length > 0 && (
             <Select size="small" value={stateFilter} displayEmpty
               onChange={e => { setStateFilter(e.target.value); resetPage(); }}
-              sx={{ minWidth: 148, fontSize: 12, color: stateFilter ? C.gray800 : C.gray400 }}
+              sx={{ minWidth: 148, fontSize: 12, color: stateFilter ? C.ink : C.faint }}
               renderValue={v => v || "All States"}
-            >
+ >
               <MenuItem value=""><em style={{ fontSize: 12 }}>All States</em></MenuItem>
               {topStates.map(s => (
                 <MenuItem key={s.customer_state} value={s.customer_state}
                   sx={{ fontSize: 12, display: "flex", justifyContent: "space-between" }}>
                   {s.customer_state || "Unknown"}
-                  <Typography component="span" sx={{ fontSize: 11, color: C.gray400, ml: 2 }}>{s.count}</Typography>
+                  <Typography component="span" sx={{ fontSize: 11, color: C.faint, ml: 2 }}>{s.count}</Typography>
                 </MenuItem>
               ))}
             </Select>
@@ -343,7 +339,7 @@ function MeeshoOrdersTab() {
           {/* Clear all */}
           {hasFilters && (
             <Chip label="Clear" size="small" onDelete={clearAll} onClick={clearAll}
-              sx={{ ml: "auto", bgcolor: "#FFF1F2", color: C.red, border: `1px solid #FECDD3`, fontWeight: 700, fontSize: 11 }} />
+              sx={{ ml: "auto", bgcolor: C.badSoft, color: C.bad, border: `1px solid ${C.badLine}`, fontWeight: 600, fontSize: 11 }} />
           )}
         </Box>
       </Box>
@@ -351,10 +347,10 @@ function MeeshoOrdersTab() {
       {/* ── Metric band ──────────────────────────────────────────────────────── */}
       <Box sx={{ ...card, p: 0, display: "flex", flexWrap: { xs: "wrap", md: "nowrap" }, overflow: "hidden" }}>
         {[
-          { label: "Total", value: totalOrders, icon: "📦", color: C.blue, sub: periodLabel, clickKey: null },
-          { label: "Delivered", value: delCount, icon: "✅", color: C.green, sub: `${pct(delCount, totalOrders)}% of total`, clickKey: "DELIVERED" },
-          { label: "RTO", value: rtoCount, icon: "🔄", color: C.red, sub: `${pct(rtoCount, totalOrders)}% RTO rate`, clickKey: "RTO_COMPLETE" },
-          { label: "Cancelled", value: canCount, icon: "✕", color: C.gray500, sub: `${pct(canCount, totalOrders)}% cancelled`, clickKey: "CANCELLED" },
+          { label: "Total", value: totalOrders, icon: "inventory", color: C.info, sub: periodLabel, clickKey: null },
+          { label: "Delivered", value: delCount, icon: "checkCircle", color: C.good, sub: `${pct(delCount, totalOrders)}% of total`, clickKey: "DELIVERED" },
+          { label: "RTO", value: rtoCount, icon: "refresh", color: C.bad, sub: `${pct(rtoCount, totalOrders)}% RTO rate`, clickKey: "RTO_COMPLETE" },
+          { label: "Cancelled", value: canCount, icon: "close", color: C.muted, sub: `${pct(canCount, totalOrders)}% cancelled`, clickKey: "CANCELLED" },
         ].map((m, i) => {
           const active = m.clickKey && statusFilter === m.clickKey;
           return (
@@ -362,20 +358,19 @@ function MeeshoOrdersTab() {
               onClick={() => m.clickKey && (setStatusFilter(active ? "" : m.clickKey), resetPage())}
               sx={{
                 flex: { xs: "1 1 33%", md: 1 }, minWidth: { xs: 104, md: 0 }, p: { xs: "14px 12px", md: "18px 20px" },
-                borderRight: i < 3 ? `1px solid ${C.gray100}` : "none",
+                borderRight: i < 3 ? `1px solid ${C.sunken}` : "none",
                 cursor: m.clickKey ? "pointer" : "default",
-                bgcolor: active ? m.color : "#fff",
-                transition: "background 0.15s",
+                bgcolor: active ? m.color : C.surface,
                 "&:hover": m.clickKey ? { bgcolor: active ? m.color : `${m.color}0D` } : {},
               }}
-            >
-              <Typography sx={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: active ? "rgba(255,255,255,0.75)" : C.gray400, mb: 0.5 }}>
+ >
+              <Typography sx={{ fontSize: 11, fontWeight: 600, color: active ? "rgba(255,255,255,0.75)" : C.faint, mb: 0.5 }}>
                 {m.icon} {m.label}
               </Typography>
-              <Typography sx={{ fontSize: 26, fontWeight: 900, fontFamily: "monospace", lineHeight: 1, color: active ? "#fff" : m.color }}>
+              <Typography sx={{ fontSize: 24, fontWeight: 700, fontFamily: MONO, lineHeight: 1, color: active ? C.onBrand : m.color }}>
                 {typeof m.value === "number" ? m.value?.toLocaleString("en-IN") : m.value}
               </Typography>
-              <Typography sx={{ fontSize: 11, color: active ? "rgba(255,255,255,0.65)" : C.gray400, mt: 0.5 }}>
+              <Typography sx={{ fontSize: 11, color: active ? "rgba(255,255,255,0.65)" : C.faint, mt: 0.5 }}>
                 {m.sub}
               </Typography>
             </Box>
@@ -383,18 +378,18 @@ function MeeshoOrdersTab() {
         })}
 
         {/* Delivery rate — visual panel */}
-        <Box sx={{ flex: { xs: "1 1 100%", md: 1 }, p: { xs: "14px 12px", md: "18px 20px" }, borderLeft: { md: `1px solid ${C.gray100}` }, borderTop: { xs: `1px solid ${C.gray100}`, md: "none" }, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+        <Box sx={{ flex: { xs: "1 1 100%", md: 1 }, p: { xs: "14px 12px", md: "18px 20px" }, borderLeft: { md: `1px solid ${C.sunken}` }, borderTop: { xs: `1px solid ${C.sunken}`, md: "none" }, display: "flex", flexDirection: "column", justifyContent: "center" }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", mb: 1 }}>
-            <Typography sx={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: C.gray400 }}>
-              📊 Delivery Rate
+            <Typography sx={{ fontSize: 11, fontWeight: 600, color: C.faint }}>
+              Delivery Rate
             </Typography>
-            <Typography sx={{ fontSize: 22, fontWeight: 900, fontFamily: "monospace", color: drColor }}>
+            <Typography sx={{ fontSize: 24, fontWeight: 700, fontFamily: MONO, color: drColor }}>
               {drNum}%
             </Typography>
           </Box>
           <LinearProgress variant="determinate" value={Math.min(drNum, 100)}
-            sx={{ height: 8, borderRadius: 99, bgcolor: C.gray100, "& .MuiLinearProgress-bar": { bgcolor: drColor, borderRadius: 99 } }} />
-          <Typography sx={{ fontSize: 11, color: C.gray400, mt: 0.75 }}>
+            sx={{ height: 8, borderRadius: R.full, bgcolor: C.sunken, "& .MuiLinearProgress-bar": { bgcolor: drColor, borderRadius: R.full } }} />
+          <Typography sx={{ fontSize: 11, color: C.faint, mt: 0.75 }}>
             {drNum >= 70 ? "🟢 Healthy" : drNum >= 45 ? "🟡 Moderate" : "🔴 High RTO risk"}
           </Typography>
         </Box>
@@ -404,17 +399,17 @@ function MeeshoOrdersTab() {
       {analytics && dailyData.length > 0 && (
         <Box sx={{ ...card, p: 2.5 }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", mb: 0.5 }}>
-            <Typography sx={{ fontSize: 13, fontWeight: 700, color: C.gray800 }}>Daily Order Volume</Typography>
-            <Typography sx={{ fontSize: 11, color: C.gray400 }}>{dailyData.length} active days · {periodLabel}</Typography>
+            <Typography sx={{ fontSize: 13, fontWeight: 600, color: C.ink }}>Daily Order Volume</Typography>
+            <Typography sx={{ fontSize: 11, color: C.faint }}>{dailyData.length} active days · {periodLabel}</Typography>
           </Box>
           <AppBarChart
             dataset={dailyData}
             indexKey="label"
-            series={[{ dataKey: "count", label: "Orders", color: C.orange }]}
+            series={[{ dataKey: "count", label: "Orders", color: C.brand }]}
             valueFormatter={(v) => v?.toLocaleString("en-IN")}
             maxTicks={20}
             height={200}
-          />
+ />
         </Box>
       )}
 
@@ -425,7 +420,7 @@ function MeeshoOrdersTab() {
           {/* Top states */}
           {topStates.length > 0 && (
             <Box sx={{ ...card, flex: "1 1 0", p: 2 }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 700, color: C.gray800, mb: 1.5 }}>Top States</Typography>
+              <Typography sx={{ fontSize: 13, fontWeight: 600, color: C.ink, mb: 1.5 }}>Top States</Typography>
               <Stack spacing={1}>
                 {topStates.map(s => {
                   const p = Number(pct(s.count, totalOrders));
@@ -433,17 +428,17 @@ function MeeshoOrdersTab() {
                   return (
                     <Box key={s.customer_state}
                       onClick={() => { setStateFilter(active ? "" : s.customer_state); resetPage(); }}
-                      sx={{ cursor: "pointer", px: 1, py: 0.75, borderRadius: 1.5, bgcolor: active ? `${C.orange}0D` : "transparent", "&:hover": { bgcolor: `${C.orange}08` }, transition: "background 0.1s" }}>
+                      sx={{ cursor: "pointer", px: 1, py: 0.75, borderRadius: 1.5, bgcolor: active ? `${C.brand}0D` : "transparent", "&:hover": { bgcolor: `${C.brand}08` } }}>
                       <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
-                        <Typography sx={{ fontSize: 12, fontWeight: active ? 700 : 500, color: active ? C.orange : C.gray700 }}>
+                        <Typography sx={{ fontSize: 12, fontWeight: active ? 600 : 500, color: active ? C.brand : C.ink2 }}>
                           {s.customer_state || "Unknown"}
                         </Typography>
-                        <Typography sx={{ fontSize: 11, fontFamily: "monospace", fontWeight: 700, color: C.gray500 }}>
+                        <Typography sx={{ fontSize: 11, fontFamily: MONO, fontWeight: 600, color: C.muted }}>
                           {s.count?.toLocaleString()} · {p}%
                         </Typography>
                       </Box>
                       <LinearProgress variant="determinate" value={p}
-                        sx={{ height: 4, borderRadius: 99, bgcolor: C.gray100, "& .MuiLinearProgress-bar": { bgcolor: active ? C.orange : "#CBD5E1", borderRadius: 99 } }} />
+                        sx={{ height: 4, borderRadius: R.full, bgcolor: C.sunken, "& .MuiLinearProgress-bar": { bgcolor: active ? C.brand : C.lineStrong, borderRadius: R.full } }} />
                     </Box>
                   );
                 })}
@@ -455,8 +450,8 @@ function MeeshoOrdersTab() {
           {topSkus.length > 0 && (
             <Box sx={{ ...card, flex: "2 1 0", p: 2.5 }}>
               <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", mb: 0.5 }}>
-                <Typography sx={{ fontSize: 13, fontWeight: 700, color: C.gray800 }}>SKU-wise Orders</Typography>
-                <Typography sx={{ fontSize: 11, color: C.gray400 }}>top {topSkus.length} SKUs</Typography>
+                <Typography sx={{ fontSize: 13, fontWeight: 600, color: C.ink }}>SKU-wise Orders</Typography>
+                <Typography sx={{ fontSize: 11, color: C.faint }}>top {topSkus.length} SKUs</Typography>
               </Box>
               <SkuWiseChart topSkus={topSkus} />
 
@@ -467,14 +462,14 @@ function MeeshoOrdersTab() {
 
       {/* ── DataGrid ─────────────────────────────────────────────────────────── */}
       <Box sx={{ ...card, overflow: "hidden" }}>
-        <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${C.gray100}`, display: "flex", alignItems: "center", gap: 1.5 }}>
-          <Typography sx={{ fontSize: 14, fontWeight: 700, color: C.gray800 }}>
+        <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${C.sunken}`, display: "flex", alignItems: "center", gap: 1.5 }}>
+          <Typography sx={{ fontSize: 14, fontWeight: 600, color: C.ink }}>
             {hasFilters ? "Filtered Results" : "All Orders"}
           </Typography>
           <Chip label={total?.toLocaleString("en-IN")} size="small"
-            sx={{ bgcolor: C.gray100, color: C.gray500, fontWeight: 700, fontSize: 11, border: `1px solid ${C.gray200}` }} />
+            sx={{ bgcolor: C.sunken, color: C.muted, fontWeight: 600, fontSize: 11, border: `1px solid ${C.line}` }} />
           {hasFilters && (
-            <Typography sx={{ fontSize: 11, color: C.amber, fontWeight: 600 }}>· filtered</Typography>
+            <Typography sx={{ fontSize: 11, color: C.warn, fontWeight: 500 }}>· filtered</Typography>
           )}
         </Box>
 
@@ -499,17 +494,17 @@ function MeeshoOrdersTab() {
           sx={{
             border: "none",
             "& .MuiDataGrid-columnHeaders": {
-              bgcolor: C.gray50, borderBottom: `1px solid ${C.gray200}`,
-              "& .MuiDataGrid-columnHeaderTitle": { fontSize: 11, fontWeight: 700, color: C.gray500, textTransform: "uppercase", letterSpacing: "0.05em" },
+              bgcolor: C.subtle, borderBottom: `1px solid ${C.line}`,
+              "& .MuiDataGrid-columnHeaderTitle": { fontSize: 11, fontWeight: 600, color: C.muted },
             },
-            "& .MuiDataGrid-cell": { borderBottom: `1px solid ${C.gray100}`, alignItems: "center" },
-            "& .MuiDataGrid-footerContainer": { borderTop: `1px solid ${C.gray100}` },
-            "& .row-del": { borderLeft: `3px solid ${C.green}`, "&:hover": { bgcolor: "#F0FDF4 !important" } },
-            "& .row-rto": { borderLeft: `3px solid ${C.red}`, "&:hover": { bgcolor: "#FFF1F2 !important" } },
-            "& .row-can": { borderLeft: `3px solid ${C.gray200}`, "&:hover": { bgcolor: `${C.gray50} !important` } },
+            "& .MuiDataGrid-cell": { borderBottom: `1px solid ${C.sunken}`, alignItems: "center" },
+            "& .MuiDataGrid-footerContainer": { borderTop: `1px solid ${C.sunken}` },
+            "& .row-del": { "&:hover": { bgcolor: "#F0FDF4 !important" } },
+            "& .row-rto": { "&:hover": { bgcolor: "#FFF1F2 !important" } },
+            "& .row-can": { "&:hover": { bgcolor: `${C.subtle} !important` } },
           }}
           localeText={{ noRowsLabel: "No orders — upload Orders CSV or change filters" }}
-        />
+ />
       </Box>
     </Stack>
   );
@@ -529,8 +524,8 @@ function MeeshoOrdersHub() {
   const { isPathVisible } = useAccess();
   return (
     <TabbedPage tabs={[
-      { key: "live", label: "Live on Meesho", icon: "📦", Component: LiveMeeshoOrders, hidden: !isPathVisible("/meesho-orders") },
-      { key: "history", label: "All orders", icon: "⊡", Component: MeeshoOrdersTab, hidden: !isPathVisible("/orders") },
+      { key: "live", label: "Live on Meesho", icon: "inventory", Component: LiveMeeshoOrders, hidden: !isPathVisible("/meesho-orders") },
+      { key: "history", label: "All orders", icon: "list", Component: MeeshoOrdersTab, hidden: !isPathVisible("/orders") },
     ]} />
   );
 }
@@ -542,10 +537,13 @@ function FlipkartOrdersHub() {
   const { isPathVisible } = useAccess();
   return (
     <TabbedPage tabs={[
-      { key: "live", label: "Live on Flipkart", icon: "📦", Component: FlipkartLiveOrders, color: "#2874F0", hidden: !isPathVisible("/flipkart-seller") },
-      { key: "history", label: "All orders", icon: "⊡", Component: FlipkartOrdersPanel, color: "#2874F0" },
+      { key: "live", label: "Live on Flipkart", icon: "inventory", Component: FlipkartLiveOrders, hidden: !isPathVisible("/flipkart-seller") },
+      { key: "history", label: "All orders", icon: "list", Component: FlipkartOrdersPanel },
     ]} />
   );
 }
 
-export const OrdersTab = withPlatformSplit(MeeshoOrdersHub, FlipkartOrdersHub, { tabbed: true, flipkartTabbed: true });
+export const OrdersTab = withPlatformSplit(MeeshoOrdersHub, FlipkartOrdersHub, {
+  title: "Orders",
+  desc: "What to accept, print and send out now — and every order so far, with how it ended.",
+});

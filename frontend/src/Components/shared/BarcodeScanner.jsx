@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { C, btn } from "../../App";
-import CloseIcon from "@mui/icons-material/Close";
+import { Badge, Button, C, Icon, Input, MONO, R, SHADOW, Spinner } from "../../ui";
 import FlashlightOnIcon from "@mui/icons-material/FlashlightOn";
 import CameraswitchIcon from "@mui/icons-material/Cameraswitch";
-import { CircularProgress } from "@mui/material";
 
 // Formats actually printed on Meesho / courier return labels. Restricting the
 // list matters: every extra format is another decode attempt per frame, and on
@@ -87,9 +85,9 @@ function beep() {
 // How each scan outcome reads in the live feed. Kept here so every caller
 // describes success and trouble the same way.
 const FEED_META = {
-  ok:   { bg: "rgba(5,150,105,0.28)",  border: C.green, mark: "✓" },
-  warn: { bg: "rgba(217,119,6,0.28)",  border: C.amber, mark: "!" },
-  err:  { bg: "rgba(225,29,72,0.28)",  border: C.red,   mark: "✕" },
+  ok:   { bg: "rgba(5,150,105,0.28)",  border: C.good, mark: "✓" },
+  warn: { bg: "rgba(217,119,6,0.28)",  border: C.warn, mark: "!" },
+  err:  { bg: "rgba(225,29,72,0.28)",  border: C.bad,   mark: "✕" },
 };
 
 /**
@@ -321,19 +319,16 @@ export function BarcodeScanner({
       {/* ── Top bar ── */}
       <div style={{
         display: "flex", alignItems: "center", justifyContent: "space-between",
-        padding: "14px 18px", background: "rgba(0,0,0,0.75)", color: "#fff",
+        padding: "14px 18px", background: "rgba(0,0,0,0.75)", color: C.onBrand,
         flexShrink: 0,
       }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ fontSize: 16, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
             {title}
             {/* A running tally, so the operator can reconcile against the
                 physical pile without closing the camera to count rows. */}
             {continuous && results.length > 0 && (
-              <span style={{
-                background: C.green, color: "#fff", fontSize: 11, fontWeight: 800,
-                borderRadius: 999, padding: "2px 8px",
-              }}>{results.length}</span>
+              <Badge tone="good">{results.length}</Badge>
             )}
           </div>
           <div style={{ fontSize: 11, opacity: 0.7 }}>
@@ -345,8 +340,8 @@ export function BarcodeScanner({
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           {torchable && !unavailable && (
             <button onClick={toggleTorch} aria-label="Toggle torch" style={{
-              background: torchOn ? C.amber : "rgba(255,255,255,0.15)", color: "#fff",
-              border: "none", borderRadius: 10, padding: 9, cursor: "pointer", lineHeight: 0,
+              background: torchOn ? C.warn : "rgba(255,255,255,0.15)", color: C.onBrand,
+              border: "none", borderRadius: R.md, padding: 9, cursor: "pointer", lineHeight: 0,
             }}>
               <FlashlightOnIcon style={{ fontSize: 20 }} />
             </button>
@@ -356,30 +351,30 @@ export function BarcodeScanner({
               onClick={() => setFacing(f => (f === "environment" ? "user" : "environment"))}
               aria-label="Switch camera"
               style={{
-                background: "rgba(255,255,255,0.15)", color: "#fff",
-                border: "none", borderRadius: 10, padding: 9, cursor: "pointer", lineHeight: 0,
+                background: "rgba(255,255,255,0.15)", color: C.onBrand,
+                border: "none", borderRadius: R.md, padding: 9, cursor: "pointer", lineHeight: 0,
               }}>
               <CameraswitchIcon style={{ fontSize: 20 }} />
             </button>
           )}
           <button onClick={stopAndClose} aria-label="Close scanner" style={{
-            background: "rgba(255,255,255,0.15)", color: "#fff",
-            border: "none", borderRadius: 10, padding: 9, cursor: "pointer", lineHeight: 0,
+            background: "rgba(255,255,255,0.15)", color: C.onBrand,
+            border: "none", borderRadius: R.md, padding: 9, cursor: "pointer", lineHeight: 0,
           }}>
-            <CloseIcon style={{ fontSize: 20 }} />
+            <Icon name="close" size={20} />
           </button>
         </div>
       </div>
 
       {progress && progress.total > 0 && (
         <div style={{ background: "rgba(0,0,0,0.75)", padding: "0 18px 10px", flexShrink: 0 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", color: "#fff", fontSize: 12, fontWeight: 700, marginBottom: 5 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", color: C.onBrand, fontSize: 12, fontWeight: 600, marginBottom: 5 }}>
             <span>{progress.label || "Done"}</span>
-            <span style={{ fontFamily: "monospace" }}>{progress.done} / {progress.total}</span>
+            <span >{progress.done} / {progress.total}</span>
           </div>
-          <div style={{ height: 7, borderRadius: 99, background: "rgba(255,255,255,0.18)", overflow: "hidden" }}>
+          <div style={{ height: 7, borderRadius: R.full, background: "rgba(255,255,255,0.18)", overflow: "hidden" }}>
             <div style={{
-              height: "100%", borderRadius: 99, background: C.green, transition: "width 0.25s",
+              height: "100%", borderRadius: R.full, background: C.good,
               width: `${Math.min(100, (progress.done / progress.total) * 100)}%`,
             }} />
           </div>
@@ -398,14 +393,14 @@ export function BarcodeScanner({
             display: unavailable ? "none" : "block",
             background: "#000",
           }}
-        />
+ />
 
         {starting && !unavailable && (
           <div style={{
             position: "absolute", inset: 0, display: "flex", flexDirection: "column",
-            alignItems: "center", justifyContent: "center", gap: 12, color: "#fff",
+            alignItems: "center", justifyContent: "center", gap: 12, color: C.onBrand,
           }}>
-            <CircularProgress style={{ color: "#fff" }} />
+            <Spinner />
             <span style={{ fontSize: 13, opacity: 0.8 }}>Opening camera…</span>
           </div>
         )}
@@ -418,16 +413,15 @@ export function BarcodeScanner({
               position: "absolute", top: "50%", left: "50%",
               transform: "translate(-50%, -50%)",
               width: "84%", maxWidth: 520, height: 150,
-              border: `3px solid ${flash ? C.green : "rgba(255,255,255,0.85)"}`,
-              borderRadius: 14,
-              boxShadow: "0 0 0 9999px rgba(0,0,0,0.45)",
-              transition: "border-color 0.12s",
+              border: `3px solid ${flash ? C.good : "rgba(255,255,255,0.85)"}`,
+              borderRadius: R.lg,
+              boxShadow: SHADOW.pop,
             }} />
             <div style={{
               position: "absolute", top: "50%", left: "50%",
               transform: "translate(-50%, -50%)",
               width: "84%", maxWidth: 520, height: 2,
-              background: flash ? C.green : "rgba(225,29,72,0.8)",
+              background: flash ? C.good : "rgba(225,29,72,0.8)",
             }} />
           </>
         )}
@@ -437,9 +431,9 @@ export function BarcodeScanner({
           <div style={{
             position: "absolute", inset: 0, padding: 26,
             display: "flex", flexDirection: "column", alignItems: "center",
-            justifyContent: "center", gap: 12, textAlign: "center", color: "#fff",
+            justifyContent: "center", gap: 12, textAlign: "center", color: C.onBrand,
           }}>
-            <div style={{ fontSize: 17, fontWeight: 700 }}>{unavailable.title}</div>
+            <div style={{ fontSize: 16, fontWeight: 600 }}>{unavailable.title}</div>
             <div style={{ fontSize: 13, opacity: 0.8, maxWidth: 460, lineHeight: 1.55 }}>
               {unavailable.detail}
             </div>
@@ -449,7 +443,7 @@ export function BarcodeScanner({
 
       {/* ── Bottom bar: last hit + typed fallback ── */}
       <div style={{
-        padding: "14px 18px", background: "rgba(0,0,0,0.8)", color: "#fff",
+        padding: "14px 18px", background: "rgba(0,0,0,0.8)", color: C.onBrand,
         flexShrink: 0, display: "flex", flexDirection: "column", gap: 10,
       }}>
         {/* Live outcome feed — what each scan actually did. Scrollable and
@@ -457,31 +451,31 @@ export function BarcodeScanner({
             and the close button off a phone screen. */}
         {latest !== undefined ? (
           <div style={{
-            minHeight: 118, borderRadius: 12, padding: "11px 13px", display: "flex", gap: 12, alignItems: "center",
+            minHeight: 118, borderRadius: R.lg, padding: "11px 13px", display: "flex", gap: 12, alignItems: "center",
             background: latest ? (FEED_META[latest.kind] || FEED_META.ok).bg : "rgba(255,255,255,0.08)",
             border: `2px solid ${latest ? (FEED_META[latest.kind] || FEED_META.ok).border : "rgba(255,255,255,0.18)"}`,
           }}>
             {busy ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 700 }}>
-                <CircularProgress size={18} style={{ color: "#fff" }} /> Checking…
+              <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 600 }}>
+                <Spinner size={18} /> Checking…
               </div>
             ) : latest ? (
               <>
                 {latest.image_url && (
-                  <img src={latest.image_url} alt="" style={{ width: 84, height: 84, objectFit: "cover", borderRadius: 10, flexShrink: 0, background: "#fff" }} />
+                  <img src={latest.image_url} alt="" style={{ width: 84, height: 84, objectFit: "cover", borderRadius: R.md, flexShrink: 0, background: C.surface }} />
                 )}
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.2 }}>
+                  <div style={{ fontSize: 20, fontWeight: 600, lineHeight: 1.2 }}>
                     {(FEED_META[latest.kind] || FEED_META.ok).mark} {latest.title}
                   </div>
                   {(latest.lines || []).map((line, i) => (
-                    <div key={i} style={{ fontSize: 13.5, opacity: 0.92, marginTop: 3, wordBreak: "break-word", fontWeight: i === 0 ? 700 : 400 }}>{line}</div>
+                    <div key={i} style={{ fontSize: 13, opacity: 0.92, marginTop: 3, wordBreak: "break-word", fontWeight: i === 0 ? 600 : 400 }}>{line}</div>
                   ))}
-                  {latest.code && <div style={{ fontSize: 11, opacity: 0.6, marginTop: 4, fontFamily: "monospace", wordBreak: "break-all" }}>{latest.code}</div>}
+                  {latest.code && <div style={{ fontSize: 11, opacity: 0.6, marginTop: 4, fontFamily: MONO, wordBreak: "break-all" }}>{latest.code}</div>}
                 </div>
               </>
             ) : (
-              <div style={{ fontSize: 14, opacity: 0.75, fontWeight: 600 }}>Scan the first parcel — the result shows here.</div>
+              <div style={{ fontSize: 14, opacity: 0.75, fontWeight: 500 }}>Scan the first parcel — the result shows here.</div>
             )}
           </div>
         ) : null}
@@ -494,10 +488,10 @@ export function BarcodeScanner({
             {busy && (
               <div style={{
                 display: "flex", alignItems: "center", gap: 9,
-                background: "rgba(255,255,255,0.12)", borderRadius: 10, padding: "9px 13px",
-                fontSize: 13, fontWeight: 600,
+                background: "rgba(255,255,255,0.12)", borderRadius: R.md, padding: "9px 13px",
+                fontSize: 13, fontWeight: 500,
               }}>
-                <CircularProgress size={14} style={{ color: "#fff" }} />
+                <Spinner size={14} />
                 Checking…
               </div>
             )}
@@ -506,24 +500,24 @@ export function BarcodeScanner({
               return (
                 <div key={r.id} style={{
                   background: meta.bg, border: `1px solid ${meta.border}`,
-                  borderRadius: 10, padding: "8px 12px",
+                  borderRadius: R.md, padding: "8px 12px",
                 }}>
                   <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                    <span style={{ fontWeight: 800, fontSize: 13 }}>{meta.mark}</span>
-                    <span style={{ fontSize: 13, fontWeight: 700, flex: 1, minWidth: 0 }}>
+                    <span style={{ fontWeight: 600, fontSize: 13 }}>{meta.mark}</span>
+                    <span style={{ fontSize: 13, fontWeight: 600, flex: 1, minWidth: 0 }}>
                       {r.title}
                     </span>
                   </div>
                   {(r.lines || []).map((line, i) => (
                     <div key={i} style={{
-                      fontSize: 11.5, opacity: 0.85, marginTop: 2, marginLeft: 21,
+                      fontSize: 12, opacity: 0.85, marginTop: 2, marginLeft: 21,
                       wordBreak: "break-word",
                     }}>{line}</div>
                   ))}
                   {r.code && (
                     <div style={{
-                      fontSize: 10.5, opacity: 0.6, marginTop: 3, marginLeft: 21,
-                      fontFamily: "monospace", wordBreak: "break-all",
+                      fontSize: 11, opacity: 0.6, marginTop: 3, marginLeft: 21,
+                      fontFamily: MONO, wordBreak: "break-all",
                     }}>{r.code}</div>
                   )}
                 </div>
@@ -532,16 +526,16 @@ export function BarcodeScanner({
           </div>
         ) : lastHit ? (
           <div style={{
-            background: "rgba(5,150,105,0.25)", border: `1px solid ${C.green}`,
-            borderRadius: 10, padding: "9px 13px",
-            fontSize: 15, fontFamily: "monospace", fontWeight: 700,
+            background: "rgba(5,150,105,0.25)", border: `1px solid ${C.good}`,
+            borderRadius: R.md, padding: "9px 13px",
+            fontSize: 16, fontWeight: 600,
             wordBreak: "break-all",
           }}>
-            ✓ {lastHit}
+            {lastHit}
           </div>
         ) : null}
         <div style={{ display: "flex", gap: 8 }}>
-          <input
+          <Input
             value={manual}
             onChange={e => setManual(e.target.value)}
             onKeyDown={e => {
@@ -550,29 +544,24 @@ export function BarcodeScanner({
             placeholder="…or type / paste the code"
             autoComplete="off"
             spellCheck={false}
-            style={{
-              flex: 1, background: "rgba(255,255,255,0.12)", color: "#fff",
-              border: "1.5px solid rgba(255,255,255,0.25)", borderRadius: 10,
-              padding: "10px 13px", fontSize: 15, fontFamily: "monospace",
-              outline: "none", minWidth: 0,
-            }}
-          />
-          <button
+ mono style={{ flex: 1, minWidth: 0 }}
+ />
+          <Button
             onClick={() => { if (manual.trim()) { accept(manual.trim()); setManual(""); } }}
             disabled={!manual.trim()}
-            style={{ ...btn("primary", "md"), opacity: manual.trim() ? 1 : 0.45 }}
-          >
+ variant="primary"
+ >
             Use
-          </button>
+          </Button>
         </div>
         {continuous && !unavailable && (
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontSize: 11, opacity: 0.6, flex: 1 }}>
               Camera stays on — keep scanning, results appear above.
             </span>
-            <button onClick={stopAndClose} style={{ ...btn("ghost", "sm"), color: "#fff", borderColor: "rgba(255,255,255,0.3)" }}>
+            <Button onClick={stopAndClose} size="sm">
               Done
-            </button>
+            </Button>
           </div>
         )}
       </div>

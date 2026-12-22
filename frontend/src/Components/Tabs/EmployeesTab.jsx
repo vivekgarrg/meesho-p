@@ -1,17 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { API, C, S, btn } from "../../App";
-import { useAuth } from "../../contexts/AuthContext";
 import {
-  Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
-  IconButton, MenuItem, Table, TableHead, TableBody, TableRow, TableCell,
-  CircularProgress, Tooltip, Chip, Tabs, Tab,
-} from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
-import DeleteIcon from "@mui/icons-material/Delete";
-import EditIcon from "@mui/icons-material/Edit";
-import PaymentsIcon from "@mui/icons-material/Payments";
-import PersonIcon from "@mui/icons-material/Person";
-import EventBusyIcon from "@mui/icons-material/EventBusy";
+  Alert, Badge, Button as UiButton, C, Card, Field, Icon, Input, Loading, MONO, R, Stat, StatGrid, Table as UiTable, Td, Textarea, confirm,
+  toast,
+} from "../../ui";
+import { API } from "../../lib/apiBase";
+import { useAuth } from "../../contexts/AuthContext";
+import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, IconButton, MenuItem, Table, TableHead, TableBody, TableRow, TableCell, Tooltip, Chip, Tabs, Tab } from "@mui/material";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
@@ -80,11 +74,11 @@ const weekdayLabel = (v) =>
 
 // Attendance statuses. `short` is what fits in a calendar cell.
 const ATTENDANCE_STATUSES = [
-  { value: "present",      label: "Present",      short: "P",  color: C.green,  bg: "#ECFDF5" },
-  { value: "half_day",     label: "Half Day",     short: "½",  color: "#B45309", bg: "#FEF3C7" },
-  { value: "paid_leave",   label: "Paid Leave",   short: "PL", color: C.blue,   bg: "#EFF6FF" },
-  { value: "unpaid_leave", label: "Unpaid Leave", short: "UL", color: C.red,    bg: "#FFF1F2" },
-  { value: "absent",       label: "Absent",       short: "A",  color: C.red,    bg: "#FEE2E2" },
+  { value: "present",      label: "Present",      short: "P",  color: C.good,  bg: C.goodSoft },
+  { value: "half_day",     label: "Half Day",     short: "½",  color: C.warn, bg: C.warnLine },
+  { value: "paid_leave",   label: "Paid Leave",   short: "PL", color: C.info,   bg: C.infoSoft },
+  { value: "unpaid_leave", label: "Unpaid Leave", short: "UL", color: C.bad,    bg: C.badSoft },
+  { value: "absent",       label: "Absent",       short: "A",  color: C.bad,    bg: C.badSoft },
 ];
 const statusMeta = (v) => ATTENDANCE_STATUSES.find((s) => s.value === v);
 
@@ -141,40 +135,26 @@ const emptyPayment = () => ({
   salary_month: lastMonth(), method: "cash", reference: "", note: "",
 });
 
-function KpiCard({ label, value, color, bg, sub }) {
-  return (
-    <div style={{
-      flex: "1 1 160px", padding: "14px 18px", borderRadius: 14,
-      background: bg || C.white, border: `1.5px solid ${C.gray200}`, borderTop: `3px solid ${color || C.orange}`,
-    }}>
-      <div style={{ fontSize: 10, fontWeight: 700, color: C.gray400, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 5 }}>{label}</div>
-      <div style={{ fontSize: 18, fontWeight: 800, fontFamily: "monospace", color: color || C.gray800, lineHeight: 1.1 }}>{value}</div>
-      {sub && <div style={{ fontSize: 11, color: C.gray400, marginTop: 3 }}>{sub}</div>}
-    </div>
-  );
-}
-
 function FieldGrid({ fields, values, onChange, disabled }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
       {fields.map(({ key, label, type }) => (
         <div key={key} style={type === "textarea" ? { gridColumn: "1 / -1" } : undefined}>
-          <label style={S.label}>{label}</label>
+          <label className="ui-field__label">{label}</label>
           {type === "textarea" ? (
-            <textarea
-              style={{ ...S.inp, minHeight: 60, resize: "vertical" }}
+            <Textarea
+ style={{ minHeight: 60, resize: "vertical" }}
               disabled={disabled}
               value={values[key] ?? ""}
               onChange={(e) => onChange(key, e.target.value)}
-            />
+ />
           ) : (
-            <input
-              style={S.inp}
+            <Input
               type={type || "text"}
               disabled={disabled}
               value={values[key] ?? ""}
               onChange={(e) => onChange(key, e.target.value)}
-            />
+ />
           )}
         </div>
       ))}
@@ -185,8 +165,8 @@ function FieldGrid({ fields, values, onChange, disabled }) {
 function FormSection({ title, children, hint }) {
   return (
     <div style={{ marginBottom: 18 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: C.gray400, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: hint ? 3 : 8 }}>{title}</div>
-      {hint && <div style={{ fontSize: 11.5, color: C.gray400, marginBottom: 9 }}>{hint}</div>}
+      <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: hint ? 3 : 8 }}>{title}</div>
+      {hint && <div style={{ fontSize: 12, color: C.faint, marginBottom: 9 }}>{hint}</div>}
       {children}
     </div>
   );
@@ -194,16 +174,16 @@ function FormSection({ title, children, hint }) {
 
 function SectionShell({ title, count, actions, children }) {
   return (
-    <div style={{ ...S.card, padding: 0, overflow: "hidden" }}>
-      <div style={{ padding: "12px 20px", borderBottom: `1px solid ${C.gray100}`, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ fontWeight: 700, fontSize: 13, color: C.gray800 }}>{title}</span>
+    <Card pad={false}>
+      <div style={{ padding: "12px 20px", borderBottom: `1px solid ${C.sunken}`, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>{title}</span>
         {count !== undefined && (
-          <span style={{ fontSize: 12, color: C.gray400, background: C.gray100, borderRadius: 10, padding: "2px 8px", fontWeight: 600 }}>{count}</span>
+          <Badge>{count}</Badge>
         )}
         {actions && <div style={{ marginLeft: "auto", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>{actions}</div>}
       </div>
       {children}
-    </div>
+    </Card>
   );
 }
 
@@ -254,7 +234,7 @@ function EmployeeFormDialog({ open, initial, onClose, onSaved }) {
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800 }}>{initial && initial.id ? "Edit Employee" : "Add Employee"}</DialogTitle>
+      <DialogTitle sx={{ fontWeight: 600 }}>{initial && initial.id ? "Edit Employee" : "Add Employee"}</DialogTitle>
       <DialogContent dividers>
         <FormSection title="Identity">
           <FieldGrid
@@ -264,65 +244,59 @@ function EmployeeFormDialog({ open, initial, onClose, onSaved }) {
               { key: "email", label: "Email" },
             ]}
             values={form} onChange={setField}
-          />
+ />
         </FormSection>
 
         <FormSection title="Employment">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginBottom: 12 }}>
+            <Field label="Designation">
+              <Input value={form.designation} onChange={(e) => setField("designation", e.target.value)} />
+            </Field>
+            <Field label="Department">
+              <Input value={form.department} onChange={(e) => setField("department", e.target.value)} />
+            </Field>
             <div>
-              <label style={S.label}>Designation</label>
-              <input style={S.inp} value={form.designation} onChange={(e) => setField("designation", e.target.value)} />
-            </div>
-            <div>
-              <label style={S.label}>Department</label>
-              <input style={S.inp} value={form.department} onChange={(e) => setField("department", e.target.value)} />
-            </div>
-            <div>
-              <label style={S.label}>Status</label>
+              <label className="ui-field__label">Status</label>
               <TextField select fullWidth size="small" value={form.status} onChange={(e) => setField("status", e.target.value)}>
                 {STATUS_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
               </TextField>
             </div>
             <div>
-              <label style={S.label}>Salary type</label>
+              <label className="ui-field__label">Salary type</label>
               <TextField select fullWidth size="small" value={form.salary_type} onChange={(e) => setField("salary_type", e.target.value)}>
                 {SALARY_TYPE_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
               </TextField>
             </div>
-            <div>
-              <label style={S.label}>Date of joining</label>
-              <input style={S.inp} type="date" value={form.date_of_joining || ""} onChange={(e) => setField("date_of_joining", e.target.value)} />
-            </div>
-            <div>
-              <label style={S.label}>Date of leaving</label>
-              <input style={S.inp} type="date" value={form.date_of_leaving || ""} onChange={(e) => setField("date_of_leaving", e.target.value)} />
-            </div>
+            <Field label="Date of joining">
+              <Input type="date" value={form.date_of_joining || ""} onChange={(e) => setField("date_of_joining", e.target.value)} />
+            </Field>
+            <Field label="Date of leaving">
+              <Input type="date" value={form.date_of_leaving || ""} onChange={(e) => setField("date_of_leaving", e.target.value)} />
+            </Field>
           </div>
         </FormSection>
 
         <FormSection
           title="Payroll terms"
           hint="The day rate is the monthly salary divided by the days in that month, so a clean month always pays exactly the figure below. Weekly offs and holidays are paid days."
-        >
+ >
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
-            <div>
-              <label style={S.label}>Monthly salary (₹)</label>
-              <input style={S.inp} type="number" min="0" value={form.monthly_salary ?? ""}
+            <Field label="Monthly salary (₹)">
+              <Input type="number" min="0" value={form.monthly_salary ?? ""}
                      onChange={(e) => setField("monthly_salary", e.target.value)} placeholder="0" />
-            </div>
+            </Field>
             <div>
-              <label style={S.label}>Weekly off (holiday)</label>
+              <label className="ui-field__label">Weekly off (holiday)</label>
               <TextField select fullWidth size="small" value={form.weekly_off_day ?? ""}
                          onChange={(e) => setField("weekly_off_day", e.target.value)}>
                 <MenuItem value="">No fixed weekly off</MenuItem>
                 {WEEKDAY_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
               </TextField>
             </div>
-            <div>
-              <label style={S.label}>Paid leave per month (days)</label>
-              <input style={S.inp} type="number" min="0" step="0.5" value={form.paid_leave_per_month ?? "0"}
+            <Field label="Paid leave per month (days)">
+              <Input type="number" min="0" step="0.5" value={form.paid_leave_per_month ?? "0"}
                      onChange={(e) => setField("paid_leave_per_month", e.target.value)} />
-            </div>
+            </Field>
           </div>
         </FormSection>
 
@@ -341,14 +315,14 @@ function EmployeeFormDialog({ open, initial, onClose, onSaved }) {
               { key: "emergency_contact_phone", label: "Phone" },
             ]}
             values={form} onChange={setField}
-          />
+ />
         </FormSection>
 
         <FormSection title="Notes">
           <FieldGrid fields={[{ key: "notes", label: "Notes", type: "textarea" }]} values={form} onChange={setField} />
         </FormSection>
 
-        {err && <div style={{ color: C.red, fontSize: 13, fontWeight: 600 }}>{err}</div>}
+        {err && <div style={{ color: C.bad, fontSize: 13, fontWeight: 500 }}>{err}</div>}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
@@ -392,7 +366,7 @@ function OwnerFormDialog({ open, initial, onClose, onSaved }) {
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800 }}>{initial && initial.id ? "Edit Owner" : "Add Owner"}</DialogTitle>
+      <DialogTitle sx={{ fontWeight: 600 }}>{initial && initial.id ? "Edit Owner" : "Add Owner"}</DialogTitle>
       <DialogContent dividers>
         <FormSection title="Identity">
           <FieldGrid
@@ -404,7 +378,7 @@ function OwnerFormDialog({ open, initial, onClose, onSaved }) {
               { key: "ownership_percent", label: "Ownership %", type: "number" },
             ]}
             values={form} onChange={setField}
-          />
+ />
         </FormSection>
         <FormSection title="Address">
           <FieldGrid fields={ADDRESS_FIELDS} values={form} onChange={setField} />
@@ -415,7 +389,7 @@ function OwnerFormDialog({ open, initial, onClose, onSaved }) {
         <FormSection title="Notes">
           <FieldGrid fields={[{ key: "notes", label: "Notes", type: "textarea" }]} values={form} onChange={setField} />
         </FormSection>
-        {err && <div style={{ color: C.red, fontSize: 13, fontWeight: 600 }}>{err}</div>}
+        {err && <div style={{ color: C.bad, fontSize: 13, fontWeight: 500 }}>{err}</div>}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
@@ -450,31 +424,29 @@ function HolidayFormDialog({ open, employees, onClose, onSaved }) {
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800 }}>Add Holiday</DialogTitle>
+      <DialogTitle sx={{ fontWeight: 600 }}>Add Holiday</DialogTitle>
       <DialogContent dividers>
         <div style={{ display: "grid", gap: 12 }}>
-          <div>
-            <label style={S.label}>Date</label>
-            <input style={S.inp} type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
-          </div>
-          <div>
-            <label style={S.label}>Name</label>
-            <input style={S.inp} value={form.name} placeholder="Diwali, shop closed…"
+          <Field label="Date">
+            <Input type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+          </Field>
+          <Field label="Name">
+            <Input value={form.name} placeholder="Diwali, shop closed…"
                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
-          </div>
+          </Field>
           <div>
-            <label style={S.label}>Applies to</label>
+            <label className="ui-field__label">Applies to</label>
             <TextField select fullWidth size="small" value={form.employee_id}
                        onChange={(e) => setForm((f) => ({ ...f, employee_id: e.target.value }))}>
               <MenuItem value="">Everyone</MenuItem>
               {employees.map((e) => <MenuItem key={e.id} value={e.id}>{e.full_name}</MenuItem>)}
             </TextField>
-            <div style={{ fontSize: 11.5, color: C.gray400, marginTop: 5 }}>
+            <div style={{ fontSize: 12, color: C.faint, marginTop: 5 }}>
               Pick one person to give them a holiday the rest of the team doesn't get.
             </div>
           </div>
         </div>
-        {err && <div style={{ color: C.red, fontSize: 13, fontWeight: 600, marginTop: 10 }}>{err}</div>}
+        {err && <div style={{ color: C.bad, fontSize: 13, fontWeight: 500, marginTop: 10 }}>{err}</div>}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
@@ -548,55 +520,52 @@ function DayEditorDialog({ open, employee, date, existing, onClose, onSaved }) {
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800, fontSize: 16 }}>
+      <DialogTitle sx={{ fontWeight: 600, fontSize: 16 }}>
         {date}
-        <span style={{ fontSize: 12, fontWeight: 500, color: C.gray400, marginLeft: 8 }}>{employee?.full_name}</span>
+        <span style={{ fontSize: 12, fontWeight: 500, color: C.faint, marginLeft: 8 }}>{employee?.full_name}</span>
       </DialogTitle>
       <DialogContent dividers>
         <div style={{ display: "grid", gap: 12 }}>
           <div>
-            <label style={S.label}>Attendance</label>
+            <label className="ui-field__label">Attendance</label>
             <TextField select fullWidth size="small" value={form.status}
                        onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
               {ATTENDANCE_STATUSES.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
             </TextField>
           </div>
           <div style={{ display: "flex", gap: 10 }}>
-            <div style={{ flex: 1 }}>
-              <label style={S.label}>Extra hours worked</label>
-              <input style={S.inp} type="number" min="0" step="0.5" value={form.overtime_hours}
+            <Field label="Extra hours worked" style={{ flex: 1 }}>
+              <Input type="number" min="0" step="0.5" value={form.overtime_hours}
                      onChange={(e) => setForm((f) => ({ ...f, overtime_hours: e.target.value }))} placeholder="0" />
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={S.label}>Extra pay (₹)</label>
-              <input style={S.inp} type="number" min="0" value={form.extra_pay}
+            </Field>
+            <Field label="Extra pay (₹)" style={{ flex: 1 }}>
+              <Input type="number" min="0" value={form.extra_pay}
                      onChange={(e) => setForm((f) => ({ ...f, extra_pay: e.target.value }))} placeholder="0" />
-            </div>
+            </Field>
           </div>
           {(isSunday || isOwnWeekOff) && (
-            <div style={{ fontSize: 11.5, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "7px 10px", marginTop: -4 }}>
+            <Alert tone="warn" style={{ marginTop: -4 }}>
               {isOwnWeekOff ? `This is ${employee?.full_name}'s weekly off` : "This is a Sunday"} — if they came in,
               enter the agreed Sunday-working amount as extra pay.
-            </div>
+            </Alert>
           )}
           <div>
-            <label style={S.label}>Extra pay is for {hasExtraPay && <span style={{ color: C.red }}>*</span>}</label>
+            <label className="ui-field__label">Extra pay is for {hasExtraPay && <span style={{ color: C.bad }}>*</span>}</label>
             <TextField select fullWidth size="small" value={form.extra_pay_reason} disabled={!hasExtraPay}
                        onChange={(e) => setForm((f) => ({ ...f, extra_pay_reason: e.target.value }))}>
               {EXTRA_PAY_REASONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
             </TextField>
           </div>
-          <div style={{ fontSize: 11.5, color: C.gray400, marginTop: -4 }}>
+          <div style={{ fontSize: 12, color: C.faint, marginTop: -4 }}>
             Extra pay is mainly for working on a Sunday (or the person's weekly off). It's paid on top
             of the month's salary, shows on the payslip by reason, and counts in salary cost when
             salaries are deducted from profit.
           </div>
-          <div>
-            <label style={S.label}>Note</label>
-            <input style={S.inp} value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
-          </div>
+          <Field label="Note">
+            <Input value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
+          </Field>
         </div>
-        {err && <div style={{ color: C.red, fontSize: 13, fontWeight: 600, marginTop: 10 }}>{err}</div>}
+        {err && <div style={{ color: C.bad, fontSize: 13, fontWeight: 500, marginTop: 10 }}>{err}</div>}
       </DialogContent>
       <DialogActions>
         {existing && <Button color="inherit" onClick={clear} disabled={saving}>Clear day</Button>}
@@ -623,7 +592,7 @@ function AttendanceCalendar({ month, employee, attendance, holidays, canEdit, on
     <div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, marginBottom: 4 }}>
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-          <div key={d} style={{ fontSize: 10, fontWeight: 700, color: C.gray400, textAlign: "center", textTransform: "uppercase" }}>{d}</div>
+          <div key={d} style={{ fontSize: 11, fontWeight: 600, color: C.faint, textAlign: "center" }}>{d}</div>
         ))}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4 }}>
@@ -635,11 +604,11 @@ function AttendanceCalendar({ month, employee, attendance, holidays, canEdit, on
             && ((new Date(y, m - 1, day).getDay() + 6) % 7) === Number(employee.weekly_off_day);
           const att = attByDate[iso];
 
-          let bg = C.white, color = C.gray700, mark = "", border = C.gray200;
+          let bg = C.surface, color = C.ink2, mark = "", border = C.line;
           if (holiday) {
             bg = "#F5F3FF"; color = "#6D28D9"; mark = "H"; border = "#DDD6FE";
           } else if (isWeekOff) {
-            bg = C.gray100; color = C.gray400; mark = "off";
+            bg = C.sunken; color = C.faint; mark = "off";
           } else if (att) {
             const meta = statusMeta(att.status);
             if (meta && att.status !== "present") { bg = meta.bg; color = meta.color; mark = meta.short; border = meta.bg; }
@@ -656,14 +625,14 @@ function AttendanceCalendar({ month, employee, attendance, holidays, canEdit, on
                 att?.note || "",
               ].filter(Boolean).join(" · ")}
               style={{
-                position: "relative", minHeight: 46, borderRadius: 8, background: bg,
+                position: "relative", minHeight: 46, borderRadius: R.md, background: bg,
                 border: `1px solid ${border}`, padding: "4px 5px", cursor: canEdit ? "pointer" : "default",
               }}
-            >
-              <div style={{ fontSize: 11, fontWeight: 700, color }}>{day}</div>
-              {mark && <div style={{ fontSize: 10, fontWeight: 800, color, marginTop: 1 }}>{mark}</div>}
+ >
+              <div style={{ fontSize: 11, fontWeight: 600, color }}>{day}</div>
+              {mark && <div style={{ fontSize: 11, fontWeight: 600, color, marginTop: 1 }}>{mark}</div>}
               {hasExtra && (
-                <div style={{ position: "absolute", right: 3, bottom: 2, fontSize: 9, fontWeight: 800, color: C.green }}>
+                <div style={{ position: "absolute", right: 3, bottom: 2, fontSize: 11, fontWeight: 600, color: C.good }}>
                   +{fmt0(att.extra_pay)}
                 </div>
               )}
@@ -672,13 +641,13 @@ function AttendanceCalendar({ month, employee, attendance, holidays, canEdit, on
         })}
       </div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
-        {[{ short: "H", label: "Holiday", color: "#6D28D9" }, { short: "off", label: "Weekly off", color: C.gray400 },
+        {[{ short: "H", label: "Holiday", color: C.brand }, { short: "off", label: "Weekly off", color: C.faint },
           ...ATTENDANCE_STATUSES.filter((s) => s.value !== "present")].map((s) => (
-          <span key={s.label} style={{ fontSize: 10.5, color: C.gray500 }}>
+          <span key={s.label} style={{ fontSize: 11, color: C.muted }}>
             <b style={{ color: s.color }}>{s.short}</b> {s.label}
           </span>
         ))}
-        <span style={{ fontSize: 10.5, color: C.gray400 }}>Unmarked days count as worked.</span>
+        <span style={{ fontSize: 11, color: C.faint }}>Unmarked days count as worked.</span>
       </div>
     </div>
   );
@@ -688,18 +657,18 @@ function AttendanceCalendar({ month, employee, attendance, holidays, canEdit, on
 function PayslipBreakdown({ slip }) {
   if (!slip) return null;
   if (!slip.employed) {
-    return <div style={{ color: C.gray400, fontSize: 13, padding: "16px 0" }}>Not employed during {monthLabel(slip.month)}.</div>;
+    return <div style={{ color: C.faint, fontSize: 13, padding: "16px 0" }}>Not employed during {monthLabel(slip.month)}.</div>;
   }
   const Row = ({ label, value, color, bold, note, divider }) => (
     <div style={{
       display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "7px 0",
-      borderTop: divider ? `1.5px solid ${C.gray200}` : undefined,
+      borderTop: divider ? `1px solid ${C.line}` : undefined,
     }}>
-      <span style={{ fontSize: 12.5, color: bold ? C.gray800 : C.gray500, fontWeight: bold ? 700 : 500 }}>
+      <span style={{ fontSize: 13, color: bold ? C.ink : C.muted, fontWeight: bold ? 600 : 500 }}>
         {label}
-        {note && <span style={{ fontSize: 11, color: C.gray400, marginLeft: 6 }}>{note}</span>}
+        {note && <span style={{ fontSize: 11, color: C.faint, marginLeft: 6 }}>{note}</span>}
       </span>
-      <span style={{ fontFamily: "monospace", fontWeight: bold ? 800 : 700, fontSize: bold ? 14 : 12.5, color: color || C.gray800 }}>
+      <span style={{ fontWeight: bold ? 600 : 600, fontSize: bold ? 14 : 13, color: color || C.ink }}>
         {value}
       </span>
     </div>
@@ -708,39 +677,39 @@ function PayslipBreakdown({ slip }) {
   return (
     <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
       <div style={{ flex: "1 1 280px" }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: C.gray400, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>Days</div>
+        <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: 4 }}>Days</div>
         <Row label="Days in month" value={slip.days_in_month} />
         <Row label="Days employed" value={slip.eligible_days} note={slip.eligible_days !== slip.days_in_month ? "part month" : ""} />
-        <Row label="Worked" value={slip.present_days} color={C.green} />
-        <Row label="Weekly offs" value={slip.week_off_days} color={C.gray500} note="paid" />
-        <Row label="Holidays" value={slip.holiday_days} color="#6D28D9" note="paid" />
-        <Row label="Paid leave" value={`${slip.paid_leave_days}${Number(slip.paid_leave_honoured) < Number(slip.paid_leave_days) ? ` (${slip.paid_leave_honoured} within quota)` : ""}`} color={C.blue} />
-        <Row label="Half days" value={slip.half_days} color="#B45309" />
-        <Row label="Unpaid leave" value={slip.unpaid_leave_days} color={C.red} />
-        <Row label="Absent" value={slip.absent_days} color={C.red} />
-        <Row label="Loss of pay" value={`${slip.lop_days} days`} color={C.red} bold divider />
-        <Row label="Payable days" value={slip.payable_days} color={C.green} bold />
+        <Row label="Worked" value={slip.present_days} color={C.good} />
+        <Row label="Weekly offs" value={slip.week_off_days} color={C.muted} note="paid" />
+        <Row label="Holidays" value={slip.holiday_days} color={C.brand} note="paid" />
+        <Row label="Paid leave" value={`${slip.paid_leave_days}${Number(slip.paid_leave_honoured) < Number(slip.paid_leave_days) ? ` (${slip.paid_leave_honoured} within quota)` : ""}`} color={C.info} />
+        <Row label="Half days" value={slip.half_days} color={C.warn} />
+        <Row label="Unpaid leave" value={slip.unpaid_leave_days} color={C.bad} />
+        <Row label="Absent" value={slip.absent_days} color={C.bad} />
+        <Row label="Loss of pay" value={`${slip.lop_days} days`} color={C.bad} bold divider />
+        <Row label="Payable days" value={slip.payable_days} color={C.good} bold />
       </div>
 
       <div style={{ flex: "1 1 280px" }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: C.gray400, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>Money</div>
+        <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: 4 }}>Money</div>
         <Row label="Monthly salary" value={fmt2(slip.monthly_salary)} />
         <Row label="Day rate" value={fmt2(slip.day_rate)} note={`÷ ${slip.days_in_month} days`} />
         <Row label="Earned salary" value={fmt2(slip.earned_salary)} note={`${slip.payable_days} × day rate`} bold divider />
-        <Row label="Extra pay" value={`+ ${fmt2(slip.extra_pay)}`} color={C.green}
+        <Row label="Extra pay" value={`+ ${fmt2(slip.extra_pay)}`} color={C.good}
              note={[extraPaySummary(slip.extra_pay_breakdown),
                     Number(slip.overtime_hours) > 0 ? `${slip.overtime_hours} extra hrs` : ""].filter(Boolean).join(" · ")
                    || "Sunday / weekly-off working, overtime"} />
         {(slip.extra_pay_breakdown || []).map((b) => (
-          <Row key={b.reason || "unspecified"} label={`   ↳ ${b.label}`} value={`+ ${fmt2(b.amount)}`} color={C.green}
+          <Row key={b.reason || "unspecified"} label={`   ↳ ${b.label}`} value={`+ ${fmt2(b.amount)}`} color={C.good}
                note={`${b.days} day${b.days === 1 ? "" : "s"}`} />
         ))}
-        <Row label="Net payable" value={fmt2(slip.net_payable)} color={C.gray800} bold divider />
-        <Row label="Already settled" value={`− ${fmt2(slip.settled)}`} color={C.gray500}
+        <Row label="Net payable" value={fmt2(slip.net_payable)} color={C.ink} bold divider />
+        <Row label="Already settled" value={`− ${fmt2(slip.settled)}`} color={C.muted}
              note={Number(slip.advances) > 0 ? `incl. ${fmt2(slip.advances)} advance` : ""} />
-        <Row label="Still due" value={fmt2(slip.due)} color={Number(slip.due) > 0 ? C.red : C.green} bold divider />
+        <Row label="Still due" value={fmt2(slip.due)} color={Number(slip.due) > 0 ? C.bad : C.good} bold divider />
         {Number(slip.bonus) > 0 && (
-          <Row label="Bonus paid separately" value={fmt2(slip.bonus)} color={C.gray400} note="not part of salary" />
+          <Row label="Bonus paid separately" value={fmt2(slip.bonus)} color={C.faint} note="not part of salary" />
         )}
       </div>
     </div>
@@ -805,7 +774,7 @@ function EmployeeDetailDialog({ open, employee, canEdit, startSpent, onClose, on
   };
 
   const deletePayment = async (id) => {
-    if (!window.confirm("Delete this payment record?")) return;
+    if (!(await confirm("Delete this payment record?"))) return;
     await fetch(`${API}/employees/payments/${id}/`, { method: "DELETE" });
     load();
     onChanged();
@@ -817,45 +786,44 @@ function EmployeeDetailDialog({ open, employee, canEdit, startSpent, onClose, on
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800, pb: 0 }}>
+      <DialogTitle sx={{ fontWeight: 600, pb: 0 }}>
         {employee.full_name}
-        <span style={{ fontSize: 12, fontWeight: 500, color: C.gray400, marginLeft: 10 }}>
+        <span style={{ fontSize: 12, fontWeight: 500, color: C.faint, marginLeft: 10 }}>
           {employee.designation || "—"}{employee.department ? ` · ${employee.department}` : ""}
           {" · "}{fmt0(employee.monthly_salary)}/mo
           {employee.weekly_off_day !== null && employee.weekly_off_day !== undefined
             ? ` · off ${weekdayLabel(employee.weekly_off_day)}` : ""}
         </span>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mt: 1, minHeight: 36 }}>
-          <Tab label="Payslip" sx={{ minHeight: 36, fontWeight: 700, fontSize: 12.5 }} />
-          <Tab label="Attendance" sx={{ minHeight: 36, fontWeight: 700, fontSize: 12.5 }} />
-          <Tab label="Payments" sx={{ minHeight: 36, fontWeight: 700, fontSize: 12.5 }} />
+          <Tab label="Payslip" sx={{ minHeight: 36, fontWeight: 600, fontSize: 13 }} />
+          <Tab label="Attendance" sx={{ minHeight: 36, fontWeight: 600, fontSize: 13 }} />
+          <Tab label="Payments" sx={{ minHeight: 36, fontWeight: 600, fontSize: 13 }} />
         </Tabs>
       </DialogTitle>
       <DialogContent dividers>
         {tab !== 2 && (
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
+          <StatGrid style={{ marginBottom: 14 }}>
             <MonthPicker value={month} onChange={setMonth} />
             {slip?.employed && (
               <>
-                <KpiCard label="Net Payable" value={fmt2(slip.net_payable)} color={C.gray800} />
-                <KpiCard label="Still Due" value={fmt2(slip.due)} color={due > 0 ? C.red : C.green}
-                         bg={due > 0 ? "#FFF1F2" : "#ECFDF5"} />
+                <Stat label="Net Payable" value={fmt2(slip.net_payable)} />
+                <Stat label="Still Due" value={fmt2(slip.due)} tone={due > 0 ? "bad" : "good"} />
               </>
             )}
             {canEdit && due > 0 && (
-              <button
-                style={{ ...btn("primary", "md"), opacity: saving ? 0.6 : 1, marginLeft: "auto" }}
+              <UiButton
+ variant="primary" style={{ marginLeft: "auto" }}
                 disabled={saving}
                 onClick={() => recordPayment({ amount: slip.due, salary_month: month, payment_type: "salary", paid_on: todayStr() })}
-              >
+ >
                 {saving ? "Paying…" : `Pay ${fmt2(slip.due)} for ${monthLabel(month)}`}
-              </button>
+              </UiButton>
             )}
-          </div>
+          </StatGrid>
         )}
 
         {loading ? (
-          <div style={{ display: "flex", justifyContent: "center", padding: 30 }}><CircularProgress size={26} /></div>
+          <Loading />
         ) : (
           <>
             {tab === 0 && <PayslipBreakdown slip={slip} />}
@@ -868,25 +836,23 @@ function EmployeeDetailDialog({ open, employee, canEdit, startSpent, onClose, on
                 holidays={slip?.holidays || []}
                 canEdit={canEdit}
                 onPickDay={(iso, att) => setDayEdit({ date: iso, existing: att })}
-              />
+ />
             )}
 
             {tab === 2 && (
               <>
                 {canEdit && (
-                  <div style={{ ...S.card, background: C.gray50, marginBottom: 18 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: C.gray700, marginBottom: 10 }}>Record a payment</div>
+                  <Card style={{ background: C.subtle, marginBottom: 18 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: C.ink2, marginBottom: 10 }}>Record a payment</div>
                     <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+                      <Field label="Amount">
+                        <Input style={{ width: 120 }} type="number" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
+                      </Field>
+                      <Field label="Paid on">
+                        <Input style={{ width: 150 }} type="date" value={form.paid_on} onChange={(e) => setForm((f) => ({ ...f, paid_on: e.target.value }))} />
+                      </Field>
                       <div>
-                        <label style={S.label}>Amount</label>
-                        <input style={{ ...S.inp, width: 120 }} type="number" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
-                      </div>
-                      <div>
-                        <label style={S.label}>Paid on</label>
-                        <input style={{ ...S.inp, width: 150 }} type="date" value={form.paid_on} onChange={(e) => setForm((f) => ({ ...f, paid_on: e.target.value }))} />
-                      </div>
-                      <div>
-                        <label style={S.label}>Type</label>
+                        <label className="ui-field__label">Type</label>
                         <TextField select size="small" style={{ width: 150 }} value={form.payment_type} onChange={(e) => setForm((f) => ({ ...f, payment_type: e.target.value }))}>
                           {PAYMENT_TYPE_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
                         </TextField>
@@ -894,7 +860,7 @@ function EmployeeDetailDialog({ open, employee, canEdit, startSpent, onClose, on
                       {/* Only salary and advance settle a month; the rest are money on top. */}
                       {(form.payment_type === "salary" || form.payment_type === "advance") && (
                         <div>
-                          <label style={S.label}>For month</label>
+                          <label className="ui-field__label">For month</label>
                           <TextField select size="small" style={{ width: 170 }} value={form.salary_month}
                                      onChange={(e) => setForm((f) => ({ ...f, salary_month: e.target.value }))}>
                             {recentMonths(12).map((m) => <MenuItem key={m} value={m}>{monthLabel(m)}</MenuItem>)}
@@ -902,63 +868,62 @@ function EmployeeDetailDialog({ open, employee, canEdit, startSpent, onClose, on
                         </div>
                       )}
                       <div>
-                        <label style={S.label}>Method</label>
+                        <label className="ui-field__label">Method</label>
                         <TextField select size="small" style={{ width: 150 }} value={form.method} onChange={(e) => setForm((f) => ({ ...f, method: e.target.value }))}>
                           {METHOD_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
                         </TextField>
                       </div>
-                      <div style={{ flex: "1 1 160px" }}>
-                        <label style={S.label}>Reference</label>
-                        <input style={S.inp} value={form.reference} onChange={(e) => setForm((f) => ({ ...f, reference: e.target.value }))} placeholder="UTR / cheque no." />
-                      </div>
-                      <button onClick={() => recordPayment()} disabled={saving} style={{ ...btn("primary", "md"), opacity: saving ? 0.6 : 1 }}>
-                        {saving ? "Saving…" : "+ Add payment"}
-                      </button>
+                      <Field label="Reference" style={{ flex: "1 1 160px" }}>
+                        <Input value={form.reference} onChange={(e) => setForm((f) => ({ ...f, reference: e.target.value }))} placeholder="UTR / cheque no." />
+                      </Field>
+                      <UiButton icon="add" onClick={() => recordPayment()} disabled={saving} variant="primary">
+                        {saving ? "Saving…" : "Add payment"}
+                      </UiButton>
                     </div>
                     {form.payment_type === "spent" && (
-                      <div style={{ fontSize: 11.5, color: C.orange, marginTop: 8, fontWeight: 600 }}>
+                      <div style={{ fontSize: 12, color: C.brand, marginTop: 8, fontWeight: 500 }}>
                         Owner spent — money taken out of the business. Not salary; it reduces profit only when "Deduct owner spent" is on in Business Profile.
                       </div>
                     )}
-                    <div style={{ fontSize: 11.5, color: C.gray400, marginTop: 8 }}>
+                    <div style={{ fontSize: 12, color: C.faint, marginTop: 8 }}>
                       Salary is paid in arrears — a payment made on the 1st settles the previous month, which is what "For month" defaults to.
                     </div>
-                    {err && <div style={{ color: C.red, fontSize: 12, marginTop: 8, fontWeight: 600 }}>{err}</div>}
-                  </div>
+                    {err && <div style={{ color: C.bad, fontSize: 12, marginTop: 8, fontWeight: 500 }}>{err}</div>}
+                  </Card>
                 )}
 
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: C.gray700 }}>Payment history</span>
-                  <span style={{ fontSize: 12, color: C.gray400 }}>total {fmt2(totalPaid)}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>Payment history</span>
+                  <span style={{ fontSize: 12, color: C.faint }}>total {fmt2(totalPaid)}</span>
                 </div>
                 <Table size="small">
                   <TableHead>
                     <TableRow>
-                      <TableCell sx={{ fontWeight: 700 }}>Paid on</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>For month</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Type</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Method</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Reference</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }} align="right">Amount</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>Paid on</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>For month</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>Type</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>Method</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>Reference</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }} align="right">Amount</TableCell>
                       {canEdit && <TableCell sx={{ width: 44 }} />}
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {payments.length === 0 ? (
-                      <TableRow><TableCell colSpan={7} align="center" sx={{ color: C.gray400, padding: 3 }}>No payments recorded yet.</TableCell></TableRow>
+                      <TableRow><TableCell colSpan={7} align="center" sx={{ color: C.faint, padding: 3 }}>No payments recorded yet.</TableCell></TableRow>
                     ) : payments.map((p) => (
                       <TableRow key={p.id}>
                         <TableCell>{p.paid_on}</TableCell>
-                        <TableCell style={{ color: p.salary_month ? C.gray800 : C.gray400 }}>
+                        <TableCell style={{ color: p.salary_month ? C.ink : C.faint }}>
                           {p.salary_month ? monthLabel(p.salary_month) : "—"}
                         </TableCell>
                         <TableCell style={{ textTransform: "capitalize" }}>{p.payment_type}</TableCell>
                         <TableCell style={{ textTransform: "capitalize" }}>{p.method.replace("_", " ")}</TableCell>
                         <TableCell>{p.reference || "—"}</TableCell>
-                        <TableCell align="right" sx={{ fontFamily: "monospace", fontWeight: 700 }}>{fmt2(p.amount)}</TableCell>
+                        <TableCell align="right" sx={{ fontFamily: MONO, fontWeight: 600 }}>{fmt2(p.amount)}</TableCell>
                         {canEdit && (
                           <TableCell>
-                            <IconButton size="small" onClick={() => deletePayment(p.id)}><DeleteIcon fontSize="small" /></IconButton>
+                            <IconButton size="small" onClick={() => deletePayment(p.id)}><Icon name="trash" size={18} /></IconButton>
                           </TableCell>
                         )}
                       </TableRow>
@@ -969,7 +934,7 @@ function EmployeeDetailDialog({ open, employee, canEdit, startSpent, onClose, on
             )}
           </>
         )}
-        {tab !== 2 && err && <div style={{ color: C.red, fontSize: 12, marginTop: 10, fontWeight: 600 }}>{err}</div>}
+        {tab !== 2 && err && <div style={{ color: C.bad, fontSize: 12, marginTop: 10, fontWeight: 500 }}>{err}</div>}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Close</Button>
@@ -982,7 +947,7 @@ function EmployeeDetailDialog({ open, employee, canEdit, startSpent, onClose, on
         existing={dayEdit?.existing}
         onClose={() => setDayEdit(null)}
         onSaved={() => { load(); onChanged(); }}
-      />
+ />
     </Dialog>
   );
 }
@@ -1061,7 +1026,7 @@ export function EmployeesTab() {
       });
       if (!res.ok) {
         const d = await res.json().catch(() => null);
-        alert(d?.error || "Could not record the payment.");
+        toast(d?.error || "Could not record the payment.", "bad");
         return;
       }
       refreshEverything();
@@ -1069,24 +1034,24 @@ export function EmployeesTab() {
   };
 
   const deleteEmployee = async (emp) => {
-    if (!window.confirm(`Delete ${emp.full_name}?`)) return;
+    if (!(await confirm(`Delete ${emp.full_name}?`))) return;
     const res = await fetch(`${API}/employees/${emp.id}/`, { method: "DELETE" });
     if (!res.ok) {
       const data = await res.json().catch(() => null);
-      alert(data?.error || "Could not delete employee.");
+      toast(data?.error || "Could not delete employee.", "bad");
       return;
     }
     refreshEverything();
   };
 
   const deleteOwner = async (owner) => {
-    if (!window.confirm(`Delete ${owner.name}?`)) return;
+    if (!(await confirm(`Delete ${owner.name}?`))) return;
     await fetch(`${API}/owners/${owner.id}/`, { method: "DELETE" });
     loadAll();
   };
 
   const deleteHoliday = async (h) => {
-    if (!window.confirm(`Remove "${h.name}" on ${h.date}?`)) return;
+    if (!(await confirm(`Remove "${h.name}" on ${h.date}?`))) return;
     await fetch(`${API}/employees/holidays/${h.id}/`, { method: "DELETE" });
     refreshEverything();
   };
@@ -1099,132 +1064,123 @@ export function EmployeesTab() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {summary && (
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <KpiCard label="Active Employees" value={summary.active_employees} color={C.blue} />
-          <KpiCard label="Monthly Wage Bill" value={fmt0(monthlyWageBill)} color={C.gray800}
-                   sub="active employees, at full month" />
-          <KpiCard label="Salary Due" value={fmt2(totalDue)} color={totalDue > 0 ? C.red : C.green}
-                   bg={totalDue > 0 ? "#FFF1F2" : "#ECFDF5"}
-                   sub={totalDue > 0
+        <StatGrid>
+          <Stat label="Active Employees" value={summary.active_employees} />
+          <Stat label="Monthly Wage Bill" value={fmt0(monthlyWageBill)} sub="active employees, at full month" />
+          <Stat label="Salary Due" value={fmt2(totalDue)} sub={totalDue > 0
                      ? `${salaryDue.employee_count} ${salaryDue.employee_count === 1 ? "person" : "people"}, from ${monthLabel(salaryDue.oldest_month)}`
-                     : "all closed months settled"} />
-          <KpiCard label="Paid This Month" value={fmt2(summary.total_paid_this_month)} color={C.orange} bg="#FFFBEB" />
-          <KpiCard label="Paid All Time" value={fmt2(summary.total_paid_all_time)} color={C.green} bg="#ECFDF5" />
-          <KpiCard label="Owner Spent" value={fmt2(summary.spent_this_month)} color={C.red} bg="#FFF1F2"
-                   sub={`this month · ${fmt2(summary.spent_all_time)} all time`} />
-        </div>
+                     : "all closed months settled"} tone={totalDue > 0 ? "bad" : "good"} />
+          <Stat label="Paid This Month" value={fmt2(summary.total_paid_this_month)} />
+          <Stat label="Paid All Time" value={fmt2(summary.total_paid_all_time)} tone="good" />
+          <Stat label="Owner Spent" value={fmt2(summary.spent_this_month)} sub={`this month · ${fmt2(summary.spent_all_time)} all time`} tone="bad" />
+        </StatGrid>
       )}
 
       {loading ? (
-        <div style={{ display: "flex", justifyContent: "center", padding: 40 }}><CircularProgress style={{ color: C.orange }} /></div>
+        <Loading />
       ) : (
         <>
           {/* Payroll run for one month */}
           <SectionShell
             title="Payroll Run"
             actions={<MonthPicker value={payrollMonth} onChange={setPayrollMonth} />}
-          >
-            <div style={{ padding: "10px 20px", borderBottom: `1px solid ${C.gray100}`, fontSize: 11.5, color: C.gray500, display: "flex", flexDirection: "column", gap: 4 }}>
+ >
+            <div style={{ padding: "10px 20px", borderBottom: `1px solid ${C.sunken}`, fontSize: 12, color: C.muted, display: "flex", flexDirection: "column", gap: 4 }}>
               <div>
                 {register?.is_closed
                   ? `${monthLabel(payrollMonth)} has ended — this is what's owed for it.`
                   : `${monthLabel(payrollMonth)} is still running. These figures are provisional and become payable on the 1st.`}
               </div>
               <div>
-                <b style={{ color: C.gray700 }}>Extra Pay</b> is the extra paid for working on a Sunday (or the
+                <b style={{ color: C.ink2 }}>Extra Pay</b> is the extra paid for working on a Sunday (or the
                 person's weekly off), plus any holiday working or overtime — entered per day from the
                 employee's attendance calendar and added on top of the earned salary.
               </div>
               {register && (
-                <div style={{
-                  alignSelf: "flex-start", marginTop: 2, padding: "4px 10px", borderRadius: 999, fontWeight: 600,
-                  background: register.deducted_from_profit ? "#ECFDF5" : C.gray50,
-                  border: `1px solid ${register.deducted_from_profit ? "#A7F3D0" : C.gray200}`,
-                  color: register.deducted_from_profit ? C.green : C.gray500,
-                }}>
+                <Alert tone={register.deducted_from_profit ? "good" : "neutral"} style={{ alignSelf: "flex-start", marginTop: 2 }}>
                   {register.deducted_from_profit
-                    ? "✓ Salaries (incl. extra pay) are deducted from this business's profit"
+                    ? "Salaries (incl. extra pay) are deducted from this business's profit"
                     : "Salaries are not deducted from profit — turn it on in Business Profile → Profit calculation"}
-                </div>
+                </Alert>
               )}
             </div>
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+
+              <UiTable>
                 <thead>
                   <tr>{["Name", "Salary", "Payable Days", "LOP", "Earned", "Extra Pay", "Net Payable", "Settled", "Due", ""].map((h, i) => (
-                    <th key={h || i} style={{ ...S.th, fontSize: 10, whiteSpace: "nowrap", textAlign: i === 0 ? "left" : "right" }}>{h}</th>
+                    <th key={h || i}>{h}</th>
                   ))}</tr>
                 </thead>
                 <tbody>
                   {!register || register.results.length === 0 ? (
-                    <tr><td colSpan={10} style={{ ...S.td, textAlign: "center", padding: 30, color: C.gray400 }}>
+                    <tr><Td colSpan={10} muted style={{ textAlign: "center" }}>
                       Nobody was on the payroll in {monthLabel(payrollMonth)}.
-                    </td></tr>
+                    </Td></tr>
                   ) : register.results.map((r, idx) => {
                     const rDue = Number(r.due);
                     const emp = employees.find((e) => e.id === r.employee_id);
                     return (
                       <tr key={r.employee_id}
-                          style={{ background: idx % 2 === 0 ? C.white : C.gray50, borderBottom: `1px solid ${C.gray100}`, cursor: emp ? "pointer" : "default" }}
+ style={{ cursor: emp ? "pointer" : "default" }}
                           onClick={() => emp && setDetailEmp(emp)}>
-                        <td style={{ ...S.td, fontWeight: 600, color: C.gray800, whiteSpace: "nowrap" }}>
+                        <Td nowrap>
                           {r.employee_name}
-                          {r.designation && <span style={{ color: C.gray400, fontWeight: 500 }}> · {r.designation}</span>}
-                        </td>
-                        <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace" }}>{fmt0(r.monthly_salary)}</td>
-                        <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace" }}>
-                          {r.payable_days}<span style={{ color: C.gray400 }}>/{r.eligible_days}</span>
-                        </td>
-                        <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", color: Number(r.lop_days) > 0 ? C.red : C.gray400 }}>
+                          {r.designation && <span style={{ color: C.faint, fontWeight: 500 }}> · {r.designation}</span>}
+                        </Td>
+                        <Td num>{fmt0(r.monthly_salary)}</Td>
+                        <Td num>
+                          {r.payable_days}<span style={{ color: C.faint }}>/{r.eligible_days}</span>
+                        </Td>
+                        <Td num tone={Number(r.lop_days) > 0 ? "bad" : undefined}>
                           {r.lop_days}
-                        </td>
-                        <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace" }}>{fmt0(r.earned_salary)}</td>
-                        <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", color: Number(r.extra_pay) > 0 ? C.green : C.gray400 }}>
+                        </Td>
+                        <Td num>{fmt0(r.earned_salary)}</Td>
+                        <Td num tone={Number(r.extra_pay) > 0 ? "good" : undefined}>
                           {Number(r.extra_pay) > 0 ? `+${fmt0(r.extra_pay)}` : "—"}
                           {Number(r.extra_pay) > 0 && r.extra_pay_breakdown?.length > 0 && (
-                            <div style={{ fontFamily: "inherit", fontSize: 10, color: C.gray400, whiteSpace: "nowrap" }}>
+                            <div style={{ fontSize: 11, color: C.faint, whiteSpace: "nowrap" }}>
                               {extraPaySummary(r.extra_pay_breakdown)}
                             </div>
                           )}
-                        </td>
-                        <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 700, color: C.gray800 }}>{fmt0(r.net_payable)}</td>
-                        <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", color: C.gray500 }}>{fmt0(r.settled)}</td>
-                        <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 800, color: rDue > 0 ? C.red : C.green }}>
+                        </Td>
+                        <Td num strong>{fmt0(r.net_payable)}</Td>
+                        <Td num muted>{fmt0(r.settled)}</Td>
+                        <Td num strong tone={rDue > 0 ? "bad" : "good"}>
                           {fmt0(r.due)}
-                        </td>
-                        <td style={{ ...S.td, textAlign: "right", whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
+                        </Td>
+                        <Td num onClick={(e) => e.stopPropagation()}>
                           {canEdit && rDue > 0 && (
-                            <button style={{ ...btn("primary", "sm"), opacity: payingId === r.employee_id ? 0.6 : 1 }}
+                            <UiButton variant="primary" size="sm"
                                     disabled={payingId === r.employee_id}
                                     onClick={() => payRow(r)}>
                               {payingId === r.employee_id ? "…" : "Pay"}
-                            </button>
+                            </UiButton>
                           )}
-                        </td>
+                        </Td>
                       </tr>
                     );
                   })}
                 </tbody>
                 {register && register.results.length > 0 && (
                   <tfoot>
-                    <tr style={{ borderTop: `2px solid ${C.gray200}`, background: C.gray50 }}>
-                      <td style={{ ...S.td, fontWeight: 800, color: C.gray800 }}>Total</td>
+                    <tr>
+                      <Td strong>Total</Td>
                       <td colSpan={3} />
-                      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 700 }}>{fmt0(register.totals.earned_salary)}</td>
-                      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 700, color: C.green }}>
+                      <Td num strong>{fmt0(register.totals.earned_salary)}</Td>
+                      <Td num strong tone="good">
                         {Number(register.totals.extra_pay) > 0 ? `+${fmt0(register.totals.extra_pay)}` : "—"}
-                      </td>
-                      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 800 }}>{fmt0(register.totals.net_payable)}</td>
-                      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 700, color: C.gray500 }}>{fmt0(register.totals.settled)}</td>
-                      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 800, color: Number(register.totals.due) > 0 ? C.red : C.green }}>
+                      </Td>
+                      <Td num strong>{fmt0(register.totals.net_payable)}</Td>
+                      <Td num strong muted>{fmt0(register.totals.settled)}</Td>
+                      <Td num strong tone={Number(register.totals.due) > 0 ? "bad" : "good"}>
                         {fmt0(register.totals.due)}
-                      </td>
+                      </Td>
                       <td />
                     </tr>
                   </tfoot>
                 )}
-              </table>
-            </div>
+              </UiTable>
+
           </SectionShell>
 
           {/* Employees */}
@@ -1233,12 +1189,12 @@ export function EmployeesTab() {
             count={employees.length}
             actions={
               <>
-                <input
-                  style={{ ...S.inp, width: 200 }}
+                <Input
+ style={{ width: 200 }}
                   placeholder="Search name, phone, role…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                />
+ />
                 {/* displayEmpty belongs to the inner Select; on TextField it leaks
                     to the DOM and React warns about an unknown attribute. */}
                 <TextField select size="small" style={{ width: 130 }} value={statusFilter}
@@ -1247,66 +1203,66 @@ export function EmployeesTab() {
                   {STATUS_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
                 </TextField>
                 {canEdit && (
-                  <button onClick={() => { setEditingEmp(null); setEmpDialogOpen(true); }} style={btn("primary", "sm")}>
-                    <AddIcon fontSize="small" style={{ verticalAlign: "middle" }} /> Add employee
-                  </button>
+                  <UiButton onClick={() => { setEditingEmp(null); setEmpDialogOpen(true); }} variant="primary" size="sm">
+                    <Icon name="add" size={18} style={{ verticalAlign: "middle" }} /> Add employee
+                  </UiButton>
                 )}
               </>
             }
-          >
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+ >
+
+              <UiTable>
                 <thead>
                   <tr>{["Name", "Designation", "Salary", "Weekly Off", "Paid Leave", "Status", "Total Paid", "Spent", "Last Payment", ""].map((h, i) => (
-                    <th key={h || i} style={{ ...S.th, fontSize: 10, whiteSpace: "nowrap" }}>{h}</th>
+                    <th key={h || i}>{h}</th>
                   ))}</tr>
                 </thead>
                 <tbody>
                   {employees.length === 0 ? (
-                    <tr><td colSpan={10} style={{ ...S.td, textAlign: "center", padding: 40, color: C.gray400 }}>No employees yet. Click "+ Add employee" to add one.</td></tr>
+                    <tr><Td colSpan={10} muted style={{ textAlign: "center" }}>No employees yet. Click "+ Add employee" to add one.</Td></tr>
                   ) : employees.map((emp, idx) => (
-                    <tr key={emp.id} style={{ background: idx % 2 === 0 ? C.white : C.gray50, borderBottom: `1px solid ${C.gray100}`, cursor: "pointer" }} onClick={() => { setDetailSpent(false); setDetailEmp(emp); }}>
-                      <td style={{ ...S.td, fontWeight: 600, color: C.gray800 }}>
-                        <PersonIcon fontSize="inherit" style={{ marginRight: 6, verticalAlign: "middle", color: C.gray400 }} />
+                    <tr key={emp.id} style={{ cursor: "pointer" }} onClick={() => { setDetailSpent(false); setDetailEmp(emp); }}>
+                      <td>
+                        <Icon name="person" style={{ marginRight: 6, verticalAlign: "middle", color: C.faint }} />
                         {emp.full_name}
                       </td>
-                      <td style={{ ...S.td, color: C.gray500 }}>{emp.designation || "—"}</td>
-                      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 700, color: Number(emp.monthly_salary) > 0 ? C.gray800 : C.gray400 }}>
+                      <Td muted>{emp.designation || "—"}</Td>
+                      <Td num strong tone={undefined}>
                         {Number(emp.monthly_salary) > 0 ? `${fmt0(emp.monthly_salary)}/mo` : "not set"}
-                      </td>
-                      <td style={{ ...S.td, color: C.gray500 }}>{weekdayLabel(emp.weekly_off_day)}</td>
-                      <td style={{ ...S.td, textAlign: "right", color: C.gray500 }}>
+                      </Td>
+                      <Td muted>{weekdayLabel(emp.weekly_off_day)}</Td>
+                      <Td num muted>
                         {Number(emp.paid_leave_per_month) > 0 ? `${Number(emp.paid_leave_per_month)} d/mo` : "—"}
-                      </td>
-                      <td style={S.td}>
+                      </Td>
+                      <td>
                         <Chip size="small" label={emp.status === "active" ? "Active" : "Inactive"}
-                          sx={{ background: emp.status === "active" ? "#ECFDF5" : C.gray100, color: emp.status === "active" ? C.green : C.gray500, fontWeight: 700, fontSize: 10 }} />
+                          sx={{ background: emp.status === "active" ? C.goodSoft : C.sunken, color: emp.status === "active" ? C.good : C.muted, fontWeight: 600, fontSize: 11 }} />
                       </td>
-                      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 700, color: C.gray800 }}>{fmt2(emp.total_paid)}</td>
-                      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 700, color: Number(emp.spent) > 0 ? C.red : C.gray400 }}>
+                      <Td num strong>{fmt2(emp.total_paid)}</Td>
+                      <Td num strong tone={Number(emp.spent) > 0 ? "bad" : undefined}>
                         {Number(emp.spent) > 0 ? fmt2(emp.spent) : "—"}
                         {canEdit && (
-                          <button
+                          <UiButton icon="add"
                             onClick={(e) => { e.stopPropagation(); setDetailSpent(true); setDetailEmp(emp); }}
-                            style={{ ...btn("secondary", "sm"), marginLeft: 8, padding: "1px 8px" }}
-                          >+ Spent</button>
+ size="sm" style={{ marginLeft: 8 }}
+ >Spent</UiButton>
                         )}
-                      </td>
-                      <td style={{ ...S.td, color: C.gray500 }}>{emp.last_payment_date || "—"}</td>
-                      <td style={{ ...S.td, whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
-                        <Tooltip title="Payslip, attendance & payments"><IconButton size="small" onClick={() => { setDetailSpent(false); setDetailEmp(emp); }}><PaymentsIcon fontSize="small" /></IconButton></Tooltip>
+                      </Td>
+                      <Td muted>{emp.last_payment_date || "—"}</Td>
+                      <Td nowrap onClick={(e) => e.stopPropagation()}>
+                        <Tooltip title="Payslip, attendance & payments"><IconButton size="small" onClick={() => { setDetailSpent(false); setDetailEmp(emp); }}><Icon name="payments" size={18} /></IconButton></Tooltip>
                         {canEdit && (
                           <>
-                            <Tooltip title="Edit"><IconButton size="small" onClick={() => { setEditingEmp(emp); setEmpDialogOpen(true); }}><EditIcon fontSize="small" /></IconButton></Tooltip>
-                            <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteEmployee(emp)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+                            <Tooltip title="Edit"><IconButton size="small" onClick={() => { setEditingEmp(emp); setEmpDialogOpen(true); }}><Icon name="edit" size={18} /></IconButton></Tooltip>
+                            <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteEmployee(emp)}><Icon name="trash" size={18} /></IconButton></Tooltip>
                           </>
                         )}
-                      </td>
+                      </Td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </UiTable>
+
           </SectionShell>
 
           {/* Holidays for the payroll month */}
@@ -1314,31 +1270,31 @@ export function EmployeesTab() {
             title={`Holidays · ${monthLabel(payrollMonth)}`}
             count={holidays.length}
             actions={canEdit && (
-              <button onClick={() => setHolidayDialogOpen(true)} style={btn("secondary", "sm")}>
-                <AddIcon fontSize="small" style={{ verticalAlign: "middle" }} /> Add holiday
-              </button>
+              <UiButton onClick={() => setHolidayDialogOpen(true)} size="sm">
+                <Icon name="add" size={18} style={{ verticalAlign: "middle" }} /> Add holiday
+              </UiButton>
             )}
-          >
+ >
             <div style={{ padding: 16, display: "flex", gap: 10, flexWrap: "wrap" }}>
               {holidays.length === 0 ? (
-                <div style={{ color: C.gray400, fontSize: 13 }}>
+                <div style={{ color: C.faint, fontSize: 13 }}>
                   No holidays in {monthLabel(payrollMonth)}. Weekly offs are set per employee and don't need listing here.
                 </div>
               ) : holidays.map((h) => (
                 <div key={h.id} style={{
-                  display: "flex", alignItems: "center", gap: 8, padding: "6px 12px", borderRadius: 20,
-                  background: h.scope === "business" ? "#F5F3FF" : "#FFF7ED",
-                  border: `1px solid ${h.scope === "business" ? "#DDD6FE" : "#FED7AA"}`,
+                  display: "flex", alignItems: "center", gap: 8, padding: "6px 12px", borderRadius: R.full,
+                  background: h.scope === "business" ? C.brandSoft : C.warnSoft,
+                  border: `1px solid ${h.scope === "business" ? C.brandSoft : C.warnLine}`,
                 }}>
-                  <EventBusyIcon fontSize="small" style={{ color: h.scope === "business" ? "#6D28D9" : "#C2410C" }} />
+                  <Icon name="calendar" size={18} style={{ color: h.scope === "business" ? C.brand : C.warn }} />
                   <div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: C.gray800 }}>{h.name}</div>
-                    <div style={{ fontSize: 11, color: C.gray500 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: C.ink }}>{h.name}</div>
+                    <div style={{ fontSize: 11, color: C.muted }}>
                       {h.date} · {h.scope === "business" ? "everyone" : h.employee_name}
                     </div>
                   </div>
                   {canEdit && (
-                    <IconButton size="small" onClick={() => deleteHoliday(h)}><DeleteIcon fontSize="small" /></IconButton>
+                    <IconButton size="small" onClick={() => deleteHoliday(h)}><Icon name="trash" size={18} /></IconButton>
                   )}
                 </div>
               ))}
@@ -1350,36 +1306,36 @@ export function EmployeesTab() {
             title="Owner Details"
             count={owners.length}
             actions={canEdit && (
-              <button onClick={() => { setEditingOwner(null); setOwnerDialogOpen(true); }} style={btn("secondary", "sm")}>
-                <AddIcon fontSize="small" style={{ verticalAlign: "middle" }} /> Add owner
-              </button>
+              <UiButton onClick={() => { setEditingOwner(null); setOwnerDialogOpen(true); }} size="sm">
+                <Icon name="add" size={18} style={{ verticalAlign: "middle" }} /> Add owner
+              </UiButton>
             )}
-          >
+ >
             <div style={{ padding: 16, display: "flex", gap: 14, flexWrap: "wrap" }}>
               {owners.length === 0 ? (
-                <div style={{ color: C.gray400, fontSize: 13, padding: "10px 4px" }}>No owner details on file yet.</div>
+                <div style={{ color: C.faint, fontSize: 13, padding: "10px 4px" }}>No owner details on file yet.</div>
               ) : owners.map((o) => (
-                <div key={o.id} style={{ ...S.card, flex: "1 1 260px", minWidth: 240 }}>
+                <Card key={o.id} style={{ flex: "1 1 260px", minWidth: 240 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 14, color: C.gray800 }}>{o.name}</div>
-                      {o.ownership_percent && <div style={{ fontSize: 11, color: C.gray400 }}>{o.ownership_percent}% ownership</div>}
+                      <div style={{ fontWeight: 600, fontSize: 14, color: C.ink }}>{o.name}</div>
+                      {o.ownership_percent && <div style={{ fontSize: 11, color: C.faint }}>{o.ownership_percent}% ownership</div>}
                     </div>
                     {canEdit && (
                       <div>
-                        <IconButton size="small" onClick={() => { setEditingOwner(o); setOwnerDialogOpen(true); }}><EditIcon fontSize="small" /></IconButton>
-                        <IconButton size="small" onClick={() => deleteOwner(o)}><DeleteIcon fontSize="small" /></IconButton>
+                        <IconButton size="small" onClick={() => { setEditingOwner(o); setOwnerDialogOpen(true); }}><Icon name="edit" size={18} /></IconButton>
+                        <IconButton size="small" onClick={() => deleteOwner(o)}><Icon name="trash" size={18} /></IconButton>
                       </div>
                     )}
                   </div>
-                  <div style={{ fontSize: 12, color: C.gray500, marginTop: 8, lineHeight: 1.6 }}>
-                    {o.phone && <div>📞 {o.phone}</div>}
-                    {o.email && <div>✉ {o.email}</div>}
+                  <div style={{ fontSize: 12, color: C.muted, marginTop: 8, lineHeight: 1.6 }}>
+                    {o.phone && <div>{o.phone}</div>}
+                    {o.email && <div>{o.email}</div>}
                     {o.pan && <div>PAN: {o.pan}</div>}
                     {(o.city || o.state) && <div>{[o.city, o.state].filter(Boolean).join(", ")}</div>}
                     {o.bank_name && <div>{o.bank_name} {o.account_number ? `··· ${String(o.account_number).slice(-4)}` : ""}</div>}
                   </div>
-                </div>
+                </Card>
               ))}
             </div>
           </SectionShell>

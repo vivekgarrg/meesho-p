@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { API, C, S, btn } from "../../App";
+import { Button, C, Icon, R } from "../../ui";
+import { API } from "../../lib/apiBase";
+import { S } from "../../legacy";
 import { fmtDay } from "./OrderScanTab";
 
 /*
@@ -29,24 +31,24 @@ export function useWide(min = 1280) {
 }
 
 export const PLATFORM_TABS = [
-  { key: "meesho", label: "Meesho returns", short: "Meesho", color: "#9F1F63", bg: "#FDF2F8", border: "#F9A8D4" },
-  { key: "flipkart", label: "Flipkart returns", short: "Flipkart", color: "#1D4ED8", bg: "#EFF6FF", border: "#93C5FD" },
+  { key: "meesho", label: "Meesho returns", short: "Meesho", color: C.brand, bg: C.brandSoft, border: C.brandLine },
+  { key: "flipkart", label: "Flipkart returns", short: "Flipkart", color: C.info, bg: C.infoSoft, border: C.infoLine },
 ];
 
 /** Meesho's returns or Flipkart's — each its own desk. */
 export function PlatformTabs({ platform, onPick, compact }) {
   return (
     <div role="tablist" aria-label="Marketplace" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, padding: 4,
-      background: C.gray100, borderRadius: 14 }}>
+      background: C.sunken, borderRadius: R.lg }}>
       {PLATFORM_TABS.map((t) => {
         const on = platform === t.key;
         return (
           <button key={t.key} role="tab" aria-selected={on} onClick={() => onPick(t.key)} className="os-btn"
-            style={{ minHeight: compact ? 40 : 46, borderRadius: 11, cursor: "pointer", fontFamily: "inherit",
-              fontSize: compact ? 14 : 15, fontWeight: 900, border: on ? `2px solid ${t.border}` : "2px solid transparent",
-              background: on ? C.white : "transparent", color: on ? t.color : C.gray500,
-              boxShadow: on ? "0 2px 8px rgba(0,0,0,.08)" : "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-            <span aria-hidden style={{ width: 10, height: 10, borderRadius: 99, background: on ? t.color : C.gray300 }} />
+            style={{ minHeight: compact ? 40 : 46, borderRadius: R.md, cursor: "pointer",
+              fontSize: compact ? 14 : 16, fontWeight: 700, border: on ? `2px solid ${t.border}` : "2px solid transparent",
+              background: on ? C.surface : "transparent", color: on ? t.color : C.muted,
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+            <span aria-hidden style={{ width: 10, height: 10, borderRadius: R.full, background: on ? t.color : C.lineStrong }} />
             {compact ? t.short : t.label}
           </button>
         );
@@ -72,11 +74,11 @@ export function DamageDialog({ desk }) {
     <div role="dialog" aria-modal="true" aria-label="Packet damaged or tampered" onClick={saving ? undefined : desk.closeDamage}
       style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(15,23,42,.55)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
       <div onClick={(e) => e.stopPropagation()}
-        style={{ background: C.white, width: "100%", maxWidth: 520, borderRadius: "18px 18px 0 0", padding: "18px 16px calc(16px + env(safe-area-inset-bottom))",
-          display: "flex", flexDirection: "column", gap: 12, borderTop: "6px solid #F59E0B", maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box" }}>
-        <div style={{ fontSize: 18, fontWeight: 900, color: "#92400E" }}>⚠ Packet damaged / tampered</div>
-        {f.label && <div style={{ fontFamily: "monospace", fontSize: 13.5, fontWeight: 700, color: C.gray700, wordBreak: "break-all" }}>{f.label}</div>}
-        <div style={{ fontSize: 13, color: C.gray600 }}>
+        style={{ background: C.surface, width: "100%", maxWidth: 520, borderRadius: "18px 18px 0 0", padding: "18px 16px calc(16px + env(safe-area-inset-bottom))",
+          display: "flex", flexDirection: "column", gap: 12, maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box" }}>
+        <div style={{ fontSize: 20, fontWeight: 700, color: C.warn }}>Packet damaged / tampered</div>
+        {f.label && <div style={{ fontSize: 13, fontWeight: 600, color: C.ink2, wordBreak: "break-all" }}>{f.label}</div>}
+        <div style={{ fontSize: 13, color: C.ink2 }}>
           {f.scanId ? "" : "It is received now and marked damaged. "}It shows on the <b>Damaged</b> tab, to raise with the delivery boy in the evening.
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -84,21 +86,21 @@ export function DamageDialog({ desk }) {
             const on = picked.includes(n);
             return (
               <button key={n} onClick={() => toggle(n)} aria-pressed={on} className="os-btn"
-                style={{ minHeight: 40, padding: "8px 12px", borderRadius: 999, fontFamily: "inherit", fontSize: 13.5, fontWeight: 700, cursor: "pointer",
-                  border: `1.5px solid ${on ? "#D97706" : C.gray200}`, background: on ? "#FEF3C7" : C.white, color: on ? "#92400E" : C.gray700 }}>
-                {on ? "✓ " : ""}{n}
+                style={{ minHeight: 40, padding: "8px 12px", borderRadius: R.full, fontSize: 13, fontWeight: 600, cursor: "pointer",
+                  border: `1px solid ${on ? C.warn : C.line}`, background: on ? C.warnLine : C.surface, color: on ? C.warn : C.ink2 }}>
+                {on ? "" : ""}{n}
               </button>
             );
           })}
         </div>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Anything else (optional)" aria-label="Note"
-          onKeyDown={(e) => { if (e.key === "Enter") save(); }} className="os-in" style={{ ...S.inp, minHeight: 46, fontSize: 15 }} />
+          onKeyDown={(e) => { if (e.key === "Enter") save(); }} className="os-in" style={{ ...S.inp, minHeight: 46, fontSize: 16 }} />
         <div style={{ display: "flex", gap: 8 }}>
-          <button onClick={desk.closeDamage} disabled={saving} className="os-btn" style={{ ...btn("ghost", "md"), flex: 1, minHeight: 50 }}>Cancel</button>
-          <button onClick={save} disabled={saving} className="os-btn"
-            style={{ ...btn("primary", "md"), flex: 2, minHeight: 50, background: "#D97706", borderColor: "#D97706", fontSize: 15.5 }}>
-            {saving ? "Saving…" : "⚠ Mark damaged"}
-          </button>
+          <Button onClick={desk.closeDamage} disabled={saving} className="os-btn" style={{ flex: 1 }}>Cancel</Button>
+          <Button icon="alert" onClick={save} disabled={saving} className="os-btn"
+ variant="primary" style={{ flex: 2 }}>
+            {saving ? "Saving…" : "Mark damaged"}
+          </Button>
         </div>
       </div>
     </div>
@@ -127,17 +129,17 @@ export function FlipkartSync({ desk }) {
     } catch { setNote("Network error — try again."); } finally { setBusy(false); }
   };
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12.5, color: C.gray600 }}>
-      <span style={{ fontWeight: 800, color: "#1D4ED8" }}>Flipkart returns</span>
+    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13, color: C.ink2 }}>
+      <span style={{ fontWeight: 600, color: C.info }}>Flipkart returns</span>
       {accounts.map((a) => (
-        <span key={a.business_id} title={a.message || ""} style={{ color: /couldn't|logged out/i.test(a.message || "") ? C.red : C.gray600 }}>
+        <span key={a.business_id} title={a.message || ""} style={{ color: /couldn't|logged out/i.test(a.message || "") ? C.bad : C.ink2 }}>
           {accounts.length > 1 ? `${a.business}: ` : ""}read {ago(a.synced_at)}{/couldn't|logged out/i.test(a.message || "") ? ` — ${a.message}` : ""}
         </span>
       ))}
-      <button onClick={run} disabled={busy} className="os-btn" style={{ ...btn("ghost", "sm"), minHeight: 30 }}>
-        {busy ? "Reading Flipkart…" : "↻ Sync now"}
-      </button>
-      {note && <span style={{ fontWeight: 700, color: C.gray700 }}>{note}</span>}
+      <Button icon="refresh" onClick={run} disabled={busy} className="os-btn" size="sm">
+        {busy ? "Reading Flipkart…" : "Sync now"}
+      </Button>
+      {note && <span style={{ fontWeight: 600, color: C.ink2 }}>{note}</span>}
     </div>
   );
 }
@@ -155,14 +157,14 @@ export function DaySelect({ desk, style }) {
 export function DamageLatest({ desk, dark }) {
   const l = desk.latest;
   if (!l?.scanId || desk.busy) return null;
-  const base = { width: "100%", minHeight: 50, borderRadius: 12, fontFamily: "inherit", fontSize: 15.5, fontWeight: 800, cursor: "pointer" };
+  const base = { width: "100%", minHeight: 50, borderRadius: R.lg, fontSize: 16, fontWeight: 600, cursor: "pointer" };
   return l.damaged ? (
     <button onClick={() => desk.markDamaged(l.scanId, false)} className="os-btn"
-      style={{ ...base, background: dark ? "rgba(245,158,11,.18)" : "#FFFBEB", color: dark ? "#FCD34D" : "#92400E", border: "2px solid #F59E0B" }}>
-      ⚠ Marked damaged — tap to undo</button>
+      style={{ ...base, background: dark ? "rgba(245,158,11,.18)" : C.warnSoft, color: dark ? C.warn : C.warn, border: `2px solid ${C.warn}` }}>
+      Marked damaged — tap to undo</button>
   ) : (
     <button onClick={() => desk.markDamaged(l.scanId, true, l.label)} className="os-btn"
-      style={{ ...base, background: "#F59E0B", color: "#1F1300", border: "2px solid #D97706" }}>⚠ Packet damaged / tampered</button>
+      style={{ ...base, background: C.warn, color: C.warn, border: `2px solid ${C.warn}` }}>Packet damaged / tampered</button>
   );
 }
 
@@ -170,11 +172,11 @@ export function DamageLatest({ desk, dark }) {
 export function DamagedBanner({ n, onOpen, compact }) {
   if (!n) return null;
   return (
-    <button onClick={onOpen} className="os-btn" style={{ textAlign: "left", cursor: "pointer", fontFamily: "inherit", background: "#FFFBEB",
-      border: "1.5px solid #FCD34D", borderRadius: 12, padding: compact ? "8px 12px" : "10px 14px", color: "#92400E", display: "flex", gap: 10, alignItems: "center" }}>
-      <span style={{ fontSize: 18 }}>🚩</span>
-      <span style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>{n} damaged packet{n === 1 ? "" : "s"} to mark tampered with the delivery boy</span>
-      <span style={{ fontSize: 12.5, fontWeight: 800 }}>View →</span>
+    <button onClick={onOpen} className="os-btn" style={{ textAlign: "left", cursor: "pointer", background: C.warnSoft,
+      border: `1px solid ${C.warn}`, borderRadius: R.lg, padding: compact ? "8px 12px" : "10px 14px", color: C.warn, display: "flex", gap: 10, alignItems: "center" }}>
+      <Icon name="alert" size={24} />
+      <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{n} damaged packet{n === 1 ? "" : "s"} to mark tampered with the delivery boy</span>
+      <span style={{ fontSize: 13, fontWeight: 600 }}>View →</span>
     </button>
   );
 }

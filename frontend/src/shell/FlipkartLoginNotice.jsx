@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { API, C, S, btn } from "../App";
+import { API } from "../lib/apiBase";
+import { Button, Icon, Input } from "../ui";
 
 /**
  * On every page: each Flipkart Seller Hub login of this person's businesses that
@@ -10,6 +11,9 @@ import { API, C, S, btn } from "../App";
  * enter the OTP right here (or have a new one sent); others are asked to tell
  * an admin. Nothing shows when every login is open, or for whoever can't open
  * the Flipkart page.
+ *
+ * One line, so it never pushes the page away; it opens by itself for an admin
+ * while an OTP is waiting to be entered.
  */
 
 const at = (iso) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "");
@@ -19,8 +23,9 @@ const since = (iso) => {
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 };
 
-export default function FlipkartLoginBanner() {
+export function FlipkartLoginNotice() {
   const [d, setD] = useState(null);
+  const [choice, setChoice] = useState(null); // null until someone opens or shuts it
   const load = useCallback(async () => {
     const res = await fetch(`${API}/flipkart-seller/login-state/`).catch(() => null);
     setD(res?.ok ? await res.json().catch(() => null) : null);
@@ -32,14 +37,21 @@ export default function FlipkartLoginBanner() {
   }, [load]);
 
   if (!d?.accounts?.length) return null;
+  const waiting = d.accounts.some((a) => a.status === "OTP_SENT");
+  const open = choice ?? (waiting && d.is_admin);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
-      {d.accounts.map((a) => <Row key={a.business} a={a} admin={d.is_admin} reload={load} />)}
+    <div className="sh-login" role="alert">
+      <button type="button" className="sh-login__head" aria-expanded={open} onClick={() => setChoice(!open)}>
+        <Icon name="key" size={18} />
+        <span><b>Flipkart is logged out</b> — {d.accounts.map((a) => a.business_name).join(", ")}{waiting && !open ? (d.is_admin ? " · an OTP is waiting to be entered" : " · an OTP was sent") : ""}</span>
+        <Icon name={open ? "up" : "down"} size={18} />
+      </button>
+      {open && d.accounts.map((a) => <Login key={a.business} a={a} admin={d.is_admin} reload={load} />)}
     </div>
   );
 }
 
-function Row({ a, admin, reload }) {
+function Login({ a, admin, reload }) {
   const [otp, setOtp] = useState("");
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -54,8 +66,8 @@ function Row({ a, admin, reload }) {
       });
       const r = await res.json().catch(() => ({}));
       if (!res.ok) setMsg({ bad: true, text: r.error || "That didn't work — try again." });
-      else if (key === "otp") { setOtp(""); setMsg({ text: "Logged in to Flipkart again ✓" }); }
-      else setMsg({ text: r.result === "logged_in" ? "Logged in again — no OTP was needed ✓" : "A new OTP was sent to the phone." });
+      else if (key === "otp") { setOtp(""); setMsg({ text: "Logged in to Flipkart again." }); }
+      else setMsg({ text: r.result === "logged_in" ? "Logged in again — no OTP was needed." : "A new OTP was sent to the phone." });
       await reload();
     } catch { setMsg({ bad: true, text: "Network error." }); }
     finally { setBusy(null); }
@@ -68,37 +80,27 @@ function Row({ a, admin, reload }) {
       : <>Flipkart ended the session {since(a.logged_out_at)}{a.message && /Couldn't log in again/.test(a.message) ? ` — ${a.message}` : " — sending a new OTP to the phone…"}</>;
 
   return (
-    <div role="alert" style={{
-      display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 14px", borderRadius: 10,
-      background: C.redLight, border: `1px solid ${C.redBorder}`, fontSize: 13, color: C.gray800,
-    }}>
-      <span aria-hidden style={{ fontSize: 18 }}>🔑</span>
-      <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: "1 1 280px", minWidth: 0 }}>
-        <b style={{ color: C.red }}>Flipkart is logged out — {a.business_name}</b>
-        <span>
-          {text} Nothing is read, accepted or printed for its Flipkart orders until then.
-          {waiting && a.next_otp_at && <span style={{ color: C.gray500 }}> If it isn't entered, a new OTP is sent by itself at {at(a.next_otp_at)}.</span>}
-        </span>
-        {msg && <span style={{ fontWeight: 700, color: msg.bad ? C.red : C.green }}>{msg.text}</span>}
+    <div className="sh-login__row">
+      <div>
+        <b>{a.business_name}</b> — {text} Nothing is read, accepted or printed for its Flipkart orders until then.
+        {waiting && a.next_otp_at && <span className="ui-muted"> If it isn't entered, a new OTP is sent by itself at {at(a.next_otp_at)}.</span>}
+        {msg && <div className={msg.bad ? "ui-bad" : "ui-good"} style={{ fontWeight: 600 }}>{msg.text}</div>}
       </div>
       {admin ? (
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <div className="ui-actions">
           {waiting && (
-            <form onSubmit={(e) => { e.preventDefault(); post("otp", "otp/", { otp }); }} style={{ display: "flex", gap: 8 }}>
-              <input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric"
-                autoComplete="one-time-code" placeholder="OTP" aria-label={`Flipkart OTP for ${a.business_name}`}
-                style={{ ...S.inp, width: 110, fontFamily: "monospace", letterSpacing: ".15em", fontSize: 15, padding: "7px 10px" }} />
-              <button type="submit" disabled={!!busy || otp.length < 4} style={btn("primary", "sm")}>{busy === "otp" ? "Checking…" : "Log in"}</button>
+            <form onSubmit={(e) => { e.preventDefault(); post("otp", "otp/", { otp }); }}>
+              <Input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" mono size="sm"
+                autoComplete="one-time-code" placeholder="OTP" aria-label={`Flipkart OTP for ${a.business_name}`} style={{ width: 104 }} />
+              <Button type="submit" variant="primary" size="sm" disabled={!!busy || otp.length < 4} loading={busy === "otp"}>Log in</Button>
             </form>
           )}
-          <button type="button" onClick={() => post("resend", "resend/")} disabled={!!busy} style={btn("ghost", "sm")}>
-            {busy === "resend" ? "Sending…" : waiting || refused ? "Send OTP again" : "Send OTP now"}
-          </button>
-          {refused && <Link to="/flipkart-seller" style={{ fontSize: 12.5, color: C.gray600 }}>Logins</Link>}
+          <Button size="sm" onClick={() => post("resend", "resend/")} disabled={!!busy} loading={busy === "resend"}>
+            {waiting || refused ? "Send OTP again" : "Send OTP now"}
+          </Button>
+          {refused && <Link to="/flipkart-seller">Logins</Link>}
         </div>
-      ) : (
-        <span style={{ fontSize: 12.5, color: C.gray600 }}>Ask an admin to enter the OTP.</span>
-      )}
+      ) : <span className="ui-muted">Ask an admin to enter the OTP.</span>}
     </div>
   );
 }

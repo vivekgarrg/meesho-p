@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { API, C, S, btn, CHART_COLORS, SectionHeader } from "../../App";
+import { Button, C, CHART_COLORS, Card, Field, Input, R, SectionTitle, Table, Textarea, confirm } from "../../ui";
+import { API } from "../../lib/apiBase";
+import { btn } from "../../legacy";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBusiness } from "../../contexts/BusinessContext";
 
@@ -247,7 +249,7 @@ export default function BusinessProfilePage() {
   };
 
   if (!activeBusiness) {
-    return <div style={S.card}>No active business selected.</div>;
+    return <Card>No active business selected.</Card>;
   }
 
   const canEdit = user?.role === "super_admin";
@@ -255,34 +257,34 @@ export default function BusinessProfilePage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div style={{ ...S.card, display: "flex", alignItems: "center", gap: 16 }}>
+      <Card style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <div
           style={{
             width: 56, height: 56, borderRadius: "50%", background: color,
             display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: 20, fontWeight: 800, color: "#fff", flexShrink: 0,
+            fontSize: 20, fontWeight: 600, color: C.onBrand, flexShrink: 0,
           }}
-        >
+ >
           {initialsOf(activeBusiness.name)}
         </div>
         <div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: C.gray800 }}>{activeBusiness.name}</div>
-          <div style={{ fontSize: 12, color: C.gray400 }}>
+          <div style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>{activeBusiness.name}</div>
+          <div style={{ fontSize: 12, color: C.faint }}>
             {activeBusiness.is_active ? "Active" : "Inactive"} · Business #{activeBusiness.id}
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* ── Calculation settings ───────────────────────────────────────── */}
-      <div style={S.card}>
-        <SectionHeader title="Profit calculation — all switches" />
+      <Card>
+        <SectionTitle>Profit calculation — all switches</SectionTitle>
         {(() => {
           const FlagRow = ({ checked, onChange, title, help, first }) => (
             <label style={{
               display: "flex", alignItems: "flex-start", gap: 12, cursor: canEdit ? "pointer" : "default",
-              padding: "12px 14px", borderRadius: 10, marginTop: first ? 0 : 10,
-              border: `1px solid ${checked ? C.greenBorder : C.border}`,
-              background: checked ? C.greenLight : C.gray50,
+              padding: "12px 14px", borderRadius: R.md, marginTop: first ? 0 : 10,
+              border: `1px solid ${checked ? C.goodLine : C.line}`,
+              background: checked ? C.goodSoft : C.subtle,
               opacity: canEdit ? 1 : 0.75,
             }}>
               <input
@@ -291,16 +293,16 @@ export default function BusinessProfilePage() {
                 checked={checked}
                 onChange={(e) => onChange(e.target.checked)}
                 style={{ width: 18, height: 18, marginTop: 2, cursor: canEdit ? "pointer" : "default", flexShrink: 0 }}
-              />
+ />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: C.gray800 }}>{title}</div>
-                <div style={{ fontSize: 12, color: C.gray500, marginTop: 3 }}>{help}</div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>{title}</div>
+                <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>{help}</div>
               </div>
             </label>
           );
           return (
             <>
-              <div style={{ fontSize: 11, fontWeight: 700, color: C.gray400, letterSpacing: "0.07em", textTransform: "uppercase", marginBottom: 8 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: 8 }}>
                 Deductions from net profit
               </div>
               {PROFIT_FLAGS.map((f, i) => (
@@ -309,22 +311,22 @@ export default function BusinessProfilePage() {
               ))}
               {cost && (
                 <>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: C.gray400, letterSpacing: "0.07em", textTransform: "uppercase", margin: "18px 0 8px" }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, margin: "18px 0 8px" }}>
                     Packaging & tax
                   </div>
                   <div style={{
-                    padding: "12px 14px", borderRadius: 10, border: `1px solid ${C.border}`,
-                    background: C.gray50, opacity: canEdit ? 1 : 0.75,
+                    padding: "12px 14px", borderRadius: R.md, border: `1px solid ${C.line}`,
+                    background: C.subtle, opacity: canEdit ? 1 : 0.75,
                   }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: C.gray800 }}>Charge packaging on these order outcomes</div>
-                    <div style={{ fontSize: 12, color: C.gray500, margin: "3px 0 10px" }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>Charge packaging on these order outcomes</div>
+                    <div style={{ fontSize: 12, color: C.muted, margin: "3px 0 10px" }}>
                       A box is used the moment an order is packed. Tick the outcomes whose packaging cost counts against profit.
                     </div>
                     <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
                       {(cost.available_statuses || []).map(({ value, label }) => {
                         const on = (cost.packaging_statuses || []).includes(value);
                         return (
-                          <label key={value} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: C.gray800, cursor: canEdit ? "pointer" : "default" }}>
+                          <label key={value} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: C.ink, cursor: canEdit ? "pointer" : "default" }}>
                             <input
                               type="checkbox" checked={on} disabled={!canEdit || profileSaving}
                               onChange={(e) => saveCost({
@@ -332,7 +334,7 @@ export default function BusinessProfilePage() {
                                   ? [...(cost.packaging_statuses || []), value]
                                   : (cost.packaging_statuses || []).filter((x) => x !== value),
                               })}
-                            />
+ />
                             {label}
                           </label>
                         );
@@ -349,41 +351,38 @@ export default function BusinessProfilePage() {
           );
         })()}
         {!canEdit && (
-          <div style={{ fontSize: 12, color: C.gray400, marginTop: 8 }}>
+          <div style={{ fontSize: 12, color: C.faint, marginTop: 8 }}>
             Only a super admin can change these settings.
           </div>
         )}
         {profileMsg && (
           <div style={{
-            marginTop: 10, fontSize: 12, fontWeight: 600,
-            color: profileMsg.type === "success" ? C.green : C.red,
+            marginTop: 10, fontSize: 12, fontWeight: 500,
+            color: profileMsg.type === "success" ? C.good : C.bad,
           }}>
             {profileMsg.text}
           </div>
         )}
-      </div>
+      </Card>
 
       {/* ── Data & cache ───────────────────────────────────────────────── */}
-      <div style={S.card}>
-        <SectionHeader
-          title="Data & speed"
-          actions={(
+      <Card>
+        <SectionTitle actions={(
             <button
               onClick={() => refreshData("business")}
               disabled={refreshing}
               style={{ ...btn("primary", "md"), opacity: refreshing ? 0.7 : 1 }}
-            >
+ >
               {refreshing ? "Refreshing…" : "🔄 Refresh data"}
             </button>
-          )}
-        />
-        <div style={{ fontSize: 13, color: C.gray600, lineHeight: 1.7 }}>
+          )}>Data & speed</SectionTitle>
+        <div style={{ fontSize: 13, color: C.ink2, lineHeight: 1.7 }}>
           To keep screens fast, answers are remembered until your data changes. They refresh
           <b> automatically </b>after every upload, order update or edit, and expire on their own
           after {cacheInfo ? Math.round(cacheInfo.ttl_seconds / 60) : 15} minutes. If a number ever looks out of date, press
           <b> Refresh data </b>to recompute everything for this business now.
         </div>
-        <div style={{ fontSize: 12, color: C.gray400, marginTop: 8 }}>
+        <div style={{ fontSize: 12, color: C.faint, marginTop: 8 }}>
           {cacheInfo?.enabled === false
             ? "Caching is switched off on this server."
             : cacheInfo?.last_change
@@ -391,120 +390,113 @@ export default function BusinessProfilePage() {
               : ""}
         </div>
         {user?.role === "super_admin" && (
-          <button
-            onClick={() => { if (window.confirm("Refresh data for every business?")) refreshData("all"); }}
+          <Button
+            onClick={async () => { if (await confirm("Refresh data for every business?")) refreshData("all"); }}
             disabled={refreshing}
-            style={{ ...btn("secondary", "sm"), marginTop: 10, opacity: refreshing ? 0.7 : 1 }}
-          >
+ size="sm" style={{ marginTop: 10 }}
+ >
             Refresh all businesses
-          </button>
+          </Button>
         )}
         {cacheMsg && (
           <div style={{
-            marginTop: 10, fontSize: 12, fontWeight: 600,
-            color: cacheMsg.type === "success" ? C.green : C.red,
+            marginTop: 10, fontSize: 12, fontWeight: 500,
+            color: cacheMsg.type === "success" ? C.good : C.bad,
           }}>
             {cacheMsg.text}
           </div>
         )}
-      </div>
+      </Card>
 
       {/* ── Business details ───────────────────────────────────────────── */}
-      <div style={S.card}>
-        <SectionHeader
-          title="Business details"
-          actions={canEdit ? (
+      <Card>
+        <SectionTitle actions={canEdit ? (
             <button
               onClick={() => saveProfile({})}
               disabled={profileSaving}
               style={{ ...btn("primary", "md"), opacity: profileSaving ? 0.7 : 1 }}
-            >
+ >
               {profileSaving ? "Saving…" : "Save details"}
             </button>
-          ) : undefined}
-        />
+          ) : undefined}>Business details</SectionTitle>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
           {PROFILE_FIELDS.map(({ key, label, type }) => (
             <div key={key} style={type === "textarea" ? { gridColumn: "1 / -1" } : undefined}>
-              <label style={S.label}>{label}</label>
+              <label className="ui-field__label">{label}</label>
               {type === "textarea" ? (
-                <textarea
-                  style={{ ...S.inp, minHeight: 70, resize: "vertical" }}
+                <Textarea
+ style={{ minHeight: 70, resize: "vertical" }}
                   disabled={!canEdit}
                   value={profile?.[key] ?? ""}
                   onChange={(e) => setProfile((prev) => ({ ...(prev || {}), [key]: e.target.value }))}
-                />
+ />
               ) : (
-                <input
-                  style={S.inp}
+                <Input
                   disabled={!canEdit}
                   value={profile?.[key] ?? ""}
                   onChange={(e) => setProfile((prev) => ({ ...(prev || {}), [key]: e.target.value }))}
-                />
+ />
               )}
             </div>
           ))}
         </div>
-      </div>
+      </Card>
 
-      <div style={S.card}>
-        <SectionHeader title="Members" count={members.length} />
+      <Card>
+        <SectionTitle count={members.length}>Members</SectionTitle>
         {loading ? (
-          <div style={{ color: C.gray400, fontSize: 13 }}>Loading…</div>
+          <div style={{ color: C.faint, fontSize: 13 }}>Loading…</div>
         ) : error ? (
-          <div style={{ color: C.red, fontSize: 13 }}>{error}</div>
+          <div style={{ color: C.bad, fontSize: 13 }}>{error}</div>
         ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+
+            <Table>
               <thead>
                 <tr>
-                  <th style={S.th}>Username</th>
-                  <th style={S.th}>Email</th>
-                  <th style={S.th}>Role</th>
+                  <th>Username</th>
+                  <th>Email</th>
+                  <th>Role</th>
                 </tr>
               </thead>
               <tbody>
                 {members.map((m) => (
                   <tr key={m.id}>
-                    <td style={S.td}>{m.user.username}</td>
-                    <td style={S.td}>{m.user.email || "—"}</td>
-                    <td style={S.td}>{m.user.role}</td>
+                    <td>{m.user.username}</td>
+                    <td>{m.user.email || "—"}</td>
+                    <td>{m.user.role}</td>
                   </tr>
                 ))}
                 {members.length === 0 && (
                   <tr>
-                    <td style={S.td} colSpan={3}>No members yet.</td>
+                    <td colSpan={3}>No members yet.</td>
                   </tr>
                 )}
               </tbody>
-            </table>
-          </div>
+            </Table>
+
         )}
-      </div>
+      </Card>
 
       {user?.role === "super_admin" && (
-        <div style={S.card}>
-          <p style={S.cardTitle}>Assign user to this business</p>
+        <Card title="Assign user to this business">
           <form onSubmit={handleAssign} style={{ display: "flex", alignItems: "flex-end", gap: 10 }}>
-            <div style={{ maxWidth: 200 }}>
-              <label style={S.label}>User ID</label>
-              <input
-                style={S.inp}
+            <Field label="User ID" style={{ maxWidth: 200 }}>
+              <Input
                 type="number"
                 min="1"
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
                 required
-              />
-            </div>
-            <button type="submit" disabled={assigning} style={{ ...btn("primary", "md"), opacity: assigning ? 0.7 : 1 }}>
+ />
+            </Field>
+            <Button type="submit" disabled={assigning} variant="primary">
               {assigning ? "Assigning…" : "Assign"}
-            </button>
+            </Button>
           </form>
           {assignError && (
-            <div style={{ marginTop: 10, fontSize: 12, color: C.red }}>{assignError}</div>
+            <div style={{ marginTop: 10, fontSize: 12, color: C.bad }}>{assignError}</div>
           )}
-        </div>
+        </Card>
       )}
     </div>
   );

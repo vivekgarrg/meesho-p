@@ -1,11 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { API, C } from "../../App";
-import {
-  Alert, Box, Button, Chip, MenuItem, Paper, Table, TableBody, TableCell,
-  TableHead, TableRow, TextField, Typography, CircularProgress,
-} from "@mui/material";
-import DownloadIcon from "@mui/icons-material/Download";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+import { C, Icon, MONO, R, Spinner } from "../../ui";
+import { API } from "../../lib/apiBase";
+import { Alert, Box, Button, Chip, MenuItem, Paper, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from "@mui/material";
 
 /*
  * BREACHED ORDERS
@@ -70,18 +66,18 @@ export function BreachedOrdersTab() {
     <Box sx={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       <Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: "9px" }}>
-          <WarningAmberIcon sx={{ color: C.amber, fontSize: 21 }} />
-          <Typography sx={{ fontSize: 19, fontWeight: 800, color: C.gray800 }}>Breached Orders</Typography>
+          <Icon name="alert" size={20} style={{ color: C.warn }} />
+          <Typography sx={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Breached Orders</Typography>
         </Box>
-        <Typography sx={{ fontSize: 12, color: C.gray400, mt: "3px" }}>
+        <Typography sx={{ fontSize: 12, color: C.faint, mt: "3px" }}>
           Still "Ready to Ship" {data?.breach_days ?? 2}+ days after the order date — download the sheet and
           upload it straight to Meesho to raise a non-pickup escalation.
         </Typography>
       </Box>
 
-      {error && <Alert severity="error" sx={{ borderRadius: "10px" }} onClose={() => setError("")}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ borderRadius: R.md }} onClose={() => setError("")}>{error}</Alert>}
 
-      <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", p: "16px 18px" }}>
+      <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: "16px 18px" }}>
         <Box sx={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
           <TextField select size="small" label="Courier" value={courier}
             onChange={(e) => setCourier(e.target.value)}
@@ -92,15 +88,14 @@ export function BreachedOrdersTab() {
             ))}
           </TextField>
           <Button onClick={download} disabled={downloading || !rows.length}
-            sx={{ textTransform: "none", fontWeight: 800, fontSize: 14, px: "22px", py: "9px",
-                  color: "#fff", bgcolor: C.orange, borderRadius: "10px",
-                  boxShadow: "0 3px 12px rgba(109,40,217,0.28)",
-                  "&:hover": { bgcolor: C.orange, filter: "brightness(0.94)" },
-                  "&.Mui-disabled": { bgcolor: C.gray300, color: "#fff" } }}>
-            <DownloadIcon sx={{ fontSize: 18, mr: "6px" }} />
+            sx={{ textTransform: "none", fontWeight: 600, fontSize: 14, px: "22px", py: "9px",
+                  color: C.onBrand, bgcolor: C.brand, borderRadius: R.md,
+                  "&:hover": { bgcolor: C.brand, filter: "brightness(0.94)" },
+                  "&.Mui-disabled": { bgcolor: C.lineStrong, color: C.onBrand } }}>
+            <Icon name="download" size={20} style={{ mr: "6px" }} />
             {downloading ? "Preparing…" : `Download ${courier ? `${courier} ` : ""}sheet`}
           </Button>
-          <Typography sx={{ fontSize: 11, color: C.gray400 }}>
+          <Typography sx={{ fontSize: 11, color: C.faint }}>
             Matches Meesho's own "orders not picked up" template — one Sub Order Num column, ready to re-upload.
           </Typography>
         </Box>
@@ -111,9 +106,9 @@ export function BreachedOrdersTab() {
               <Chip key={c} label={`${c}: ${data.by_courier[c]}`} size="small"
                 onClick={() => setCourier(c === courier ? "" : c)}
                 sx={{
-                  fontSize: 12, fontWeight: 600,
-                  bgcolor: c === courier ? C.orange : C.gray100,
-                  color: c === courier ? "#fff" : C.gray700,
+                  fontSize: 12, fontWeight: 500,
+                  bgcolor: c === courier ? C.brand : C.sunken,
+                  color: c === courier ? C.onBrand : C.ink2,
                   cursor: "pointer",
                 }} />
             ))}
@@ -122,10 +117,10 @@ export function BreachedOrdersTab() {
       </Paper>
 
       {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", p: "40px" }}><CircularProgress sx={{ color: C.orange }} /></Box>
+        <Box sx={{ display: "flex", justifyContent: "center", p: "40px" }}><Spinner /></Box>
       ) : (
-        <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", overflow: "hidden" }}>
-          <Box sx={{ p: "12px 16px", borderBottom: `1px solid ${C.gray100}`, fontWeight: 700, fontSize: 13, color: C.gray800 }}>
+        <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, overflow: "hidden" }}>
+          <Box sx={{ p: "12px 16px", borderBottom: `1px solid ${C.sunken}`, fontWeight: 600, fontSize: 13, color: C.ink }}>
             Breached orders ({rows.length})
           </Box>
           <Box sx={{ overflowX: "auto", maxHeight: 480 }}>
@@ -143,22 +138,22 @@ export function BreachedOrdersTab() {
               </TableHead>
               <TableBody>
                 {rows.length === 0 ? (
-                  <TableRow><TableCell colSpan={7} align="center" sx={{ color: C.gray400, py: 4 }}>
+                  <TableRow><TableCell colSpan={7} align="center" sx={{ color: C.faint, py: 4 }}>
                     Nothing breached right now.
                   </TableCell></TableRow>
                 ) : rows.map((r) => (
                   <TableRow key={r.sub_order_no}>
-                    <TableCell sx={{ fontFamily: "monospace" }}>{r.sub_order_no}</TableCell>
+                    <TableCell sx={{ fontFamily: MONO }}>{r.sub_order_no}</TableCell>
                     <TableCell>{r.order_date}</TableCell>
                     <TableCell align="right">
                       <Chip label={r.days_breached} size="small"
-                        sx={{ fontSize: 11, fontWeight: 700, bgcolor: "#FEF2F2", color: C.red }} />
+                        sx={{ fontSize: 11, fontWeight: 600, bgcolor: C.badSoft, color: C.bad }} />
                     </TableCell>
-                    <TableCell sx={{ fontFamily: "monospace" }}>{r.sku || "—"}</TableCell>
+                    <TableCell sx={{ fontFamily: MONO }}>{r.sku || "—"}</TableCell>
                     <TableCell sx={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {r.product_name || "—"}
                     </TableCell>
-                    <TableCell>{r.courier_name || <span style={{ color: C.gray400 }}>Unknown</span>}</TableCell>
+                    <TableCell>{r.courier_name || <span style={{ color: C.faint }}>Unknown</span>}</TableCell>
                     <TableCell>{r.customer_state || "—"}</TableCell>
                   </TableRow>
                 ))}

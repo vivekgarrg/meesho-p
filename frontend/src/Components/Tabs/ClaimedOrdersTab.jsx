@@ -1,66 +1,52 @@
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  Box, Chip, CircularProgress, Collapse, Paper, Table, TableBody,
-  TableCell, TableHead, TableRow, Typography, Button,
-} from "@mui/material";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
-import { API, C, fmt } from "../../App";
+import { Badge, C, Icon, Loading, MONO, R, Stat, StatGrid, fmt } from "../../ui";
+import { API } from "../../lib/apiBase";
+import { Box, Chip, Collapse, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography, Button } from "@mui/material";
 import { FilterBar, fmtMonth, monthToRange } from "../shared/FilterBar";
 
 // ── Status badge ──────────────────────────────────────────────────────────────
 const STATUS_COLORS = {
-  RETURN:       { bg: "#FEE2E2", fg: "#991B1B" },
-  RTO:          { bg: "#FEF3C7", fg: "#92400E" },
-  RTO_COMPLETE: { bg: "#FEF3C7", fg: "#92400E" },
-  DELIVERED:    { bg: "#D1FAE5", fg: "#065F46" },
-  EXCHANGE:     { bg: "#DBEAFE", fg: "#1E40AF" },
-  CLAIM:        { bg: "#EDE9FE", fg: "#5B21B6" },
-  CANCELLED:    { bg: "#F3F4F6", fg: "#6B7280" },
+  RETURN:       { bg: C.badSoft, fg: C.bad },
+  RTO:          { bg: C.warnLine, fg: C.warn },
+  RTO_COMPLETE: { bg: C.warnLine, fg: C.warn },
+  DELIVERED:    { bg: C.goodLine, fg: C.good },
+  EXCHANGE:     { bg: C.infoSoft, fg: C.info },
+  CLAIM:        { bg: C.brandSoft, fg: C.brand },
+  CANCELLED:    { bg: C.sunken, fg: C.muted },
 };
 
 function StatusBadge({ status }) {
   const key = (status || "").toUpperCase();
   const { bg = "#F3F4F6", fg = "#6B7280" } = STATUS_COLORS[key] || {};
   return (
-    <span style={{ background: bg, color: fg, fontWeight: 700, fontSize: 11, padding: "2px 8px", borderRadius: 10, whiteSpace: "nowrap" }}>
+    <span style={{ background: bg, color: fg, fontWeight: 600, fontSize: 11, padding: "2px 8px", borderRadius: R.md, whiteSpace: "nowrap" }}>
       {status || "ADJ"}
     </span>
   );
 }
 
 // ── Summary card ──────────────────────────────────────────────────────────────
-function SummaryCard({ label, value, sub, accent }) {
-  return (
-    <Paper variant="outlined" sx={{ p: 2, flex: "1 1 150px", borderRadius: 3, borderColor: accent + "44" }}>
-      <Typography variant="caption" color="text.secondary" display="block">{label}</Typography>
-      <Typography variant="h6" sx={{ fontFamily: "monospace", fontWeight: 800, color: accent, mt: 0.25 }}>{value}</Typography>
-      {sub && <Typography variant="caption" color="text.disabled">{sub}</Typography>}
-    </Paper>
-  );
-}
-
 // ── Sub payment row (expanded) ─────────────────────────────────────────────────
 function SubRow({ row, idx }) {
-  const bg = idx % 2 === 0 ? "#FAFAF9" : "#F9FAFB";
+  const bg = idx % 2 === 0 ? C.subtle : C.subtle;
   const settlement = Number(row.final_settlement_amount || 0);
   return (
     <TableRow sx={{ background: bg }}>
       <TableCell sx={{ width: 40 }} />
-      <TableCell sx={{ fontSize: 11, color: C.gray400, whiteSpace: "nowrap" }}>
+      <TableCell sx={{ fontSize: 11, color: C.faint, whiteSpace: "nowrap" }}>
         {row.payment_date || (row.order_date || "").slice(0, 10)}
       </TableCell>
       <TableCell><StatusBadge status={row.live_order_status || "ADJ"} /></TableCell>
-      <TableCell align="right" sx={{ fontFamily: "monospace", fontWeight: 700, fontSize: 13, color: settlement < 0 ? C.red : settlement > 0 ? C.green : C.gray400 }}>
+      <TableCell align="right" sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: settlement < 0 ? C.bad : settlement > 0 ? C.good : C.faint }}>
         {fmt(settlement)}
       </TableCell>
-      <TableCell align="right" sx={{ fontFamily: "monospace", fontSize: 12, color: Number(row.claims || 0) > 0 ? C.amber : C.gray300, fontWeight: Number(row.claims || 0) > 0 ? 700 : 400 }}>
+      <TableCell align="right" sx={{ fontFamily: MONO, fontSize: 12, color: Number(row.claims || 0) > 0 ? C.warn : C.lineStrong, fontWeight: Number(row.claims || 0) > 0 ? 600 : 400 }}>
         {Number(row.claims || 0) > 0 ? fmt(row.claims) : "—"}
       </TableCell>
       <TableCell
-        sx={{ fontSize: 11, color: C.gray400, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        sx={{ fontSize: 11, color: C.faint, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
         title={row.claims_reason || row.compensation_reason || ""}
-      >
+ >
         {row.claims_reason || row.compensation_reason || "—"}
       </TableCell>
     </TableRow>
@@ -78,36 +64,36 @@ function OrderRow({ item }) {
         onClick={() => setOpen((x) => !x)}
         sx={{
           cursor: "pointer",
-          background: open ? "#FFFBEB" : "#fff",
-          "&:hover": { background: open ? "#FFFBEB" : "#FAFAF5" },
+          background: open ? C.warnSoft : C.surface,
+          "&:hover": { background: open ? C.warnSoft : C.warnSoft },
           borderBottom: open ? "none" : undefined,
         }}
-      >
-        <TableCell sx={{ width: 40, textAlign: "center", color: C.gray400 }}>
-          {open ? <KeyboardArrowDownIcon fontSize="small" /> : <KeyboardArrowRightIcon fontSize="small" />}
+ >
+        <TableCell sx={{ width: 40, textAlign: "center", color: C.faint }}>
+          {open ? <Icon name="down" size={18} /> : <Icon name="right" size={18} />}
         </TableCell>
-        <TableCell sx={{ fontSize: 12, color: C.gray500, whiteSpace: "nowrap" }}>{item.order_date || "—"}</TableCell>
+        <TableCell sx={{ fontSize: 12, color: C.muted, whiteSpace: "nowrap" }}>{item.order_date || "—"}</TableCell>
         <TableCell>
-          <span style={{ fontFamily: "monospace", fontSize: 11, color: C.blue, fontWeight: 600, background: C.blueLight, padding: "2px 6px", borderRadius: 4 }}>
+          <Badge tone="info">
             {item.sub_order_no}
-          </span>
+          </Badge>
         </TableCell>
         <TableCell>
           {item.sku
-            ? <span style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 600, background: C.orangeLight, color: C.orange, padding: "2px 6px", borderRadius: 4 }}>{item.sku}</span>
-            : <span style={{ color: C.gray300 }}>—</span>}
+            ? <Badge tone="brand">{item.sku}</Badge>
+            : <span style={{ color: C.lineStrong }}>—</span>}
         </TableCell>
         <TableCell
-          sx={{ fontSize: 12, color: C.gray600, maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+          sx={{ fontSize: 12, color: C.ink2, maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
           title={item.product_name || ""}
-        >
+ >
           {item.product_name || "—"}
         </TableCell>
         <TableCell><StatusBadge status={item.primary_status} /></TableCell>
-        <TableCell align="right" sx={{ fontFamily: "monospace", fontWeight: 700, fontSize: 13, color: C.amber }}>
+        <TableCell align="right" sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: C.warn }}>
           +{fmt(item.total_claims)}
         </TableCell>
-        <TableCell align="right" sx={{ fontFamily: "monospace", fontWeight: 700, fontSize: 13, color: net >= 0 ? C.green : C.red }}>
+        <TableCell align="right" sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: net >= 0 ? C.good : C.bad }}>
           {fmt(net)}
         </TableCell>
       </TableRow>
@@ -115,13 +101,13 @@ function OrderRow({ item }) {
       <TableRow>
         <TableCell colSpan={8} sx={{ p: 0, border: 0 }}>
           <Collapse in={open} unmountOnExit>
-            <Box sx={{ background: "#FFFBEB", px: 2, py: 1.5, borderBottom: `1px solid ${C.border}` }}>
+            <Box sx={{ background: C.warnSoft, px: 2, py: 1.5, borderBottom: `1px solid ${C.line}` }}>
               <Table size="small">
                 <TableHead>
-                  <TableRow sx={{ background: "#FEF3C7" }}>
+                  <TableRow sx={{ background: C.warnLine }}>
                     <TableCell sx={{ width: 40 }} />
                     {["Date", "Status", "Settlement", "Claim ₹", "Reason"].map((h) => (
-                      <TableCell key={h} sx={{ fontSize: 10, fontWeight: 700, color: C.gray500, textTransform: "uppercase", letterSpacing: "0.06em" }}>{h}</TableCell>
+                      <TableCell key={h} sx={{ fontSize: 11, fontWeight: 600, color: C.muted }}>{h}</TableCell>
                     ))}
                   </TableRow>
                 </TableHead>
@@ -143,27 +129,27 @@ function SKUTable({ rows }) {
   return (
     <Table size="small">
       <TableHead>
-        <TableRow sx={{ background: "#F8FAFC" }}>
+        <TableRow sx={{ background: C.subtle }}>
           {["SKU", "Product", "Orders", "Return Claims", "RTO Claims", "Other", "Total Claim ₹"].map((h) => (
-            <TableCell key={h} sx={{ fontWeight: 700, fontSize: 11 }}>{h}</TableCell>
+            <TableCell key={h} sx={{ fontWeight: 600, fontSize: 11 }}>{h}</TableCell>
           ))}
         </TableRow>
       </TableHead>
       <TableBody>
         {rows.map((r) => (
-          <TableRow key={r.sku} sx={{ "&:hover": { background: "#FFF7ED" } }}>
+          <TableRow key={r.sku} sx={{ "&:hover": { background: C.warnSoft } }}>
             <TableCell>
-              <span style={{ fontFamily: "monospace", fontSize: 12, fontWeight: 700, background: C.orangeLight, color: C.orange, padding: "2px 8px", borderRadius: 4 }}>
+              <Badge tone="brand">
                 {r.sku || "—"}
-              </span>
+              </Badge>
             </TableCell>
-            <TableCell sx={{ fontSize: 12, color: C.gray600, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+            <TableCell sx={{ fontSize: 12, color: C.ink2, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
               title={r.product_name || ""}>{r.product_name || "—"}</TableCell>
-            <TableCell sx={{ fontFamily: "monospace", fontWeight: 700 }}>{r.order_count}</TableCell>
-            <TableCell sx={{ fontFamily: "monospace", color: C.red }}>{r.return_count || "—"}</TableCell>
-            <TableCell sx={{ fontFamily: "monospace", color: C.amber }}>{r.rto_count || "—"}</TableCell>
-            <TableCell sx={{ fontFamily: "monospace", color: C.gray500 }}>{r.other_count || "—"}</TableCell>
-            <TableCell align="right" sx={{ fontFamily: "monospace", fontWeight: 800, color: C.amber, fontSize: 14 }}>
+            <TableCell sx={{ fontFamily: MONO, fontWeight: 600 }}>{r.order_count}</TableCell>
+            <TableCell sx={{ fontFamily: MONO, color: C.bad }}>{r.return_count || "—"}</TableCell>
+            <TableCell sx={{ fontFamily: MONO, color: C.warn }}>{r.rto_count || "—"}</TableCell>
+            <TableCell sx={{ fontFamily: MONO, color: C.muted }}>{r.other_count || "—"}</TableCell>
+            <TableCell align="right" sx={{ fontFamily: MONO, fontWeight: 600, color: C.warn, fontSize: 14 }}>
               +{fmt(r.total_claims)}
             </TableCell>
           </TableRow>
@@ -221,8 +207,8 @@ export function ClaimedOrdersTab() {
 
   const STATUS_TABS = [
     { id: "",       label: "All Claims" },
-    { id: "return", label: "↩ Return Claims" },
-    { id: "rto",    label: "🔄 RTO Claims" },
+    { id: "return", label: "Return Claims" },
+    { id: "rto",    label: "RTO Claims" },
   ];
   const VIEW_TABS = [
     { id: "orders", label: "Orders" },
@@ -245,15 +231,15 @@ export function ClaimedOrdersTab() {
       {/* Header */}
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
         <Box>
-          <Typography variant="h5" sx={{ fontWeight: 800 }}>Claimed Orders</Typography>
+          <Typography variant="h5" sx={{ fontWeight: 600 }}>Claimed Orders</Typography>
           <Typography variant="body2" color="text.secondary">Orders where Meesho paid a claim to you</Typography>
         </Box>
         {data && (
           <Chip
             label={`+${fmt(claimAmt)} total claimed`}
             color="warning"
-            sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 14 }}
-          />
+            sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 14 }}
+ />
         )}
       </Box>
 
@@ -265,16 +251,16 @@ export function ClaimedOrdersTab() {
         customFrom={custFrom}  setCustomFrom={setCustFrom}
         customTo={custTo}      setCustomTo={setCustTo}
         onApply={handleApply}
-      />
+ />
 
       {/* Summary cards */}
-      <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
-        <SummaryCard label="Total Claimed Orders"  value={totalOrders.toLocaleString()} sub="with claim payment"    accent={C.amber} />
-        <SummaryCard label="Total Claim Amount"    value={`+${fmt(claimAmt)}`}          sub="Meesho credit to you"  accent={C.green} />
-        <SummaryCard label="Return Claims"         value={retCnt.toLocaleString()}       sub="return + claim"        accent={C.red} />
-        <SummaryCard label="RTO Claims"            value={rtoCnt.toLocaleString()}       sub="RTO + claim"           accent={C.amber} />
-        <SummaryCard label="Other Claims"          value={otherCnt > 0 ? otherCnt.toLocaleString() : "—"} sub="delivered / pure claim" accent={C.blue} />
-      </Box>
+      <StatGrid>
+        <Stat label="Total Claimed Orders" value={totalOrders.toLocaleString()} sub="with claim payment" tone="warn" />
+        <Stat label="Total Claim Amount" value={`+${fmt(claimAmt)}`} sub="Meesho credit to you" tone="good" />
+        <Stat label="Return Claims" value={retCnt.toLocaleString()} sub="return + claim" tone="bad" />
+        <Stat label="RTO Claims" value={rtoCnt.toLocaleString()} sub="RTO + claim" tone="warn" />
+        <Stat label="Other Claims" value={otherCnt > 0 ? otherCnt.toLocaleString() : "—"} sub="delivered / pure claim" />
+      </StatGrid>
 
       {/* Filter bar */}
       <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
@@ -302,7 +288,7 @@ export function ClaimedOrdersTab() {
       {/* Table */}
       <Paper variant="outlined" sx={{ borderRadius: 3, overflow: "hidden" }}>
         {loading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}><CircularProgress /></Box>
+          <Loading />
         ) : !data || !data.results?.length ? (
           <Box sx={{ py: 8, textAlign: "center" }}>
             <Typography color="text.secondary">No claimed orders found for this period</Typography>
@@ -312,10 +298,10 @@ export function ClaimedOrdersTab() {
         ) : (
           <Table size="small">
             <TableHead>
-              <TableRow sx={{ background: "#FFFBEB" }}>
+              <TableRow sx={{ background: C.warnSoft }}>
                 <TableCell sx={{ width: 40 }} />
                 {["Date", "Sub-Order", "SKU", "Product", "Status", "Claim ₹", "Net Settlement"].map((h) => (
-                  <TableCell key={h} sx={{ fontWeight: 700, fontSize: 11 }}>{h}</TableCell>
+                  <TableCell key={h} sx={{ fontWeight: 600, fontSize: 11 }}>{h}</TableCell>
                 ))}
               </TableRow>
             </TableHead>
@@ -327,7 +313,7 @@ export function ClaimedOrdersTab() {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 1.5, p: 2, borderTop: `1px solid ${C.border}` }}>
+          <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 1.5, p: 2, borderTop: `1px solid ${C.line}` }}>
             <Button size="small" variant="outlined" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>← Prev</Button>
             <Typography variant="body2" color="text.secondary">Page {page} / {totalPages}</Typography>
             <Button size="small" variant="outlined" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next →</Button>

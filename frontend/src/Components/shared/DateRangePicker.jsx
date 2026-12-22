@@ -1,8 +1,8 @@
 import React,{ useState, useRef, useEffect } from "react";
+import { C, Icon, R, SHADOW } from "../../ui";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import "./datepicker.css";
-import { C } from "../../App";
 
 const PRESETS = [
   { label: "Last 1 month",  days: 30 },
@@ -109,20 +109,18 @@ export function DateRangePicker({ from, to, onChange }) {
           alignItems: "center",
           gap: 7,
           padding: "7px 14px",
-          borderRadius: 8,
+          borderRadius: R.md,
           cursor: "pointer",
-          border: `1.5px solid ${hasValue ? C.orange : C.gray300}`,
-          background: hasValue ? C.orangeLight : C.white,
-          color: hasValue ? C.orange : C.gray500,
+          border: `1px solid ${hasValue ? C.brand : C.lineStrong}`,
+          background: hasValue ? C.brandSoft : C.surface,
+          color: hasValue ? C.brand : C.muted,
           fontSize: 12,
-          fontWeight: hasValue ? 600 : 400,
-          fontFamily: "inherit",
+          fontWeight: hasValue ? 500 : 400,
           whiteSpace: "nowrap",
-          transition: "all 0.15s",
-          boxShadow: isOpen ? `0 0 0 3px ${C.orangeLight}` : "none",
+          boxShadow: isOpen ? `0 0 0 3px ${C.brandSoft}` : "none",
         }}
-      >
-        <span role="img" aria-label="calendar" style={{ fontSize: 14 }}>📅</span>
+ >
+        <Icon name="calendar" size={18} />
         <span>{displayText}</span>
         {hasValue && (
           <span
@@ -130,14 +128,14 @@ export function DateRangePicker({ from, to, onChange }) {
             title="Clear date filter"
             style={{
               marginLeft: 2,
-              fontSize: 15,
+              fontSize: 16,
               lineHeight: 1,
-              color: C.orange,
-              fontWeight: 700,
+              color: C.brand,
+              fontWeight: 600,
               opacity: 0.7,
               cursor: "pointer",
             }}
-          >×</span>
+ >×</span>
         )}
       </button>
 
@@ -149,14 +147,14 @@ export function DateRangePicker({ from, to, onChange }) {
             top: "calc(100% + 8px)",
             left: 0,
             zIndex: 9999,
-            background: C.white,
-            borderRadius: 14,
-            border: `1px solid ${C.border}`,
-            boxShadow: "0 12px 40px rgba(0,0,0,0.14)",
+            background: C.surface,
+            borderRadius: R.lg,
+            border: `1px solid ${C.line}`,
+            boxShadow: SHADOW.pop,
             overflow: "hidden",
             minWidth: 310,
           }}
-        >
+ >
           {/* Preset strip */}
           <div
             style={{
@@ -164,12 +162,12 @@ export function DateRangePicker({ from, to, onChange }) {
               alignItems: "center",
               gap: 6,
               padding: "10px 14px",
-              borderBottom: `1px solid ${C.gray100}`,
-              background: C.gray50,
+              borderBottom: `1px solid ${C.sunken}`,
+              background: C.subtle,
               flexWrap: "wrap",
             }}
-          >
-            <span style={{ fontSize: 11, fontWeight: 600, color: C.gray400, marginRight: 2 }}>
+ >
+            <span style={{ fontSize: 11, fontWeight: 500, color: C.faint, marginRight: 2 }}>
               Quick:
             </span>
             {PRESETS.map((p) => (
@@ -190,20 +188,20 @@ export function DateRangePicker({ from, to, onChange }) {
               showYearDropdown
               dropdownMode="select"
               maxDate={new Date()}
-            />
+ />
           </div>
 
           {/* Footer hint */}
           <div
             style={{
               padding: "7px 14px 9px",
-              borderTop: `1px solid ${C.gray100}`,
-              background: C.gray50,
+              borderTop: `1px solid ${C.sunken}`,
+              background: C.subtle,
               fontSize: 11,
-              color: C.gray400,
+              color: C.faint,
               textAlign: "center",
             }}
-          >
+ >
             {draftStart && !draftEnd
               ? "Now pick an end date to apply"
               : "Pick a start date to begin"}
@@ -224,17 +222,15 @@ function PresetBtn({ label, onClick }) {
       onMouseLeave={() => setHovered(false)}
       style={{
         padding: "4px 12px",
-        borderRadius: 20,
+        borderRadius: R.full,
         fontSize: 11,
         cursor: "pointer",
-        border: `1px solid ${hovered ? C.orange : C.gray300}`,
-        background: hovered ? C.orangeLight : C.white,
-        color: hovered ? C.orange : C.gray600,
-        fontFamily: "inherit",
+        border: `1px solid ${hovered ? C.brand : C.lineStrong}`,
+        background: hovered ? C.brandSoft : C.surface,
+        color: hovered ? C.brand : C.ink2,
         fontWeight: 500,
-        transition: "all 0.15s",
       }}
-    >
+ >
       {label}
     </button>
   );

@@ -1,11 +1,11 @@
 import React from "react";
-import { C } from "../../App";
+import { C } from "../../ui";
 import { ResponsiveBar } from "@nivo/bar";
 import { nivoTheme, ANIMATE } from "./nivoTheme";
 
 // Same three color bands as before: below 50 orders, 50–85, above 85.
 const THRESHOLDS = [50, 85];
-const BAND_COLORS = [C.red, C.blue, C.amber];
+const BAND_COLORS = [C.bad, C.info, C.warn];
 const BAND_LABELS = ["3rd Highest Orders", "Medium Highest Orders", "Highest Orders"];
 
 function bandFor(value) {
@@ -22,7 +22,7 @@ function TrackLayer({ bars, innerWidth }) {
     <g>
       {bars.map((bar) => (
         <rect key={bar.key} x={0} y={bar.y} width={innerWidth} height={bar.height}
-          fill={C.gray800} opacity={0.06} />
+          fill={C.ink} opacity={0.06} />
       ))}
     </g>
   );
@@ -35,7 +35,7 @@ function BaseLabelLayer({ bars }) {
     <g>
       {bars.map((bar) => (
         <text key={bar.key} x={bar.x + 8} y={bar.y + bar.height / 2}
-          dominantBaseline="central" fontSize={11} fontWeight={700} fill={C.white}>
+          dominantBaseline="central" fontSize={11} fontWeight={700} fill={C.surface}>
           {bar.data.value}
         </text>
       ))}
@@ -70,15 +70,15 @@ export default function SkuWiseChart({ topSkus }) {
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <span style={{ width: 8, height: 8, borderRadius: "50%",
                 background: BAND_COLORS[bandFor(value)], display: "inline-block" }} />
-              <span style={{ color: C.gray500 }}>{indexValue}:</span>
+              <span style={{ color: C.muted }}>{indexValue}:</span>
               <b>{value} orders</b>
             </div>
           )}
-        />
+ />
       </div>
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", justifyContent: "center", marginTop: 4 }}>
         {BAND_LABELS.map((label, i) => (
-          <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: C.gray600 }}>
+          <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: C.ink2 }}>
             <span style={{ width: 9, height: 9, borderRadius: 2, background: BAND_COLORS[i], display: "inline-block" }} />
             {label}
           </span>

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { Alert, Badge, Button, C, Card, Field, Icon, Input, MONO, R, SHADOW, Select, Table, Td, Th, confirm, fmt, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
 import useSWR, { mutate as globalMutate } from "swr";
-import { API, btn, C, S, Tag, fmt, useIsMobile } from "../../App";
+import { btn, S } from "../../legacy";
 import { PriceTicketDialog } from "./MeeshoPriceTicket";
 import { useBusiness } from "../../contexts/BusinessContext";
 import { useSearchParams } from "react-router-dom";
@@ -103,12 +105,11 @@ function PriceFields({ form, setForm, cols = "2fr 1fr 1fr 1fr", showNotes = fals
   return (
     <div style={{ display: "grid", gridTemplateColumns: cols, gap: 8 }}>
       {fields.map(({ label, key, type }) => (
-        <div key={key}>
-          <label style={{ ...S.label, fontSize: 10 }}>{label}</label>
-          <input type={type} step={type === "number" ? "0.01" : undefined}
+        <Field label={label} key={key}>
+          <Input type={type} step={type === "number" ? "0.01" : undefined}
             value={form[key] ?? ""} onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
-            style={{ ...S.inp, fontSize: 12 }} />
-        </div>
+ size="sm" />
+        </Field>
       ))}
     </div>
   );
@@ -122,9 +123,9 @@ function PriceFields({ form, setForm, cols = "2fr 1fr 1fr 1fr", showNotes = fals
 // padding everywhere. Quieter, and one less thing to keep in sync.
 function ActionPanel({ accent, icon, title, right, children }) {
   return (
-    <div style={{ background: C.white, border: `1px solid ${C.border}`, borderLeft: `4px solid ${accent}`, borderRadius: 8, padding: "12px 14px" }}>
+    <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md, padding: "12px 14px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, gap: 10, flexWrap: "wrap" }}>
-        <p style={{ fontSize: 11, fontWeight: 700, color: accent, textTransform: "uppercase", letterSpacing: "0.04em", display: "flex", alignItems: "center", gap: 6, margin: 0 }}>
+        <p style={{ fontSize: 11, fontWeight: 600, color: accent, display: "flex", alignItems: "center", gap: 6, margin: 0 }}>
           <span style={{ fontSize: 12 }}>{icon}</span>{title}
         </p>
         {right}
@@ -138,10 +139,10 @@ function ActionPanel({ accent, icon, title, right, children }) {
 function PriceTimeline({ histories, onDelete, onAdd }) {
   if (histories.length === 0) return (
     <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-      <p style={{ fontSize: 12, color: C.gray400, fontStyle: "italic" }}>
+      <p style={{ fontSize: 12, color: C.faint, fontStyle: "italic" }}>
         No price history — add an entry to track price changes over time and enable date-accurate profit calculation.
       </p>
-      <button onClick={onAdd} style={btn("secondary", "sm")}>+ Add First Entry</button>
+      <Button icon="add" onClick={onAdd} size="sm">Add First Entry</Button>
     </div>
   );
 
@@ -157,36 +158,36 @@ function PriceTimeline({ histories, onDelete, onAdd }) {
                 {/* Dot */}
                 <div style={{
                   width: isLast ? 14 : 10, height: isLast ? 14 : 10,
-                  borderRadius: "50%", background: isLast ? C.orange : C.gray300,
-                  border: `2px solid ${isLast ? C.orange : C.gray200}`,
-                  boxShadow: isLast ? `0 0 0 4px ${C.orangeLight}` : "none",
+                  borderRadius: "50%", background: isLast ? C.brand : C.lineStrong,
+                  border: `2px solid ${isLast ? C.brand : C.line}`,
+                  boxShadow: isLast ? `0 0 0 4px ${C.brandSoft}` : "none",
                   marginBottom: 6, position: "relative", zIndex: 1,
                 }} />
                 {/* Price */}
-                <span style={{ fontFamily: "monospace", fontWeight: isLast ? 800 : 600, fontSize: isLast ? 14 : 12, color: isLast ? C.orange : C.gray600 }}>
+                <span style={{ fontWeight: isLast ? 600 : 500, fontSize: isLast ? 14 : 12, color: isLast ? C.brand : C.ink2 }}>
                   {fmt(h.final_price)}
                 </span>
-                {isLast && <span style={{ fontSize: 9, fontWeight: 700, color: C.orange, background: C.orangeLight, border: `1px solid ${C.orangeBorder}`, padding: "1px 6px", borderRadius: 20, marginTop: 2 }}>CURRENT</span>}
+                {isLast && <Badge tone="brand" style={{ marginTop: 2 }}>CURRENT</Badge>}
                 {/* Date */}
-                <span style={{ fontSize: 10, color: C.gray400, marginTop: 4 }}>{fmtShortDate(h.effective_from)}</span>
-                {h.notes && <span style={{ fontSize: 9, color: C.gray400, fontStyle: "italic", maxWidth: 100, textAlign: "center", marginTop: 2 }}>{h.notes}</span>}
+                <span style={{ fontSize: 11, color: C.faint, marginTop: 4 }}>{fmtShortDate(h.effective_from)}</span>
+                {h.notes && <span style={{ fontSize: 11, color: C.faint, fontStyle: "italic", maxWidth: 100, textAlign: "center", marginTop: 2 }}>{h.notes}</span>}
                 {/* Delete */}
-                <button onClick={() => onDelete(h.id)} style={{ marginTop: 4, background: "none", border: "none", cursor: "pointer", color: C.gray300, fontSize: 12, padding: "2px 4px", borderRadius: 4, fontFamily: "inherit" }}
-                  onMouseEnter={e => e.target.style.color = C.red}
-                  onMouseLeave={e => e.target.style.color = C.gray300}
-                  title="Remove entry">🗑</button>
+                <button onClick={() => onDelete(h.id)} style={{ marginTop: 4, background: "none", border: "none", cursor: "pointer", color: C.lineStrong, fontSize: 12, padding: "2px 4px", borderRadius: R.sm }}
+                  onMouseEnter={e => e.target.style.color = C.bad}
+                  onMouseLeave={e => e.target.style.color = C.lineStrong}
+                  title="Remove entry"></button>
               </div>
 
               {/* Connector line + delta */}
               {!isLast && (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 6, flex: 1, minWidth: 60 }}>
-                  <div style={{ height: 2, width: "100%", background: C.gray200, borderRadius: 1, marginBottom: 4 }} />
+                  <div style={{ height: 2, width: "100%", background: C.line, borderRadius: 1, marginBottom: 4 }} />
                   {(() => {
                     const next = histories[i + 1];
                     const delta = (next?.final_price || 0) - (h.final_price || 0);
                     if (delta === 0) return null;
-                    return <span style={{ fontSize: 10, fontWeight: 700, color: delta > 0 ? C.red : C.green }}>
-                      {delta > 0 ? "↑" : "↓"}{fmt(Math.abs(delta))}
+                    return <span style={{ fontSize: 11, fontWeight: 600, color: delta > 0 ? C.bad : C.good }}>
+                      {delta > 0 ? "" : ""}{fmt(Math.abs(delta))}
                     </span>;
                   })()}
                 </div>
@@ -197,7 +198,7 @@ function PriceTimeline({ histories, onDelete, onAdd }) {
 
         {/* Add button at end */}
         <div style={{ display: "flex", alignItems: "center", marginLeft: 8, marginTop: 2 }}>
-          <button onClick={onAdd} style={{ width: 28, height: 28, borderRadius: "50%", border: `2px dashed ${C.gray300}`, background: C.white, cursor: "pointer", color: C.gray400, fontSize: 16, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}
+          <button onClick={onAdd} style={{ width: 28, height: 28, borderRadius: "50%", border: `2px dashed ${C.lineStrong}`, background: C.surface, cursor: "pointer", color: C.faint, fontSize: 16, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center" }}
             title="Add price entry">+</button>
         </div>
       </div>
@@ -227,15 +228,15 @@ function AddHistoryForm({ parentId, onSaved, onCancel }) {
   };
 
   return (
-    <ActionPanel accent={C.blue} icon="📅" title="New Price Entry" right={
+    <ActionPanel accent={C.info} icon="calendar" title="New Price Entry" right={
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 12, color: C.gray500 }}>Final: <strong style={{ fontFamily: "monospace", color: C.orange }}>{fmt(preview)}</strong></span>
-        <button onClick={onCancel} style={btn("ghost", "sm")}>Cancel</button>
-        <button onClick={save} disabled={saving} style={btn("primary", "sm")}>{saving ? "Saving…" : "Save"}</button>
+        <span style={{ fontSize: 12, color: C.muted }}>Final: <strong style={{ color: C.brand }}>{fmt(preview)}</strong></span>
+        <Button onClick={onCancel} size="sm">Cancel</Button>
+        <Button onClick={save} disabled={saving} variant="primary" size="sm">{saving ? "Saving…" : "Save"}</Button>
       </div>
     }>
       <PriceFields form={form} setForm={setForm} cols="1fr 1fr 1fr 1fr 2fr" showNotes />
-      {err && <p style={{ color: C.red, fontSize: 12, marginTop: 6 }}>{err}</p>}
+      {err && <p style={{ color: C.bad, fontSize: 12, marginTop: 6 }}>{err}</p>}
     </ActionPanel>
   );
 }
@@ -256,26 +257,24 @@ function SkuDropdown({ parentId, onSelect, unlinked = [] }) {
 
   return (
     <div ref={ref} style={{ position: "relative", flex: 1, maxWidth: 300 }}>
-      <input value={q} onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
-        placeholder="Type to search unlinked SKUs…" style={{ ...S.inp, fontSize: 12 }} />
+      <Input value={q} onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
+        placeholder="Type to search unlinked SKUs…" size="sm" />
       {open && (
-        <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 300, background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 8px 24px rgba(0,0,0,0.12)", maxHeight: 220, overflowY: "auto" }}>
+        <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 300, background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md, boxShadow: SHADOW.pop, maxHeight: 220, overflowY: "auto" }}>
           {sorted.length === 0
-            ? <div style={{ padding: "12px 14px", fontSize: 12, color: C.gray400 }}>No unlinked SKUs</div>
+            ? <div style={{ padding: "12px 14px", fontSize: 12, color: C.faint }}>No unlinked SKUs</div>
             : sorted.map(s => (
               <div key={s.id ?? s.sku_id} onMouseDown={() => { onSelect(s.sku_id); setQ(""); setOpen(false); }}
-                style={{ padding: "8px 14px", cursor: "pointer", fontSize: 12, display: "flex", justifyContent: "space-between", borderBottom: `1px solid ${C.gray100}` }}
-                onMouseEnter={e => e.currentTarget.style.background = C.orangeLight}
-                onMouseLeave={e => e.currentTarget.style.background = "transparent"}
-              >
-                <span style={{ fontFamily: "monospace", fontWeight: 600, color: isSugg(s.sku_id) ? C.green : C.orange }}>
+                style={{ padding: "8px 14px", cursor: "pointer", fontSize: 12, display: "flex", justifyContent: "space-between", borderBottom: `1px solid ${C.sunken}` }}
+ >
+                <span style={{ fontFamily: MONO, fontWeight: 500, color: isSugg(s.sku_id) ? C.good : C.brand }}>
                   {isSugg(s.sku_id) && "★ "}{s.sku_id}
                 </span>
                 <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 11 }}>
-                  {s.order_count > 0 && <span style={{ color: C.gray400 }}>📦 {s.order_count}</span>}
+                  {s.order_count > 0 && <span style={{ color: C.faint }}>{s.order_count}</span>}
                   {s.has_price
-                    ? <span style={{ color: C.gray400 }}>{fmt(s.final_price)}</span>
-                    : <span style={{ color: C.green, fontWeight: 700, fontSize: 9, background: C.greenLight, border: `1px solid ${C.greenBorder}`, padding: "1px 5px", borderRadius: 10 }}>NEW</span>}
+                    ? <span style={{ color: C.faint }}>{fmt(s.final_price)}</span>
+                    : <Badge tone="good">NEW</Badge>}
                 </span>
               </div>
             ))
@@ -306,26 +305,24 @@ function CreateChildForm({ parentId, parentPrice, onSaved, onCancel }) {
   };
 
   return (
-    <ActionPanel accent={C.green} icon="➕" title="Create New Child SKU" right={
+    <ActionPanel accent={C.good} icon="add" title="Create New Child SKU" right={
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 12, color: C.gray500 }}>Final: <strong style={{ fontFamily: "monospace", color: C.green }}>{fmt(preview)}</strong></span>
-        <button onClick={onCancel} style={btn("ghost", "sm")}>Cancel</button>
-        <button onClick={save} disabled={saving} style={btn("success", "sm")}>{saving ? "Saving…" : "Create"}</button>
+        <span style={{ fontSize: 12, color: C.muted }}>Final: <strong style={{ color: C.good }}>{fmt(preview)}</strong></span>
+        <Button onClick={onCancel} size="sm">Cancel</Button>
+        <Button onClick={save} disabled={saving} variant="primary" size="sm">{saving ? "Saving…" : "Create"}</Button>
       </div>
     }>
       <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr", gap: 8 }}>
-        <div>
-          <label style={{ ...S.label, fontSize: 10 }}>SKU ID *</label>
-          <input value={form.sku_id} onChange={e => setForm(f => ({ ...f, sku_id: e.target.value }))} placeholder="e.g. BOTTLE-RED-S" style={{ ...S.inp, fontSize: 12 }} />
-        </div>
+        <Field label="SKU ID" required>
+          <Input value={form.sku_id} onChange={e => setForm(f => ({ ...f, sku_id: e.target.value }))} placeholder="e.g. BOTTLE-RED-S" size="sm" />
+        </Field>
         {[["Item Price (₹)", "item_price"], ["Tax %", "tax_percent"], ["Packaging (₹)", "packaging_cost"]].map(([label, key]) => (
-          <div key={key}>
-            <label style={{ ...S.label, fontSize: 10 }}>{label}</label>
-            <input type="number" step="0.01" value={form[key]} onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))} style={{ ...S.inp, fontSize: 12 }} />
-          </div>
+          <Field label={label} key={key}>
+            <Input type="number" step="0.01" value={form[key]} onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))} size="sm" />
+          </Field>
         ))}
       </div>
-      {err && <p style={{ color: C.red, fontSize: 12, marginTop: 6 }}>{err}</p>}
+      {err && <p style={{ color: C.bad, fontSize: 12, marginTop: 6 }}>{err}</p>}
     </ActionPanel>
   );
 }
@@ -523,7 +520,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
   });
 
   const deleteHistory = async pk => {
-    if (!window.confirm("Remove this price entry?")) return;
+    if (!(await confirm("Remove this price entry?"))) return;
     const r = await fetch(`${API}/parent-prices/${idPath}/price-history/${pk}/`, { method: "DELETE" });
     if (r.ok) { notify("ok", "Price entry removed."); invalidatePricing(); }
   };
@@ -742,7 +739,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
   };
 
   const unlinkSku = async skuId => {
-    if (!window.confirm(`Unlink ${skuId}?`)) return;
+    if (!(await confirm(`Unlink ${skuId}?`))) return;
     const r = await fetch(`${API}/final-prices/${encodeURIComponent(skuId)}/`, {
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ parent: null }),
@@ -752,7 +749,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
   };
 
   const deleteParent = async () => {
-    if (!window.confirm(`Delete parent "${parent.item_id}" and unlink all ${childCount} SKUs?`)) return;
+    if (!(await confirm(`Delete parent "${parent.item_id}" and unlink all ${childCount} SKUs?`))) return;
     const r = await fetch(`${API}/parent-prices/${idPath}/`, { method: "DELETE" });
     if (r.ok) { notify("ok", `${parent.item_id} deleted.`); invalidatePricing(); }
     else notify("err", "Delete failed.");
@@ -821,17 +818,16 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
     <div
       onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}
       style={{
-        background: dragOver ? C.greenLight : C.white,
-        border: `${dragOver ? 2 : 1}px ${canDrop ? "dashed" : "solid"} ${dragOver ? C.green : canDrop ? C.orangeBorder : open ? "#BFDBFE" : C.border}`,
-        borderRadius: 12, overflow: "hidden",
-        boxShadow: dragOver ? `0 0 0 4px ${C.greenLight}` : "0 1px 4px rgba(0,0,0,0.05)",
-        transition: "border-color 0.15s, background 0.15s",
+        background: dragOver ? C.goodSoft : C.surface,
+        border: `${dragOver ? 2 : 1}px ${canDrop ? "dashed" : "solid"} ${dragOver ? C.good : canDrop ? C.brandLine : open ? C.infoLine : C.line}`,
+        borderRadius: R.lg, overflow: "hidden",
+        boxShadow: dragOver ? `0 0 0 4px ${C.goodSoft}` : "0 1px 4px rgba(0,0,0,0.05)",
       }}>
 
       {/* Drop hint overlay while a SKU is being dragged */}
       {dragOver && (
-        <div style={{ padding: "8px 16px", background: C.green, color: C.white, fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
-          🔗 Drop to link into <span style={{ fontFamily: "monospace" }}>{parent.item_id}</span>
+        <div style={{ padding: "8px 16px", background: C.good, color: C.surface, fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
+          Drop to link into <span >{parent.item_id}</span>
         </div>
       )}
 
@@ -843,7 +839,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
 
         {/* Row 1 — chevron, photo, identity, price */}
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12, color: C.gray400, minWidth: 14 }}>{open ? "▼" : "▶"}</span>
+          <span style={{ fontSize: 12, color: C.faint, minWidth: 14 }}>{<Icon name={open ? "down" : "right"} size={16} />}</span>
 
           {/* Photo — pasted Meesho catalog image, or a badge saying there isn't one */}
           {parent.image_url && !imageBroken ? (
@@ -851,34 +847,28 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
               src={parent.image_url}
               alt=""
               onError={() => setImageBroken(true)}
-              style={{ width: 34, height: 34, borderRadius: 8, objectFit: "cover", border: `1px solid ${C.border}`, flexShrink: 0 }}
-            />
+              style={{ width: 34, height: 34, borderRadius: R.md, objectFit: "cover", border: `1px solid ${C.line}`, flexShrink: 0 }}
+ />
           ) : (
-            <span
-              title={imageBroken ? "Image URL didn't load — click to fix" : "No photo yet — click to add a link or upload"}
-              onClick={(e) => { e.stopPropagation(); setOpen(true); setPanel("photos"); }}
-              style={{ cursor: "pointer", width: 34, height: 34, borderRadius: 8, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: C.gray100, color: C.gray300, border: `1px solid ${C.gray200}`, fontSize: 14 }}
-            >
-              📷
-            </span>
+            <Icon name="camera" size={18} style={{ color: C.lineStrong }} />
           )}
 
-          <span title={parent.item_id} style={{ fontFamily: "monospace", fontSize: 13.5, fontWeight: 700, color: C.orange, background: C.orangeLight, border: `1px solid ${C.orangeBorder}`, padding: "3px 10px", borderRadius: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, maxWidth: "100%" }}>
-            📦 {parent.item_id}
-          </span>
+          <Badge title={parent.item_id} tone="brand" style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, maxWidth: "100%" }}>
+            {parent.item_id}
+          </Badge>
 
-          <span style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 16, color: C.gray900, whiteSpace: "nowrap" }}>
+          <span style={{ fontWeight: 600, fontSize: 16, color: C.ink, whiteSpace: "nowrap" }}>
             {fmt(parent.final_price)}
           </span>
 
           {trajectory && (
-            <span style={{ fontSize: 11, color: C.gray400, fontFamily: "monospace", whiteSpace: "nowrap" }}>
+            <span style={{ fontSize: 11, color: C.faint, whiteSpace: "nowrap" }}>
               ({trajectory})
             </span>
           )}
 
           {latestEntry && (
-            <span style={{ fontSize: 11, color: C.gray400, whiteSpace: "nowrap" }}>
+            <span style={{ fontSize: 11, color: C.faint, whiteSpace: "nowrap" }}>
               since {fmtShortDate(latestEntry.effective_from)}
             </span>
           )}
@@ -888,10 +878,10 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
           {/* Quick-action buttons — visible in header, stop propagation */}
           {!open && (
             <div style={{ display: "flex", gap: 4 }} onClick={e => e.stopPropagation()}>
-              <button onClick={() => { setOpen(true); setTimeout(() => setPanel("history"), 50); }}
-                style={{ ...btn("secondary", "sm"), padding: "4px 10px", fontSize: 11 }}>+ Price</button>
-              <button onClick={() => { setOpen(true); setTimeout(() => setPanel("create"), 50); }}
-                style={{ ...btn("success", "sm"), padding: "4px 10px", fontSize: 11 }}>+ SKU</button>
+              <Button icon="add" onClick={() => { setOpen(true); setTimeout(() => setPanel("history"), 50); }}
+ size="sm">Price</Button>
+              <Button icon="add" onClick={() => { setOpen(true); setTimeout(() => setPanel("create"), 50); }}
+ variant="primary" size="sm">SKU</Button>
             </div>
           )}
         </div>
@@ -902,74 +892,74 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
             every price decision hangs off, and it was missing entirely. */}
         <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", marginTop: 9, paddingLeft: 26 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
-            <span style={{ fontSize: 17, fontWeight: 900, color: unitsSold > 0 ? C.green : C.gray300, fontFamily: "monospace", lineHeight: 1 }}>
+            <span style={{ fontSize: 16, fontWeight: 700, color: unitsSold > 0 ? C.good : C.lineStrong, lineHeight: 1 }}>
               {unitsSold.toLocaleString("en-IN")}
             </span>
-            <span style={{ fontSize: 10, fontWeight: 700, color: C.gray500 }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: C.muted }}>
               units sold
             </span>
             {unitsSold === 0 && (
-              <span style={{ fontSize: 9.5, color: C.amber, fontWeight: 700, background: C.amberLight, border: `1px solid ${C.amberBorder}`, padding: "1px 6px", borderRadius: 10 }}>
+              <Badge tone="warn">
                 never sold
-              </span>
+              </Badge>
             )}
           </div>
 
           {revenue > 0 && (
             <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
-              <span style={{ fontSize: 13.5, fontWeight: 800, color: "#6D28D9", fontFamily: "monospace", lineHeight: 1 }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: C.brand, lineHeight: 1 }}>
                 {fmtCompact(revenue)}
               </span>
-              <span style={{ fontSize: 10, fontWeight: 700, color: C.gray500 }}>revenue</span>
+              <span style={{ fontSize: 11, fontWeight: 600, color: C.muted }}>revenue</span>
             </div>
           )}
 
           {lastSoldAgo && (
-            <span style={{ fontSize: 10.5, color: C.gray400 }}>
-              last sold <strong style={{ color: C.gray600, fontWeight: 700 }}>{lastSoldAgo}</strong>
+            <span style={{ fontSize: 11, color: C.faint }}>
+              last sold <strong style={{ color: C.ink2, fontWeight: 600 }}>{lastSoldAgo}</strong>
             </span>
           )}
 
-          <div style={{ width: 1, height: 16, background: C.gray200 }} />
+          <div style={{ width: 1, height: 16, background: C.line }} />
 
-          <span style={{ background: C.blueLight, color: C.blue, border: "1px solid #BFDBFE", padding: "2px 9px", borderRadius: 20, fontSize: 10.5, fontWeight: 700, whiteSpace: "nowrap" }}>
+          <Badge tone="info">
             {childCount} SKU{childCount !== 1 ? "s" : ""}
-          </span>
+          </Badge>
           {hasHistory
-            ? <span style={{ background: C.orangeLight, color: C.orange, border: `1px solid ${C.orangeBorder}`, padding: "2px 9px", borderRadius: 20, fontSize: 10.5, fontWeight: 700, whiteSpace: "nowrap" }}>
+            ? <Badge tone="brand">
                 {historyCount} price {historyCount === 1 ? "entry" : "entries"}
-              </span>
-            : <span style={{ background: C.gray100, color: C.gray400, border: `1px solid ${C.gray200}`, padding: "2px 9px", borderRadius: 20, fontSize: 10.5, whiteSpace: "nowrap" }}>
+              </Badge>
+            : <Badge>
                 no history
-              </span>
+              </Badge>
           }
           {hasComponents && (
-            <span title="This parent's price is computed from its bill of materials, not set by hand"
-              style={{ background: "#EDE9FE", color: "#6D28D9", border: "1px solid #DDD6FE", padding: "2px 9px", borderRadius: 20, fontSize: 10.5, fontWeight: 700, whiteSpace: "nowrap" }}>
-              🧩 {componentCount} ingredient{componentCount !== 1 ? "s" : ""}
-            </span>
+            <Badge title="This parent's price is computed from its bill of materials, not set by hand"
+ tone="brand">
+              {componentCount} ingredient{componentCount !== 1 ? "s" : ""}
+            </Badge>
           )}
         </div>
       </div>
 
       {/* ── Expanded body ─────────────────────────────────────────────────────── */}
       {open && (
-        <div style={{ borderTop: `1px solid ${C.gray100}` }}>
+        <div style={{ borderTop: `1px solid ${C.sunken}` }}>
 
           {/* Action bar — the common actions on the left, record-management
               (rename/edit/delete) set apart on the right by the flexible
               spacer, same grouping as before, just visually tidier. */}
-          <div style={{ display: "flex", gap: 6, padding: "10px 16px", background: C.gray50, flexWrap: "wrap", alignItems: "center" }}>
-            <button onClick={() => toggle("history")} style={{ ...btn(panel === "history" ? "secondary" : "ghost", "sm"), fontSize: 11 }}>
-              {panel === "history" ? "✕ Cancel" : "📅 Add Price Entry"}
-            </button>
-            <button onClick={() => toggle("link")} style={{ ...btn(panel === "link" ? "secondary" : "ghost", "sm"), fontSize: 11 }}>
-              {panel === "link" ? "✕ Cancel" : "🔗 Link Existing SKU"}
-            </button>
-            <button onClick={() => toggle("suggest")} style={{ ...btn(panel === "suggest" ? "ghostOrange" : "ghost", "sm"), fontSize: 11 }}>
-              {panel === "suggest" ? "✕ Cancel" : "✨ Suggestions"}
-            </button>
-            <button
+          <div style={{ display: "flex", gap: 6, padding: "10px 16px", background: C.subtle, flexWrap: "wrap", alignItems: "center" }}>
+            <Button icon="close" onClick={() => toggle("history")} variant={panel === "history" ? "secondary" : "secondary"} size="sm">
+              {panel === "history" ? "Cancel" : "Add Price Entry"}
+            </Button>
+            <Button icon="close" onClick={() => toggle("link")} variant={panel === "link" ? "secondary" : "secondary"} size="sm">
+              {panel === "link" ? "Cancel" : "Link Existing SKU"}
+            </Button>
+            <Button icon="close" onClick={() => toggle("suggest")} variant={panel === "suggest" ? "soft" : "secondary"} size="sm">
+              {panel === "suggest" ? "Cancel" : "Suggestions"}
+            </Button>
+            <Button icon="close"
               onClick={() => {
                 toggle("sheet");
                 // Default to everything that can actually go in the sheet.
@@ -978,10 +968,10 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                     children.filter((ch) => ch.meesho?.length).map((ch) => [ch.sku_id, true])));
                 }
               }}
-              style={{ ...btn(panel === "sheet" ? "secondary" : "ghost", "sm"), fontSize: 11 }}>
-              {panel === "sheet" ? "✕ Cancel" : "📄 Price Sheet"}
-            </button>
-            <button
+ variant={panel === "sheet" ? "secondary" : "secondary"} size="sm">
+              {panel === "sheet" ? "Cancel" : "Price Sheet"}
+            </Button>
+            <Button icon="close"
               onClick={() => {
                 toggle("stock");
                 // Default to every SKU Meesho actually knows about — taking a
@@ -991,57 +981,57 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                     children.filter((ch) => ch.meesho?.length).map((ch) => [ch.sku_id, true])));
                 }
               }}
-              style={{ ...btn(panel === "stock" ? "secondary" : "ghost", "sm"), fontSize: 11 }}>
-              {panel === "stock" ? "✕ Cancel" : "📦 Stock Update"}
-            </button>
-            <button onClick={() => toggle("photos")}
-              style={{ ...btn(panel === "photos" ? "secondary" : "ghost", "sm"), fontSize: 11 }}>
-              {panel === "photos" ? "✕ Close" : `📷 Photos${photoCount ? ` (${photoCount})` : ""}`}
-            </button>
-            <button onClick={() => toggle("create")} style={{ ...btn(panel === "create" ? "success" : "ghost", "sm"), fontSize: 11 }}>
-              {panel === "create" ? "✕ Cancel" : "+ Create New SKU"}
-            </button>
-            <button onClick={() => toggle("bom")} style={{ ...btn(panel === "bom" ? "ghostOrange" : "ghost", "sm"), fontSize: 11 }}>
-              {panel === "bom" ? "✕ Cancel" : "🧩 Bill of Materials"}
-            </button>
+ variant={panel === "stock" ? "secondary" : "secondary"} size="sm">
+              {panel === "stock" ? "Cancel" : "Stock Update"}
+            </Button>
+            <Button icon="close" onClick={() => toggle("photos")}
+ variant={panel === "photos" ? "secondary" : "secondary"} size="sm">
+              {panel === "photos" ? "Close" : `📷 Photos${photoCount ? ` (${photoCount})` : ""}`}
+            </Button>
+            <Button icon="close" onClick={() => toggle("create")} variant={panel === "create" ? "primary" : "secondary"} size="sm">
+              {panel === "create" ? "Cancel" : "Create New SKU"}
+            </Button>
+            <Button icon="close" onClick={() => toggle("bom")} variant={panel === "bom" ? "soft" : "secondary"} size="sm">
+              {panel === "bom" ? "Cancel" : "Bill of Materials"}
+            </Button>
             <div style={{ flex: 1, minWidth: 8 }} />
-            <div style={{ width: 1, alignSelf: "stretch", background: C.gray200, margin: "0 2px" }} />
-            <button onClick={() => { setRenameValue(parent.item_id); setRenameErr(""); toggle("rename"); }}
-              style={{ ...btn(panel === "rename" ? "ghostOrange" : "ghost", "sm"), fontSize: 11 }}>
-              {panel === "rename" ? "✕ Cancel" : "✎ Rename"}
-            </button>
-            <button onClick={() => toggle("edit")} style={{ ...btn(panel === "edit" ? "ghostOrange" : "ghost", "sm"), fontSize: 11 }}>
-              {panel === "edit" ? "✕ Cancel" : "✏️ Edit Price"}
-            </button>
-            <button onClick={() => toggle("merge")} title="Two parents of the same product? Move all of this one's SKUs into the other."
-              style={{ ...btn(panel === "merge" ? "ghostOrange" : "ghost", "sm"), fontSize: 11 }}>
-              {panel === "merge" ? "✕ Cancel" : "⇄ Merge"}
-            </button>
-            <button onClick={deleteParent} style={{ ...btn("danger", "sm"), fontSize: 11 }}>🗑 Delete</button>
+            <div style={{ width: 1, alignSelf: "stretch", background: C.line, margin: "0 2px" }} />
+            <Button icon="close" onClick={() => { setRenameValue(parent.item_id); setRenameErr(""); toggle("rename"); }}
+ variant={panel === "rename" ? "soft" : "secondary"} size="sm">
+              {panel === "rename" ? "Cancel" : "Rename"}
+            </Button>
+            <Button icon="close" onClick={() => toggle("edit")} variant={panel === "edit" ? "soft" : "secondary"} size="sm">
+              {panel === "edit" ? "Cancel" : "Edit Price"}
+            </Button>
+            <Button icon="close" onClick={() => toggle("merge")} title="Two parents of the same product? Move all of this one's SKUs into the other."
+ variant={panel === "merge" ? "soft" : "secondary"} size="sm">
+              {panel === "merge" ? "Cancel" : "Merge"}
+            </Button>
+            <Button icon="trash" onClick={deleteParent} variant="danger" size="sm">Delete</Button>
           </div>
 
           {/* Panel area */}
           {panel && (
-            <div style={{ padding: "12px 16px", borderBottom: `1px solid ${C.gray100}` }}>
+            <div style={{ padding: "12px 16px", borderBottom: `1px solid ${C.sunken}` }}>
               {panel === "merge" && (
                 <MergePanel parent={parent} notify={notify} onDone={() => { setPanel(null); invalidatePricing(); }} />
               )}
               {panel === "rename" && (
-                <ActionPanel accent={C.orange} icon="✎" title="Rename Parent SKU">
+                <ActionPanel accent={C.brand} icon="edit" title="Rename Parent SKU">
                   <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
                     <div style={{ flex: 1 }}>
-                      <input value={renameValue} onChange={(e) => setRenameValue(e.target.value)}
-                        style={{ ...S.inp, fontSize: 13, fontFamily: "monospace" }}
+                      <Input value={renameValue} onChange={(e) => setRenameValue(e.target.value)}
+ mono
                         onKeyDown={(e) => { if (e.key === "Enter") saveRename(); }} />
-                      {renameErr && <p style={{ color: C.red, fontSize: 12, marginTop: 6 }}>{renameErr}</p>}
-                      <p style={{ fontSize: 11, color: C.gray500, marginTop: 6 }}>
+                      {renameErr && <p style={{ color: C.bad, fontSize: 12, marginTop: 6 }}>{renameErr}</p>}
+                      <p style={{ fontSize: 11, color: C.muted, marginTop: 6 }}>
                         All linked child SKUs stay linked — only the parent's name changes. Anything that
                         already recorded the old name in a past export or log keeps showing it as it was.
                       </p>
                     </div>
-                    <button onClick={saveRename} disabled={renaming} style={btn("success", "sm")}>
+                    <Button onClick={saveRename} disabled={renaming} variant="primary" size="sm">
                       {renaming ? "Saving…" : "Save"}
-                    </button>
+                    </Button>
                   </div>
                 </ActionPanel>
               )}
@@ -1051,24 +1041,24 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                   onCancel={() => setPanel(null)} />
               )}
               {panel === "link" && (
-                <ActionPanel accent={C.blue} icon="🔗" title="Link Existing SKU">
+                <ActionPanel accent={C.info} icon="link" title="Link Existing SKU">
                   <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                    <p style={{ fontSize: 12, color: C.gray600, whiteSpace: "nowrap" }}>★ = name-match suggestions · or drag a SKU from the tray above</p>
+                    <p style={{ fontSize: 12, color: C.ink2, whiteSpace: "nowrap" }}>= name-match suggestions · or drag a SKU from the tray above</p>
                     <SkuDropdown parentId={parent.item_id} onSelect={linkSku} unlinked={unlinked} />
                   </div>
                 </ActionPanel>
               )}
               {panel === "suggest" && (
-                <ActionPanel accent={C.orange} icon="✨" title="Suggestions">
-                  <p style={{ fontSize: 11.5, color: C.gray600, marginBottom: 9, lineHeight: 1.6 }}>
+                <ActionPanel accent={C.brand} icon="sparkle" title="Suggestions">
+                  <p style={{ fontSize: 12, color: C.ink2, marginBottom: 9, lineHeight: 1.6 }}>
                     Unlinked SKUs whose words match this group — scored against the parent
                     name <em>and</em> the SKUs already in it. <strong>Not this one</strong> takes
                     a SKU out of every linking list for good.
                   </p>
                   {suggestLoading && suggestions === null ? (
-                    <p style={{ fontSize: 12, color: C.gray400 }}>Looking for matches…</p>
+                    <p style={{ fontSize: 12, color: C.faint }}>Looking for matches…</p>
                   ) : (suggestions || []).length === 0 ? (
-                    <p style={{ fontSize: 12, color: C.gray400, fontStyle: "italic" }}>
+                    <p style={{ fontSize: 12, color: C.faint, fontStyle: "italic" }}>
                       Nothing unlinked looks like it belongs here.
                     </p>
                   ) : (
@@ -1076,29 +1066,29 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                       {suggestions.map(sg => (
                         <div key={sg.sku_id} style={{
                           display: "flex", alignItems: "center", gap: 9, padding: "7px 10px",
-                          border: `1px solid ${C.border}`, borderRadius: 9, background: C.white }}>
+                          border: `1px solid ${C.line}`, borderRadius: R.md, background: C.surface }}>
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontFamily: "monospace", fontSize: 12.5, fontWeight: 700,
-                              color: sg.has_price ? C.orange : C.green, wordBreak: "break-all" }}>
+                            <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 600,
+                              color: sg.has_price ? C.brand : C.good, wordBreak: "break-all" }}>
                               {sg.sku_id}
                             </div>
                             <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 2,
-                              fontSize: 10.5, color: C.gray400 }}>
+                              fontSize: 11, color: C.faint }}>
                               <span>match {Math.round(sg.score * 100)}%</span>
                               {sg.matched?.length > 0 && <span>· {sg.matched.join(", ")}</span>}
                               {sg.order_count > 0 && <span>· 📦 {sg.order_count}</span>}
-                              {!sg.has_price && <span style={{ color: C.green, fontWeight: 700 }}>· new</span>}
+                              {!sg.has_price && <span style={{ color: C.good, fontWeight: 600 }}>· new</span>}
                             </div>
                           </div>
-                          <button onClick={() => acceptSuggestion(sg.sku_id)}
-                            style={{ ...btn("secondary", "sm"), padding: "4px 10px", fontSize: 11 }}>
+                          <Button onClick={() => acceptSuggestion(sg.sku_id)}
+ size="sm">
                             Link
-                          </button>
-                          <button onClick={() => rejectSuggestion(sg.sku_id)}
+                          </Button>
+                          <Button onClick={() => rejectSuggestion(sg.sku_id)}
                             title="Never link this SKU to any parent"
-                            style={{ ...btn("ghost", "sm"), padding: "4px 10px", fontSize: 11, color: C.gray500 }}>
+ size="sm">
                             Not this one
-                          </button>
+                          </Button>
                         </div>
                       ))}
                     </div>
@@ -1106,8 +1096,8 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                 </ActionPanel>
               )}
               {panel === "sheet" && (
-                <ActionPanel accent={C.blue} icon="📄" title="Price change — every business">
-                  <p style={{ fontSize: 11.5, color: C.gray600, marginBottom: 10, lineHeight: 1.6 }}>
+                <ActionPanel accent={C.info} icon="doc" title="Price change — every business">
+                  <p style={{ fontSize: 12, color: C.ink2, marginBottom: 10, lineHeight: 1.6 }}>
                     This product in every business of yours: what Meesho sells each SKU for now beside what it costs us.
                     Tick SKUs, set the new price, then download each business's sheet or send it to that business's Meesho —
                     catalog, product and variation ids are filled in from its own Meesho inventory.
@@ -1115,35 +1105,34 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
 
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8, marginBottom: 10 }}>
                     {[["New selling price (MSP) *", "msp"], ["Wrong/defective (WDRP)", "wdrp"], ["MRP (optional)", "mrp"]].map(([label, key]) => (
-                      <div key={key}>
-                        <label style={{ ...S.label, fontSize: 10 }}>{label}</label>
-                        <input type="number" step="0.01" value={sheetPrice[key]}
+                      <Field label={label} key={key}>
+                        <Input type="number" step="0.01" value={sheetPrice[key]}
                           onChange={(e) => setSheetPrice((f) => ({ ...f, [key]: e.target.value }))}
-                          style={{ ...S.inp, fontSize: 12 }} />
-                      </div>
+ size="sm" />
+                      </Field>
                     ))}
                   </div>
 
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
-                    <button onClick={syncMeesho} disabled={syncing} style={{ ...btn("ghost", "sm"), opacity: syncing ? 0.6 : 1 }}>
-                      {syncing ? "Syncing with Meesho…" : "↻ Sync with Meesho"}
-                    </button>
-                    <button onClick={() => setSheetPick({})} style={btn("ghost", "sm")}>Clear</button>
-                    <span style={{ fontSize: 11, color: C.gray400 }}>{Object.values(sheetPick).filter(Boolean).length} selected</span>
+                    <Button icon="refresh" onClick={syncMeesho} disabled={syncing} size="sm">
+                      {syncing ? "Syncing with Meesho…" : "Sync with Meesho"}
+                    </Button>
+                    <Button onClick={() => setSheetPick({})} size="sm">Clear</Button>
+                    <span style={{ fontSize: 11, color: C.faint }}>{Object.values(sheetPick).filter(Boolean).length} selected</span>
                   </div>
 
                   {!everywhere ? (
-                    <p style={{ fontSize: 12, color: C.gray400 }}>Loading every business's SKUs…</p>
+                    <p style={{ fontSize: 12, color: C.faint }}>Loading every business's SKUs…</p>
                   ) : everywhere.businesses.length === 0 ? (
-                    <p style={{ fontSize: 12, color: C.gray500 }}>No SKUs under this parent in any business yet.</p>
+                    <p style={{ fontSize: 12, color: C.muted }}>No SKUs under this parent in any business yet.</p>
                   ) : everywhere.businesses.map((b) => {
                     const listed = b.rows.filter((r) => r.meesho.length);
                     const picked = listed.filter((r) => sheetPick[`${b.business_id}|${r.sku_id}`]).length;
                     const msp = Number(sheetPrice.msp) || null;
                     return (
-                      <div key={b.business_id} style={{ border: `1px solid ${C.border}`, borderRadius: 10, overflow: "hidden", marginBottom: 12 }}>
-                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "8px 10px", background: C.gray50,
-                          borderBottom: `1px solid ${C.border}` }}>
+                      <div key={b.business_id} style={{ border: `1px solid ${C.line}`, borderRadius: R.md, overflow: "hidden", marginBottom: 12 }}>
+                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "8px 10px", background: C.subtle,
+                          borderBottom: `1px solid ${C.line}` }}>
                           <input type="checkbox" aria-label={`All of ${b.business_name}'s listed SKUs`}
                             checked={listed.length > 0 && picked === listed.length} disabled={!listed.length}
                             onChange={(e) => setSheetPick((p) => {
@@ -1151,48 +1140,48 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                               listed.forEach((r) => { n[`${b.business_id}|${r.sku_id}`] = e.target.checked; });
                               return n;
                             })} />
-                          <b style={{ fontSize: 13, color: C.gray900 }}>{b.business_name}</b>
-                          {b.connected ? <Tag variant="green">Meesho connected</Tag> : <Tag variant="gray">Meesho not connected</Tag>}
-                          {!b.has_parent && <Tag variant="amber">no parent "{parent.item_id}" here</Tag>}
-                          <span style={{ fontSize: 10.5, color: C.gray500 }}>
+                          <b style={{ fontSize: 13, color: C.ink }}>{b.business_name}</b>
+                          {b.connected ? <Badge tone="good">Meesho connected</Badge> : <Badge>Meesho not connected</Badge>}
+                          {!b.has_parent && <Badge tone="warn">no parent "{parent.item_id}" here</Badge>}
+                          <span style={{ fontSize: 11, color: C.muted }}>
                             {b.syncing ? "syncing…" : b.meesho_read_at ? `Meesho read ${new Date(b.meesho_read_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" })}` : "Meesho inventory not read yet"}
                           </span>
                           <span style={{ flex: 1 }} />
-                          <button onClick={() => downloadSheet(b)} disabled={sheetBusy || !picked} style={{ ...btn("ghost", "sm"), opacity: picked ? 1 : 0.5 }}>
-                            ⬇ Sheet ({picked})
-                          </button>
-                          <button onClick={() => openTicket(b)} disabled={!picked || !b.connected}
+                          <Button icon="download" onClick={() => downloadSheet(b)} disabled={sheetBusy || !picked} size="sm">
+                            Sheet ({picked})
+                          </Button>
+                          <Button icon="mail" onClick={() => openTicket(b)} disabled={!picked || !b.connected}
                             title={b.connected ? "" : "Connect this business's Meesho account first"}
-                            style={{ ...btn("ghostOrange", "sm"), opacity: picked && b.connected ? 1 : 0.5 }}>📨 Send to {b.business_name}…</button>
+ variant="soft" size="sm">Send to {b.business_name}…</Button>
                         </div>
                         {b.rows.map((r, i) => {
                           const key = `${b.business_id}|${r.sku_id}`;
                           const ready = r.meesho.length > 0;
                           return (
                             <label key={key} style={{ display: "flex", alignItems: "flex-start", gap: 8, padding: "7px 10px",
-                              background: i % 2 ? C.gray50 : C.white, borderBottom: `1px solid ${C.gray100}`,
+                              background: i % 2 ? C.subtle : C.surface, borderBottom: `1px solid ${C.sunken}`,
                               cursor: ready ? "pointer" : "not-allowed", opacity: ready ? 1 : 0.6 }}>
                               <input type="checkbox" disabled={!ready} checked={!!sheetPick[key]} style={{ marginTop: 3 }}
                                 onChange={() => setSheetPick((p) => ({ ...p, [key]: !p[key] }))} />
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
-                                  <span style={{ fontFamily: "monospace", fontSize: 11.5, fontWeight: 800, color: C.gray800, wordBreak: "break-all" }}>{r.sku_id}</span>
-                                  {!r.linked && <Tag variant="amber">not linked to this parent in {b.business_name}</Tag>}
-                                  <span style={{ fontSize: 11, color: C.gray600 }}>cost <b>{r.cost != null ? `₹${r.cost.toLocaleString("en-IN")}` : "—"}</b></span>
+                                  <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 600, color: C.ink, wordBreak: "break-all" }}>{r.sku_id}</span>
+                                  {!r.linked && <Badge tone="warn">not linked to this parent in {b.business_name}</Badge>}
+                                  <span style={{ fontSize: 11, color: C.ink2 }}>cost <b>{r.cost != null ? `₹${r.cost.toLocaleString("en-IN")}` : "—"}</b></span>
                                 </div>
                                 {!ready ? (
-                                  <div style={{ fontSize: 10.5, color: C.amber, fontWeight: 700 }}>not in {b.business_name}'s Meesho inventory — sync, or it isn't listed there</div>
+                                  <div style={{ fontSize: 11, color: C.warn, fontWeight: 600 }}>not in {b.business_name}'s Meesho inventory — sync, or it isn't listed there</div>
                                 ) : r.meesho.map((m) => {
                                   const gap = m.selling_price != null && r.cost != null ? m.selling_price - r.cost : null;
                                   const newGap = msp != null && r.cost != null ? msp - r.cost : null;
                                   return (
-                                    <div key={`${m.product_id}-${m.variation_id}`} style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 10.5, color: C.gray500, marginTop: 2 }}>
-                                      <span>catalog <b style={{ color: C.gray700 }}>{m.catalog_id}</b> · product {m.product_id} · {m.variation} · variation {m.variation_id ?? "—"}</span>
-                                      <span>Meesho <b style={{ color: C.gray900 }}>{m.selling_price != null ? `₹${m.selling_price.toLocaleString("en-IN")}` : "—"}</b></span>
-                                      {gap != null && <span style={{ fontWeight: 800, color: gap >= 0 ? "#15803D" : C.red }}>{gap >= 0 ? "+" : "−"}₹{Math.abs(gap).toFixed(0)} over cost</span>}
-                                      {newGap != null && <span style={{ fontWeight: 800, color: newGap >= 0 ? "#1D4ED8" : C.red }}>new: {newGap >= 0 ? "+" : "−"}₹{Math.abs(newGap).toFixed(0)}</span>}
+                                    <div key={`${m.product_id}-${m.variation_id}`} style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 11, color: C.muted, marginTop: 2 }}>
+                                      <span>catalog <b style={{ color: C.ink2 }}>{m.catalog_id}</b> · product {m.product_id} · {m.variation} · variation {m.variation_id ?? "—"}</span>
+                                      <span>Meesho <b style={{ color: C.ink }}>{m.selling_price != null ? `₹${m.selling_price.toLocaleString("en-IN")}` : "—"}</b></span>
+                                      {gap != null && <span style={{ fontWeight: 600, color: gap >= 0 ? C.good : C.bad }}>{gap >= 0 ? "+" : "−"}₹{Math.abs(gap).toFixed(0)} over cost</span>}
+                                      {newGap != null && <span style={{ fontWeight: 600, color: newGap >= 0 ? C.info : C.bad }}>new: {newGap >= 0 ? "+" : "−"}₹{Math.abs(newGap).toFixed(0)}</span>}
                                       <span>stock {m.inventory ?? "—"}</span>
-                                      {m.archived && <Tag variant="gray">paused</Tag>}
+                                      {m.archived && <Badge>paused</Badge>}
                                     </div>
                                   );
                                 })}
@@ -1203,7 +1192,7 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                       </div>
                     );
                   })}
-                  <p style={{ fontSize: 10.5, color: C.gray400, margin: 0 }}>
+                  <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
                     "Over cost" is Meesho's selling price minus our cost — before Meesho's commission and shipping, so the real margin is lower.
                   </p>
                   {ticketFor && (
@@ -1217,8 +1206,8 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                 const lines = picked.reduce((n, ch) => n + ch.meesho.length, 0);
                 const zero = stockMode === "zero";
                 return (
-                  <ActionPanel accent={zero ? C.red : C.green} icon="📦" title="Meesho Stock Update">
-                    <p style={{ fontSize: 11.5, color: C.gray600, marginBottom: 10, lineHeight: 1.6 }}>
+                  <ActionPanel accent={zero ? C.bad : C.good} icon="inventory" title="Meesho Stock Update">
+                    <p style={{ fontSize: 12, color: C.ink2, marginBottom: 10, lineHeight: 1.6 }}>
                       Set the stock for every SKU under this parent in one go and download
                       Meesho's own inventory sheet. <strong>0 takes the product off sale</strong> —
                       the quick way to stop a whole product. Catalog id, product id and variation
@@ -1226,48 +1215,48 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                     </p>
 
                     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
-                      <button onClick={() => setStockMode("zero")}
-                        style={{ ...btn(zero ? "danger" : "ghost", "sm"), fontSize: 11.5 }}>
+                      <Button onClick={() => setStockMode("zero")}
+ variant={zero ? "danger" : "secondary"} size="sm">
                         0 — stop selling
-                      </button>
-                      <button onClick={() => setStockMode("qty")}
-                        style={{ ...btn(!zero ? "success" : "ghost", "sm"), fontSize: 11.5 }}>
+                      </Button>
+                      <Button onClick={() => setStockMode("qty")}
+ variant={!zero ? "primary" : "secondary"} size="sm">
                         Set a quantity
-                      </button>
+                      </Button>
                       {!zero && (
-                        <input type="number" min="0" step="1" value={stockQty} autoFocus
+                        <Input type="number" min="0" step="1" value={stockQty} autoFocus
                           onChange={(e) => setStockQty(e.target.value)}
                           onKeyDown={(e) => { if (e.key === "Enter") downloadStockSheet(); }}
                           placeholder="e.g. 50"
-                          style={{ ...S.inp, fontSize: 12, width: 110 }} />
+ size="sm" style={{ width: 110 }} />
                       )}
                     </div>
 
                     {children === null ? (
-                      <p style={{ fontSize: 12, color: C.gray400 }}>Loading SKUs…</p>
+                      <p style={{ fontSize: 12, color: C.faint }}>Loading SKUs…</p>
                     ) : (
-                      <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", marginBottom: 10 }}>
+                      <div style={{ border: `1px solid ${C.line}`, borderRadius: R.md, overflow: "hidden", marginBottom: 10 }}>
                         {children.map((ch, i) => {
                           const ready = !!ch.meesho?.length;
                           return (
                             <label key={ch.sku_id} style={{
                               display: "flex", alignItems: "center", gap: 8, padding: "7px 10px",
-                              background: i % 2 ? C.gray50 : C.white, borderBottom: `1px solid ${C.gray100}`,
+                              background: i % 2 ? C.subtle : C.surface, borderBottom: `1px solid ${C.sunken}`,
                               cursor: ready ? "pointer" : "not-allowed", opacity: ready ? 1 : 0.55 }}>
                               <input type="checkbox" disabled={!ready}
                                 checked={!!stockPick[ch.sku_id]}
                                 onChange={() => setStockPick((p) => ({ ...p, [ch.sku_id]: !p[ch.sku_id] }))} />
-                              <span style={{ flex: 1, minWidth: 0, fontFamily: "monospace", fontSize: 11.5,
-                                fontWeight: 700, color: C.gray800, wordBreak: "break-all" }}>
+                              <span style={{ flex: 1, minWidth: 0, fontFamily: MONO, fontSize: 12,
+                                fontWeight: 600, color: C.ink, wordBreak: "break-all" }}>
                                 {ch.sku_id}
                               </span>
                               {ready ? (
-                                <span style={{ fontSize: 10.5, color: C.gray400, whiteSpace: "nowrap" }}>
+                                <span style={{ fontSize: 11, color: C.faint, whiteSpace: "nowrap" }}>
                                   catalog {ch.meesho[0].catalog_id}
                                   {ch.meesho.length > 1 ? ` · ${ch.meesho.length} variations` : ""}
                                 </span>
                               ) : (
-                                <span style={{ fontSize: 10.5, color: C.amber, fontWeight: 700, whiteSpace: "nowrap" }}>
+                                <span style={{ fontSize: 11, color: C.warn, fontWeight: 600, whiteSpace: "nowrap" }}>
                                   not in Meesho inventory
                                 </span>
                               )}
@@ -1278,17 +1267,17 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                     )}
 
                     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                      <button onClick={downloadStockSheet} disabled={stockBusy}
-                        style={btn(zero ? "danger" : "primary", "sm")}>
-                        {stockBusy ? "Building…" : zero ? "⬇ Download stop-sale sheet" : "⬇ Download stock sheet"}
-                      </button>
-                      <button onClick={() => setStockPick({})} style={btn("ghost", "sm")}>Clear</button>
-                      <span style={{ fontSize: 11, color: C.gray400 }}>
+                      <Button icon="download" onClick={downloadStockSheet} disabled={stockBusy}
+ variant={zero ? "danger" : "primary"} size="sm">
+                        {stockBusy ? "Building…" : zero ? "Download stop-sale sheet" : "Download stock sheet"}
+                      </Button>
+                      <Button onClick={() => setStockPick({})} size="sm">Clear</Button>
+                      <span style={{ fontSize: 11, color: C.faint }}>
                         {picked.length} SKU{picked.length === 1 ? "" : "s"} · {lines} sheet line{lines === 1 ? "" : "s"}
                         {lines > picked.length ? " (some have several variations)" : ""}
                       </span>
                     </div>
-                    <p style={{ fontSize: 10.5, color: C.gray500, marginTop: 8 }}>
+                    <p style={{ fontSize: 11, color: C.muted, marginTop: 8 }}>
                       Nothing is sent to Meesho from here — upload the downloaded file on Meesho's
                       bulk inventory page.
                     </p>
@@ -1296,32 +1285,32 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                 );
               })()}
               {panel === "photos" && (
-                <ActionPanel accent={C.blue} icon="📷" title="Photos" right={
+                <ActionPanel accent={C.info} icon="camera" title="Photos" right={
                   <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     {photos?.length ? (
                       <>
-                        <button
+                        <Button
                           onClick={() => {
                             navigator.clipboard?.writeText(photos.map((ph) => ph.public_url).join("\n"))
                               .then(() => notify("ok", `Copied ${photos.length} link(s) — paste them into Bulk Listing.`))
                               .catch(() => notify("err", "Could not copy — your browser blocked clipboard access."));
                           }}
-                          style={{ ...btn("ghost", "sm"), fontSize: 11 }}>
+ size="sm">
                           Copy all links
-                        </button>
-                        <button onClick={downloadPhotosZip} disabled={photosZipBusy}
+                        </Button>
+                        <Button icon="download" onClick={downloadPhotosZip} disabled={photosZipBusy}
                           title={`Download all ${photos.length} photo(s) as one zip`}
-                          style={{ ...btn("ghost", "sm"), fontSize: 11, opacity: photosZipBusy ? 0.6 : 1 }}>
-                          {photosZipBusy ? "Zipping…" : "⬇ Download all"}
-                        </button>
+ size="sm">
+                          {photosZipBusy ? "Zipping…" : "Download all"}
+                        </Button>
                       </>
                     ) : null}
                     {storageConfig?.enabled && (
-                      <button onClick={() => photoInputRef.current?.click()} disabled={!!photoUpload?.active}
+                      <Button icon="upload" onClick={() => photoInputRef.current?.click()} disabled={!!photoUpload?.active}
                         title={`Uploads into a folder named ${parent.item_id}`}
-                        style={{ ...btn("primary", "sm"), fontSize: 11, opacity: photoUpload?.active ? 0.6 : 1 }}>
-                        {photoUpload?.active ? "Uploading…" : "⬆ Upload photos"}
-                      </button>
+ variant="primary" size="sm">
+                        {photoUpload?.active ? "Uploading…" : "Upload photos"}
+                      </Button>
                     )}
                     <input ref={photoInputRef} type="file" multiple accept={UPLOADABLE_TYPES.join(",")}
                       style={{ display: "none" }} onChange={(e) => uploadPhotos(e.target.files)} />
@@ -1329,19 +1318,19 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                 }>
                   {/* Picture by link — alongside the upload button, so a parent can have either. */}
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-                    <label style={{ ...S.label, margin: 0 }}>Image link</label>
-                    <input value={photoLink} onChange={(e) => setPhotoLink(e.target.value)}
+                    <label className="ui-field__label" style={{ margin: 0 }}>Image link</label>
+                    <Input value={photoLink} onChange={(e) => setPhotoLink(e.target.value)}
                       placeholder="https://images.meesho.com/images/products/…"
                       onKeyDown={(e) => { if (e.key === "Enter") saveImageLink(); }}
-                      style={{ ...S.inp, flex: "1 1 280px", fontFamily: "monospace", fontSize: 12 }} />
+ size="sm" mono style={{ flex: "1 1 280px" }} />
                     <ImageUrlPreview url={photoLink} size={36} />
-                    <button onClick={saveImageLink} disabled={savingLink || photoLink.trim() === (parent.image_url || "")}
-                      style={{ ...btn("success", "sm"), opacity: (savingLink || photoLink.trim() === (parent.image_url || "")) ? 0.5 : 1 }}>
+                    <Button onClick={saveImageLink} disabled={savingLink || photoLink.trim() === (parent.image_url || "")}
+ variant="primary" size="sm">
                       {savingLink ? "Saving…" : "Save link"}
-                    </button>
+                    </Button>
                   </div>
                   {storageConfig && !storageConfig.enabled && (
-                    <p style={{ fontSize: 11.5, color: storageConfig.problem ? C.red : C.gray500, marginBottom: 10 }}>
+                    <p style={{ fontSize: 12, color: storageConfig.problem ? C.bad : C.muted, marginBottom: 10 }}>
                       {storageConfig.problem
                         ? `Photo upload is set up but can't work: ${storageConfig.problem}`
                         : "Photo upload isn't set up on this server yet, so photos can't be added here."}
@@ -1349,11 +1338,11 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                   )}
                   {photoUpload?.active && (
                     <div style={{ marginBottom: 12 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: C.gray700 }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>
                         Uploading {photoUpload.done} of {photoUpload.total} into <code>{parent.item_id}</code>…
                       </div>
-                      <div style={{ height: 5, background: C.gray100, borderRadius: 99, marginTop: 6, overflow: "hidden" }}>
-                        <div style={{ height: "100%", background: C.blue, borderRadius: 99, transition: "width 0.3s",
+                      <div style={{ height: 5, background: C.sunken, borderRadius: R.full, marginTop: 6, overflow: "hidden" }}>
+                        <div style={{ height: "100%", background: C.info, borderRadius: R.full,
                           width: `${Math.max(6, photoUpload.total ? (photoUpload.done / photoUpload.total) * 100 : 0)}%` }} />
                       </div>
                     </div>
@@ -1362,9 +1351,9 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                     const r = photoUpload.result;
                     const good = r.ok && !r.failed;
                     return (
-                      <div style={{ marginBottom: 12, padding: "8px 11px", borderRadius: 8, fontSize: 12, lineHeight: 1.6,
-                        background: good ? C.greenLight : C.redLight, color: good ? C.green : C.red,
-                        border: `1px solid ${good ? C.greenBorder : C.redBorder}`,
+                      <div style={{ marginBottom: 12, padding: "8px 11px", borderRadius: R.md, fontSize: 12, lineHeight: 1.6,
+                        background: good ? C.goodSoft : C.badSoft, color: good ? C.good : C.bad,
+                        border: `1px solid ${good ? C.goodLine : C.badLine}`,
                         display: "flex", gap: 10, alignItems: "flex-start" }}>
                         <div style={{ flex: 1 }}>
                           {!r.ok ? (
@@ -1377,18 +1366,18 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                             </>
                           )}
                           {r.rejected?.length > 0 && (
-                            <div style={{ color: C.amber }}>Skipped: {r.rejected.join("; ")}</div>
+                            <div style={{ color: C.warn }}>Skipped: {r.rejected.join("; ")}</div>
                           )}
                         </div>
                         <button onClick={() => setPhotoUpload(null)} title="Dismiss"
-                          style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", fontSize: 14 }}>✕</button>
+                          style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", fontSize: 14 }}></button>
                       </div>
                     );
                   })()}
                   {photosLoading && photos === null ? (
-                    <p style={{ fontSize: 12, color: C.gray400 }}>Loading photos…</p>
+                    <p style={{ fontSize: 12, color: C.faint }}>Loading photos…</p>
                   ) : !photos?.length ? (
-                    <p style={{ fontSize: 12, color: C.gray400, fontStyle: "italic" }}>
+                    <p style={{ fontSize: 12, color: C.faint, fontStyle: "italic" }}>
                       No photos yet. {storageConfig?.enabled ? "Use ⬆ Upload photos above, or crop" : "Crop"} this
                       product's photos in the Quadrant Cropper and choose this parent when you download.
                     </p>
@@ -1400,10 +1389,10 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                           style={{ textDecoration: "none", color: "inherit" }}>
                           <img src={ph.public_url} alt={`#${ph.image_no}`} loading="lazy"
                             onError={(e) => { e.currentTarget.style.opacity = 0.2; }}
-                            style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 8,
-                              border: `1px solid ${C.border}`, background: C.gray50, display: "block" }} />
-                          <div style={{ fontSize: 10.5, fontFamily: "monospace", fontWeight: 700,
-                            color: C.gray600, marginTop: 3, textAlign: "center" }}>
+                            style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: R.md,
+                              border: `1px solid ${C.line}`, background: C.subtle, display: "block" }} />
+                          <div style={{ fontSize: 11, fontWeight: 600,
+                            color: C.ink2, marginTop: 3, textAlign: "center" }}>
                             #{ph.image_no}
                           </div>
                         </a>
@@ -1418,51 +1407,50 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                   onCancel={() => setPanel(null)} />
               )}
               {panel === "edit" && (
-                <ActionPanel accent={C.amber} icon="✏️" title="Direct Price Override" right={
+                <ActionPanel accent={C.warn} icon="edit" title="Direct Price Override" right={
                   <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    <span style={{ fontSize: 12, color: C.gray500 }}>Preview: <strong style={{ fontFamily: "monospace", color: C.orange }}>{fmt(calcFinal(editForm.item_price, editForm.tax_percent, editForm.packaging_cost))}</strong>
+                    <span style={{ fontSize: 12, color: C.muted }}>Preview: <strong style={{ color: C.brand }}>{fmt(calcFinal(editForm.item_price, editForm.tax_percent, editForm.packaging_cost))}</strong>
                     </span>
-                    <button onClick={saveEdit} disabled={savingEdit} style={btn("success", "sm")}>
+                    <Button onClick={saveEdit} disabled={savingEdit} variant="primary" size="sm">
                       {savingEdit ? "Saving…" : "Save"}
-                    </button>
+                    </Button>
                   </div>
                 }>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
                     {[["Item Price (₹)", "item_price"], ["Tax %", "tax_percent"], ["Packaging (₹)", "packaging_cost"]].map(([label, key]) => {
                       const autoPriced = key === "item_price" && hasComponents;
                       return (
-                        <div key={key}>
-                          <label style={{ ...S.label, fontSize: 10 }}>{label}{autoPriced ? " (auto)" : ""}</label>
-                          <input type="number" step="0.01" value={editForm[key]} disabled={autoPriced}
+                        <Field label={<>{label}{autoPriced ? " (auto)" : ""}</>} key={key}>
+                          <Input type="number" step="0.01" value={editForm[key]} disabled={autoPriced}
                             onChange={e => setEditForm(f => ({ ...f, [key]: e.target.value }))}
-                            style={{ ...S.inp, fontSize: 12, ...(autoPriced ? { background: C.gray100, color: C.gray500, cursor: "not-allowed" } : {}) }} />
-                        </div>
+ size="sm" style={autoPriced ? { background: C.sunken, color: C.muted, cursor: "not-allowed" } : {}} />
+                        </Field>
                       );
                     })}
                   </div>
                   {/* The rule the profit report follows, said where the price is
                       changed — so raising a price never looks like it rewrote
                       last month's profit. */}
-                  <p style={{ fontSize: 11, color: C.gray500, marginTop: 8, lineHeight: 1.6 }}>
-                    📅 Applies to orders placed from <b>today ({new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })})</b>.
+                  <p style={{ fontSize: 11, color: C.muted, marginTop: 8, lineHeight: 1.6 }}>
+                    Applies to orders placed from <b>today ({new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })})</b>.
                     Orders placed before today keep the price they were sold at — both are kept in this
                     parent's price history. To date a change differently, use <b>Add Price Entry</b>.
                   </p>
                   {hasComponents && (
-                    <p style={{ fontSize: 10.5, color: C.gray500, marginTop: 6 }}>
+                    <p style={{ fontSize: 11, color: C.muted, marginTop: 6 }}>
                       Item price is computed from this parent's <button onClick={() => setPanel("bom")}
-                        style={{ background: "none", border: "none", padding: 0, color: "#6D28D9", fontWeight: 700, cursor: "pointer", fontSize: 10.5, textDecoration: "underline" }}>
+                        style={{ background: "none", border: "none", padding: 0, color: C.brand, fontWeight: 600, cursor: "pointer", fontSize: 11, textDecoration: "underline" }}>
                         bill of materials
                       </button> — change the ingredients there, not here.
                     </p>
                   )}
                   <div style={{ display: "flex", gap: 10, alignItems: "flex-end", marginTop: 10 }}>
                     <div style={{ flex: 1 }}>
-                      <label style={{ ...S.label, fontSize: 10 }}>Photo — Meesho catalog image URL</label>
-                      <input value={editForm.image_url} onChange={e => setEditForm(f => ({ ...f, image_url: e.target.value }))}
+                      <label className="ui-field__label">Photo — Meesho catalog image URL</label>
+                      <Input value={editForm.image_url} onChange={e => setEditForm(f => ({ ...f, image_url: e.target.value }))}
                         placeholder="https://images.meesho.com/images/products/..."
-                        style={{ ...S.inp, fontSize: 12, fontFamily: "monospace" }} />
-                      <p style={{ fontSize: 10.5, color: C.gray500, marginTop: 4 }}>
+ size="sm" mono />
+                      <p style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>
                         Paste the image URL from the product's Meesho listing — nothing is uploaded or stored
                         beyond the link. Leave blank to show the "no image" badge instead.
                       </p>
@@ -1472,38 +1460,38 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                 </ActionPanel>
               )}
               {panel === "bom" && (
-                <ActionPanel accent="#6D28D9" icon="🧩" title="Bill of Materials">
-                  <p style={{ fontSize: 11.5, color: C.gray600, marginBottom: 10, lineHeight: 1.6 }}>
+                <ActionPanel accent={C.brand} icon="layers" title="Bill of Materials">
+                  <p style={{ fontSize: 12, color: C.ink2, marginBottom: 10, lineHeight: 1.6 }}>
                     Build this parent's price from items in your <strong>Master Pricing</strong> list — e.g. 2x
                     Katori + 1x Plate. Item price becomes the sum automatically, and stays that way: raise
                     Katori's price anywhere and this updates on its own.
                   </p>
                   {panel === "bom" && components === null ? (
-                    <p style={{ fontSize: 12, color: C.gray400 }}>Loading…</p>
+                    <p style={{ fontSize: 12, color: C.faint }}>Loading…</p>
                   ) : (
                     <>
                       {components && components.length > 0 && (
-                        <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", marginBottom: 10, background: C.white }}>
+                        <div style={{ border: `1px solid ${C.line}`, borderRadius: R.md, overflow: "hidden", marginBottom: 10, background: C.surface }}>
                           {components.map((c, i) => (
                             <div key={c.id} style={{
                               display: "flex", alignItems: "center", gap: 8, padding: "7px 10px",
-                              background: i % 2 ? C.gray50 : C.white, borderBottom: `1px solid ${C.gray100}`,
+                              background: i % 2 ? C.subtle : C.surface, borderBottom: `1px solid ${C.sunken}`,
                             }}>
                               <ImageUrlThumb url={c.master_item_image_url} size={26} />
-                              <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 600, color: C.gray800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 500, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                 {c.master_item_name}
                               </span>
-                              <span style={{ fontSize: 11, color: C.gray400, whiteSpace: "nowrap" }}>
+                              <span style={{ fontSize: 11, color: C.faint, whiteSpace: "nowrap" }}>
                                 {c.master_item_unit_price != null ? fmt(c.master_item_unit_price) : "no price yet"} ×
                               </span>
-                              <input type="number" step="0.001" min="0" defaultValue={c.quantity}
+                              <Input type="number" step="0.001" min="0" defaultValue={c.quantity}
                                 onBlur={e => { const v = e.target.value; if (v && Number(v) !== Number(c.quantity)) updateComponentQty(c.id, v); }}
-                                style={{ ...S.inp, width: 56, fontSize: 12, padding: "4px 6px", textAlign: "center" }} />
-                              <span style={{ fontSize: 12.5, fontFamily: "monospace", fontWeight: 700, color: C.gray700, width: 72, textAlign: "right" }}>
+ size="sm" style={{ width: 56, textAlign: "center" }} />
+                              <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2, width: 72, textAlign: "right" }}>
                                 {c.line_total != null ? fmt(c.line_total) : "—"}
                               </span>
                               <button onClick={() => removeComponent(c.id)} title="Remove"
-                                style={{ background: "none", border: "none", color: C.red, cursor: "pointer", fontSize: 14, padding: "0 2px" }}>×</button>
+                                style={{ background: "none", border: "none", color: C.bad, cursor: "pointer", fontSize: 14, padding: "0 2px" }}>×</button>
                             </div>
                           ))}
                         </div>
@@ -1512,8 +1500,8 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                       {!showNewMaster ? (
                         <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
                           {masterItems.length > 0 && (
-                            <select value={addMasterId} onChange={e => setAddMasterId(e.target.value)}
-                              style={{ ...S.inp, fontSize: 12, flex: "1 1 200px" }}>
+                            <Select value={addMasterId} onChange={e => setAddMasterId(e.target.value)}
+ size="sm" style={{ flex: "1 1 200px" }}>
                               <option value="">— pick a master item —</option>
                               {masterItems
                                 .filter(m => !components?.some(c => c.master_item === m.id))
@@ -1522,55 +1510,52 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
                                     {m.name}{m.unit_price != null ? ` (${fmt(m.unit_price)})` : " (no price yet)"}
                                   </option>
                                 ))}
-                            </select>
+                            </Select>
                           )}
                           {masterItems.length > 0 && (
                             <div style={{ flex: "0 0 90px" }}>
-                              <input type="number" step="0.001" min="0" placeholder="Qty" value={addQty}
-                                onChange={e => setAddQty(e.target.value)} style={{ ...S.inp, fontSize: 12 }} />
+                              <Input type="number" step="0.001" min="0" placeholder="Qty" value={addQty}
+                                onChange={e => setAddQty(e.target.value)} size="sm" />
                             </div>
                           )}
                           {masterItems.length > 0 && (
-                            <button onClick={addComponent} disabled={!addMasterId || bomBusy} style={btn("success", "sm")}>
-                              {bomBusy ? "Adding…" : "+ Add"}
-                            </button>
+                            <Button icon="add" onClick={addComponent} disabled={!addMasterId || bomBusy} variant="primary" size="sm">
+                              {bomBusy ? "Adding…" : "Add"}
+                            </Button>
                           )}
-                          <button onClick={() => setShowNewMaster(true)} style={btn("ghost", "sm")}>
-                            🧱 New master item…
-                          </button>
+                          <Button icon="inventory" onClick={() => setShowNewMaster(true)} size="sm">
+                            New master item…
+                          </Button>
                         </div>
                       ) : (
-                        <div style={{ padding: "10px 12px", borderRadius: 8, background: C.gray50, border: `1px dashed ${C.gray300}` }}>
-                          <p style={{ fontSize: 10.5, fontWeight: 700, color: C.gray600, textTransform: "uppercase", marginBottom: 8 }}>
+                        <div style={{ padding: "10px 12px", borderRadius: R.md, background: C.subtle, border: `1px dashed ${C.lineStrong}` }}>
+                          <p style={{ fontSize: 11, fontWeight: 600, color: C.ink2, marginBottom: 8 }}>
                             New master item — skips the Master Pricing tab
                           </p>
                           <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
-                            <div style={{ flex: "1 1 140px" }}>
-                              <label style={{ ...S.label, fontSize: 10 }}>Name *</label>
-                              <input value={newMaster.name} onChange={e => setNewMaster(f => ({ ...f, name: e.target.value }))}
-                                placeholder="e.g. Katori" style={{ ...S.inp, fontSize: 12 }}
+                            <Field label="Name" required style={{ flex: "1 1 140px" }}>
+                              <Input value={newMaster.name} onChange={e => setNewMaster(f => ({ ...f, name: e.target.value }))}
+                                placeholder="e.g. Katori" size="sm"
                                 onKeyDown={e => { if (e.key === "Enter") createMasterItem(); }} />
-                            </div>
-                            <div style={{ flex: "0 0 100px" }}>
-                              <label style={{ ...S.label, fontSize: 10 }}>Price (₹)</label>
-                              <input type="number" step="0.01" value={newMaster.unit_price}
-                                onChange={e => setNewMaster(f => ({ ...f, unit_price: e.target.value }))} style={{ ...S.inp, fontSize: 12 }} />
-                            </div>
-                            <div style={{ flex: "1 1 160px" }}>
-                              <label style={{ ...S.label, fontSize: 10 }}>Image URL</label>
-                              <input value={newMaster.image_url} onChange={e => setNewMaster(f => ({ ...f, image_url: e.target.value }))}
-                                placeholder="optional" style={{ ...S.inp, fontSize: 12, fontFamily: "monospace" }} />
-                            </div>
+                            </Field>
+                            <Field label="Price (₹)" style={{ flex: "0 0 100px" }}>
+                              <Input type="number" step="0.01" value={newMaster.unit_price}
+                                onChange={e => setNewMaster(f => ({ ...f, unit_price: e.target.value }))} size="sm" />
+                            </Field>
+                            <Field label="Image URL" style={{ flex: "1 1 160px" }}>
+                              <Input value={newMaster.image_url} onChange={e => setNewMaster(f => ({ ...f, image_url: e.target.value }))}
+                                placeholder="optional" size="sm" mono />
+                            </Field>
                             <ImageUrlPreview url={newMaster.image_url} size={36} />
-                            <button onClick={createMasterItem} disabled={!newMaster.name.trim() || newMasterBusy} style={btn("success", "sm")}>
+                            <Button onClick={createMasterItem} disabled={!newMaster.name.trim() || newMasterBusy} variant="primary" size="sm">
                               {newMasterBusy ? "Creating…" : "Create"}
-                            </button>
-                            <button onClick={() => setShowNewMaster(false)} style={btn("ghost", "sm")}>Cancel</button>
+                            </Button>
+                            <Button onClick={() => setShowNewMaster(false)} size="sm">Cancel</Button>
                           </div>
                         </div>
                       )}
                       {masterItems.length === 0 && !showNewMaster && (
-                        <p style={{ fontSize: 11, color: C.gray400, marginTop: 6, fontStyle: "italic" }}>
+                        <p style={{ fontSize: 11, color: C.faint, marginTop: 6, fontStyle: "italic" }}>
                           No master items yet — create your first one right here.
                         </p>
                       )}
@@ -1582,74 +1567,74 @@ function ParentCard({ parent, notify, onLink, dragging, unlinked = [], onOptOut,
           )}
 
           {/* Price timeline */}
-          <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.gray100}` }}>
-            <p style={{ fontSize: 11, fontWeight: 700, color: C.gray500, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 12 }}>Price History</p>
+          <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.sunken}` }}>
+            <p style={{ fontSize: 11, fontWeight: 600, color: C.muted, marginBottom: 12 }}>Price History</p>
             {historyLoading && histories === null
-              ? <p style={{ fontSize: 12, color: C.gray400 }}>Loading price history…</p>
+              ? <p style={{ fontSize: 12, color: C.faint }}>Loading price history…</p>
               : <PriceTimeline histories={histories || []} onDelete={deleteHistory} onAdd={() => setPanel("history")} />}
           </div>
 
           {/* Child SKUs — compact table */}
           <div style={{ padding: "14px 16px" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-              <p style={{ fontSize: 11, fontWeight: 700, color: C.gray500, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+              <p style={{ fontSize: 11, fontWeight: 600, color: C.muted }}>
                 Child SKUs
-                <span style={{ marginLeft: 8, background: C.blueLight, color: C.blue, border: "1px solid #BFDBFE", padding: "1px 8px", borderRadius: 20, fontWeight: 700, fontSize: 10, textTransform: "none" }}>
+                <Badge tone="info" style={{ marginLeft: 8, textTransform: "none" }}>
                   {childCount}
-                </span>
+                </Badge>
               </p>
             </div>
 
             {childrenLoading && children === null ? (
-              <p style={{ fontSize: 12, color: C.gray400 }}>Loading child SKUs…</p>
+              <p style={{ fontSize: 12, color: C.faint }}>Loading child SKUs…</p>
             ) : childCount > 0 ? (
-              <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+
+                <Table>
                   <thead>
                     <tr>
-                      <th style={{ ...S.th, fontSize: 10 }}>SKU ID</th>
-                      <th style={{ ...S.th, fontSize: 10, textAlign: "right" }} title="Units delivered — the SKUs that actually sold">Sold</th>
-                      <th style={{ ...S.th, fontSize: 10, textAlign: "right" }}>Orders</th>
-                      <th style={{ ...S.th, fontSize: 10, textAlign: "right" }}>Item Price</th>
-                      <th style={{ ...S.th, fontSize: 10, textAlign: "right" }}>Tax %</th>
-                      <th style={{ ...S.th, fontSize: 10, textAlign: "right" }}>Final Price</th>
-                      <th style={{ ...S.th, fontSize: 10, width: 60 }} />
+                      <th>SKU ID</th>
+                      <Th num title="Units delivered — the SKUs that actually sold">Sold</Th>
+                      <Th num>Orders</Th>
+                      <Th num>Item Price</Th>
+                      <Th num>Tax %</Th>
+                      <Th num>Final Price</Th>
+                      <th style={{ width: 60 }} />
                     </tr>
                   </thead>
                   <tbody>
                     {(children || []).map((ch, i) => (
-                      <tr key={ch.id ?? ch.sku_id} style={{ background: i % 2 === 0 ? C.white : C.gray50 }}>
-                        <td style={S.td}>
-                          <span style={{ fontFamily: "monospace", fontSize: 11, color: C.blue, fontWeight: 600, background: C.blueLight, padding: "2px 7px", borderRadius: 4, border: "1px solid #BFDBFE" }}>
+                      <tr key={ch.id ?? ch.sku_id}>
+                        <td>
+                          <Badge tone="info">
                             ↳ {ch.sku_id}
-                          </span>
+                          </Badge>
                         </td>
-                        <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 700, color: ch.units_sold ? C.green : C.gray300 }}>
+                        <Td num strong tone={ch.units_sold ? "good" : undefined}>
                           {(ch.units_sold || 0).toLocaleString("en-IN")}
-                        </td>
-                        <td style={{ ...S.td, textAlign: "right", color: ch.order_count ? C.gray600 : C.gray300, fontFamily: "monospace" }}>
+                        </Td>
+                        <Td num tone={undefined}>
                           {ch.order_count || 0}
-                        </td>
+                        </Td>
                         {/* A child can carry its own price; falling back to the
                             parent's is what happens when it has never been set. */}
-                        <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", color: C.gray600 }}>{fmt(ch.item_price ?? parent.item_price)}</td>
-                        <td style={{ ...S.td, textAlign: "right", color: C.gray500 }}>{ch.tax_percent ?? parent.tax_percent ?? 0}%</td>
-                        <td style={{ ...S.td, textAlign: "right" }}>
-                          <span style={{ fontFamily: "monospace", fontWeight: 700, color: C.orange }}>{fmt(ch.final_price ?? parent.final_price)}</span>
-                        </td>
-                        <td style={{ ...S.td, textAlign: "center" }}>
-                          <button onClick={() => unlinkSku(ch.sku_id)} style={{ background: "none", border: "none", cursor: "pointer", color: C.gray300, fontSize: 14, padding: "2px 6px", borderRadius: 4 }}
-                            onMouseEnter={e => e.target.style.color = C.red}
-                            onMouseLeave={e => e.target.style.color = C.gray300}
-                            title="Unlink">✕</button>
+                        <Td num>{fmt(ch.item_price ?? parent.item_price)}</Td>
+                        <Td num muted>{ch.tax_percent ?? parent.tax_percent ?? 0}%</Td>
+                        <Td num>
+                          <span style={{ fontWeight: 600, color: C.brand }}>{fmt(ch.final_price ?? parent.final_price)}</span>
+                        </Td>
+                        <td style={{ textAlign: "center" }}>
+                          <button onClick={() => unlinkSku(ch.sku_id)} style={{ background: "none", border: "none", cursor: "pointer", color: C.lineStrong, fontSize: 14, padding: "2px 6px", borderRadius: R.sm }}
+                            onMouseEnter={e => e.target.style.color = C.bad}
+                            onMouseLeave={e => e.target.style.color = C.lineStrong}
+                            title="Unlink"></button>
                         </td>
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                </Table>
+
             ) : (
-              <p style={{ fontSize: 12, color: C.gray400, fontStyle: "italic" }}>
+              <p style={{ fontSize: 12, color: C.faint, fontStyle: "italic" }}>
                 No child SKUs linked — use "Link Existing SKU" or "Create New SKU" above.
               </p>
             )}
@@ -1685,7 +1670,7 @@ function MergePanel({ parent, notify, onDone }) {
 
   const go = async () => {
     if (!pv || pv.blocked) return;
-    if (!window.confirm(`Merge ${parent.item_id} into ${target}?\n\nAll ${pv.source.skus.length} SKUs move to ${target} at its price, and ${parent.item_id} is removed. This can't be undone.`)) return;
+    if (!(await confirm(`Merge ${parent.item_id} into ${target}?\n\nAll ${pv.source.skus.length} SKUs move to ${target} at its price, and ${parent.item_id} is removed. This can't be undone.`))) return;
     setBusy(true); setErr("");
     try {
       const r = await fetch(`${API}/parent-merge/`, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -1698,11 +1683,11 @@ function MergePanel({ parent, notify, onDone }) {
   };
 
   const side = (title, p, tone) => (
-    <div style={{ flex: "1 1 220px", minWidth: 0, border: `1.5px solid ${tone}`, borderRadius: 10, padding: 10, background: C.white }}>
-      <div style={{ fontSize: 11, fontWeight: 800, color: tone, textTransform: "uppercase", letterSpacing: ".04em" }}>{title}</div>
-      <div style={{ fontFamily: "monospace", fontWeight: 900, fontSize: 14, color: C.gray900, wordBreak: "break-all" }}>{p.item_id}</div>
-      <div style={{ fontSize: 12, color: C.gray600, marginTop: 4, lineHeight: 1.6 }}>
-        Price {money(p.price.final_price)} <span style={{ color: C.gray400 }}>(item {money(p.price.item_price)})</span><br />
+    <div style={{ flex: "1 1 220px", minWidth: 0, border: `1px solid ${tone}`, borderRadius: R.md, padding: 10, background: C.surface }}>
+      <div style={{ fontSize: 11, fontWeight: 600, color: tone }}>{title}</div>
+      <div style={{ fontWeight: 700, fontSize: 14, color: C.ink, wordBreak: "break-all" }}>{p.item_id}</div>
+      <div style={{ fontSize: 12, color: C.ink2, marginTop: 4, lineHeight: 1.6 }}>
+        Price {money(p.price.final_price)} <span style={{ color: C.faint }}>(item {money(p.price.item_price)})</span><br />
         {Array.isArray(p.skus) ? p.skus.length : p.skus} SKUs · {p.history} price change{p.history === 1 ? "" : "s"}
         {p.paused ? " · paused" : ""}{p.product ? " · product page" : ""}
       </div>
@@ -1710,47 +1695,47 @@ function MergePanel({ parent, notify, onDone }) {
   );
 
   return (
-    <ActionPanel accent={C.orange} icon="⇄" title="Merge into another parent">
-      <div style={{ fontSize: 12.5, color: C.gray600, marginBottom: 8, lineHeight: 1.5 }}>
-        Two parents for the same product? Pick the one to <b>keep</b>. Every SKU of <b style={{ fontFamily: "monospace" }}>{parent.item_id}</b> moves
-        under it at its price — with the stock, tasks, listings and pauses — and <b style={{ fontFamily: "monospace" }}>{parent.item_id}</b> is removed.
+    <ActionPanel accent={C.brand} icon="refresh" title="Merge into another parent">
+      <div style={{ fontSize: 13, color: C.ink2, marginBottom: 8, lineHeight: 1.5 }}>
+        Two parents for the same product? Pick the one to <b>keep</b>. Every SKU of <b >{parent.item_id}</b> moves
+        under it at its price — with the stock, tasks, listings and pauses — and <b >{parent.item_id}</b> is removed.
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <input value={q} onChange={(e) => { setQ(e.target.value); setTarget(""); }} placeholder="Search the parent to keep…" autoFocus
-          style={{ ...S.inp, flex: "1 1 220px", minWidth: 0 }} />
+        <Input value={q} onChange={(e) => { setQ(e.target.value); setTarget(""); }} placeholder="Search the parent to keep…" autoFocus
+ style={{ flex: "1 1 220px", minWidth: 0 }} />
       </div>
       {!target && term && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
-          {options.length === 0 ? <span style={{ fontSize: 12, color: C.gray400 }}>{found ? "No other parent matches." : "Searching…"}</span>
+          {options.length === 0 ? <span style={{ fontSize: 12, color: C.faint }}>{found ? "No other parent matches." : "Searching…"}</span>
             : options.map((p) => (
-              <button key={p.item_id} onClick={() => { setTarget(p.item_id); setQ(p.item_id); }}
-                style={{ ...btn("ghost", "sm"), fontFamily: "monospace", fontSize: 12 }}>{p.item_id}</button>
+              <Button key={p.item_id} onClick={() => { setTarget(p.item_id); setQ(p.item_id); }}
+ size="sm">{p.item_id}</Button>
             ))}
         </div>
       )}
       {target && (
         <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-          {isLoading && <span style={{ fontSize: 12, color: C.gray400 }}>Checking…</span>}
-          {pvErr && <span style={{ fontSize: 12.5, color: C.red, fontWeight: 700 }}>Couldn't check this merge.</span>}
+          {isLoading && <span style={{ fontSize: 12, color: C.faint }}>Checking…</span>}
+          {pvErr && <span style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>Couldn't check this merge.</span>}
           {pv && (
             <>
               <div style={{ display: "flex", gap: 8, alignItems: "stretch", flexWrap: "wrap" }}>
-                {side("Merge (removed)", pv.source, C.red)}
-                <div style={{ alignSelf: "center", fontSize: 20, color: C.gray400 }}>→</div>
-                {side("Keep", pv.target, C.green)}
+                {side("Merge (removed)", pv.source, C.bad)}
+                <div style={{ alignSelf: "center", fontSize: 20, color: C.faint }}>→</div>
+                {side("Keep", pv.target, C.good)}
               </div>
-              <div style={{ fontSize: 12.5, color: C.gray700, lineHeight: 1.6 }}>
-                Moves to <b style={{ fontFamily: "monospace" }}>{target}</b>: {pv.source.skus.join(", ") || "no SKUs"}.
-                {pv.price_changes.length > 0 && <> <b style={{ color: "#B45309" }}>{pv.price_changes.length} SKU{pv.price_changes.length === 1 ? "" : "s"} change price</b> to {money(pv.target.price.final_price)}.</>}
+              <div style={{ fontSize: 13, color: C.ink2, lineHeight: 1.6 }}>
+                Moves to <b >{target}</b>: {pv.source.skus.join(", ") || "no SKUs"}.
+                {pv.price_changes.length > 0 && <> <b style={{ color: C.warn }}>{pv.price_changes.length} SKU{pv.price_changes.length === 1 ? "" : "s"} change price</b> to {money(pv.target.price.final_price)}.</>}
                 {(pv.source.purchases + pv.source.adjustments + pv.source.packed) > 0 && <> Stock entries move too ({pv.source.purchases} purchases, {pv.source.adjustments} adjustments, {pv.source.packed} packing).</>}
                 {pv.target.history > 0 && pv.source.history > 0 && <> {target}'s price history is kept; {parent.item_id}'s {pv.source.history} change{pv.source.history === 1 ? " is" : "s are"} dropped.</>}
                 {pv.also_in.length > 0 && <> Also merged in {pv.also_in.map((b) => b.business).join(", ")} (shared pricing).</>}
               </div>
-              {pv.blocked && <div role="alert" style={{ fontSize: 12.5, color: C.red, fontWeight: 700 }}>✕ {pv.blocked}</div>}
-              {err && <div role="alert" style={{ fontSize: 12.5, color: C.red, fontWeight: 700 }}>✕ {err}</div>}
+              {pv.blocked && <div role="alert" style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>{pv.blocked}</div>}
+              {err && <div role="alert" style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>{err}</div>}
               <div>
-                <button onClick={go} disabled={busy || !!pv.blocked} style={{ ...btn("danger", "sm"), opacity: busy || pv.blocked ? 0.5 : 1 }}>
-                  {busy ? "Merging…" : `⇄ Merge ${pv.source.skus.length} SKU${pv.source.skus.length === 1 ? "" : "s"} into ${target}`}</button>
+                <Button onClick={go} disabled={busy || !!pv.blocked} variant="danger" size="sm">
+                  {busy ? "Merging…" : `⇄ Merge ${pv.source.skus.length} SKU${pv.source.skus.length === 1 ? "" : "s"} into ${target}`}</Button>
               </div>
             </>
           )}
@@ -1827,38 +1812,38 @@ function AddParentForm({ onSaved, onCancel, notify }) {
     }
   };
 
-  const fieldStyle = (key) => (fieldErrs[key] ? { ...S.inp, borderColor: C.red } : S.inp);
+  const fieldStyle = (key) => (fieldErrs[key] ? { ...S.inp, borderColor: C.bad } : S.inp);
   const fieldErr = (key) => fieldErrs[key] && (
-    <div style={{ fontSize: 10.5, color: C.red, marginTop: 3, fontWeight: 600 }}>{fieldErrs[key]}</div>
+    <div style={{ fontSize: 11, color: C.bad, marginTop: 3, fontWeight: 500 }}>{fieldErrs[key]}</div>
   );
   const set = (key) => (e) => { setForm((f) => ({ ...f, [key]: e.target.value })); setFieldErrs((fe) => ({ ...fe, [key]: undefined })); };
 
   return (
-    <div style={{ background: C.white, border: `2px solid ${C.orange}`, borderRadius: 12, padding: "18px 20px", boxShadow: "0 4px 16px rgba(232,81,10,0.12)" }}>
+    <div style={{ background: C.surface, border: `2px solid ${C.brand}`, borderRadius: R.lg, padding: "18px 20px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
-        <p style={{ fontSize: 14, fontWeight: 700, color: C.gray800 }}>➕ New Parent SKU</p>
+        <p style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>New Parent SKU</p>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontSize: 13, color: C.gray500 }}>Final price: <strong style={{ fontFamily: "monospace", color: C.orange, fontSize: 16 }}>{ready ? fmt(preview) : "—"}</strong>
+          <span style={{ fontSize: 13, color: C.muted }}>Final price: <strong style={{ color: C.brand, fontSize: 16 }}>{ready ? fmt(preview) : "—"}</strong>
           </span>
-          <button onClick={onCancel} style={btn("ghost")}>Cancel</button>
-          <button onClick={save} disabled={saving} style={{ ...btn("primary"), ...(!ready ? { opacity: 0.55 } : {}) }}>
+          <Button onClick={onCancel} >Cancel</Button>
+          <Button onClick={save} disabled={saving} variant="primary" style={!ready ? { opacity: 0.55 } : {}}>
             {saving ? "Creating…" : "Create Parent"}
-          </button>
+          </Button>
         </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", gap: 12 }}>
         <div>
-          <label style={S.label}>Parent ID *</label>
+          <label className="ui-field__label">Parent ID *</label>
           <input value={form.item_id} onChange={set("item_id")} placeholder="e.g. copper_bottle" style={fieldStyle("item_id")} />
           {fieldErr("item_id")}
         </div>
         <div>
-          <label style={S.label}>Item Price (₹) *</label>
+          <label className="ui-field__label">Item Price (₹) *</label>
           <input type="text" inputMode="decimal" value={form.item_price} onChange={set("item_price")} style={fieldStyle("item_price")} />
           {fieldErr("item_price")}
         </div>
         <div>
-          <label style={S.label}>Tax % *</label>
+          <label className="ui-field__label">Tax % *</label>
           <select value={form.tax_percent} onChange={set("tax_percent")} style={fieldStyle("tax_percent")}>
             <option value="">Choose…</option>
             {GST_SLABS.map((t) => <option key={t} value={t}>{t}%</option>)}
@@ -1866,7 +1851,7 @@ function AddParentForm({ onSaved, onCancel, notify }) {
           {fieldErr("tax_percent")}
         </div>
         <div>
-          <label style={S.label}>Packaging (₹) *</label>
+          <label className="ui-field__label">Packaging (₹) *</label>
           <input type="text" inputMode="decimal" value={form.packaging_cost} onChange={set("packaging_cost")}
             placeholder="0 if none" style={fieldStyle("packaging_cost")} />
           {fieldErr("packaging_cost")}
@@ -1876,7 +1861,7 @@ function AddParentForm({ onSaved, onCancel, notify }) {
         <ParentImageInput value={img} error={fieldErrs.image_url}
           onChange={(v) => { setImg(v); setFieldErrs((fe) => ({ ...fe, image_url: undefined })); }} />
       </div>
-      {err && <p style={{ color: C.red, fontSize: 12, marginTop: 8 }}>{err}</p>}
+      {err && <p style={{ color: C.bad, fontSize: 12, marginTop: 8 }}>{err}</p>}
     </div>
   );
 }
@@ -1893,22 +1878,21 @@ function SkuChip({ sku, dragging, onDragStart, onDragEnd }) {
       title={`Drag "${sku.sku_id}" onto a parent card to link it${sku.order_count ? ` · ${sku.order_count} order(s)` : ""}`}
       style={{
         display: "inline-flex", alignItems: "center", gap: 6,
-        padding: "5px 10px", borderRadius: 8, cursor: "grab",
-        background: isDragging ? C.orange : C.white,
-        border: `1px solid ${isNew ? C.greenBorder : C.orangeBorder}`,
-        boxShadow: isDragging ? "0 4px 12px rgba(232,81,10,0.3)" : "0 1px 2px rgba(0,0,0,0.05)",
+        padding: "5px 10px", borderRadius: R.md, cursor: "grab",
+        background: isDragging ? C.brand : C.surface,
+        border: `1px solid ${isNew ? C.goodLine : C.brandLine}`,
         opacity: isDragging ? 0.6 : 1,
-        userSelect: "none", transition: "box-shadow 0.1s",
+        userSelect: "none",
       }}>
-      <span style={{ fontSize: 11, color: C.gray300 }}>⠿</span>
-      <span style={{ fontFamily: "monospace", fontSize: 12, fontWeight: 600, color: isDragging ? C.white : isNew ? C.green : C.orange }}>
+      <span style={{ fontSize: 11, color: C.lineStrong }}>⠿</span>
+      <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 500, color: isDragging ? C.surface : isNew ? C.good : C.brand }}>
         {sku.sku_id}
       </span>
       {isNew
-        ? <span style={{ fontSize: 8, fontWeight: 800, color: C.white, background: C.green, padding: "1px 5px", borderRadius: 10, letterSpacing: "0.04em" }}>NEW</span>
-        : <span style={{ fontSize: 10, fontFamily: "monospace", color: C.gray400 }}>{fmt(sku.final_price)}</span>}
+        ? <Badge>NEW</Badge>
+        : <span style={{ fontSize: 11, color: C.faint }}>{fmt(sku.final_price)}</span>}
       {sku.order_count > 0 && (
-        <span style={{ fontSize: 10, color: isDragging ? C.white : C.gray400, whiteSpace: "nowrap" }}>📦 {sku.order_count}</span>
+        <span style={{ fontSize: 11, color: isDragging ? C.surface : C.faint, whiteSpace: "nowrap" }}>{sku.order_count}</span>
       )}
     </div>
   );
@@ -1976,48 +1960,47 @@ function CreateParentFromSkuModal({ sku, onSaved, onCancel }) {
       display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
     }}>
       <div onClick={e => e.stopPropagation()} style={{
-        background: C.white, borderRadius: 14, width: "min(560px, 100%)",
-        boxShadow: "0 20px 60px rgba(0,0,0,0.3)", overflow: "hidden",
-        border: `1px solid ${C.border}`,
+        background: C.surface, borderRadius: R.lg, width: "min(560px, 100%)",
+        overflow: "hidden",
+        border: `1px solid ${C.line}`,
       }}>
         {/* Header */}
-        <div style={{ padding: "16px 20px", background: C.greenLight, borderBottom: `1px solid ${C.greenBorder}` }}>
-          <p style={{ fontSize: 15, fontWeight: 800, color: C.gray900 }}>➕ New Parent from SKU</p>
-          <p style={{ fontSize: 12, color: C.gray600, marginTop: 2 }}>
-            Promote <span style={{ fontFamily: "monospace", fontWeight: 700, color: C.green }}>{sku.sku_id}</span> into a new parent group — it'll be linked automatically.
+        <div style={{ padding: "16px 20px", background: C.goodSoft, borderBottom: `1px solid ${C.goodLine}` }}>
+          <p style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>New Parent from SKU</p>
+          <p style={{ fontSize: 12, color: C.ink2, marginTop: 2 }}>
+            Promote <span style={{ fontFamily: MONO, fontWeight: 600, color: C.good }}>{sku.sku_id}</span> into a new parent group — it'll be linked automatically.
           </p>
         </div>
 
         {/* Body */}
         <div style={{ padding: "18px 20px" }}>
           <div style={{ marginBottom: 12 }}>
-            <label style={S.label}>Parent Group Name *</label>
-            <input value={form.parent_id} onChange={e => set("parent_id", e.target.value)}
-              placeholder="e.g. copper_bottle" style={S.inp} />
-            <p style={{ fontSize: 11, color: C.gray400, marginTop: 4 }}>Defaults to the SKU id — rename it to group more SKUs under this parent.</p>
+            <label className="ui-field__label">Parent Group Name *</label>
+            <Input value={form.parent_id} onChange={e => set("parent_id", e.target.value)}
+              placeholder="e.g. copper_bottle" />
+            <p style={{ fontSize: 11, color: C.faint, marginTop: 4 }}>Defaults to the SKU id — rename it to group more SKUs under this parent.</p>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
             {[["Item Price (₹) *", "item_price"], ["Tax %", "tax_percent"], ["Packaging (₹)", "packaging_cost"]].map(([label, key]) => (
-              <div key={key}>
-                <label style={{ ...S.label, fontSize: 10 }}>{label}</label>
-                <input type="number" step="0.01" value={form[key]} onChange={e => set(key, e.target.value)} style={{ ...S.inp, fontSize: 12 }} />
-              </div>
+              <Field label={label} key={key}>
+                <Input type="number" step="0.01" value={form[key]} onChange={e => set(key, e.target.value)} size="sm" />
+              </Field>
             ))}
           </div>
           <div style={{ marginTop: 12 }}>
             <ParentImageInput value={img} onChange={(v) => { setImg(v); setErr(null); }} />
           </div>
-          {err && <p style={{ color: C.red, fontSize: 12, marginTop: 10 }}>{err}</p>}
+          {err && <p style={{ color: C.bad, fontSize: 12, marginTop: 10 }}>{err}</p>}
         </div>
 
         {/* Footer */}
-        <div style={{ padding: "14px 20px", borderTop: `1px solid ${C.gray100}`, display: "flex", alignItems: "center", justifyContent: "space-between", background: C.gray50, flexWrap: "wrap", gap: 10 }}>
-          <span style={{ fontSize: 13, color: C.gray500 }}>
-            Final price: <strong style={{ fontFamily: "monospace", color: C.green, fontSize: 16 }}>{fmt(preview)}</strong>
+        <div style={{ padding: "14px 20px", borderTop: `1px solid ${C.sunken}`, display: "flex", alignItems: "center", justifyContent: "space-between", background: C.subtle, flexWrap: "wrap", gap: 10 }}>
+          <span style={{ fontSize: 13, color: C.muted }}>
+            Final price: <strong style={{ color: C.good, fontSize: 16 }}>{fmt(preview)}</strong>
           </span>
           <div style={{ display: "flex", gap: 8 }}>
-            <button onClick={onCancel} style={btn("ghost", "md")}>Cancel</button>
-            <button onClick={save} disabled={saving} style={btn("success", "md")}>{saving ? "Creating…" : "Create & Link"}</button>
+            <Button onClick={onCancel} >Cancel</Button>
+            <Button onClick={save} disabled={saving} variant="primary">{saving ? "Creating…" : "Create & Link"}</Button>
           </div>
         </div>
       </div>
@@ -2313,9 +2296,9 @@ export function PricingTab() {
 
   // ── Analytics ─────────────────────────────────────────────────────────
   const linkingChartData = [
-    { id: "Linked", label: "Linked", value: totalSkus, color: C.green },
-    { id: "Unlinked", label: "Unlinked", value: trueUnlinkedCount, color: C.red },
-    { id: "Hidden", label: "Hidden", value: hiddenCount, color: C.gray400 },
+    { id: "Linked", label: "Linked", value: totalSkus, color: C.good },
+    { id: "Unlinked", label: "Unlinked", value: trueUnlinkedCount, color: C.bad },
+    { id: "Hidden", label: "Hidden", value: hiddenCount, color: C.faint },
   ].filter(d => d.value > 0);
   const linkingTotal = linkingChartData.reduce((s, d) => s + d.value, 0);
 
@@ -2353,11 +2336,11 @@ export function PricingTab() {
   // reading how it's all doing. Each gets its own tab; the tab bar's counts
   // say when the other two need you.
   const VIEWS = [
-    { id: "pricing", icon: "🏷️", label: "SKU Pricing", count: allParents.length,
+    { id: "pricing", icon: "tag", label: "SKU Pricing", count: allParents.length,
       hint: "Parent groups, their SKUs and prices" },
-    { id: "link", icon: "🔗", label: "SKU Link", count: trueUnlinkedCount, alert: trueUnlinkedCount > 0,
+    { id: "link", icon: "link", label: "SKU Link", count: trueUnlinkedCount, alert: trueUnlinkedCount > 0,
       hint: "Put unlinked SKUs under their parents" },
-    { id: "analytics", icon: "📊", label: "Analytics",
+    { id: "analytics", icon: "chart", label: "Analytics",
       hint: "What sells, what's linked, what needs attention" },
   ];
 
@@ -2380,12 +2363,9 @@ export function PricingTab() {
   });
 
   const msgBanner = msg && (
-    <div style={{ padding: "10px 16px", borderRadius: 10, fontSize: 13, fontWeight: 600,
-      background: msg.type === "ok" ? C.greenLight : "#FEF2F2",
-      color: msg.type === "ok" ? C.green : C.red,
-      border: `1px solid ${msg.type === "ok" ? C.greenBorder : "#FECACA"}` }}>
+    <Alert tone={msg.type === "ok" ? "good" : "bad"}>
       {msg.text}
-    </div>
+    </Alert>
   );
 
   const addParentForm = showAdd && (
@@ -2399,62 +2379,62 @@ export function PricingTab() {
           tab's own action row, not in the page header. */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <div style={{ marginRight: "auto" }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: C.gray800 }}>Parent groups</div>
-          <div style={{ fontSize: 12, color: C.gray400 }}>
+          <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>Parent groups</div>
+          <div style={{ fontSize: 12, color: C.faint }}>
             Open a group to price it, see its SKUs and photos, or build a price sheet.
           </div>
         </div>
         {missingSkus.length > 0 && (
           <button onClick={() => setShowMissing(o => !o)}
-            style={{ ...actionBtn(), color: C.red, borderColor: C.redBorder, background: showMissing ? C.redLight : C.white }}>
-            ⚠ {showMissing ? "Hide" : ""} Unpriced ({missingSkus.length})
+            style={{ ...actionBtn(), color: C.bad, borderColor: C.badLine, background: showMissing ? C.badSoft : C.surface }}>
+            {showMissing ? "Hide" : ""} Unpriced ({missingSkus.length})
           </button>
         )}
         <button onClick={handleDownload} style={actionBtn()} title="Export parents and SKUs together as a two-sheet Excel workbook">
-          ⬇ Excel
+          Excel
         </button>
         <button onClick={() => fileRef.current && fileRef.current.click()} disabled={uploading}
           style={{ ...actionBtn(), opacity: uploading ? 0.6 : 1 }}
           title="Upload the Excel workbook to add/update parents and SKUs in one go">
-          {uploading ? "Uploading…" : "⬆ Excel"}
+          {uploading ? "Uploading…" : "Excel"}
         </button>
         <button onClick={() => setShowAdd(o => !o)} style={actionBtn(true)}>
-          {showAdd ? "✕ Close" : "+ New Parent Group"}
+          {showAdd ? "Close" : "+ New Parent Group"}
         </button>
       </div>
 
       {showMissing && missingSkus.length > 0 && (
-        <div style={{ background: "#FEF2F2", border: "1px solid #FECACA", borderLeft: `4px solid ${C.red}`, borderRadius: 10, padding: "12px 16px" }}>
+        <Alert tone="bad">
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-            <p style={{ fontSize: 12, fontWeight: 700, color: C.red }}>⚠ These SKUs are in orders but have no pricing set</p>
-            <button onClick={() => setShowMissing(false)} style={{ background: "none", border: "none", cursor: "pointer", color: C.red, fontSize: 14 }}>✕</button>
+            <p style={{ fontSize: 12, fontWeight: 600, color: C.bad }}>These SKUs are in orders but have no pricing set</p>
+            <button onClick={() => setShowMissing(false)} style={{ background: "none", border: "none", cursor: "pointer", color: C.bad, fontSize: 14 }}></button>
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {missingSkus.map(s => (
-              <span key={s.sku_id ?? s} style={{ fontFamily: "monospace", fontSize: 11, color: C.red, background: C.white, border: "1px solid #FECACA", padding: "2px 8px", borderRadius: 4, fontWeight: 600 }}>
+              <Badge key={s.sku_id ?? s} tone="bad">
                 {s.sku_id ?? s}
-                {s.order_count > 0 && <span style={{ color: C.gray400, fontWeight: 400 }}> · {s.order_count}</span>}
-              </span>
+                {s.order_count > 0 && <span style={{ color: C.faint, fontWeight: 400 }}> · {s.order_count}</span>}
+              </Badge>
             ))}
           </div>
-        </div>
+        </Alert>
       )}
 
       {addParentForm}
 
       {/* Search + sort + active filter. "Best selling" is the order someone
           making pricing decisions actually wants. */}
-      <div style={{ ...S.card, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+      <Card style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <input
+          <Input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search parent ID or child SKU"
-            style={{ ...S.inp, maxWidth: 300, fontSize: 12 }}
-          />
-          {search && <button onClick={() => setSearch("")} style={btn("ghost", "sm")}>Clear</button>}
+ size="sm" style={{ maxWidth: 300 }}
+ />
+          {search && <Button onClick={() => setSearch("")} size="sm">Clear</Button>}
           <div style={{ flex: 1, minWidth: 4 }} />
-          <span style={{ fontSize: 11, fontWeight: 700, color: C.gray500 }}>Sort</span>
+          <span style={{ fontSize: 11, fontWeight: 600, color: C.muted }}>Sort</span>
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
             {[
               { key: "units", label: "Best selling" },
@@ -2467,11 +2447,11 @@ export function PricingTab() {
               return (
                 <button key={o.key} onClick={() => setSortBy(o.key)}
                   style={{
-                    padding: "4px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700,
-                    cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap",
-                    border: `1px solid ${on ? "#6D28D9" : C.gray200}`,
-                    background: on ? "#EDE9FE" : C.white,
-                    color: on ? "#6D28D9" : C.gray500,
+                    padding: "4px 10px", borderRadius: R.full, fontSize: 11, fontWeight: 600,
+                    cursor: "pointer", whiteSpace: "nowrap",
+                    border: `1px solid ${on ? C.brand : C.line}`,
+                    background: on ? C.brandSoft : C.surface,
+                    color: on ? C.brand : C.muted,
                   }}>
                   {o.label}
                 </button>
@@ -2481,33 +2461,32 @@ export function PricingTab() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12, color: C.gray500 }}>
-            Showing <strong style={{ color: C.gray800 }}>{visibleParents.length}</strong> of {parents.length} group{parents.length === 1 ? "" : "s"}{search ? " matching" : ""}
+          <span style={{ fontSize: 12, color: C.muted }}>
+            Showing <strong style={{ color: C.ink }}>{visibleParents.length}</strong> of {parents.length} group{parents.length === 1 ? "" : "s"}{search ? " matching" : ""}
           </span>
           {attention && (
             <button onClick={() => setAttention(null)}
               style={{
                 display: "inline-flex", alignItems: "center", gap: 5, cursor: "pointer",
-                border: `1px solid ${C.amberBorder}`, background: C.amberLight, color: C.amber,
-                fontSize: 11, fontWeight: 700, padding: "3px 10px", borderRadius: 20, fontFamily: "inherit",
+                border: `1px solid ${C.warnLine}`, background: C.warnSoft, color: C.warn,
+                fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: R.full,
               }}>
-              {{ no_history: "⏳ No price history", never_sold: "😴 Never sold", no_price: "⚠ No price set", no_image: "📷 No image" }[attention]} ✕
-            </button>
+              {{ no_history: "⏳ No price history", never_sold: "😴 Never sold", no_price: "⚠ No price set", no_image: "📷 No image" }[attention]} </button>
           )}
           {trueUnlinkedCount > 0 && (
             <button onClick={() => setView("link")}
               style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer",
-                fontFamily: "inherit", fontSize: 11.5, fontWeight: 700, color: C.red }}>
+                fontSize: 12, fontWeight: 600, color: C.bad }}>
               {trueUnlinkedCount} SKU{trueUnlinkedCount === 1 ? "" : "s"} not linked yet → SKU Link
             </button>
           )}
         </div>
-      </div>
+      </Card>
 
       {loading ? (
-        <div style={{ textAlign: "center", padding: 48, color: C.gray400 }}>Loading pricing data...</div>
+        <div style={{ textAlign: "center", padding: 48, color: C.faint }}>Loading pricing data...</div>
       ) : visibleParents.length === 0 ? (
-        <div style={{ textAlign: "center", padding: 48, color: C.gray400, fontSize: 13 }}>
+        <div style={{ textAlign: "center", padding: 48, color: C.faint, fontSize: 13 }}>
           {attention
             ? "No groups match that filter — everything here is in good shape."
             : search ? "No results matching your search." : "No parent SKUs yet - create your first parent group."}
@@ -2537,53 +2516,49 @@ export function PricingTab() {
         gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(280px, 340px)",
       }}>
         {/* Unlinked SKUs */}
-        <div style={{ ...S.card, padding: 0, overflow: "hidden", minWidth: 0 }}>
-          <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.gray100}`,
+        <Card pad={false} style={{ minWidth: 0 }}>
+          <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.sunken}`,
             display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <div style={{ marginRight: "auto" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 15, fontWeight: 800, color: C.gray800 }}>
+                <span style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>
                   {showHidden ? "Hidden SKUs" : "Unlinked SKUs"}
                 </span>
-                <span style={{
-                  background: showHidden ? C.gray100 : (unlinked.length ? C.redLight : C.greenLight),
-                  color: showHidden ? C.gray500 : (unlinked.length ? C.red : C.green),
-                  border: `1px solid ${showHidden ? C.gray200 : (unlinked.length ? C.redBorder : C.greenBorder)}`,
-                  padding: "1px 9px", borderRadius: 20, fontSize: 11, fontWeight: 800 }}>
+                <Badge tone={showHidden ? "neutral" : unlinked.length ? "bad" : "good"}>
                   {unlinked.length}
-                </span>
+                </Badge>
               </div>
-              <div style={{ fontSize: 11.5, color: C.gray400, marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: C.faint, marginTop: 2 }}>
                 {showHidden
                   ? "SKUs you've said will never have a parent. Restore any of them here."
                   : `Tick SKUs, pick a parent ${isMobile ? "below" : "on the right"}, link. Or use a ✨ suggestion, or drag a SKU onto a parent.`}
               </div>
             </div>
             {(hiddenCount > 0 || showHidden) && (
-              <button onClick={() => { setShowHidden(h => !h); clearSelectedUnlinked(); }}
-                style={{ ...btn("ghost", "sm"), fontSize: 11.5 }}>
+              <Button onClick={() => { setShowHidden(h => !h); clearSelectedUnlinked(); }}
+ size="sm">
                 {showHidden ? "← Back to unlinked" : `Show ${hiddenCount} hidden`}
-              </button>
+              </Button>
             )}
           </div>
 
           <div style={{ padding: "10px 16px", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap",
-            borderBottom: `1px solid ${C.gray100}`, background: C.gray50 }}>
-            <input
+            borderBottom: `1px solid ${C.sunken}`, background: C.subtle }}>
+            <Input
               value={linkQuery}
               onChange={e => setLinkQuery(e.target.value)}
               placeholder="Filter SKUs…"
-              style={{ ...S.inp, fontSize: 12, maxWidth: 260, padding: "7px 11px" }}
-            />
-            <button onClick={selectVisibleUnlinked} style={btn("ghost", "sm")}>Select visible</button>
+ size="sm" style={{ maxWidth: 260 }}
+ />
+            <Button onClick={selectVisibleUnlinked} size="sm">Select visible</Button>
             {selectedCount > 0 && (
-              <button onClick={clearSelectedUnlinked} style={btn("ghost", "sm")}>Clear ({selectedCount})</button>
+              <Button onClick={clearSelectedUnlinked} size="sm">Clear ({selectedCount})</Button>
             )}
           </div>
 
           <div style={{ maxHeight: "62vh", overflowY: "auto" }}>
             {quickUnlinked.length === 0 ? (
-              <div style={{ fontSize: 13, color: C.gray400, padding: 28, textAlign: "center" }}>
+              <div style={{ fontSize: 13, color: C.faint, padding: 28, textAlign: "center" }}>
                 {unlinked.length === 0
                   ? (showHidden ? "Nothing hidden." : "🎉 Every SKU is linked to a parent.")
                   : "No SKUs match your filter."}
@@ -2599,91 +2574,89 @@ export function PricingTab() {
                     onDragEnd={() => { setDragging(null); setDropOver(null); }}
                     style={{
                       display: "flex", alignItems: "center", gap: 10, padding: "9px 16px",
-                      background: selected ? C.blueLight : i % 2 ? C.gray50 : C.white,
-                      borderBottom: `1px solid ${C.gray100}`, cursor: "grab",
+                      background: selected ? C.infoSoft : i % 2 ? C.subtle : C.surface,
+                      borderBottom: `1px solid ${C.sunken}`, cursor: "grab",
                     }}
                     title={`Drag onto a parent on the right to link · ${s.order_count || 0} order(s)`}
-                  >
+ >
                     <input type="checkbox" checked={selected} onChange={() => toggleUnlinked(s.sku_id)} />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontFamily: "monospace", fontSize: 12.5, fontWeight: 700, color: s.has_price ? C.orange : C.green, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 600, color: s.has_price ? C.brand : C.good, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {s.sku_id}
                       </div>
                       <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 2, flexWrap: "wrap" }}>
                         {s.has_price
-                          ? <span style={{ fontSize: 10.5, fontFamily: "monospace", color: C.gray400 }}>{fmt(s.final_price)}</span>
-                          : <span style={{ fontSize: 8.5, fontWeight: 800, color: C.white, background: C.green, padding: "1px 5px", borderRadius: 10 }}>NEW</span>}
-                        {s.order_count > 0 && <span style={{ fontSize: 10.5, color: C.gray400 }}>📦 {s.order_count} order{s.order_count === 1 ? "" : "s"}</span>}
+                          ? <span style={{ fontSize: 11, color: C.faint }}>{fmt(s.final_price)}</span>
+                          : <Badge>NEW</Badge>}
+                        {s.order_count > 0 && <span style={{ fontSize: 11, color: C.faint }}>{s.order_count} order{s.order_count === 1 ? "" : "s"}</span>}
                         {!showHidden && suggestedParentFor[s.sku_id] && (
                           <button
                             onClick={(e) => { e.stopPropagation(); linkSku(s.sku_id, suggestedParentFor[s.sku_id]); }}
                             title={`One-click link to the best-matching parent, ${suggestedParentFor[s.sku_id]}`}
                             style={{
                               display: "inline-flex", alignItems: "center", gap: 3, border: "none", cursor: "pointer",
-                              background: "#EDE9FE", color: "#6D28D9", fontSize: 10, fontWeight: 700,
-                              padding: "2px 8px", borderRadius: 10, fontFamily: "inherit", maxWidth: 220,
+                              background: C.brandSoft, color: C.brand, fontSize: 11, fontWeight: 600,
+                              padding: "2px 8px", borderRadius: R.md, maxWidth: 220,
                             }}
-                          >
-                            <span>✨ link to</span>
+ >
+                            <span>link to</span>
                             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{suggestedParentFor[s.sku_id]}</span>
                           </button>
                         )}
                       </div>
                     </div>
                     {!showHidden && (
-                      <button
+                      <Button icon="link"
                         onClick={() => linkParentId && linkSku(s.sku_id, linkParentId)}
                         disabled={!linkParentId}
                         title={linkParentId ? `Link to ${linkParentId}` : `Pick a parent ${isMobile ? "below" : "on the right"} first`}
-                        style={{ ...btn("secondary", "sm"), padding: "4px 9px", fontSize: 11, opacity: linkParentId ? 1 : 0.4 }}
-                      >🔗 Link</button>
+ size="sm"
+ >Link</Button>
                     )}
                     {!showHidden && (
-                      <button
+                      <Button icon="add"
                         onClick={() => setNewParentFor(s)}
                         title="Create a new parent from this SKU"
-                        style={{ ...btn("success", "sm"), padding: "4px 9px", fontSize: 11 }}
-                      >+ Parent</button>
+ variant="primary" size="sm"
+ >Parent</Button>
                     )}
                     {/* Some SKUs will never belong to a group. Hiding one keeps
                         the list meaning "still needs attention". */}
-                    <button
+                    <Button icon="returns"
                       onClick={() => setOptOut(s.sku_id, !showHidden)}
                       title={showHidden
                         ? "Put this SKU back in the unlinked list"
                         : "This SKU will never have a parent — hide it"}
-                      style={{ ...btn("ghost", "sm"), padding: "4px 9px", fontSize: 11,
-                        color: showHidden ? C.green : C.gray400 }}
-                    >{showHidden ? "↩ Restore" : "🚫"}</button>
+ size="sm"
+ >{showHidden ? "Restore" : ""}</Button>
                   </div>
                 );
               })
             )}
           </div>
           {quickUnlinked.length > 200 && (
-            <div style={{ padding: "8px 16px", fontSize: 11, color: C.gray400, borderTop: `1px solid ${C.gray100}` }}>
+            <div style={{ padding: "8px 16px", fontSize: 11, color: C.faint, borderTop: `1px solid ${C.sunken}` }}>
               Showing the first 200 of {quickUnlinked.length} — filter to narrow down.
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Target parent */}
         {!showHidden && (
-          <div style={{ ...S.card, padding: 0, overflow: "hidden", minWidth: 0,
-            ...(isMobile ? {} : { position: "sticky", top: 8 }) }}>
-            <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.gray100}` }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: C.gray800 }}>Link into parent</div>
-              <div style={{ fontSize: 11.5, color: C.gray400, marginTop: 2 }}>
+          <Card pad={false} style={{ ...(isMobile ? {} : { position: "sticky", top: 8 }), minWidth: 0 }}>
+            <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.sunken}` }}>
+              <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>Link into parent</div>
+              <div style={{ fontSize: 12, color: C.faint, marginTop: 2 }}>
                 Pick one — or drop a SKU straight onto it.
               </div>
             </div>
             <div style={{ padding: "10px 16px" }}>
-              <input value={targetQuery} onChange={e => setTargetQuery(e.target.value)}
-                placeholder="Search parents…" style={{ ...S.inp, fontSize: 12, padding: "7px 11px" }} />
+              <Input value={targetQuery} onChange={e => setTargetQuery(e.target.value)}
+                placeholder="Search parents…" size="sm" />
             </div>
-            <div style={{ maxHeight: "44vh", overflowY: "auto", borderTop: `1px solid ${C.gray100}` }}>
+            <div style={{ maxHeight: "44vh", overflowY: "auto", borderTop: `1px solid ${C.sunken}` }}>
               {targetParents.length === 0 ? (
-                <div style={{ padding: 16, fontSize: 12, color: C.gray400 }}>
+                <div style={{ padding: 16, fontSize: 12, color: C.faint }}>
                   {allParents.length ? "No parent matches." : "No parents yet — create one below."}
                 </div>
               ) : targetParents.map(p => {
@@ -2702,29 +2675,28 @@ export function PricingTab() {
                     }}
                     style={{
                       display: "flex", alignItems: "center", gap: 8, padding: "9px 16px", cursor: "pointer",
-                      borderBottom: `1px solid ${C.gray100}`,
-                      background: over ? C.greenLight : on ? "#EDE9FE" : C.white,
-                      outline: over ? `2px dashed ${C.green}` : "none", outlineOffset: -3,
+                      borderBottom: `1px solid ${C.sunken}`,
+                      background: over ? C.goodSoft : on ? C.brandSoft : C.surface,
+                      outline: over ? `2px dashed ${C.good}` : "none", outlineOffset: -3,
                     }}>
-                    <span style={{ width: 16, color: "#6D28D9", fontWeight: 900 }}>{on ? "●" : ""}</span>
-                    <span style={{ flex: 1, minWidth: 0, fontFamily: "monospace", fontSize: 12.5, fontWeight: 700,
-                      color: on ? "#6D28D9" : C.gray800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <span style={{ width: 16, color: C.brand, fontWeight: 700 }}>{on ? "" : ""}</span>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600,
+                      color: on ? C.brand : C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {p.item_id}
                     </span>
-                    <span style={{ fontSize: 11, color: C.gray400, whiteSpace: "nowrap" }}>
+                    <span style={{ fontSize: 11, color: C.faint, whiteSpace: "nowrap" }}>
                       {p.sku_count || 0} SKU{(p.sku_count || 0) === 1 ? "" : "s"}
                     </span>
                   </div>
                 );
               })}
             </div>
-            <div style={{ padding: 16, borderTop: `1px solid ${C.gray100}`, display: "flex", flexDirection: "column", gap: 8 }}>
-              <button
+            <div style={{ padding: 16, borderTop: `1px solid ${C.sunken}`, display: "flex", flexDirection: "column", gap: 8 }}>
+              <Button
                 onClick={bulkLinkSelected}
                 disabled={!linkParentId || selectedCount === 0 || bulkLinking}
-                style={{ ...btn("primary", "md"), width: "100%",
-                  opacity: (!linkParentId || selectedCount === 0) ? 0.5 : 1 }}
-              >
+ variant="primary" block
+ >
                 {bulkLinking
                   ? "Linking…"
                   : selectedCount === 0
@@ -2732,12 +2704,12 @@ export function PricingTab() {
                     : !linkParentId
                       ? `Pick a parent for ${selectedCount} SKU${selectedCount === 1 ? "" : "s"}`
                       : `Link ${selectedCount} SKU${selectedCount === 1 ? "" : "s"} → ${linkParentId}`}
-              </button>
-              <button onClick={() => setShowAdd(o => !o)} style={{ ...btn("ghost", "sm"), width: "100%" }}>
-                {showAdd ? "✕ Close new parent form" : "+ New parent group"}
-              </button>
+              </Button>
+              <Button icon="close" onClick={() => setShowAdd(o => !o)} size="sm" block>
+                {showAdd ? "Close new parent form" : "New parent group"}
+              </Button>
             </div>
-          </div>
+          </Card>
         )}
       </div>
     </>
@@ -2751,44 +2723,42 @@ export function PricingTab() {
           to exactly those groups; "Unlinked" opens SKU Link. */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
         {[
-          { label: "Units Sold", sub: "delivered", value: totalUnitsSold.toLocaleString("en-IN"), color: C.green, icon: "✅" },
-          { label: "Revenue", sub: "delivered", value: fmtCompact(totalRevenue), color: "#6D28D9", icon: "💰" },
-          { label: "Parent Groups", value: allParents.length, color: C.orange, icon: "📦" },
-          { label: "Linked SKUs", value: totalSkus, color: C.blue, icon: "🔗" },
-          { label: "Never Sold", value: neverSold, color: C.amber, icon: "😴", go: () => goFix("never_sold"), cta: "show in SKU Pricing" },
-          { label: "No History", value: noHistory, color: C.gray500, icon: "⏳", go: () => goFix("no_history"), cta: "show in SKU Pricing" },
-          { label: "No Image", value: allParents.filter(p => !(p.image_url || "").trim()).length, color: C.red, icon: "📷", go: () => goFix("no_image"), cta: "show in SKU Pricing" },
-          { label: "Unlinked SKUs", value: trueUnlinkedCount, color: C.red, icon: "⚠️", go: () => setView("link"), cta: "open SKU Link" },
-          ...(missingSkus.length ? [{ label: "Unpriced SKUs", value: missingSkus.length, color: C.red, icon: "🏷️",
+          { label: "Units Sold", sub: "delivered", value: totalUnitsSold.toLocaleString("en-IN"), color: C.good, icon: "checkCircle" },
+          { label: "Revenue", sub: "delivered", value: fmtCompact(totalRevenue), color: C.brand, icon: "rupee" },
+          { label: "Parent Groups", value: allParents.length, color: C.brand, icon: "inventory" },
+          { label: "Linked SKUs", value: totalSkus, color: C.info, icon: "link" },
+          { label: "Never Sold", value: neverSold, color: C.warn, icon: "pause", go: () => goFix("never_sold"), cta: "show in SKU Pricing" },
+          { label: "No History", value: noHistory, color: C.muted, icon: "hourglass", go: () => goFix("no_history"), cta: "show in SKU Pricing" },
+          { label: "No Image", value: allParents.filter(p => !(p.image_url || "").trim()).length, color: C.bad, icon: "camera", go: () => goFix("no_image"), cta: "show in SKU Pricing" },
+          { label: "Unlinked SKUs", value: trueUnlinkedCount, color: C.bad, icon: "alert", go: () => setView("link"), cta: "open SKU Link" },
+          ...(missingSkus.length ? [{ label: "Unpriced SKUs", value: missingSkus.length, color: C.bad, icon: "tag",
             go: () => { setShowMissing(true); setView("pricing"); }, cta: "show in SKU Pricing" }] : []),
         ].map(t => (
-          <div
+          <Card
             key={t.label}
             onClick={t.go}
             title={t.go ? t.cta : undefined}
-            style={{ ...S.card, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10,
-              cursor: t.go ? "pointer" : "default" }}
-          >
-            <div style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, background: `${t.color}1A`, border: `1px solid ${t.color}33` }}>
+ as="div" style={{ display: "flex", alignItems: "center", gap: 10, cursor: t.go ? "pointer" : "default" }}
+ >
+            <div style={{ width: 34, height: 34, borderRadius: R.md, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, background: `${t.color}1A`, border: `1px solid ${t.color}33` }}>
               {t.icon}
             </div>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 10.5, color: C.gray500, fontWeight: 700, whiteSpace: "nowrap" }}>
+              <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, whiteSpace: "nowrap" }}>
                 {t.label}
-                {t.sub && <span style={{ color: C.gray300, fontWeight: 600 }}> · {t.sub}</span>}
+                {t.sub && <span style={{ color: C.lineStrong, fontWeight: 500 }}> · {t.sub}</span>}
               </div>
-              <div style={{ fontSize: 21, fontWeight: 900, color: t.color, lineHeight: 1.1 }}>{t.value}</div>
-              {t.go && <div style={{ fontSize: 9.5, fontWeight: 700, color: C.gray300 }}>{t.cta} →</div>}
+              <div style={{ fontSize: 20, fontWeight: 700, color: t.color, lineHeight: 1.1 }}>{t.value}</div>
+              {t.go && <div style={{ fontSize: 11, fontWeight: 600, color: C.lineStrong }}>{t.cta} →</div>}
             </div>
-          </div>
+          </Card>
         ))}
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(240px, 0.85fr) minmax(360px, 1.4fr)", gap: 12 }}>
-        <div style={S.card}>
-          <p style={S.cardTitle}>Linking Status</p>
+        <Card title="Linking Status">
           {linkingTotal === 0 ? (
-            <p style={{ fontSize: 12, color: C.gray400 }}>No SKUs yet.</p>
+            <p style={{ fontSize: 12, color: C.faint }}>No SKUs yet.</p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, paddingTop: 4 }}>
               <div style={{ position: "relative", width: 136, height: 136 }}>
@@ -2797,8 +2767,8 @@ export function PricingTab() {
                   position: "absolute", inset: 0, display: "flex", flexDirection: "column",
                   alignItems: "center", justifyContent: "center", pointerEvents: "none",
                 }}>
-                  <span style={{ fontSize: 22, fontWeight: 900, color: C.gray900, lineHeight: 1 }}>{linkingTotal}</span>
-                  <span style={{ fontSize: 9, fontWeight: 700, color: C.gray400, textTransform: "uppercase", letterSpacing: "0.04em" }}>total SKUs</span>
+                  <span style={{ fontSize: 24, fontWeight: 700, color: C.ink, lineHeight: 1 }}>{linkingTotal}</span>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: C.faint }}>total SKUs</span>
                 </div>
               </div>
               <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 9 }}>
@@ -2807,16 +2777,16 @@ export function PricingTab() {
                   return (
                     <div key={d.id}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, marginBottom: 3 }}>
-                        <span style={{ display: "flex", alignItems: "center", gap: 5, color: C.gray600, fontWeight: 600 }}>
+                        <span style={{ display: "flex", alignItems: "center", gap: 5, color: C.ink2, fontWeight: 500 }}>
                           <span style={{ width: 8, height: 8, borderRadius: "50%", background: d.color, flexShrink: 0 }} />
                           {d.label}
                         </span>
-                        <span style={{ fontFamily: "monospace", fontWeight: 700, color: C.gray800, whiteSpace: "nowrap" }}>
-                          {d.value.toLocaleString("en-IN")} <span style={{ color: C.gray400, fontWeight: 600 }}>· {pct}%</span>
+                        <span style={{ fontWeight: 600, color: C.ink, whiteSpace: "nowrap" }}>
+                          {d.value.toLocaleString("en-IN")} <span style={{ color: C.faint, fontWeight: 500 }}>· {pct}%</span>
                         </span>
                       </div>
-                      <div style={{ height: 6, borderRadius: 3, background: C.gray100, overflow: "hidden" }}>
-                        <div style={{ height: "100%", width: `${pct}%`, background: d.color, borderRadius: 3, transition: "width 0.3s ease" }} />
+                      <div style={{ height: 6, borderRadius: 3, background: C.sunken, overflow: "hidden" }}>
+                        <div style={{ height: "100%", width: `${pct}%`, background: d.color, borderRadius: 3 }} />
                       </div>
                     </div>
                   );
@@ -2824,12 +2794,11 @@ export function PricingTab() {
               </div>
             </div>
           )}
-        </div>
+        </Card>
 
-        <div style={S.card}>
-          <p style={S.cardTitle}>Best Sellers — units delivered</p>
+        <Card title="Best Sellers — units delivered">
           {bestSellersChart.length === 0 ? (
-            <p style={{ fontSize: 12, color: C.gray400 }}>
+            <p style={{ fontSize: 12, color: C.faint }}>
               No delivered orders matched to a parent yet — link SKUs to parents and sales roll up here.
             </p>
           ) : (
@@ -2839,26 +2808,24 @@ export function PricingTab() {
               valueFormatter={(v) => `${v.toLocaleString("en-IN")} units`}
               axisValueFormatter={(v) => v.toLocaleString("en-IN")} valueTicks={5} />
           )}
-        </div>
+        </Card>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1.4fr 1fr", gap: 12 }}>
-        <div style={S.card}>
-          <p style={S.cardTitle}>Revenue by Parent — delivered</p>
+        <Card title="Revenue by Parent — delivered">
           {revenueChart.length === 0 ? (
-            <p style={{ fontSize: 12, color: C.gray400 }}>No delivered revenue to show yet.</p>
+            <p style={{ fontSize: 12, color: C.faint }}>No delivered revenue to show yet.</p>
           ) : (
             <AppBarChart dataset={revenueChart} indexKey="label" layout="horizontal" colorful
               series={[{ dataKey: "revenue", label: "Revenue" }]}
               height={barHeight(revenueChart.length)}
               valueFormatter={fmt} axisValueFormatter={fmtCompact} valueTicks={5} />
           )}
-        </div>
+        </Card>
 
-        <div style={S.card}>
-          <p style={S.cardTitle}>Most-Used Master Items</p>
+        <Card title="Most-Used Master Items">
           {topMasterUsageChart.length === 0 ? (
-            <p style={{ fontSize: 12, color: C.gray400 }}>
+            <p style={{ fontSize: 12, color: C.faint }}>
               No master item is used by a parent yet — build a recipe in any card's "Bill of Materials" panel.
             </p>
           ) : (
@@ -2868,7 +2835,7 @@ export function PricingTab() {
               valueFormatter={(v) => `${v} parent${v === 1 ? "" : "s"}`}
               axisValueFormatter={(v) => (Number.isInteger(v) ? String(v) : "")} valueTicks={4} />
           )}
-        </div>
+        </Card>
       </div>
     </>
   );
@@ -2878,31 +2845,30 @@ export function PricingTab() {
 
       {/* ── Studio header, with the sub-tabs as its bottom edge ── */}
       <div style={{
-        borderRadius: 18,
+        borderRadius: R.full,
         padding: isMobile ? "18px 16px 0" : "20px 24px 0",
         background: "linear-gradient(135deg, #140F22 0%, #2A1854 55%, #4C1D95 100%)",
-        boxShadow: "0 12px 32px -12px rgba(76,29,149,0.45)",
         position: "relative", overflow: "hidden",
       }}>
         <div style={{ position: "absolute", top: -60, right: -40, width: 220, height: 220, borderRadius: "50%", background: "radial-gradient(circle, rgba(167,139,250,0.35) 0%, transparent 70%)", pointerEvents: "none" }} />
         <div style={{ position: "relative" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 5 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: "#C4B5FD" }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: C.brand }}>
               Catalog · Pricing Workspace
             </span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, fontWeight: 700, color: "#86EFAC" }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#4ADE80", boxShadow: "0 0 0 3px rgba(74,222,128,0.25)", animation: "pulse 2s infinite" }} />
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 600, color: C.good }}>
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: C.good, animation: "pulse 2s infinite" }} />
               LIVE
             </span>
           </div>
-          <h2 style={{ fontSize: 22, fontWeight: 900, color: "#fff", letterSpacing: "-0.01em" }}>SKU Pricing Studio</h2>
+          <h2 style={{ fontSize: 24, fontWeight: 700, color: C.onBrand }}>SKU Pricing Studio</h2>
           {pricingPartners.length > 0 && (
             <div style={{
               display: "inline-flex", alignItems: "center", gap: 6, marginTop: 8,
-              background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.18)", color: "#fff",
-              fontSize: 11.5, fontWeight: 700, padding: "4px 10px", borderRadius: 20,
+              background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.18)", color: C.onBrand,
+              fontSize: 12, fontWeight: 600, padding: "4px 10px", borderRadius: R.full,
             }}>
-              🔗 Shared pricing with {pricingPartners.join(", ")} — editing a price here updates it there too.
+              Shared pricing with {pricingPartners.join(", ")} — editing a price here updates it there too.
             </div>
           )}
 
@@ -2916,19 +2882,19 @@ export function PricingTab() {
                     // hidden off the edge of the bar is a tab nobody finds.
                     display: "inline-flex", alignItems: "center", gap: isMobile ? 4 : 7,
                     flexShrink: isMobile ? 1 : 0, minWidth: 0,
-                    padding: isMobile ? "9px 8px" : "10px 16px", border: "none", cursor: "pointer", fontFamily: "inherit",
+                    padding: isMobile ? "9px 8px" : "10px 16px", border: "none", cursor: "pointer",
                     borderRadius: "10px 10px 0 0", whiteSpace: "nowrap",
-                    background: active ? C.bg : "rgba(255,255,255,0.08)",
-                    color: active ? C.gray800 : "rgba(255,255,255,0.78)",
-                    fontSize: isMobile ? 11.5 : 13, fontWeight: active ? 800 : 650,
+                    background: active ? C.canvas : "rgba(255,255,255,0.08)",
+                    color: active ? C.ink : "rgba(255,255,255,0.78)",
+                    fontSize: isMobile ? 12 : 13, fontWeight: active ? 600 : 600,
                   }}>
                   <span>{v.icon}</span>
                   {isMobile ? v.label.replace("SKU ", "") : v.label}
                   {v.count != null && (
                     <span style={{
-                      fontSize: 10.5, fontWeight: 800, padding: "1px 7px", borderRadius: 20,
-                      background: v.alert ? (active ? C.redLight : "rgba(248,113,113,0.25)") : (active ? C.gray100 : "rgba(255,255,255,0.14)"),
-                      color: v.alert ? (active ? C.red : "#FCA5A5") : (active ? C.gray500 : "rgba(255,255,255,0.8)"),
+                      fontSize: 11, fontWeight: 600, padding: "1px 7px", borderRadius: R.full,
+                      background: v.alert ? (active ? C.badSoft : "rgba(248,113,113,0.25)") : (active ? C.sunken : "rgba(255,255,255,0.14)"),
+                      color: v.alert ? (active ? C.bad : C.bad) : (active ? C.muted : "rgba(255,255,255,0.8)"),
                     }}>{v.count}</span>
                   )}
                 </button>
@@ -2957,7 +2923,7 @@ export function PricingTab() {
             notify("ok", `Parent "${parentId}" created from ${newParentFor.sku_id}.`);
             invalidatePricing();
           }}
-        />
+ />
       )}
     </div>
   );

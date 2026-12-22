@@ -1,20 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback, createContext, useContext } from "react";
-import { API, C, S, btn, Tag, fmt, useIsMobile } from "../../App";
+import {
+  Alert, Badge, Button, C, Card, Field as UiField, Icon, Input, Loading, MONO, R, SHADOW, Spinner, Textarea, fmt, useIsMobile,
+} from "../../ui";
+import { API } from "../../lib/apiBase";
+import { btn } from "../../legacy";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 import { useBusiness } from "../../contexts/BusinessContext";
 import { BarcodeScanner } from "../shared/BarcodeScanner";
-import UploadFileIcon from "@mui/icons-material/UploadFile";
-import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
-import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import SearchIcon from "@mui/icons-material/Search";
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import CloseIcon from "@mui/icons-material/Close";
-import StorefrontIcon from "@mui/icons-material/Storefront";
 import FullscreenIcon from "@mui/icons-material/Fullscreen";
 import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
-import { CircularProgress } from "@mui/material";
 
 /*
  * Returns Received & Claims.
@@ -43,11 +37,11 @@ const CLAIM_LABELS = {
   UNREVIEWED: "Not reviewed", NOT_REQUIRED: "No claim needed", REQUIRED: "Claim required",
   RAISED: "Claim raised", APPROVED: "Claim approved", REJECTED: "Claim rejected",
 };
-const CLAIM_TAG = {
-  UNREVIEWED: "gray", NOT_REQUIRED: "gray", REQUIRED: "amber", RAISED: "blue", APPROVED: "green", REJECTED: "red",
+const CLAIM_TONE = {
+  UNREVIEWED: "neutral", NOT_REQUIRED: "neutral", REQUIRED: "warn", RAISED: "info", APPROVED: "good", REJECTED: "bad",
 };
 const URGENCY_COLOR = {
-  ok: C.green, warning: C.amber, last_day: C.red, expired: C.red, none: C.gray500, unknown: C.gray500,
+  ok: C.good, warning: C.warn, last_day: C.bad, expired: C.bad, none: C.muted, unknown: C.muted,
 };
 
 // Touch screens (iPad, phones): no auto-focus that pops the keyboard up, and a
@@ -72,7 +66,7 @@ const market = (row) => (isFk(row) ? "Flipkart" : "Meesho");
 const keyOf = (row) => `${isFk(row) ? "fk" : "m"}-${row.id}`;
 const rowUrl = (row) => (isFk(row) ? `${API}/returns/flipkart/${row.id}/` : `${API}/returns/${row.id}/`);
 const PLATFORM_KEY = "returns.platform";
-const FK_BLUE = "#1D4ED8";
+const FK_BLUE = C.info;
 const isTransit = (row) => row.stage === "IN_TRANSIT";
 const fmtDay = (v) => (v ? new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : null);
 
@@ -90,7 +84,7 @@ function Hi({ children, size = 12.5, color, inline }) {
   if (!on) return null;
   const Tag_ = inline ? "span" : "div";
   return (
-    <Tag_ lang="hi" style={{ display: inline ? "inline" : "block", fontSize: size, fontWeight: 600, lineHeight: 1.45,
+    <Tag_ lang="hi" style={{ display: inline ? "inline" : "block", fontSize: size, fontWeight: 500, lineHeight: 1.45,
       color: color || "inherit", opacity: color ? 1 : 0.85, marginTop: inline ? 0 : 2 }}>
       {children}
     </Tag_>
@@ -142,10 +136,10 @@ function Photo({ url, fallback, size = 64, radius = 10 }) {
   const src = candidates[tries];
   const box = {
     width: size, height: size, borderRadius: radius, flexShrink: 0, overflow: "hidden",
-    border: `1px solid ${C.gray200}`, background: C.gray50,
-    display: "flex", alignItems: "center", justifyContent: "center", color: C.gray300,
+    border: `1px solid ${C.line}`, background: C.subtle,
+    display: "flex", alignItems: "center", justifyContent: "center", color: C.lineStrong,
   };
-  if (!src) return <div style={{ ...box, fontSize: size * 0.4 }}>📷</div>;
+  if (!src) return <Icon name="camera" size={18} style={{ marginInline: "auto" }} />;
   return (
     <a href={src} target="_blank" rel="noreferrer" title="Open full photo" style={box}>
       <img src={src} alt="" onError={() => setTries((t) => t + 1)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
@@ -155,7 +149,7 @@ function Photo({ url, fallback, size = 64, radius = 10 }) {
 
 function Label({ children }) {
   return (
-    <div style={{ fontSize: 10.5, fontWeight: 700, color: C.gray400, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 3 }}>
+    <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: 3 }}>
       {children}
     </div>
   );
@@ -165,8 +159,8 @@ function Field({ label, value, mono }) {
   return (
     <div style={{ minWidth: 0 }}>
       <Label>{label}</Label>
-      <div style={{ fontSize: 14, color: C.gray800, fontWeight: 600, fontFamily: mono ? "monospace" : "inherit", wordBreak: "break-word" }}>
-        {value || <span style={{ color: C.gray300, fontWeight: 400 }}>—</span>}
+      <div style={{ fontSize: 14, color: C.ink, fontWeight: 500, fontFamily: mono ? MONO : "inherit", wordBreak: "break-word" }}>
+        {value || <span style={{ color: C.lineStrong, fontWeight: 400 }}>—</span>}
       </div>
     </div>
   );
@@ -174,12 +168,12 @@ function Field({ label, value, mono }) {
 
 function Banner({ tone = "red", icon, children }) {
   const t = {
-    red: [C.redLight, C.redBorder, C.red], amber: [C.amberLight, C.amberBorder, "#92400E"],
-    blue: [C.blueLight, "#BFDBFE", C.blue], green: [C.greenLight, C.greenBorder, C.green],
+    red: [C.badSoft, C.badLine, C.bad], amber: [C.warnSoft, C.warnLine, "#92400E"],
+    blue: [C.infoSoft, "#BFDBFE", C.info], green: [C.goodSoft, C.goodLine, C.good],
   }[tone];
   return (
-    <div style={{ padding: "11px 14px", borderRadius: 12, background: t[0], border: `1px solid ${t[1]}`, color: t[2],
-      fontSize: 13.5, fontWeight: 600, display: "flex", gap: 9, alignItems: "flex-start", lineHeight: 1.5 }}>
+    <div style={{ padding: "11px 14px", borderRadius: R.lg, background: t[0], border: `1px solid ${t[1]}`, color: t[2],
+      fontSize: 13, fontWeight: 500, display: "flex", gap: 9, alignItems: "flex-start", lineHeight: 1.5 }}>
       {icon}<div style={{ minWidth: 0 }}>{children}</div>
     </div>
   );
@@ -188,14 +182,14 @@ function Banner({ tone = "red", icon, children }) {
 function StepHead({ n, title, hi, done }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-      <span style={{ width: 26, height: 26, borderRadius: 999, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
-        fontSize: 13, fontWeight: 800, background: done ? C.green : C.orange, color: C.white }}>{done ? "✓" : n}</span>
-      <span style={{ fontSize: 15, fontWeight: 800, color: C.gray900 }}>{title}{hi && <Hi size={13} color={C.gray500}>{hi}</Hi>}</span>
+      <span style={{ width: 26, height: 26, borderRadius: R.full, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
+        fontSize: 13, fontWeight: 600, background: done ? C.good : C.brand, color: C.surface }}>{done ? "✓" : n}</span>
+      <span style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>{title}{hi && <Hi size={13} color={C.muted}>{hi}</Hi>}</span>
     </div>
   );
 }
 
-const bigBtn = (variant) => ({ ...btn(variant, "lg"), padding: "16px 12px", fontSize: 15, borderRadius: 12, minHeight: 52 });
+const bigBtn = (variant) => ({ ...btn(variant, "lg"), padding: "16px 12px", fontSize: 16, borderRadius: R.lg, minHeight: 52 });
 
 /** What this return is: photo, SKU, qty, reason — big enough to read at arm's length. */
 function ReturnSummary({ row, compact }) {
@@ -212,48 +206,48 @@ function ReturnSummary({ row, compact }) {
         <Photo url={row.image_url} fallback={row.image_fallback_url} size={compact ? 118 : 150} radius={16} />
         <div style={{ minWidth: 0, flex: "1 1 200px" }}>
           <Label>SKU{isFk(row) && row.return_id ? ` · return ${row.return_id}` : ""}</Label>
-          <div style={{ fontFamily: "monospace", fontWeight: 800, lineHeight: 1.2, wordBreak: "break-all",
-            fontSize: compact ? 21 : 24, color: skuMismatch ? C.red : C.gray900 }}>{row.sku || "—"}</div>
+          <div style={{ fontFamily: MONO, fontWeight: 600, lineHeight: 1.2, wordBreak: "break-all",
+            fontSize: compact ? 20 : 24, color: skuMismatch ? C.bad : C.ink }}>{row.sku || "—"}</div>
           {row.variation && row.variation !== "Free Size" && (
-            <div style={{ fontSize: 14, color: C.gray600, marginTop: 3, fontWeight: 600 }}>{row.variation}</div>
+            <div style={{ fontSize: 14, color: C.ink2, marginTop: 3, fontWeight: 500 }}>{row.variation}</div>
           )}
           {row.product_name && (
-            <div style={{ fontSize: 13, color: C.gray500, marginTop: 4, lineHeight: 1.4 }}>{row.product_name}</div>
+            <div style={{ fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 1.4 }}>{row.product_name}</div>
           )}
           <div style={{ display: "flex", gap: 22, marginTop: 12, flexWrap: "wrap" }}>
             <div>
               <Label>Qty</Label>
-              <div style={{ fontFamily: "monospace", fontWeight: 800, fontSize: compact ? 38 : 46, lineHeight: 1, color: qtyMismatch ? C.red : C.gray900 }}>
+              <div style={{ fontWeight: 600, fontSize: compact ? 38 : 46, lineHeight: 1, color: qtyMismatch ? C.bad : C.ink }}>
                 {row.qty}
               </div>
             </div>
             {row.packet_id && (
               <div style={{ minWidth: 0 }}>
                 <Label>Packet ID</Label>
-                <div style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 16, color: C.gray800, wordBreak: "break-all" }}>{row.packet_id}</div>
+                <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 16, color: C.ink, wordBreak: "break-all" }}>{row.packet_id}</div>
               </div>
             )}
           </div>
         </div>
       </div>
 
-      <div style={{ padding: "12px 14px", borderRadius: 12, background: C.gray50, border: `1px solid ${C.gray200}` }}>
+      <div style={{ padding: "12px 14px", borderRadius: R.lg, background: C.subtle, border: `1px solid ${C.line}` }}>
         <Label>Why it was returned</Label>
-        <div style={{ fontSize: 16, fontWeight: 700, color: C.gray900, lineHeight: 1.4 }}>
-          {row.return_reason || <span style={{ color: C.gray400, fontWeight: 500 }}>No reason on the sheet</span>}
+        <div style={{ fontSize: 16, fontWeight: 600, color: C.ink, lineHeight: 1.4 }}>
+          {row.return_reason || <span style={{ color: C.faint, fontWeight: 500 }}>No reason on the sheet</span>}
         </div>
         {row.detailed_return_reason && (
-          <div style={{ fontSize: 13.5, color: C.gray600, marginTop: 5, lineHeight: 1.5 }}>“{row.detailed_return_reason}”</div>
+          <div style={{ fontSize: 13, color: C.ink2, marginTop: 5, lineHeight: 1.5 }}>“{row.detailed_return_reason}”</div>
         )}
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {isFk(row) && <Tag variant="blue">Flipkart</Tag>}
-        <Tag variant={isRTO(row) ? "red" : "orange"}>{isRTO(row) ? "RTO" : "Customer return"}</Tag>
-        <Tag variant={CLAIM_TAG[row.claim_status]}>{CLAIM_LABELS[row.claim_status]}</Tag>
-        {isTransit(row) && <Tag variant="blue">🚚 In transit{row.transit_status ? ` · ${row.transit_status}` : ""}</Tag>}
-        {row.business_name && <Tag variant="blue">◈ {row.business_name}</Tag>}
-        {win && <span style={{ fontSize: 13, fontWeight: 800, color: URGENCY_COLOR[row.claim_urgency] || C.gray500 }}>⏱ {win}</span>}
+        {isFk(row) && <Badge tone="info">Flipkart</Badge>}
+        <Badge tone={isRTO(row) ? "bad" : "brand"}>{isRTO(row) ? "RTO" : "Customer return"}</Badge>
+        <Badge tone={CLAIM_TONE[row.claim_status]}>{CLAIM_LABELS[row.claim_status]}</Badge>
+        {isTransit(row) && <Badge tone="info">In transit{row.transit_status ? ` · ${row.transit_status}` : ""}</Badge>}
+        {row.business_name && <Badge tone="info">{row.business_name}</Badge>}
+        {win && <span style={{ fontSize: 13, fontWeight: 600, color: URGENCY_COLOR[row.claim_urgency] || C.muted }}>{win}</span>}
       </div>
 
       {isFk(row) && row.received_damaged && (
@@ -275,7 +269,7 @@ function ReturnSummary({ row, compact }) {
       )}
 
       {(skuMismatch || qtyMismatch) && (
-        <Banner icon={<ErrorOutlineIcon style={{ fontSize: 18, flexShrink: 0 }} />}>
+        <Banner icon={<Icon name="error" size={20} style={{ flexShrink: 0 }} />}>
           Doesn't match what we shipped:
           {skuMismatch && <div>· shipped <strong>{shippedSku}</strong>, sheet says <strong>{row.sku}</strong></div>}
           {qtyMismatch && <div>· shipped <strong>{shippedQty}</strong>, but <strong>{row.qty}</strong> came back</div>}
@@ -314,61 +308,58 @@ function PacketStep({ row, onPatch, saving, onScanPacket, onDone, autoFocus, tou
   const scanner = useScannerInput((v) => save(v));
 
   return (
-    <div style={{
-      padding: "14px 16px", borderRadius: 12,
-      background: saved ? C.greenLight : C.amberLight, border: `1.5px solid ${saved ? C.greenBorder : C.amberBorder}`,
-    }}>
+    <Alert tone={saved ? "good" : "warn"}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-        <QrCodeScannerIcon style={{ fontSize: 20, color: saved ? C.green : C.amber }} />
-        <span style={{ fontSize: 14.5, fontWeight: 800, color: C.gray900 }}>
+        <Icon name="scan" size={20} style={{ color: saved ? C.good : C.warn }} />
+        <span style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>
           {saved ? "Packet ID saved" : "Scan the packet ID on this parcel"}
-          <Hi size={13} color={C.gray600}>{saved ? "पैकेट आईडी सेव हो गई" : "इस पार्सल की पैकेट आईडी स्कैन करें"}</Hi>
+          <Hi size={13} color={C.ink2}>{saved ? "पैकेट आईडी सेव हो गई" : "इस पार्सल की पैकेट आईडी स्कैन करें"}</Hi>
         </span>
-        {saved && <CheckCircleIcon style={{ fontSize: 18, color: C.green }} />}
+        {saved && <Icon name="checkCircle" size={20} style={{ color: C.good }} />}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {touch && (
           <button onClick={onScanPacket} disabled={saving} style={{ ...bigBtn("secondary"), flex: "1 1 100%" }}>
-            <PhotoCameraIcon style={{ fontSize: 19, verticalAlign: "-4px" }} />&nbsp;<Two en={saved ? "Scan again with camera" : "Scan with camera"} hi="कैमरे से स्कैन करें" />
+            <Icon name="camera" size={20} style={{ verticalAlign: "-4px" }} />&nbsp;<Two en={saved ? "Scan again with camera" : "Scan with camera"} hi="कैमरे से स्कैन करें" />
           </button>
         )}
-        <input
+        <Input
           ref={input}
           value={packet}
           onChange={(e) => { setPacket(e.target.value); scanner.onValue(e.target.value); }}
           onKeyDown={(e) => { scanner.onKeyDown(e); if (e.key === "Enter") save(); }}
           placeholder={touch ? "Scan with the gun, or type it" : "Scan with the machine — it saves by itself"}
           autoComplete="off" spellCheck={false} autoCapitalize="characters"
-          style={{ ...S.inp, flex: "1 1 200px", minWidth: 0, fontFamily: "monospace", fontWeight: 700, fontSize: 16, padding: "12px 14px", background: C.white }}
-        />
-        <button onClick={() => save()} disabled={saving || !packet.trim()}
-          style={{ ...btn("primary", "lg"), minHeight: 46, opacity: saving || !packet.trim() ? 0.5 : 1 }}>
+ mono style={{ flex: "1 1 200px", minWidth: 0 }}
+ />
+        <Button onClick={() => save()} disabled={saving || !packet.trim()}
+ variant="primary" size="lg">
           Save
-        </button>
+        </Button>
         {saved && (
-          <button onClick={() => onPatch(row.id, { packet_id: "" })} disabled={saving} style={{ ...btn("ghost", "lg"), minHeight: 46 }}>Clear</button>
+          <Button onClick={() => onPatch(row.id, { packet_id: "" })} disabled={saving} size="lg">Clear</Button>
         )}
       </div>
       {dup.length > 0 && (
-        <div style={{ marginTop: 9, fontSize: 12.5, color: C.red, fontWeight: 700 }}>
-          ⚠ This packet ID is already saved on {dup.join(", ")} — every parcel's ID is different, so check you scanned the right one.
+        <div style={{ marginTop: 9, fontSize: 13, color: C.bad, fontWeight: 600 }}>
+          This packet ID is already saved on {dup.join(", ")} — every parcel's ID is different, so check you scanned the right one.
         </div>
       )}
       {row.packet_check === "MISMATCH" && (
-        <div style={{ marginTop: 9, fontSize: 12.5, color: C.red, fontWeight: 700 }}>
+        <div style={{ marginTop: 9, fontSize: 13, color: C.bad, fontWeight: 600 }}>
           This packet doesn't match what we shipped for this sub-order — check you're holding the right parcel.
         </div>
       )}
       {row.packet_check === "MATCH" && (
-        <div style={{ marginTop: 9, fontSize: 12.5, color: C.green, fontWeight: 700 }}>Matches what we shipped — good evidence for the claim.</div>
+        <div style={{ marginTop: 9, fontSize: 13, color: C.good, fontWeight: 600 }}>Matches what we shipped — good evidence for the claim.</div>
       )}
       {!saved && (
-        <div style={{ marginTop: 9, fontSize: 12, color: "#92400E", lineHeight: 1.5 }}>
+        <div style={{ marginTop: 9, fontSize: 12, color: C.warn, lineHeight: 1.5 }}>
           {market(row)} rejects claims when the packet's order / AWB isn't visible. Saving it here keeps the proof with this return.
           <Hi size={12}>पैकेट पर ऑर्डर / AWB न दिखे तो {market(row)} क्लेम रिजेक्ट कर देता है। यहाँ सेव करने से सबूत इस रिटर्न के साथ रहता है।</Hi>
         </div>
       )}
-    </div>
+    </Alert>
   );
 }
 
@@ -395,7 +386,7 @@ function ClaimPanel({ row, onPatch, saving, onScanPacket, justFlagged, onPacketD
           style={bigBtn(row.verify_result === "MISMATCH" ? "danger" : "ghost")}><Two en="✗ Wrong / damaged" hi="गलत / टूटा हुआ" /></button>
       </div>
       {row.verify_result === "MISMATCH" && cs === "UNREVIEWED" && (
-        <p style={{ fontSize: 12.5, color: C.red, fontWeight: 600, marginTop: 8 }}>Wrong or damaged usually means a claim is required.<Hi size={12}>गलत या टूटा सामान हो तो आमतौर पर क्लेम ज़रूरी होता है।</Hi></p>
+        <p style={{ fontSize: 13, color: C.bad, fontWeight: 500, marginTop: 8 }}>Wrong or damaged usually means a claim is required.<Hi size={12}>गलत या टूटा सामान हो तो आमतौर पर क्लेम ज़रूरी होता है।</Hi></p>
       )}
     </div>
   );
@@ -422,35 +413,32 @@ function ClaimPanel({ row, onPatch, saving, onScanPacket, justFlagged, onPacketD
         <PacketStep row={row} onPatch={onPatch} saving={saving} onScanPacket={onScanPacket}
           autoFocus={justFlagged} onDone={onPacketDone} touch={touch} />
         <div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: C.gray700, marginBottom: 8 }}>
-            Claim details <span style={{ fontWeight: 400, color: C.gray400 }}>(fill in once raised on {market(row)})</span>
-            <Hi size={12} color={C.gray500}>क्लेम की जानकारी ({market(row)} पर क्लेम करने के बाद भरें)</Hi>
+          <div style={{ fontSize: 13, fontWeight: 600, color: C.ink2, marginBottom: 8 }}>
+            Claim details <span style={{ fontWeight: 400, color: C.faint }}>(fill in once raised on {market(row)})</span>
+            <Hi size={12} color={C.muted}>क्लेम की जानकारी ({market(row)} पर क्लेम करने के बाद भरें)</Hi>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr 1fr" : "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
-            <div>
-              <label style={S.label}>Amount (₹)</label>
-              <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" style={{ ...S.inp, padding: "11px 12px", fontSize: 15 }} />
-            </div>
-            <div>
-              <label style={S.label}>{isFk(row) ? "Flipkart SPF / ticket ref" : "Meesho ticket ref"}</label>
-              <input value={reference} onChange={(e) => setReference(e.target.value)} style={{ ...S.inp, padding: "11px 12px", fontSize: 15 }} />
-            </div>
-            <div style={{ gridColumn: "1 / -1" }}>
-              <label style={S.label}>Notes</label>
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
+            <UiField label="Amount (₹)">
+              <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
+            </UiField>
+            <UiField label={isFk(row) ? "Flipkart SPF / ticket ref" : "Meesho ticket ref"}>
+              <Input value={reference} onChange={(e) => setReference(e.target.value)} />
+            </UiField>
+            <UiField label="Notes" style={{ gridColumn: "1 / -1" }}>
+              <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
                 placeholder="What was wrong, what proof was attached…"
-                style={{ ...S.inp, padding: "11px 12px", fontSize: 15, width: "100%", boxSizing: "border-box", resize: "vertical", fontFamily: "inherit" }} />
-            </div>
+ style={{ resize: "vertical" }} />
+            </UiField>
           </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "1fr 1fr", gap: 10 }}>
           <button onClick={() => onPatch(row.id, { claim_status: "RAISED", ...details })} disabled={saving} style={bigBtn("success")}>
-            <CheckCircleIcon style={{ fontSize: 18, verticalAlign: "-4px" }} />&nbsp;<Two en={`Claim raised on ${market(row)}`} hi={`${market(row)} पर क्लेम कर दिया`} />
+            <Icon name="checkCircle" size={20} style={{ verticalAlign: "-4px" }} />&nbsp;<Two en={`Claim raised on ${market(row)}`} hi={`${market(row)} पर क्लेम कर दिया`} />
           </button>
           <button onClick={() => onPatch(row.id, details)} disabled={saving} style={bigBtn("ghostOrange")}><Two en="Save details" hi="जानकारी सेव करें" /></button>
         </div>
-        <button onClick={() => onPatch(row.id, { claim_status: "NOT_REQUIRED" })} disabled={saving}
-          style={{ ...btn("ghost", "md"), alignSelf: "flex-start" }}>Actually, no claim</button>
+        <Button onClick={() => onPatch(row.id, { claim_status: "NOT_REQUIRED" })} disabled={saving}
+ style={{ alignSelf: "flex-start" }}>Actually, no claim</Button>
       </div>
     );
   } else if (decided) {
@@ -474,7 +462,7 @@ function ClaimPanel({ row, onPatch, saving, onScanPacket, justFlagged, onPacketD
               <button onClick={() => onPatch(row.id, { claim_status: "REJECTED" })} disabled={saving} style={{ ...bigBtn("danger"), flex: "1 1 140px" }}>Mark rejected</button>
             </>
           )}
-          <button onClick={() => onPatch(row.id, { claim_status: "REQUIRED" })} disabled={saving} style={btn("ghost", "md")}>Reopen</button>
+          <Button onClick={() => onPatch(row.id, { claim_status: "REQUIRED" })} disabled={saving} >Reopen</Button>
         </div>
       </div>
     );
@@ -492,7 +480,7 @@ function ClaimPanel({ row, onPatch, saving, onScanPacket, justFlagged, onPacketD
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       {check}
-      <div style={{ borderTop: `1px dashed ${C.gray200}`, paddingTop: 16 }}>{decision}</div>
+      <div style={{ borderTop: `1px dashed ${C.line}`, paddingTop: 16 }}>{decision}</div>
     </div>
   );
 }
@@ -515,12 +503,12 @@ function Timeline({ row }) {
       {steps.map((s, i) => (
         <div key={s.label} style={{ flex: "1 0 120px", position: "relative", paddingTop: 18 }}>
           <div style={{ position: "absolute", top: 6, left: 0, right: i === steps.length - 1 ? "50%" : 0, height: 2,
-            background: C.gray200, ...(i === 0 ? { left: "50%" } : {}) }} />
-          <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: 14, height: 14, borderRadius: 999,
-            background: s.pending ? C.white : s.warn ? URGENCY_COLOR[row.claim_urgency] || C.amber : C.orange,
-            border: `2px solid ${s.warn ? URGENCY_COLOR[row.claim_urgency] || C.amber : C.orange}` }} />
-          <div style={{ textAlign: "center", fontSize: 11.5, fontWeight: 700, color: C.gray500, marginTop: 6 }}>{s.label}</div>
-          <div style={{ textAlign: "center", fontSize: 12.5, fontWeight: 800, color: s.warn ? URGENCY_COLOR[row.claim_urgency] || C.gray800 : C.gray800 }}>
+            background: C.line, ...(i === 0 ? { left: "50%" } : {}) }} />
+          <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: 14, height: 14, borderRadius: R.full,
+            background: s.pending ? C.surface : s.warn ? URGENCY_COLOR[row.claim_urgency] || C.warn : C.brand,
+            border: `2px solid ${s.warn ? URGENCY_COLOR[row.claim_urgency] || C.warn : C.brand}` }} />
+          <div style={{ textAlign: "center", fontSize: 12, fontWeight: 600, color: C.muted, marginTop: 6 }}>{s.label}</div>
+          <div style={{ textAlign: "center", fontSize: 13, fontWeight: 600, color: s.warn ? URGENCY_COLOR[row.claim_urgency] || C.ink : C.ink }}>
             {s.pending ? "Not yet" : fmtDay(s.date)}
           </div>
         </div>
@@ -531,8 +519,8 @@ function Timeline({ row }) {
 
 function DetailCard({ title, children }) {
   return (
-    <div style={{ border: `1px solid ${C.gray100}`, borderRadius: 14, padding: "14px 16px", background: C.white }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: C.gray500, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 12 }}>{title}</div>
+    <div style={{ border: `1px solid ${C.sunken}`, borderRadius: R.lg, padding: "14px 16px", background: C.surface }}>
+      <div style={{ fontSize: 12, fontWeight: 600, color: C.muted, marginBottom: 12 }}>{title}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 14 }}>{children}</div>
     </div>
   );
@@ -546,7 +534,7 @@ function FlipkartDetails({ row }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <Timeline row={row} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12 }}>
-        <DetailCard title="📦 Parcel">
+        <DetailCard title="Parcel">
           <Field label="AWB (tracking id)" value={row.awb_number} mono />
           <Field label="Courier" value={row.courier_partner} />
           <Field label="Type" value={row.type_of_return} />
@@ -557,7 +545,7 @@ function FlipkartDetails({ row }) {
           {row.expected_delivery_date && <Field label="Expected back" value={fmtDay(row.expected_delivery_date)} />}
           {row.received_at && <Field label="Received at desk" value={fmtDay(row.received_at)} />}
         </DetailCard>
-        <DetailCard title="🧾 Order">
+        <DetailCard title="Order">
           <Field label="Return id" value={row.return_id} mono />
           <Field label="Order id" value={row.order_no} mono />
           <Field label="Order item" value={(row.order_item_ids || row.suborder_no || "").split(",").join(", ")} mono />
@@ -566,7 +554,7 @@ function FlipkartDetails({ row }) {
           <Field label="Came back" value={fmtDay(row.delivered_date)} />
           <Field label="Business" value={row.business_name} />
         </DetailCard>
-        <DetailCard title="🏷️ Product">
+        <DetailCard title="Product">
           <Field label="Product" value={row.product_name} />
           <Field label="SKU" value={row.sku} mono />
           {(row.items || []).length > 1 && <Field label="Items" value={row.items.map((i) => `${i.sku || i.order_item_id} × ${i.quantity || 1}`).join(", ")} mono />}
@@ -575,15 +563,15 @@ function FlipkartDetails({ row }) {
         </DetailCard>
       </div>
       {proofs.length > 0 && (
-        <div style={{ border: `1px solid ${C.gray100}`, borderRadius: 14, padding: "14px 16px", background: C.white }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: C.gray500, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 12 }}>📸 Flipkart's delivery photos</div>
+        <div style={{ border: `1px solid ${C.sunken}`, borderRadius: R.lg, padding: "14px 16px", background: C.surface }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: C.muted, marginBottom: 12 }}>Flipkart's delivery photos</div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>{proofs.map((u) => <Photo key={u} url={u} size={110} radius={12} />)}</div>
         </div>
       )}
       {row.tracking_link && (
-        <a href={row.tracking_link} target="_blank" rel="noreferrer" style={{ ...btn("ghost", "md"), textDecoration: "none", alignSelf: "flex-start" }}>
-          Track return <OpenInNewIcon style={{ fontSize: 14, verticalAlign: "-2px" }} />
-        </a>
+        <Button href={row.tracking_link} target="_blank" rel="noreferrer" style={{ alignSelf: "flex-start" }}>
+          Track return <Icon name="open" size={14} style={{ verticalAlign: "-2px" }} />
+        </Button>
       )}
     </div>
   );
@@ -598,7 +586,7 @@ function FullDetails({ row }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <Timeline row={row} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12 }}>
-        <DetailCard title="📦 Parcel">
+        <DetailCard title="Parcel">
           <Field label="AWB" value={row.awb_number} mono />
           <Field label="Courier" value={row.courier_partner} />
           <Field label="Type" value={row.type_of_return} />
@@ -609,7 +597,7 @@ function FullDetails({ row }) {
           {(isTransit(row) || row.transit_status) && <Field label="Expected back" value={fmtDay(row.expected_delivery_date)} />}
           {row.delivery_attempt && <Field label="Delivery attempt" value={row.delivery_attempt} />}
         </DetailCard>
-        <DetailCard title="🧾 Order">
+        <DetailCard title="Order">
           <Field label="Sub-order" value={row.suborder_no} mono />
           <Field label="Order no" value={row.order_no} mono />
           <Field label="Dispatched" value={fmtDay(row.dispatch_date)} />
@@ -617,14 +605,14 @@ function FullDetails({ row }) {
           <Field label="Meesho PID" value={row.meesho_pid} mono />
           <Field label="Business" value={row.business_name} />
         </DetailCard>
-        <DetailCard title="🏷️ Product">
+        <DetailCard title="Product">
           <Field label="Product" value={row.product_name} />
           <Field label="Category" value={row.category} />
           <Field label="Variation" value={row.variation} />
           <Field label="SKU" value={row.sku} mono />
         </DetailCard>
         {(shipped || payments) && (
-          <DetailCard title="🚚 What we shipped & money">
+          <DetailCard title="What we shipped & money">
             {shipped && <Field label="Label SKU × qty" value={`${shipped.sku || "—"} × ${shipped.qty ?? "—"}`} mono />}
             {shipped && <Field label="Customer" value={[shipped.customer_name, shipped.customer_city].filter(Boolean).join(" · ")} />}
             {payments && <Field label="Net settlement" value={fmt(payments.net_settlement)} mono />}
@@ -635,14 +623,14 @@ function FullDetails({ row }) {
       {(row.tracking_link || row.proof_of_delivery) && (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           {row.tracking_link && (
-            <a href={row.tracking_link} target="_blank" rel="noreferrer" style={{ ...btn("ghost", "md"), textDecoration: "none" }}>
-              Track return <OpenInNewIcon style={{ fontSize: 14, verticalAlign: "-2px" }} />
-            </a>
+            <Button href={row.tracking_link} target="_blank" rel="noreferrer" >
+              Track return <Icon name="open" size={14} style={{ verticalAlign: "-2px" }} />
+            </Button>
           )}
           {row.proof_of_delivery && (
-            <a href={row.proof_of_delivery} target="_blank" rel="noreferrer" style={{ ...btn("ghost", "md"), textDecoration: "none" }}>
-              Proof of delivery <OpenInNewIcon style={{ fontSize: 14, verticalAlign: "-2px" }} />
-            </a>
+            <Button href={row.proof_of_delivery} target="_blank" rel="noreferrer" >
+              Proof of delivery <Icon name="open" size={14} style={{ verticalAlign: "-2px" }} />
+            </Button>
           )}
         </div>
       )}
@@ -654,7 +642,7 @@ function OtherBusinessBanner({ row }) {
   const { activeBusinessId } = useBusiness();
   if (!row.business || String(row.business) === String(activeBusinessId)) return null;
   return (
-    <Banner tone="blue" icon={<StorefrontIcon style={{ fontSize: 19, flexShrink: 0 }} />}>
+    <Banner tone="blue" icon={<Icon name="business" size={20} style={{ flexShrink: 0 }} />}>
       This return belongs to <b>{row.business_name}</b>. You can still check it, mark the claim and fill in the packet ID here —
       it's saved to {row.business_name}.
     </Banner>
@@ -667,19 +655,19 @@ function ReturnDetail({ row, onPatch, saving, onScanPacket, justFlagged, onPacke
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <OtherBusinessBanner row={row} />
       <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit, minmax(min(100%, 360px), 1fr))", gap: 16, alignItems: "start" }}>
-        <div style={{ ...S.card, padding: compact ? "16px 14px" : "20px 22px", position: "relative" }}>
+        <Card style={{ position: "relative" }}>
           {onClose && (
             <button onClick={onClose} title="Close" aria-label="Close"
-              style={{ position: "absolute", top: 10, right: 10, background: "none", border: "none", cursor: "pointer", color: C.gray400, padding: 6 }}>
-              <CloseIcon style={{ fontSize: 22 }} />
+              style={{ position: "absolute", top: 10, right: 10, background: "none", border: "none", cursor: "pointer", color: C.faint, padding: 6 }}>
+              <Icon name="close" size={24} />
             </button>
           )}
           <ReturnSummary row={row} compact={compact} />
-        </div>
-        <div style={{ ...S.card, padding: compact ? "16px 14px" : "20px 22px", borderTop: `4px solid ${C.orange}` }}>
+        </Card>
+        <Card>
           <ClaimPanel row={row} onPatch={onPatch} saving={saving} onScanPacket={onScanPacket}
             justFlagged={justFlagged} onPacketDone={onPacketDone} touch={touch} compact={compact} />
-        </div>
+        </Card>
       </div>
       <FullDetails row={row} />
     </div>
@@ -784,9 +772,9 @@ function SavedToast({ at }) {
   if (!show) return null;
   return (
     <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: "calc(96px + env(safe-area-inset-bottom, 0px))",
-      zIndex: 30, background: C.gray900, color: C.white, padding: "9px 18px", borderRadius: 999, fontSize: 13.5, fontWeight: 700,
-      boxShadow: "0 8px 24px rgba(0,0,0,.2)" }}>
-      ✓ Saved
+      zIndex: 30, background: C.ink, color: C.surface, padding: "9px 18px", borderRadius: R.full, fontSize: 13, fontWeight: 600,
+      boxShadow: SHADOW.pop }}>
+      Saved
     </div>
   );
 }
@@ -795,14 +783,14 @@ function RecentStrip({ recent, activeId, onOpen }) {
   if (!recent.length) return null;
   return (
     <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2, alignItems: "center" }}>
-      <span style={{ fontSize: 11, fontWeight: 700, color: C.gray400, letterSpacing: "0.06em", textTransform: "uppercase", whiteSpace: "nowrap" }}>Scanned today</span>
+      <span style={{ fontSize: 11, fontWeight: 600, color: C.faint, whiteSpace: "nowrap" }}>Scanned today</span>
       {recent.map((r) => (
         <button key={keyOf(r)} onClick={() => onOpen(r)}
-          style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 5px", borderRadius: 999, cursor: "pointer", whiteSpace: "nowrap",
-            border: `1.5px solid ${keyOf(r) === activeId ? C.orange : C.gray200}`, background: keyOf(r) === activeId ? C.orangeLight : C.white, fontFamily: "inherit" }}>
+          style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px 5px 5px", borderRadius: R.full, cursor: "pointer", whiteSpace: "nowrap",
+            border: `1px solid ${keyOf(r) === activeId ? C.brand : C.line}`, background: keyOf(r) === activeId ? C.brandSoft : C.surface }}>
           <Photo url={r.image_url} fallback={r.image_fallback_url} size={26} radius={999} />
-          <span style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 12, color: C.gray800 }}>{r.sku} ×{r.qty}</span>
-          <span style={{ width: 8, height: 8, borderRadius: 999, background: { REQUIRED: C.amber, RAISED: C.blue, APPROVED: C.green, REJECTED: C.red }[r.claim_status] || C.gray300 }} />
+          <span style={{ fontFamily: MONO, fontWeight: 600, fontSize: 12, color: C.ink }}>{r.sku} ×{r.qty}</span>
+          <span style={{ width: 8, height: 8, borderRadius: R.full, background: { REQUIRED: C.warn, RAISED: C.info, APPROVED: C.good, REJECTED: C.bad }[r.claim_status] || C.lineStrong }} />
         </button>
       ))}
     </div>
@@ -845,22 +833,22 @@ function MobileReturns({ desk }) {
       {!active && (
         <>
           <div>
-            <h1 style={{ fontSize: 20, fontWeight: 800, color: C.gray900 }}>Returns</h1>
-            <p style={{ fontSize: 12.5, color: C.gray500, marginTop: 3 }}>Scan a returned parcel to see everything about it.</p>
-            <Hi size={12.5} color={C.gray500}>लौटा हुआ पार्सल स्कैन करें — उसकी पूरी जानकारी दिखेगी।</Hi>
+            <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Returns</h1>
+            <p style={{ fontSize: 13, color: C.muted, marginTop: 3 }}>Scan a returned parcel to see everything about it.</p>
+            <Hi size={12.5} color={C.muted}>लौटा हुआ पार्सल स्कैन करें — उसकी पूरी जानकारी दिखेगी।</Hi>
           </div>
           <PlatformSwitch />
           <DeskToolbar compact />
-          <button onClick={() => { setError(null); setCamera(true); }}
-            style={{ ...btn("primary", "lg"), padding: "22px 20px", fontSize: 18, borderRadius: 14, width: "100%" }}>
-            <PhotoCameraIcon style={{ fontSize: 26, verticalAlign: "-7px" }} />&nbsp;<Two en="Scan return" hi="रिटर्न स्कैन करें" />
-          </button>
+          <Button onClick={() => { setError(null); setCamera(true); }}
+ variant="primary" size="lg" block>
+            <Icon name="camera" size={24} style={{ verticalAlign: "-7px" }} />&nbsp;<Two en="Scan return" hi="रिटर्न स्कैन करें" />
+          </Button>
           <div style={{ display: "flex", gap: 8 }}>
-            <input value={typed} onChange={(e) => { setTyped(e.target.value); scanner.onValue(e.target.value); }} placeholder={desk.platform === "flipkart" ? "…or type AWB / order id / return id" : "…or type AWB / sub-order / packet ID"}
+            <Input value={typed} onChange={(e) => { setTyped(e.target.value); scanner.onValue(e.target.value); }} placeholder={desk.platform === "flipkart" ? "…or type AWB / order id / return id" : "…or type AWB / sub-order / packet ID"}
               onKeyDown={(e) => { scanner.onKeyDown(e); if (e.key === "Enter") { lookup(typed).then((r) => r.found && setTyped("")); } }}
-              autoComplete="off" style={{ ...S.inp, flex: 1, fontFamily: "monospace", padding: "12px 14px", fontSize: 15 }} />
-            <button onClick={() => lookup(typed).then((r) => r.found && setTyped(""))} disabled={looking || !typed.trim()}
-              style={{ ...btn("ghostOrange", "md"), opacity: looking || !typed.trim() ? 0.5 : 1 }}>Find</button>
+              autoComplete="off" mono style={{ flex: 1 }} />
+            <Button onClick={() => lookup(typed).then((r) => r.found && setTyped(""))} disabled={looking || !typed.trim()}
+ variant="soft">Find</Button>
           </div>
           {error && <Banner>{error}</Banner>}
           {recent.length > 0 && (
@@ -868,15 +856,15 @@ function MobileReturns({ desk }) {
               <Label>Scanned this session</Label>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
                 {recent.map((r) => (
-                  <div key={keyOf(r)} onClick={() => open(r)}
-                    style={{ ...S.card, padding: "10px 12px", display: "flex", gap: 10, alignItems: "center", cursor: "pointer" }}>
+                  <Card key={keyOf(r)} onClick={() => open(r)}
+ as="div" style={{ display: "flex", gap: 10, alignItems: "center", cursor: "pointer" }}>
                     <Photo url={r.image_url} fallback={r.image_fallback_url} size={44} radius={8} />
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 13, color: C.gray900, wordBreak: "break-all" }}>{r.sku} × {r.qty}</div>
-                      <div style={{ fontSize: 11.5, color: C.gray500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.return_reason || "No reason"}</div>
+                      <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: C.ink, wordBreak: "break-all" }}>{r.sku} × {r.qty}</div>
+                      <div style={{ fontSize: 12, color: C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.return_reason || "No reason"}</div>
                     </div>
-                    <Tag variant={CLAIM_TAG[r.claim_status]}>{CLAIM_LABELS[r.claim_status]}</Tag>
-                  </div>
+                    <Badge tone={CLAIM_TONE[r.claim_status]}>{CLAIM_LABELS[r.claim_status]}</Badge>
+                  </Card>
                 ))}
               </div>
             </div>
@@ -889,10 +877,10 @@ function MobileReturns({ desk }) {
           {matches.length > 1 && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {matches.map((m) => (
-                <button key={keyOf(m)} onClick={() => setActive(m)}
-                  style={{ ...btn(keyOf(active) === keyOf(m) ? "primary" : "ghost", "sm"), fontFamily: "monospace" }}>
+                <Button key={keyOf(m)} onClick={() => setActive(m)}
+ variant={keyOf(active) === keyOf(m) ? "primary" : "secondary"} size="sm">
                   {m.sku} ×{m.qty}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -903,13 +891,13 @@ function MobileReturns({ desk }) {
           {/* The one thing to do next, always in reach. */}
           <div style={{
             position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 20, padding: "10px 14px calc(10px + env(safe-area-inset-bottom))",
-            background: "rgba(255,255,255,0.97)", borderTop: `1px solid ${C.gray200}`, display: "flex", gap: 10,
+            background: "rgba(255,255,255,0.97)", borderTop: `1px solid ${C.line}`, display: "flex", gap: 10,
           }}>
-            <button onClick={clear} style={{ ...btn("ghost", "lg"), padding: "10px 16px" }}><Two en="Done" hi="हो गया" /></button>
-            <button onClick={() => { clear(); setError(null); setCamera(true); }}
-              style={{ ...btn("primary", "lg"), flex: 1, padding: "10px 16px", fontSize: 16 }}>
-              <QrCodeScannerIcon style={{ fontSize: 22, verticalAlign: "-5px" }} />&nbsp;<Two en="Scan next" hi="अगला स्कैन करें" />
-            </button>
+            <Button onClick={clear} size="lg"><Two en="Done" hi="हो गया" /></Button>
+            <Button onClick={() => { clear(); setError(null); setCamera(true); }}
+ variant="primary" size="lg" style={{ flex: 1 }}>
+              <Icon name="scan" size={24} style={{ verticalAlign: "-5px" }} />&nbsp;<Two en="Scan next" hi="अगला स्कैन करें" />
+            </Button>
           </div>
         </>
       )}
@@ -930,17 +918,16 @@ const FILTERS = [
 
 function SubTabs({ tab, setTab, total }) {
   const tabs = [
-    { key: "scan", label: "Scan & details", icon: <QrCodeScannerIcon style={{ fontSize: 19 }} /> },
-    { key: "list", label: `All returns${total != null ? ` · ${total}` : ""}`, icon: <SearchIcon style={{ fontSize: 19 }} /> },
+    { key: "scan", label: "Scan & details", icon: <Icon name="scan" size={20} /> },
+    { key: "list", label: `All returns${total != null ? ` · ${total}` : ""}`, icon: <Icon name="search" size={20} /> },
   ];
   return (
-    <div role="tablist" style={{ display: "inline-flex", gap: 4, padding: 4, background: C.gray100, borderRadius: 14, alignSelf: "flex-start", maxWidth: "100%" }}>
+    <div role="tablist" style={{ display: "inline-flex", gap: 4, padding: 4, background: C.sunken, borderRadius: R.lg, alignSelf: "flex-start", maxWidth: "100%" }}>
       {tabs.map((t) => (
         <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-          style={{ display: "flex", alignItems: "center", gap: 7, padding: "11px 18px", borderRadius: 11, border: "none", cursor: "pointer",
-            fontFamily: "inherit", fontSize: 14, fontWeight: 800, whiteSpace: "nowrap", minHeight: 44,
-            background: tab === t.key ? C.white : "transparent", color: tab === t.key ? C.orange : C.gray500,
-            boxShadow: tab === t.key ? "0 2px 8px rgba(0,0,0,.08)" : "none" }}>
+          style={{ display: "flex", alignItems: "center", gap: 7, padding: "11px 18px", borderRadius: R.md, border: "none", cursor: "pointer",
+            fontSize: 14, fontWeight: 600, whiteSpace: "nowrap", minHeight: 44,
+            background: tab === t.key ? C.surface : "transparent", color: tab === t.key ? C.brand : C.muted }}>
           {t.icon}{t.label}
         </button>
       ))}
@@ -1000,10 +987,9 @@ function ReturnsList({ onPick, activeId, touch, platform }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ position: "relative" }}>
-        <SearchIcon style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: C.gray400, fontSize: 22 }} />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} autoFocus={!touch}
-          placeholder={platform === "flipkart" ? "Filter by SKU, AWB, order id, order item, return id or product…" : "Filter by SKU, sub-order, AWB, packet ID or product…"} autoComplete="off" spellCheck={false}
-          style={{ ...S.inp, width: "100%", boxSizing: "border-box", fontSize: 15, padding: "13px 16px 13px 46px" }} />
+        <Icon name="search" size={24} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: C.faint }} />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} autoFocus={!touch}
+          placeholder={platform === "flipkart" ? "Filter by SKU, AWB, order id, order item, return id or product…" : "Filter by SKU, sub-order, AWB, packet ID or product…"} autoComplete="off" spellCheck={false} />
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {FILTERS.map((x) => {
@@ -1013,64 +999,63 @@ function ReturnsList({ onPick, activeId, touch, platform }) {
           return (
             <button key={x.key} onClick={() => setFilter(x.key)}
               style={{
-                padding: "9px 16px", borderRadius: 999, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", minHeight: 40,
-                border: `1.5px solid ${on ? C.orange : hot ? C.redBorder : C.gray200}`,
-                background: on ? C.orange : hot ? C.redLight : C.white, color: on ? "#fff" : hot ? C.red : C.gray600,
+                padding: "9px 16px", borderRadius: R.full, fontSize: 13, fontWeight: 600, cursor: "pointer", minHeight: 40,
+                border: `1px solid ${on ? C.brand : hot ? C.badLine : C.line}`,
+                background: on ? C.brand : hot ? C.badSoft : C.surface, color: on ? C.onBrand : hot ? C.bad : C.ink2,
               }}>
               {x.label}{n != null ? ` · ${n}` : ""}
             </button>
           );
         })}
-        <span style={{ fontSize: 12, color: C.gray400 }}>{ignorePeriod ? "all time" : periodLabel}</span>
-        {(stats?.expired ?? 0) > 0 && <span style={{ fontSize: 12, color: C.red, fontWeight: 700 }}>{stats.expired} claim window(s) missed</span>}
+        <span style={{ fontSize: 12, color: C.faint }}>{ignorePeriod ? "all time" : periodLabel}</span>
+        {(stats?.expired ?? 0) > 0 && <span style={{ fontSize: 12, color: C.bad, fontWeight: 600 }}>{stats.expired} claim window(s) missed</span>}
       </div>
 
       {loading && !rows.length ? (
-        <div style={{ display: "flex", justifyContent: "center", padding: 44 }}><CircularProgress style={{ color: C.orange }} /></div>
+        <Loading />
       ) : rows.length === 0 ? (
-        <div style={{ ...S.card, textAlign: "center", padding: 44, color: C.gray400, fontSize: 13 }}>
+        <Card style={{ textAlign: "center", padding: 44, color: C.faint, fontSize: 13 }}>
           {stats?.total ? "No returns match." : platform === "flipkart"
             ? "No Flipkart returns yet — press ↻ Sync from Flipkart (Flipkart Seller Hub must be logged in)."
             : "No returns yet — upload the Meesho returns export to get started."}
-        </div>
+        </Card>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 330px), 1fr))", gap: 10 }}>
           {rows.map((r) => {
             const on = activeId === keyOf(r);
             const win = windowText(r);
             return (
-              <button key={keyOf(r)} onClick={() => onPick(r)}
-                style={{ ...S.card, display: "flex", gap: 12, alignItems: "center", padding: "12px 14px", cursor: "pointer", textAlign: "left",
-                  fontFamily: "inherit", border: `1.5px solid ${on ? C.orange : C.gray100}`, background: on ? C.orangeLight : C.white, minHeight: 84 }}>
+              <Card key={keyOf(r)} onClick={() => onPick(r)}
+ tone={on ? "brand" : undefined} style={{ display: "flex", gap: 12, alignItems: "center", cursor: "pointer", textAlign: "left", minHeight: 84 }}>
                 <Photo url={r.image_url} fallback={r.image_fallback_url} size={58} radius={10} />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                    <span style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 14, color: C.gray900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <span style={{ fontFamily: MONO, fontWeight: 600, fontSize: 14, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {r.sku || "—"}
                     </span>
-                    <span style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 13, color: C.orange }}>×{r.qty}</span>
-                    {isFk(r) && <span style={{ marginLeft: "auto", fontSize: 10.5, fontWeight: 900, color: FK_BLUE, background: "#EFF6FF", border: "1px solid #93C5FD", borderRadius: 6, padding: "0 5px", flexShrink: 0 }}>{isTransit(r) ? "On the way" : r.delivered_date ? `Back ${fmtDay(r.delivered_date)}` : "Flipkart"}</span>}
+                    <span style={{ fontWeight: 600, fontSize: 13, color: C.brand }}>×{r.qty}</span>
+                    {isFk(r) && <span style={{ marginLeft: "auto", fontSize: 11, fontWeight: 700, color: FK_BLUE, background: C.infoSoft, border: `1px solid ${C.infoLine}`, borderRadius: R.sm, padding: "0 5px", flexShrink: 0 }}>{isTransit(r) ? "On the way" : r.delivered_date ? `Back ${fmtDay(r.delivered_date)}` : "Flipkart"}</span>}
                   </div>
-                  {isFk(r) && <div style={{ fontSize: 11.5, color: C.gray500, fontFamily: "monospace", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{[r.awb_number, r.order_no].filter(Boolean).join(" · ")}</div>}
-                  <div style={{ fontSize: 12.5, color: C.gray500, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {isFk(r) && <div style={{ fontSize: 12, color: C.muted, fontFamily: MONO, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{[r.awb_number, r.order_no].filter(Boolean).join(" · ")}</div>}
+                  <div style={{ fontSize: 13, color: C.muted, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {r.return_reason || "No reason on the sheet"}
                   </div>
                   <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 5, flexWrap: "wrap" }}>
-                    <Tag variant={CLAIM_TAG[r.claim_status]}>{CLAIM_LABELS[r.claim_status]}</Tag>
-                    {win && <span style={{ fontSize: 11.5, fontWeight: 700, color: URGENCY_COLOR[r.claim_urgency] || C.gray500 }}>{win}</span>}
+                    <Badge tone={CLAIM_TONE[r.claim_status]}>{CLAIM_LABELS[r.claim_status]}</Badge>
+                    {win && <span style={{ fontSize: 12, fontWeight: 600, color: URGENCY_COLOR[r.claim_urgency] || C.muted }}>{win}</span>}
                   </div>
                 </div>
-              </button>
+              </Card>
             );
           })}
         </div>
       )}
       {total > PAGE_SIZE && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <span style={{ fontSize: 12.5, color: C.gray400 }}>{(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}</span>
+          <span style={{ fontSize: 13, color: C.faint }}>{(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}</span>
           <div style={{ display: "flex", gap: 8 }}>
-            <button onClick={() => setPage((p) => p - 1)} disabled={page === 1} style={{ ...btn("ghost", "md"), opacity: page === 1 ? 0.4 : 1 }}>← Prev</button>
-            <button onClick={() => setPage((p) => p + 1)} disabled={page >= totalPages} style={{ ...btn("ghost", "md"), opacity: page >= totalPages ? 0.4 : 1 }}>Next →</button>
+            <Button icon="back" onClick={() => setPage((p) => p - 1)} disabled={page === 1} >Prev</Button>
+            <Button iconRight="next" onClick={() => setPage((p) => p + 1)} disabled={page >= totalPages} >Next</Button>
           </div>
         </div>
       )}
@@ -1088,24 +1073,24 @@ function EmptyScan() {
      "फ़ैसला करें", "क्लेम ज़रूरी है तो चुनें, फिर पैकेट आईडी स्कैन करें और क्लेम की जानकारी भरें।"],
   ];
   return (
-    <div style={{ ...S.card, padding: "36px 24px", textAlign: "center" }}>
-      <QrCodeScannerIcon style={{ fontSize: 56, color: C.orange }} />
-      <div style={{ fontSize: 18, fontWeight: 800, color: C.gray800, marginTop: 8 }}>Scan a returned parcel<Hi size={15} color={C.gray600}>लौटा हुआ पार्सल स्कैन करें</Hi></div>
-      <div style={{ fontSize: 13, color: C.gray500, marginTop: 4 }}>Its full details open right here.<Hi size={12.5}>उसकी पूरी जानकारी यहीं खुलेगी।</Hi></div>
+    <Card style={{ padding: "36px 24px", textAlign: "center" }}>
+      <Icon name="scan" size={56} style={{ color: C.brand }} />
+      <div style={{ fontSize: 20, fontWeight: 600, color: C.ink, marginTop: 8 }}>Scan a returned parcel<Hi size={15} color={C.ink2}>लौटा हुआ पार्सल स्कैन करें</Hi></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 4 }}>Its full details open right here.<Hi size={12.5}>उसकी पूरी जानकारी यहीं खुलेगी।</Hi></div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 12, marginTop: 22, textAlign: "left" }}>
         {steps.map(([t, d, th, dh], i) => (
-          <div key={t} style={{ display: "flex", gap: 10, padding: 12, borderRadius: 12, background: C.gray50 }}>
-            <span style={{ width: 26, height: 26, borderRadius: 999, background: C.orange, color: C.white, fontWeight: 800, fontSize: 13,
+          <div key={t} style={{ display: "flex", gap: 10, padding: 12, borderRadius: R.lg, background: C.subtle }}>
+            <span style={{ width: 26, height: 26, borderRadius: R.full, background: C.brand, color: C.surface, fontWeight: 600, fontSize: 13,
               display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{i + 1}</span>
             <div>
-              <div style={{ fontWeight: 800, fontSize: 13.5, color: C.gray800 }}>{t}<Hi inline size={13} color={C.orange}> · {th}</Hi></div>
-              <div style={{ fontSize: 12.5, color: C.gray500, lineHeight: 1.5 }}>{d}</div>
-              <Hi size={12.5} color={C.gray600}>{dh}</Hi>
+              <div style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>{t}<Hi inline size={13} color={C.brand}> · {th}</Hi></div>
+              <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>{d}</div>
+              <Hi size={12.5} color={C.ink2}>{dh}</Hi>
             </div>
           </div>
         ))}
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -1193,16 +1178,16 @@ function DesktopReturns({ desk }) {
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 900, color: C.gray900 }}>Returns &amp; Claims</h1>
-          <p style={{ fontSize: 12.5, color: C.gray400, marginTop: 3 }}>Scan a returned parcel to see everything about it and decide on the claim.</p>
+          <h1 style={{ fontSize: 24, fontWeight: 700, color: C.ink }}>Returns &amp; Claims</h1>
+          <p style={{ fontSize: 13, color: C.faint, marginTop: 3 }}>Scan a returned parcel to see everything about it and decide on the claim.</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <DeskToolbar />
           {!full && fk && <FlipkartSyncButton onDone={() => setUploads((n) => n + 1)} />}
           {!full && !fk && (
-            <button onClick={() => setShowUpload((s) => !s)} style={{ ...btn("ghostOrange", "md"), minHeight: 42 }}>
-              <UploadFileIcon style={{ fontSize: 16, verticalAlign: "-3px" }} />&nbsp;{showUpload ? "Hide upload" : "Upload returns sheet"}
-            </button>
+            <Button onClick={() => setShowUpload((s) => !s)} variant="soft">
+              <Icon name="upload" size={16} style={{ verticalAlign: "-3px" }} />&nbsp;{showUpload ? "Hide upload" : "Upload returns sheet"}
+            </Button>
           )}
         </div>
       </div>
@@ -1214,10 +1199,10 @@ function DesktopReturns({ desk }) {
               const on = sheetKind === k;
               return (
                 <button key={k} onClick={() => { setSheetKind(k); setUploadMsg(null); }}
-                  style={{ flex: "1 1 220px", textAlign: "left", padding: "10px 14px", borderRadius: 12, cursor: "pointer", fontFamily: "inherit", minHeight: 48,
-                    border: `1.5px solid ${on ? C.orange : C.gray200}`, background: on ? C.orangeLight : C.white }}>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: on ? C.orange : C.gray800 }}>{l}</div>
-                  <div style={{ fontSize: 11.5, color: C.gray500, marginTop: 2 }}>{sub}</div>
+                  style={{ flex: "1 1 220px", textAlign: "left", padding: "10px 14px", borderRadius: R.lg, cursor: "pointer", minHeight: 48,
+                    border: `1px solid ${on ? C.brand : C.line}`, background: on ? C.brandSoft : C.surface }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: on ? C.brand : C.ink }}>{l}</div>
+                  <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{sub}</div>
                 </button>
               );
             })}
@@ -1225,10 +1210,10 @@ function DesktopReturns({ desk }) {
           <div onClick={() => fileRef.current?.click()}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); handleFile(e.dataTransfer.files[0]); }}
-            style={{ border: `2px dashed ${C.gray200}`, borderRadius: 14, padding: 22, background: C.gray50, textAlign: "center", cursor: "pointer" }}>
+            style={{ border: `2px dashed ${C.line}`, borderRadius: R.lg, padding: 22, background: C.subtle, textAlign: "center", cursor: "pointer" }}>
             <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" style={{ display: "none" }} onChange={(e) => handleFile(e.target.files[0])} />
-            {uploading ? <CircularProgress size={20} style={{ color: C.orange }} /> : (
-              <span style={{ fontSize: 13.5, color: C.gray600, fontWeight: 600 }}>
+            {uploading ? <Spinner size={20} /> : (
+              <span style={{ fontSize: 13, color: C.ink2, fontWeight: 500 }}>
                 {sheetKind === "in_transit"
                   ? "Tap to choose (or drop) the Meesho “Returns → In transit” export (intransit_….csv) — returns on their way show up here, so a parcel can be scanned and checked before it's marked delivered."
                   : "Tap to choose (or drop) the Meesho “Returns → Completed/Delivered” export — re-uploading is safe, claim work is never overwritten."}
@@ -1249,42 +1234,41 @@ function DesktopReturns({ desk }) {
       ) : (
         <>
           {/* The one scan box — scan into it, or type a code */}
-          <div style={{ ...S.card, padding: "14px 16px", borderTop: `3px solid ${C.orange}`, display: "flex", flexDirection: "column", gap: 12 }}>
+          <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <div style={{ position: "relative", flex: "1 1 320px", minWidth: 0 }}>
-                <SearchIcon style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: C.orange, fontSize: 24 }} />
-                <input
+                <Icon name="search" size={24} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: C.brand }} />
+                <Input
                   ref={search}
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); setError(null); scanner.onValue(e.target.value); }}
                   onKeyDown={(e) => { scanner.onKeyDown(e); if (e.key === "Enter") onEnter(); if (e.key === "Escape") setQuery(""); }}
                   placeholder={fk ? "Scan a Flipkart return, or type AWB / order id / return id…" : "Scan a return, or type AWB / sub-order / packet ID…"}
                   autoComplete="off" spellCheck={false} autoCapitalize="characters" enterKeyHint="search"
-                  style={{ ...S.inp, width: "100%", boxSizing: "border-box", fontSize: 19, fontFamily: "monospace", fontWeight: 700,
-                    padding: "15px 18px 15px 50px", background: C.orangeLight, borderColor: C.orangeBorder, minHeight: 56 }}
-                />
-                {looking && <CircularProgress size={18} style={{ position: "absolute", right: 16, top: 19, color: C.orange }} />}
+ mono
+ />
+                {looking && <Spinner size={18} />}
               </div>
-              <button onClick={() => onEnter()} disabled={looking || !query.trim()}
-                style={{ ...btn("primary", "lg"), minHeight: 56, opacity: looking || !query.trim() ? 0.5 : 1 }}>Find</button>
+              <Button onClick={() => onEnter()} disabled={looking || !query.trim()}
+ variant="primary" size="lg">Find</Button>
               {touch && (
-                <button onClick={() => { setError(null); setCamera(true); }} style={{ ...btn("secondary", "lg"), minHeight: 56 }}>
-                  <PhotoCameraIcon style={{ fontSize: 20, verticalAlign: "-5px" }} />&nbsp;Camera
-                </button>
+                <Button onClick={() => { setError(null); setCamera(true); }} size="lg">
+                  <Icon name="camera" size={20} style={{ verticalAlign: "-5px" }} />&nbsp;Camera
+                </Button>
               )}
             </div>
             {error && <Banner>{error} {!active && <>Try <b>All returns</b> to search by SKU or product.</>}</Banner>}
             <RecentStrip recent={recent} activeId={active ? keyOf(active) : null} onOpen={pick} />
-          </div>
+          </Card>
 
           {active ? (
             <>
               {matches.length > 1 && (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                  <span style={{ fontSize: 12.5, color: C.gray500, fontWeight: 700 }}>{matches.length} returns match:</span>
+                  <span style={{ fontSize: 13, color: C.muted, fontWeight: 600 }}>{matches.length} returns match:</span>
                   {matches.map((m) => (
-                    <button key={keyOf(m)} onClick={() => setActive(m)}
-                      style={{ ...btn(keyOf(active) === keyOf(m) ? "primary" : "ghost", "md"), fontFamily: "monospace" }}>{m.sku} ×{m.qty}</button>
+                    <Button key={keyOf(m)} onClick={() => setActive(m)}
+ variant={keyOf(active) === keyOf(m) ? "primary" : "secondary"}>{m.sku} ×{m.qty}</Button>
                   ))}
                 </div>
               )}
@@ -1295,12 +1279,12 @@ function DesktopReturns({ desk }) {
                 position: "sticky", bottom: 0, zIndex: 10, display: "flex", gap: 10, justifyContent: "flex-end",
                 padding: "10px 0 calc(10px + env(safe-area-inset-bottom, 0px))", pointerEvents: "none",
               }}>
-                <button onClick={() => { clear(); refocus(); }}
-                  style={{ ...btn("ghost", "lg"), minHeight: 50, background: C.white, pointerEvents: "auto", boxShadow: "0 6px 18px rgba(0,0,0,.12)" }}><Two en="Done" hi="हो गया" /></button>
-                <button onClick={() => { clear(); if (!gun && touch) setCamera(true); else refocus(); window.scrollTo?.({ top: 0, behavior: "smooth" }); }}
-                  style={{ ...btn("primary", "lg"), minHeight: 50, fontSize: 15, pointerEvents: "auto", boxShadow: "0 6px 18px rgba(0,0,0,.18)" }}>
-                  <QrCodeScannerIcon style={{ fontSize: 20, verticalAlign: "-5px" }} />&nbsp;<Two en="Scan next" hi="अगला स्कैन करें" />
-                </button>
+                <Button onClick={() => { clear(); refocus(); }}
+ size="lg"><Two en="Done" hi="हो गया" /></Button>
+                <Button onClick={() => { clear(); if (!gun && touch) setCamera(true); else refocus(); window.scrollTo?.({ top: 0, behavior: "smooth" }); }}
+ variant="primary" size="lg">
+                  <Icon name="scan" size={20} style={{ verticalAlign: "-5px" }} />&nbsp;<Two en="Scan next" hi="अगला स्कैन करें" />
+                </Button>
               </div>
             </>
           ) : (
@@ -1319,15 +1303,15 @@ function PlatformSwitch() {
   const d = useContext(DeskCtx);
   const opts = [["meesho", "Meesho", "#9F1F63"], ["flipkart", "Flipkart", FK_BLUE]];
   return (
-    <div role="tablist" aria-label="Marketplace" style={{ display: "inline-flex", gap: 4, padding: 4, background: C.gray100, borderRadius: 14 }}>
+    <div role="tablist" aria-label="Marketplace" style={{ display: "inline-flex", gap: 4, padding: 4, background: C.sunken, borderRadius: R.lg }}>
       {opts.map(([k, label, color]) => {
         const on = d.platform === k;
         return (
           <button key={k} role="tab" aria-selected={on} onClick={() => d.setPlatform(k)}
-            style={{ padding: "11px 18px", borderRadius: 11, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 900,
-              minHeight: 44, background: on ? C.white : "transparent", color: on ? color : C.gray500, boxShadow: on ? "0 2px 8px rgba(0,0,0,.08)" : "none",
+            style={{ padding: "11px 18px", borderRadius: R.md, border: "none", cursor: "pointer", fontSize: 14, fontWeight: 700,
+              minHeight: 44, background: on ? C.surface : "transparent", color: on ? color : C.muted,
               display: "inline-flex", alignItems: "center", gap: 7 }}>
-            <span aria-hidden style={{ width: 9, height: 9, borderRadius: 99, background: on ? color : C.gray300 }} />{label}
+            <span aria-hidden style={{ width: 9, height: 9, borderRadius: R.full, background: on ? color : C.lineStrong }} />{label}
           </button>
         );
       })}
@@ -1351,10 +1335,10 @@ function FlipkartSyncButton({ onDone }) {
   };
   return (
     <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-      {note && <span style={{ fontSize: 12.5, fontWeight: 700, color: C.gray600, maxWidth: 360 }}>{note}</span>}
-      <button onClick={run} disabled={busy} style={{ ...btn("ghost", "md"), minHeight: 42, color: FK_BLUE, borderColor: "#93C5FD" }}>
-        {busy ? "Reading Flipkart…" : "↻ Sync from Flipkart"}
-      </button>
+      {note && <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2, maxWidth: 360 }}>{note}</span>}
+      <Button icon="refresh" onClick={run} disabled={busy} >
+        {busy ? "Reading Flipkart…" : "Sync from Flipkart"}
+      </Button>
     </span>
   );
 }
@@ -1372,22 +1356,22 @@ function fullscreenElement() {
 function DeskToolbar({ compact }) {
   const d = useContext(DeskCtx);
   const pill = (on) => ({
-    display: "inline-flex", alignItems: "center", gap: 6, padding: compact ? "8px 11px" : "9px 14px", borderRadius: 999,
-    fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", minHeight: 42, whiteSpace: "nowrap",
-    border: `1.5px solid ${on ? C.orange : C.gray200}`, background: on ? C.orangeLight : C.white, color: on ? C.orange : C.gray600,
+    display: "inline-flex", alignItems: "center", gap: 6, padding: compact ? "8px 11px" : "9px 14px", borderRadius: R.full,
+    fontSize: 13, fontWeight: 600, cursor: "pointer", minHeight: 42, whiteSpace: "nowrap",
+    border: `1px solid ${on ? C.brand : C.line}`, background: on ? C.brandSoft : C.surface, color: on ? C.brand : C.ink2,
   });
   return (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
       <button onClick={() => d.setHindi(!d.hindi)} style={pill(d.hindi)} aria-pressed={d.hindi} title="Show Hindi with English">
-        अ हिंदी {d.hindi ? "✓" : ""}
+        अ हिंदी {d.hindi ? "" : ""}
       </button>
       <button onClick={() => d.setGun(!d.gun)} style={pill(d.gun)} aria-pressed={d.gun}
         title="Keep the cursor in the scan box so a scanner gun works without tapping">
-        <QrCodeScannerIcon style={{ fontSize: 18 }} />{compact ? "Gun" : "Scanner gun"} {d.gun ? "✓" : ""}
+        <Icon name="scan" size={20} />{compact ? "Gun" : "Scanner gun"} {d.gun ? "" : ""}
       </button>
       {/* In full screen the Exit button is pinned to the top corner instead. */}
       {!d.full && (
-        <button onClick={d.enterFull} style={{ ...pill(false), color: C.gray700 }}>
+        <button onClick={d.enterFull} style={{ ...pill(false), color: C.ink2 }}>
           <FullscreenIcon style={{ fontSize: 20 }} />Full screen<Hi inline size={12}> · फ़ुल स्क्रीन</Hi>
         </button>
       )}
@@ -1465,7 +1449,7 @@ export function ReturnScanTab() {
   }, []);
 
   const fullStyle = full ? {
-    position: "fixed", inset: 0, zIndex: 1200, background: C.bg, overflowY: "auto", WebkitOverflowScrolling: "touch",
+    position: "fixed", inset: 0, zIndex: 1200, background: C.canvas, overflowY: "auto", WebkitOverflowScrolling: "touch",
     // Room at the top for the pinned Exit button, so it never covers the toolbar.
     padding: "calc(62px + env(safe-area-inset-top, 0px)) 20px calc(16px + env(safe-area-inset-bottom, 0px))",
   } : {};
@@ -1478,10 +1462,10 @@ export function ReturnScanTab() {
             // Always in reach, however far down the page has scrolled.
             <button onClick={exitFull} aria-label="Exit full screen" title="Exit full screen (Esc)"
               style={{ position: "fixed", top: "calc(12px + env(safe-area-inset-top, 0px))", right: 14, zIndex: 1250,
-                display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 999, border: "none",
-                background: C.gray900, color: C.white, fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit",
-                boxShadow: "0 6px 18px rgba(0,0,0,.25)", opacity: 0.92 }}>
-              <FullscreenExitIcon style={{ fontSize: 19 }} />Exit<Hi inline size={12}> · बाहर निकलें</Hi>
+                display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: R.full, border: "none",
+                background: C.ink, color: C.surface, fontSize: 13, fontWeight: 600, cursor: "pointer",
+                boxShadow: SHADOW.pop, opacity: 0.92 }}>
+              <FullscreenExitIcon style={{ fontSize: 20 }} />Exit<Hi inline size={12}> · बाहर निकलें</Hi>
             </button>
           )}
           <div style={full ? { maxWidth: 1400, margin: "0 auto" } : undefined}>

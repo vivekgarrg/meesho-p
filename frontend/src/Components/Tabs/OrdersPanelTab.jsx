@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { TabbedPage } from "../shared/SubTabs";
+import { Badge, C, Icon, Input, Loading, PageHeader, R, SHADOW, Spinner, Stack, Table, Td, ago, at, dayLabel, num } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { useAccess } from "../../contexts/AccessContext";
-import { PLATFORMS } from "../PlatformToggle";
+import { withPlatformSplit } from "../shared/Platform";
 // Loaded only when its tab opens.
 const FlipkartLiveOrders = React.lazy(() => import("./FlipkartSellerTab").then((m) => ({ default: m.FlipkartLiveOrders })));
-import { API, C, S, Tag } from "../../App";
-import { CircularProgress } from "@mui/material";
-import { ago, at, dayLabel, num } from "./MeeshoUI";
+import { S } from "../../legacy";
 import { ParentLinkButton } from "./ParentLink";
 
 /*
@@ -81,19 +80,19 @@ function State({ r, automation }) {
 }
 
 const Img = ({ src, size = 44 }) => (src
-  ? <img src={src} alt="" loading="lazy" style={{ width: size, height: size, borderRadius: 10, objectFit: "cover", flexShrink: 0, border: `1px solid ${C.gray100}`, background: C.gray50 }} />
-  : <span aria-hidden style={{ width: size, height: size, borderRadius: 10, background: C.gray100, flexShrink: 0 }} />);
+  ? <img src={src} alt="" loading="lazy" style={{ width: size, height: size, borderRadius: R.md, objectFit: "cover", flexShrink: 0, border: `1px solid ${C.sunken}`, background: C.subtle }} />
+  : <span aria-hidden style={{ width: size, height: size, borderRadius: R.md, background: C.sunken, flexShrink: 0 }} />);
 
 const ellipsis = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
 function Switch({ on, onChange, label }) {
   return (
     <button role="switch" aria-checked={on} onClick={() => onChange(!on)}
-      style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "none", border: "none", cursor: "pointer", fontFamily: "inherit",
-        fontSize: 13, fontWeight: 800, color: on ? C.orange : C.gray600, padding: "6px 0", minHeight: 36, whiteSpace: "nowrap" }}>
-      <span aria-hidden style={{ width: 36, height: 20, borderRadius: 999, background: on ? C.orange : C.gray300, position: "relative", transition: "background .15s", flexShrink: 0 }}>
-        <span style={{ position: "absolute", top: 2, left: on ? 18 : 2, width: 16, height: 16, borderRadius: 999, background: C.white, transition: "left .15s",
-          boxShadow: "0 1px 2px rgba(0,0,0,.25)" }} />
+      style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "none", border: "none", cursor: "pointer",
+        fontSize: 13, fontWeight: 600, color: on ? C.brand : C.ink2, padding: "6px 0", minHeight: 36, whiteSpace: "nowrap" }}>
+      <span aria-hidden style={{ width: 36, height: 20, borderRadius: R.full, background: on ? C.brand : C.lineStrong, position: "relative", flexShrink: 0 }}>
+        <span style={{ position: "absolute", top: 2, left: on ? 18 : 2, width: 16, height: 16, borderRadius: R.full, background: C.surface,
+          boxShadow: SHADOW.pop }} />
       </span>
       {label}
     </button>
@@ -106,24 +105,22 @@ function OrderList({ rows, layout, automation }) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {rows.map((r) => (
-          <div key={`${r.business_id}-${r.sub_order_num}`} style={{ display: "flex", gap: 10, padding: 10, border: `1px solid ${VIZ.line}`, borderRadius: 10, background: VIZ.surface, minWidth: 0,
-            borderLeft: `3px solid ${r.due === "overdue" ? VIZ.critical : STATUS_DOT[r.status]}` }}>
+          <div key={`${r.business_id}-${r.sub_order_num}`} style={{ display: "flex", gap: 10, padding: 10, border: `1px solid ${VIZ.line}`, borderRadius: R.md, background: VIZ.surface, minWidth: 0 }}>
             <Img src={r.image} size={60} />
             <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
-                <span style={{ fontWeight: 800, fontSize: 13.5, color: C.gray900, wordBreak: "break-all", minWidth: 0 }}>{r.sku}</span>
-                <span style={{ fontWeight: 900, fontSize: 13, color: r.quantity > 1 ? C.white : C.gray700, background: r.quantity > 1 ? C.red : C.gray100,
-                  borderRadius: 6, padding: "1px 7px", flexShrink: 0 }}>×{r.quantity}</span>
+                <span style={{ fontWeight: 600, fontSize: 13, color: C.ink, wordBreak: "break-all", minWidth: 0 }}>{r.sku}</span>
+                <Badge style={{ flexShrink: 0 }}>×{r.quantity}</Badge>
               </div>
-              {r.product_name && <div style={{ fontSize: 12, color: C.gray500, ...ellipsis }}>{r.product_name}</div>}
+              {r.product_name && <div style={{ fontSize: 12, color: C.muted, ...ellipsis }}>{r.product_name}</div>}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                 <State r={r} automation={automation} />{r.due && <DueBadge r={r} />}
               </div>
-              <div style={{ fontSize: 12, color: C.gray600 }}>
+              <div style={{ fontSize: 12, color: C.ink2 }}>
                 {r.due ? null : r.dispatch_by ? <>Dispatch date <b>{shortDay(r.dispatch_by)}</b> · </> : null}
                 Ordered {r.created_at ? `${shortDay(r.created_at.slice(0, 10))}, ${timeOf(r.created_at)}` : "—"}
               </div>
-              <div style={{ fontSize: 11.5, color: C.gray400, wordBreak: "break-all" }}>
+              <div style={{ fontSize: 12, color: C.faint, wordBreak: "break-all" }}>
                 {[r.business_name, r.courier, r.awb ? `AWB ${r.awb}` : "", r.sub_order_num].filter(Boolean).join(" · ")}
               </div>
             </div>
@@ -134,48 +131,47 @@ function OrderList({ rows, layout, automation }) {
   }
   const wide = layout === "wide";
   const th = { ...S.th, padding: "10px 12px", position: "sticky", top: 0, zIndex: 1 };
-  const td = { ...S.td, padding: "10px 12px", verticalAlign: "top" };
   const cols = wide ? ["Product", "Status", "Business", "Ordered", "Dispatch by", "Courier / AWB"] : ["Product", "Status", "Dispatch by"];
   return (
-    <div style={{ overflowX: "auto", border: `1px solid ${C.gray200}`, borderRadius: 12 }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: wide ? "auto" : "fixed" }}>
+
+      <Table style={{ tableLayout: wide ? "auto" : "fixed" }}>
         {!wide && <colgroup><col style={{ width: "48%" }} /><col style={{ width: "27%" }} /><col style={{ width: "25%" }} /></colgroup>}
         <thead><tr>{cols.map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={`${r.business_id}-${r.sub_order_num}`}>
-              <td style={td}>
+              <td style={{ verticalAlign: "top" }}>
                 <div style={{ display: "flex", gap: 10, minWidth: 0 }}>
                   <Img src={r.image} />
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontSize: 13, color: C.gray900, fontWeight: 800, wordBreak: "break-all" }}>
-                      {r.sku}{r.quantity > 1 && <span style={{ marginLeft: 6, color: C.white, background: C.red, borderRadius: 6, padding: "0 6px", fontSize: 12 }}>×{r.quantity}</span>}
-                      {r.express ? <span title="Express"> ⚡</span> : null}
+                    <div style={{ fontSize: 13, color: C.ink, fontWeight: 600, wordBreak: "break-all" }}>
+                      {r.sku}{r.quantity > 1 && <span style={{ marginLeft: 6, color: C.surface, background: C.bad, borderRadius: R.sm, padding: "0 6px", fontSize: 12 }}>×{r.quantity}</span>}
+                      {r.express ? <Icon name="bolt" size={18} /> : null}
                     </div>
-                    <div style={{ fontSize: 12, color: C.gray500, marginTop: 2, ...ellipsis, maxWidth: wide ? 320 : "100%" }} title={r.product_name}>{r.product_name || "—"}</div>
-                    {r.parent && r.parent.toLowerCase() !== String(r.sku).toLowerCase() && <div style={{ fontSize: 11.5, color: C.gray400, marginTop: 2, ...ellipsis }}>Parent · {r.parent}</div>}
+                    <div style={{ fontSize: 12, color: C.muted, marginTop: 2, ...ellipsis, maxWidth: wide ? 320 : "100%" }} title={r.product_name}>{r.product_name || "—"}</div>
+                    {r.parent && r.parent.toLowerCase() !== String(r.sku).toLowerCase() && <div style={{ fontSize: 12, color: C.faint, marginTop: 2, ...ellipsis }}>Parent · {r.parent}</div>}
                   </div>
                 </div>
               </td>
-              <td style={{ ...td, fontSize: 12.5 }}>
+              <td style={{ verticalAlign: "top" }}>
                 <State r={r} automation={automation} />
-                <div style={{ color: C.gray600, marginTop: 4, wordBreak: "break-all", fontSize: 12 }}>{r.sub_order_num}</div>
-                {!wide && <div style={{ color: C.gray400, fontSize: 11.5, marginTop: 2, ...ellipsis }}>{r.business_name}{r.courier ? ` · ${r.courier}` : ""}</div>}
+                <div style={{ color: C.ink2, marginTop: 4, wordBreak: "break-all", fontSize: 12 }}>{r.sub_order_num}</div>
+                {!wide && <div style={{ color: C.faint, fontSize: 12, marginTop: 2, ...ellipsis }}>{r.business_name}{r.courier ? ` · ${r.courier}` : ""}</div>}
               </td>
-              {wide && <td style={{ ...td, whiteSpace: "nowrap" }}>{r.business_name}</td>}
-              {wide && <td style={{ ...td, whiteSpace: "nowrap" }}>{r.created_at ? shortDay(r.created_at.slice(0, 10)) : "—"}
-                <div style={{ fontSize: 11.5, color: C.gray400 }}>{timeOf(r.created_at)}</div></td>}
-              <td style={td}>
+              {wide && <Td nowrap style={{ verticalAlign: "top" }}>{r.business_name}</Td>}
+              {wide && <Td nowrap style={{ verticalAlign: "top" }}>{r.created_at ? shortDay(r.created_at.slice(0, 10)) : "—"}
+                <div style={{ fontSize: 12, color: C.faint }}>{timeOf(r.created_at)}</div></Td>}
+              <td style={{ verticalAlign: "top" }}>
                 {r.due ? <DueBadge r={r} />
-                  : <div style={{ fontWeight: 700, color: C.gray700, whiteSpace: "nowrap" }}>{r.dispatch_by ? shortDay(r.dispatch_by) : "—"}</div>}
-                {r.dispatch_by && r.due && r.due !== "later" && <div style={{ fontSize: 11.5, color: C.gray500, whiteSpace: "nowrap", marginTop: 3 }}>{dayLabel(r.dispatch_by)}</div>}
+                  : <div style={{ fontWeight: 600, color: C.ink2, whiteSpace: "nowrap" }}>{r.dispatch_by ? shortDay(r.dispatch_by) : "—"}</div>}
+                {r.dispatch_by && r.due && r.due !== "later" && <div style={{ fontSize: 12, color: C.muted, whiteSpace: "nowrap", marginTop: 3 }}>{dayLabel(r.dispatch_by)}</div>}
               </td>
-              {wide && <td style={{ ...td, whiteSpace: "nowrap" }}>{r.courier || "—"}<div style={{ fontSize: 11.5, color: C.gray400 }}>{r.awb || ""}</div></td>}
+              {wide && <Td nowrap style={{ verticalAlign: "top" }}>{r.courier || "—"}<div style={{ fontSize: 12, color: C.faint }}>{r.awb || ""}</div></Td>}
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
+
   );
 }
 
@@ -203,15 +199,15 @@ function ParentGroups({ rows, today, layout, canLink, businesses, onLinked, auto
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", fontSize: 12.5, color: C.gray500 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", fontSize: 13, color: C.muted }}>
         <span>
-          <b style={{ color: C.gray800 }}>{num(groups.length - loose)}</b> parent{groups.length - loose === 1 ? "" : "s"}
-          {loose ? <> · <b style={{ color: C.amber }}>{num(loose)}</b> SKU{loose === 1 ? "" : "s"} with no parent</> : null}
+          <b style={{ color: C.ink }}>{num(groups.length - loose)}</b> parent{groups.length - loose === 1 ? "" : "s"}
+          {loose ? <> · <b style={{ color: C.warn }}>{num(loose)}</b> SKU{loose === 1 ? "" : "s"} with no parent</> : null}
           {" · "}{num(rows.length)} orders · {num(rows.reduce((n, r) => n + r.quantity, 0))} pieces
         </span>
         {groups.length > 1 && (
           <button onClick={() => setOpen(Object.keys(open).length ? {} : Object.fromEntries(groups.map((g) => [g.key, true])))}
-            style={{ background: "none", border: "none", color: VIZ.ink, textDecoration: "underline", fontWeight: 800, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, padding: 0 }}>
+            style={{ background: "none", border: "none", color: VIZ.ink, textDecoration: "underline", fontWeight: 600, cursor: "pointer", fontSize: 13, padding: 0 }}>
             {Object.keys(open).length ? "Collapse all" : "Expand all"}</button>
         )}
       </div>
@@ -221,33 +217,33 @@ function ParentGroups({ rows, today, layout, canLink, businesses, onLinked, auto
         const linkable = !g.parent ? Object.keys(g.biz).filter((id) => canLink.has(Number(id))) : [];
         const states = ORDER.filter((s) => g.states[s]);
         return (
-          <div key={g.key} style={{ border: `1px solid ${isOpen ? VIZ.ink3 : VIZ.line}`, borderRadius: 10, background: C.white, minWidth: 0 }}>
+          <div key={g.key} style={{ border: `1px solid ${isOpen ? VIZ.ink3 : VIZ.line}`, borderRadius: R.md, background: C.surface, minWidth: 0 }}>
             <div role="button" tabIndex={0} aria-expanded={isOpen} onClick={() => toggle(g.key)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(g.key); } }}
               style={{ display: "grid", gridTemplateColumns: phone ? "auto 1fr auto" : "auto auto 1fr auto", gap: phone ? 10 : 12, alignItems: "center",
-                padding: phone ? "10px" : "10px 14px", cursor: "pointer", borderRadius: 10, background: isOpen ? VIZ.canvas : VIZ.surface }}>
-              {!phone && <span aria-hidden style={{ color: isOpen ? C.orange : C.gray500, fontSize: 14, width: 12, textAlign: "center" }}>{isOpen ? "▾" : "▸"}</span>}
+                padding: phone ? "10px" : "10px 14px", cursor: "pointer", borderRadius: R.md, background: isOpen ? VIZ.canvas : VIZ.surface }}>
+              {!phone && <span aria-hidden style={{ color: isOpen ? C.brand : C.muted, fontSize: 14, width: 12, textAlign: "center" }}>{<Icon name={isOpen ? "down" : "right"} size={16} />}</span>}
               <Img src={g.image} size={phone ? 48 : 52} />
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                  <span style={{ fontWeight: 900, fontSize: phone ? 13.5 : 14.5, color: C.gray900, wordBreak: "break-word" }}>{g.name}</span>
-                  {!g.parent && <Tag variant="amber">No parent</Tag>}
+                  <span style={{ fontWeight: 700, fontSize: phone ? 13 : 14, color: C.ink, wordBreak: "break-word" }}>{g.name}</span>
+                  {!g.parent && <Badge tone="warn">No parent</Badge>}
                 </div>
-                <div style={{ fontSize: 12, color: C.gray500, marginTop: 2, ...(phone ? { wordBreak: "break-word" } : ellipsis) }}>
+                <div style={{ fontSize: 12, color: C.muted, marginTop: 2, ...(phone ? { wordBreak: "break-word" } : ellipsis) }}>
                   {g.parent ? skuList.map(([k, n]) => `${k} ×${n}`).join(" · ") : g.product}
                 </div>
                 {states.length > 1 && (
                   <div style={{ display: "flex", gap: "2px 10px", flexWrap: "wrap", marginTop: 4 }}>
-                    {states.map((s) => <span key={s} className="op-chip" style={{ fontWeight: 600, fontSize: 12 }}><i style={{ background: STATUS_DOT[s] }} />{g.states[s]} {(STATUS_TEXT[s] || s).toLowerCase()}</span>)}
+                    {states.map((s) => <span key={s} className="op-chip" style={{ fontWeight: 500, fontSize: 12 }}><i style={{ background: STATUS_DOT[s] }} />{g.states[s]} {(STATUS_TEXT[s] || s).toLowerCase()}</span>)}
                   </div>
                 )}
                 {Object.keys(g.biz).length > 1 && (
-                  <div style={{ fontSize: 11.5, color: C.gray400, marginTop: 2 }}>{Object.entries(g.biz).map(([id, n]) => `${nameOf(id)} ${n}`).join(" · ")}</div>
+                  <div style={{ fontSize: 12, color: C.faint, marginTop: 2 }}>{Object.entries(g.biz).map(([id, n]) => `${nameOf(id)} ${n}`).join(" · ")}</div>
                 )}
                 {linkable.length > 0 && (
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }} onClick={(e) => e.stopPropagation()}>
                     {linkable.map((id) => (
-                      <span key={id} style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12, color: C.gray500 }}>
+                      <span key={id} style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12, color: C.muted }}>
                         <ParentLinkButton compact businessId={Number(id)} businessName={nameOf(id)} sku={g.name} onLinked={onLinked} />
                         {linkable.length > 1 ? nameOf(id) : ""}
                       </span>
@@ -257,20 +253,20 @@ function ParentGroups({ rows, today, layout, canLink, businesses, onLinked, auto
               </div>
               {phone ? (
                 <div style={{ textAlign: "right", flexShrink: 0, whiteSpace: "nowrap" }}>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: C.gray900, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>×{num(g.qty)}</div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: C.gray500, marginTop: 3 }}>{num(g.orders.length)} order{g.orders.length === 1 ? "" : "s"}</div>
+                  <div style={{ fontSize: 20, fontWeight: 700, color: C.ink, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>×{num(g.qty)}</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: C.muted, marginTop: 3 }}>{num(g.orders.length)} order{g.orders.length === 1 ? "" : "s"}</div>
                 </div>
               ) : (
                 <div style={{ display: "flex", gap: 18, textAlign: "right", flexShrink: 0 }}>
-                  <div><div style={{ fontSize: 22, fontWeight: 900, color: C.gray900, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{num(g.qty)}</div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: C.gray500 }}>pieces</div></div>
-                  <div><div style={{ fontSize: 22, fontWeight: 900, color: C.gray900, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{num(g.orders.length)}</div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: C.gray500 }}>orders</div></div>
+                  <div><div style={{ fontSize: 24, fontWeight: 700, color: C.ink, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{num(g.qty)}</div>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: C.muted }}>pieces</div></div>
+                  <div><div style={{ fontSize: 24, fontWeight: 700, color: C.ink, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{num(g.orders.length)}</div>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: C.muted }}>orders</div></div>
                 </div>
               )}
             </div>
             {isOpen && (
-              <div style={{ borderTop: `1px solid ${C.gray100}`, padding: phone ? 8 : 10 }}>
+              <div style={{ borderTop: `1px solid ${C.sunken}`, padding: phone ? 8 : 10 }}>
                 <OrderList rows={g.orders} today={today} layout={layout} automation={automation} />
               </div>
             )}
@@ -296,10 +292,10 @@ const VIZ = {
   downloaded: "#1baf7a",
   shipped: "#c4c3bd",
   critical: "#d03b3b",
-  ink: "#0b0b0b",
+  ink: C.ink,
   ink2: "#52514e",
   ink3: "#8a8984",
-  line: "#e6e5e1",
+  line: C.line,
   surface: "#ffffff",
   canvas: "#f6f6f4",
   neutralBar: "#6b6a65",
@@ -409,7 +405,7 @@ function Legend({ items }) {
   return (
     <div style={{ display: "flex", gap: "6px 16px", flexWrap: "wrap" }}>
       {items.map((x) => (
-        <span key={x.label} className="op-chip" style={{ fontWeight: 600, color: VIZ.ink2 }}><i style={{ background: x.color }} />{x.label}
+        <span key={x.label} className="op-chip" style={{ fontWeight: 500, color: VIZ.ink2 }}><i style={{ background: x.color }} />{x.label}
           {x.value != null && <b style={{ color: VIZ.ink }}>{num(x.value)}</b>}</span>
       ))}
     </div>
@@ -429,8 +425,8 @@ function Segments({ parts, height = 8 }) {
 }
 
 function DueBadge({ r }) {
-  if (r.due === "overdue") return <span className="op-due" style={{ color: VIZ.critical, background: "#fdecec" }}>⚠ Overdue · {shortDay(r.dispatch_by)}</span>;
-  if (r.due === "today") return <span className="op-due" style={{ color: "#8a4b00", background: "#fff2dc" }}>● Today</span>;
+  if (r.due === "overdue") return <span className="op-due" style={{ color: VIZ.critical, background: C.badSoft }}>Overdue · {shortDay(r.dispatch_by)}</span>;
+  if (r.due === "today") return <span className="op-due" style={{ color: C.warn, background: C.warnSoft }}>● Today</span>;
   if (r.due === "tomorrow") return <span className="op-due" style={{ color: VIZ.ink2, background: VIZ.canvas }}>Tomorrow</span>;
   if (r.dispatch_by) return <span className="op-due" style={{ color: VIZ.ink2, background: VIZ.canvas }}>{shortDay(r.dispatch_by)}</span>;
   return <span style={{ color: VIZ.ink3 }}>—</span>;
@@ -483,7 +479,7 @@ function ColumnChart({ width, data, series, height = 220, today, picked, onPick,
           const parts = series.filter((s) => d[s.k] > 0);
           return (
             <g key={d.date} opacity={dim ? 0.35 : 1}>
-              {isToday && <rect x={pad.l + band * i + 1} y={pad.t - 14} width={band - 2} height={ih + 14} fill="#f1f0ec" rx={4} />}
+              {isToday && <rect x={pad.l + band * i + 1} y={pad.t - 14} width={band - 2} height={ih + 14} fill={C.sunken} rx={4} />}
               {parts.map((s, j) => {
                 const v = d[s.k];
                 const y0 = y(acc);
@@ -537,13 +533,13 @@ function BarRows({ rows, parts, onRow, max: maxIn }) {
             onClick={onRow ? () => onRow(r) : undefined} onKeyDown={onRow ? (e) => { if (e.key === "Enter") onRow(r); } : undefined}
             title={`${r.label}: ${parts.map((p) => `${p.label} ${r[p.k] || 0}`).join(", ")}`}
             style={{ display: "grid", gridTemplateColumns: "minmax(0, 38%) 1fr 44px", gap: 10, alignItems: "center", cursor: onRow ? "pointer" : "default" }}>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: VIZ.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.label}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: VIZ.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.label}</span>
             <span style={{ display: "flex", gap: 2, height: 10, width: `${Math.max(total ? 2 : 0, (100 * total) / max)}%` }}>
               {parts.filter((p) => r[p.k]).map((p, i, a) => (
                 <span key={p.k} style={{ flex: r[p.k], background: p.color, borderRadius: i === a.length - 1 ? "0 4px 4px 0" : 0 }} />
               ))}
             </span>
-            <span style={{ fontSize: 12.5, fontWeight: 800, textAlign: "right" }}>{num(total)}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, textAlign: "right" }}>{num(total)}</span>
           </div>
         );
       })}
@@ -553,16 +549,16 @@ function BarRows({ rows, parts, onRow, max: maxIn }) {
 
 function MiniTable({ cols, rows, onRow }) {
   return (
-    <div style={{ overflowX: "auto" }}>
-      <table className="op-table">
+
+      <Table className="op-table">
         <thead><tr>{cols.map((c) => <th key={c.k} className={`op-th${c.num ? " op-num" : ""}`}>{c.label}</th>)}</tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={r.key} className="op-row" onClick={onRow ? () => onRow(r) : undefined} style={{ cursor: onRow ? "pointer" : "default" }}>
             {cols.map((c) => <td key={c.k} className={`op-td${c.num ? " op-num" : ""}`} style={c.style ? c.style(r) : undefined}>{c.render ? c.render(r) : r[c.k]}</td>)}
           </tr>
         ))}</tbody>
-      </table>
-    </div>
+      </Table>
+
   );
 }
 
@@ -600,14 +596,14 @@ function OrdersTable({ rows, multi, automation }) {
     return (
       <th key={c.k} className={`op-th op-sort${c.num ? " op-num" : ""}`} tabIndex={0} aria-sort={on ? (sort.dir > 0 ? "ascending" : "descending") : "none"}
         onClick={() => setSort({ k: c.k, dir: on ? -sort.dir : 1 })} onKeyDown={(e) => { if (e.key === "Enter") setSort({ k: c.k, dir: on ? -sort.dir : 1 }); }}>
-        {c.label}<span aria-hidden style={{ marginLeft: 4, color: on ? VIZ.ink : "transparent" }}>{sort.dir > 0 ? "↑" : "↓"}</span>
+        {c.label}<span aria-hidden style={{ marginLeft: 4, color: on ? VIZ.ink : "transparent" }}>{sort.dir > 0 ? "" : ""}</span>
       </th>
     );
   };
   return (
     <div>
       <div style={{ overflowX: "auto", maxHeight: 640, overflowY: "auto", borderTop: `1px solid ${VIZ.line}` }}>
-        <table className="op-table" style={{ minWidth: multi ? 920 : 820 }}>
+        <Table className="op-table" minWidth={multi ? 920 : 820}>
           <thead><tr>{cols.map(th)}</tr></thead>
           <tbody>
             {shown.map((r) => (
@@ -616,32 +612,32 @@ function OrdersTable({ rows, multi, automation }) {
                   <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
                     <Img src={r.image} size={38} />
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.sku}>
-                        {r.sku}{r.express ? <span title="Express" style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: VIZ.ink2 }}>⚡ EXPRESS</span> : null}
+                      <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.sku}>
+                        {r.sku}{r.express ? <span title="Express" style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: VIZ.ink2 }}>EXPRESS</span> : null}
                       </div>
-                      <div style={{ fontSize: 11.5, color: VIZ.ink3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.product_name}>
+                      <div style={{ fontSize: 12, color: VIZ.ink3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.product_name}>
                         {r.sub_order_num}{r.parent && r.parent.toLowerCase() !== String(r.sku).toLowerCase() ? ` · ${r.parent}` : ""}
                       </div>
                     </div>
                   </div>
                 </td>
-                <td className="op-td op-num" style={{ fontWeight: 900, color: r.quantity > 1 ? VIZ.critical : VIZ.ink }}>×{r.quantity}</td>
+                <Td className="op-td op-num" strong style={{ color: r.quantity > 1 ? VIZ.critical : VIZ.ink }}>×{r.quantity}</Td>
                 <td className="op-td">
                   {r.status === "to_accept" && automation?.enabled && automation.accept_every_minutes
                     ? <span className="op-chip"><i style={{ background: VIZ.to_accept }} />Auto-accept {timeOf(automation.next_accept_at)}</span>
                     : <StatusChip s={r.status} />}
                 </td>
                 <td className="op-td">{r.due ? <DueBadge r={r} /> : <span style={{ color: VIZ.ink2 }}>{r.dispatch_by ? shortDay(r.dispatch_by) : "—"}</span>}</td>
-                <td className="op-td" style={{ whiteSpace: "nowrap", color: VIZ.ink2 }}>{r.created_at ? `${shortDay(r.created_at.slice(0, 10))}, ${timeOf(r.created_at)}` : "—"}</td>
-                {multi && <td className="op-td" style={{ whiteSpace: "nowrap" }}>{r.business_name}</td>}
-                <td className="op-td" style={{ whiteSpace: "nowrap", color: VIZ.ink2 }}>{r.courier || "—"}{r.awb ? <div style={{ fontSize: 11.5, color: VIZ.ink3 }}>{r.awb}</div> : null}</td>
+                <Td className="op-td" nowrap style={{ color: VIZ.ink2 }}>{r.created_at ? `${shortDay(r.created_at.slice(0, 10))}, ${timeOf(r.created_at)}` : "—"}</Td>
+                {multi && <Td className="op-td" nowrap>{r.business_name}</Td>}
+                <Td className="op-td" nowrap style={{ color: VIZ.ink2 }}>{r.courier || "—"}{r.awb ? <div style={{ fontSize: 12, color: VIZ.ink3 }}>{r.awb}</div> : null}</Td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
       {pages > 1 && (
-        <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "flex-end", padding: "10px 14px", fontSize: 12.5, color: VIZ.ink2 }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "flex-end", padding: "10px 14px", fontSize: 13, color: VIZ.ink2 }}>
           {num(page * TABLE_PAGE + 1)}–{num(Math.min(sorted.length, (page + 1) * TABLE_PAGE))} of {num(sorted.length)}
           <button className="op-btn" disabled={page === 0} onClick={() => setPage((p) => p - 1)} aria-label="Previous page">‹</button>
           <button className="op-btn" disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)} aria-label="Next page">›</button>
@@ -752,8 +748,8 @@ function MeeshoOrdersPanel() {
   const shell = (children) => <div ref={rootRef} className="op-root" style={{ width: "100%", maxWidth: 1360, minWidth: 0 }}><style>{OP_CSS}</style>{children}</div>;
   if (!d || !stats) {
     return shell(err
-      ? <div role="alert" className="op-card" style={{ padding: 16, color: VIZ.critical, fontWeight: 700, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>⚠ {err} <button onClick={load} className="op-btn">Try again</button></div>
-      : <div style={{ display: "flex", justifyContent: "center", padding: 60 }}><CircularProgress style={{ color: VIZ.ink }} /></div>);
+      ? <div role="alert" className="op-card" style={{ padding: 16, color: VIZ.critical, fontWeight: 600, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>{err} <button onClick={load} className="op-btn">Try again</button></div>
+      : <Loading />);
   }
 
   const a = d.automation;
@@ -797,7 +793,7 @@ function MeeshoOrdersPanel() {
       <header style={{ display: "flex", gap: 12, alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap" }}>
         <div style={{ minWidth: 0 }}>
           <div className="op-eyebrow">Meesho · {dayLabel(today)}</div>
-          <h1 style={{ fontSize: phone ? 22 : 26, fontWeight: 900, margin: "2px 0 0", letterSpacing: "-.02em" }}>Orders</h1>
+          <h1 style={{ fontSize: phone ? 24 : 24, fontWeight: 700, margin: "2px 0 0" }}>Orders</h1>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           {d.businesses.length > 1 && (
@@ -807,49 +803,49 @@ function MeeshoOrdersPanel() {
               ))}
             </div>
           )}
-          <button onClick={load} disabled={loading} className="op-btn" aria-label="Refresh">{loading ? <CircularProgress size={12} style={{ color: VIZ.ink }} /> : "↻"}&nbsp;Refresh</button>
+          <button onClick={load} disabled={loading} className="op-btn" aria-label="Refresh">{loading ? <Spinner size={12} /> : "↻"}&nbsp;Refresh</button>
         </div>
       </header>
       <div style={{ display: "flex", gap: "4px 14px", flexWrap: "wrap", fontSize: 12, color: VIZ.ink2, marginTop: -6 }}>
         {(d.fetched || []).map((f) => (
           <span key={f.business} title={f.read_at ? `Orders read ${at(f.read_at)}` : ""} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-            <span aria-hidden style={{ width: 7, height: 7, borderRadius: 4, background: f.stale ? "#fab219" : "#0ca30c" }} />
+            <span aria-hidden style={{ width: 7, height: 7, borderRadius: R.sm, background: f.stale ? C.warn : C.good }} />
             {f.business} · read {ago(f.read_at)}{f.stale ? " (old)" : ""}
           </span>
         ))}
       </div>
-      {err && <div role="alert" style={{ color: VIZ.critical, fontWeight: 700, fontSize: 13 }}>⚠ {err}</div>}
+      {err && <div role="alert" style={{ color: VIZ.critical, fontWeight: 600, fontSize: 13 }}>{err}</div>}
       {stale.length > 0 && (
-        <div role="status" className="op-card" style={{ padding: "10px 14px", borderLeft: "4px solid #fab219", fontSize: 13, color: VIZ.ink2 }}>
-          ⚠ <b style={{ color: VIZ.ink }}>{stale.map((f) => f.business).join(", ")}</b> — orders last read {ago(stale[0].read_at)}; these numbers may be behind. Check the sync under Business Settings → Meesho setup.
+        <div role="status" className="op-card" style={{ padding: "10px 14px", fontSize: 13, color: VIZ.ink2 }}>
+          <b style={{ color: VIZ.ink }}>{stale.map((f) => f.business).join(", ")}</b> — orders last read {ago(stale[0].read_at)}; these numbers may be behind. Check the sync under Business Settings → Meesho setup.
         </div>
       )}
 
       {/* ── Today + what needs doing ── */}
       <div style={{ display: "grid", gap: phone ? 8 : 12, gridTemplateColumns: phone ? "repeat(2, minmax(0, 1fr))" : layout === "medium" ? "repeat(4, minmax(0, 1fr))" : "minmax(0, 1.7fr) repeat(5, minmax(0, 1fr))" }}>
         <section className="op-card" aria-label="Today's dispatch"
-          style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 10, gridColumn: phone || layout === "medium" ? "1 / -1" : "auto", background: VIZ.ink, color: "#fff", borderColor: VIZ.ink }}>
+          style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 10, gridColumn: phone || layout === "medium" ? "1 / -1" : "auto", background: VIZ.ink, color: C.onBrand, borderColor: VIZ.ink }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" }}>
             <div>
-              <div className="op-eyebrow" style={{ color: "#bdbcb6" }}>Must ship today</div>
+              <div className="op-eyebrow" style={{ color: C.lineStrong }}>Must ship today</div>
               <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                 <span className="op-big" style={{ fontSize: 36 }}>{num(dueTotal)}</span>
-                <span style={{ fontSize: 13, color: "#d8d7d1", fontWeight: 600 }}>orders</span>
+                <span style={{ fontSize: 13, color: C.lineStrong, fontWeight: 500 }}>orders</span>
               </div>
             </div>
             <div style={{ textAlign: "right" }}>
-              <div className="op-big" style={{ fontSize: 26 }}>{dueTotal ? `${shippedPct}%` : "—"}</div>
-              <div style={{ fontSize: 11.5, color: "#bdbcb6", fontWeight: 700 }}>shipped</div>
+              <div className="op-big" style={{ fontSize: 24 }}>{dueTotal ? `${shippedPct}%` : "—"}</div>
+              <div style={{ fontSize: 12, color: C.lineStrong, fontWeight: 600 }}>shipped</div>
             </div>
           </div>
-          <Segments parts={STACK.map((s) => ({ label: s.label, value: p[s.k], color: s.k === "shipped" ? "#8f8e88" : VIZ[s.k] }))} />
-          <div style={{ display: "flex", gap: "4px 12px", flexWrap: "wrap", fontSize: 12, color: "#d8d7d1" }}>
+          <Segments parts={STACK.map((s) => ({ label: s.label, value: p[s.k], color: s.k === "shipped" ? C.muted : VIZ[s.k] }))} />
+          <div style={{ display: "flex", gap: "4px 12px", flexWrap: "wrap", fontSize: 12, color: C.lineStrong }}>
             {STACK.map((s) => <span key={s.k} style={{ display: "inline-flex", gap: 5, alignItems: "center" }}>
-              <i aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: s.k === "shipped" ? "#8f8e88" : VIZ[s.k] }} />{s.label} <b style={{ color: "#fff" }}>{num(p[s.k])}</b></span>)}
+              <i aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: s.k === "shipped" ? C.muted : VIZ[s.k] }} />{s.label} <b style={{ color: C.onBrand }}>{num(p[s.k])}</b></span>)}
           </div>
           {p.overdue > 0 && (
-            <button onClick={() => go("open", "overdue")} style={{ alignSelf: "flex-start", border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 800,
-              background: "#3a1414", color: "#ffb4b4", borderRadius: 6, padding: "4px 10px" }}>⚠ {num(p.overdue)} of these are overdue →</button>
+            <button onClick={() => go("open", "overdue")} style={{ alignSelf: "flex-start", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600,
+              background: C.bad, color: C.bad, borderRadius: R.sm, padding: "4px 10px" }}>{num(p.overdue)} of these are overdue →</button>
           )}
         </section>
         {tiles.map((t) => (
@@ -858,14 +854,14 @@ function MeeshoOrdersPanel() {
             <span style={{ display: "flex", gap: 7, alignItems: "center" }}>{(t.colors || [t.color]).map((x) => <i key={x} aria-hidden style={{ width: 10, height: 10, borderRadius: 2, background: x }} />)}
               <span className="op-eyebrow" style={{ color: VIZ.ink2 }}>{t.label}</span></span>
             <span className="op-big">{num(t.value)}</span>
-            <span style={{ fontSize: 11.5, color: VIZ.ink3, lineHeight: 1.35 }}>{t.sub}</span>
+            <span style={{ fontSize: 12, color: VIZ.ink3, lineHeight: 1.35 }}>{t.sub}</span>
           </button>
         ))}
         <button className="op-tile" aria-pressed={due === "overdue"} onClick={() => go("open", "overdue")}
-          style={stats.overdue ? { borderColor: "#f3c2c2", background: "#fff8f8" } : undefined}>
-          <span className="op-eyebrow" style={{ color: stats.overdue ? VIZ.critical : VIZ.ink2 }}>⚠ Overdue</span>
+          style={stats.overdue ? { borderColor: C.badLine, background: C.badSoft } : undefined}>
+          <span className="op-eyebrow" style={{ color: stats.overdue ? VIZ.critical : VIZ.ink2 }}>Overdue</span>
           <span className="op-big" style={{ color: stats.overdue ? VIZ.critical : VIZ.ink }}>{num(stats.overdue)}</span>
-          <span style={{ fontSize: 11.5, color: VIZ.ink3, lineHeight: 1.35 }}>{stats.overdue ? "Dispatch date passed, not shipped" : "Nothing past its dispatch date"}</span>
+          <span style={{ fontSize: 12, color: VIZ.ink3, lineHeight: 1.35 }}>{stats.overdue ? "Dispatch date passed, not shipped" : "Nothing past its dispatch date"}</span>
         </button>
       </div>
 
@@ -884,16 +880,16 @@ function MeeshoOrdersPanel() {
                 <>
                   <div><b>{x.older ? `${shortDay(x.date)} & earlier` : dayLabel(x.date)}</b>{x.date === today ? " · today" : ""}</div>
                   {[...planSeries].reverse().map((s) => <div key={s.k}><span className="op-key" style={{ background: s.color }} /><b>{num(x[s.k])}</b> {s.label.toLowerCase()}</div>)}
-                  {x.cancelled > 0 && <div style={{ color: "#bdbcb6" }}>{num(x.cancelled)} cancelled</div>}
-                  {x.overdue > 0 && <div style={{ color: "#ffb4b4" }}>⚠ {num(x.overdue)} overdue</div>}
-                  <div style={{ color: "#bdbcb6", marginTop: 2 }}>{num(total)} in all · tap to list</div>
+                  {x.cancelled > 0 && <div style={{ color: C.lineStrong }}>{num(x.cancelled)} cancelled</div>}
+                  {x.overdue > 0 && <div style={{ color: C.bad }}>{num(x.overdue)} overdue</div>}
+                  <div style={{ color: C.lineStrong, marginTop: 2 }}>{num(total)} in all · tap to list</div>
                 </>
               )} />
           ) : (
             <MiniTable onRow={(r) => { setDay(r); setDue("any"); setView("open"); listRef(); }}
               rows={[...stats.days].reverse().filter((x) => x.total).map((x) => ({ ...x, key: x.date }))}
               cols={[
-                { k: "date", label: "Dispatch by", render: (x) => <b>{x.older ? `${shortDay(x.date)} & earlier` : dayName(x.date, today)}{x.overdue ? <div style={{ color: VIZ.critical, fontSize: 11.5, whiteSpace: "nowrap" }}>⚠ {x.overdue} overdue</div> : null}</b> },
+                { k: "date", label: "Dispatch by", render: (x) => <b>{x.older ? `${shortDay(x.date)} & earlier` : dayName(x.date, today)}{x.overdue ? <div style={{ color: VIZ.critical, fontSize: 12, whiteSpace: "nowrap" }}>{x.overdue} overdue</div> : null}</b> },
                 { k: "to_accept", label: "Not acc.", num: true }, { k: "to_download", label: "Label", num: true }, { k: "downloaded", label: "Ready", num: true },
                 { k: "shipped", label: "Shipped", num: true }, { k: "cancelled", label: "Cxl", num: true }, { k: "total", label: "Total", num: true, render: (x) => <b>{num(x.total)}</b> },
               ]} />
@@ -912,7 +908,7 @@ function MeeshoOrdersPanel() {
                 <>
                   <div><b>{dayLabel(x.date)}</b></div>
                   <div><b>{num(x.orders)}</b> orders · {num(x.pieces)} pieces</div>
-                  <div style={{ color: "#bdbcb6" }}>{num(x.open)} still open · {num(x.cancelled)} cancelled</div>
+                  <div style={{ color: C.lineStrong }}>{num(x.open)} still open · {num(x.cancelled)} cancelled</div>
                 </>
               )} />
           ) : (
@@ -942,15 +938,15 @@ function MeeshoOrdersPanel() {
                 {x.k === "overdue" && "⚠ "}{x.label}</button>)}
             </div>
             {day && (
-              <button className="op-btn" onClick={() => setDay(null)} style={{ background: VIZ.ink, color: "#fff", borderColor: VIZ.ink }}>
-                Due {day.older ? `${shortDay(day.date)} & earlier` : dayName(day.date, today).toLowerCase()} ✕</button>
+              <button className="op-btn" onClick={() => setDay(null)} style={{ background: VIZ.ink, color: C.onBrand, borderColor: VIZ.ink }}>
+                Due {day.older ? `${shortDay(day.date)} & earlier` : dayName(day.date, today).toLowerCase()} </button>
             )}
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, product, sub-order, AWB, courier…" aria-label="Search orders"
-              style={{ flex: "1 1 220px", minWidth: 0, minHeight: 36, border: `1px solid ${VIZ.line}`, borderRadius: 8, padding: "7px 12px", fontFamily: "inherit", fontSize: 13 }} />
+            <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, product, sub-order, AWB, courier…" aria-label="Search orders"
+ size="sm" style={{ flex: "1 1 220px", minWidth: 0 }} />
           </div>
         </div>
         {!rows.length ? (
-          <div style={{ padding: "40px 16px", textAlign: "center", color: VIZ.ink2, fontSize: 13.5, borderTop: `1px solid ${VIZ.line}` }}>
+          <div style={{ padding: "40px 16px", textAlign: "center", color: VIZ.ink2, fontSize: 13, borderTop: `1px solid ${VIZ.line}` }}>
             {view === "pending" && !q && !day && due === "any" ? "No pending orders — every order is accepted and has its label" : "Nothing here"}{q ? ` for “${q}”` : ""}. {(due !== "any" || day || q) && <button className="op-btn" onClick={() => { setDue("any"); setDay(null); setQ(""); }}>Clear filters</button>}
           </div>
         ) : grouped ? (
@@ -959,7 +955,7 @@ function MeeshoOrdersPanel() {
           </div>
         ) : phone ? (
           <div style={{ padding: "0 12px 12px" }}><OrderList rows={rows.slice(0, 120)} layout={layout} automation={a} />
-            {rows.length > 120 && <div style={{ textAlign: "center", fontSize: 12.5, color: VIZ.ink3, paddingTop: 10 }}>Showing 120 of {num(rows.length)} — search or filter to narrow</div>}</div>
+            {rows.length > 120 && <div style={{ textAlign: "center", fontSize: 13, color: VIZ.ink3, paddingTop: 10 }}>Showing 120 of {num(rows.length)} — search or filter to narrow</div>}</div>
         ) : (
           <OrdersTable rows={rows} multi={multi} automation={a} />
         )}
@@ -979,7 +975,7 @@ function MeeshoOrdersPanel() {
                     { label: "Ready to ship", value: b.downloaded, color: VIZ.downloaded }]} /></div></div>) },
               { k: "pending", label: "Pending", num: true, render: (b) => <b>{num(b.pending)}</b> },
               { k: "open", label: "Open", num: true, render: (b) => <b>{num(b.open)}</b> },
-              { k: "overdue", label: "⚠ Late", num: true, style: (b) => ({ color: b.overdue ? VIZ.critical : VIZ.ink3, fontWeight: 800 }) },
+              { k: "overdue", label: "Late", num: true, style: (b) => ({ color: b.overdue ? VIZ.critical : VIZ.ink3, fontWeight: 600 }) },
             ]} />
         </section>
 
@@ -1004,14 +1000,15 @@ function MeeshoOrdersPanel() {
   );
 }
 
-// Every marketplace's orders on one desk: Meesho (the default) and Flipkart
-// (?platform=flipkart — the same address the other pages use), each a tab.
+// Every marketplace's orders on one desk: Meesho by default, Flipkart under
+// ?platform=flipkart — the same address the other pages use.
+const DESC = "Every open order and where it stands, by the day it must be dispatched.";
+const BothPanels = withPlatformSplit(MeeshoOrdersPanel, () => (
+  <React.Suspense fallback={<Loading />}><FlipkartLiveOrders /></React.Suspense>
+), { title: "Orders panel", desc: DESC });
+
 export function OrdersPanelTab() {
   const { isPathVisible } = useAccess();
-  return (
-    <TabbedPage param="platform" tabs={[
-      { key: "meesho", label: "Meesho", Component: MeeshoOrdersPanel, color: PLATFORMS.meesho.color },
-      { key: "flipkart", label: "Flipkart", Component: FlipkartLiveOrders, color: PLATFORMS.flipkart.color, hidden: !isPathVisible("/flipkart-seller") },
-    ]} />
-  );
+  if (isPathVisible("/flipkart-seller")) return <BothPanels />;
+  return <Stack><PageHeader title="Orders panel" desc={DESC} /><MeeshoOrdersPanel /></Stack>;
 }

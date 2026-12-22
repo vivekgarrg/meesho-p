@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import PublicShell, { BRAND, MUTED, OFFER, useGoToSignup } from "../Landing/PublicShell";
-import { C, S, btn } from "../../App";
+import { C, S, btn } from "../../legacy";
 import { useAuth } from "../../contexts/AuthContext";
 
 export default function LoginPage() {

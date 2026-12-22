@@ -1,6 +1,5 @@
 import React from "react";
-import { C, btn, useIsMobile } from "../../App";
-import { Panel, Kpi, Stat, BarList, StatusDot, inr, inrShort, num, ago, at, dayLabel } from "./MeeshoUI";
+import { BarList, Button, C, Card, Grid, Stack, Stat, StatGrid, StatusDot, ago, at, dayLabel, inr, inrShort, num } from "../../ui";
 import { AccountsHealth } from "./MeeshoAccounts";
 import { LatestLabels } from "./MeeshoAutomation";
 import { LossAlerts } from "./LossAlerts";
@@ -23,101 +22,91 @@ const every = (m) => (!m ? "off" : m < 60 ? `every ${m} min` : m === 60 ? "every
 const clock = (t) => { const [h, m] = t.split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }); };
 
 export function MeeshoOverview({ summary, overview, go, onReconnect }) {
-  const isMobile = useIsMobile();
   if (!summary || !overview) return null;
   const o = summary.orders, m = summary.money, st = summary.stock, p = summary.packing, auto = summary.automation;
   const atRisk = o.breached + o.breaching_soon;
-  const grid = (min) => ({ display: "grid", gap: 12, gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : `repeat(auto-fit, minmax(${min}px, 1fr))` });
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <Stack>
       {/* ── What needs doing now ─────────────────────────────────────────── */}
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fit, minmax(170px, 1fr))" }}>
-        <Kpi icon="✋" label="To accept" value={num(o.tabs.pending.count)} tone={o.tabs.pending.count ? "brand" : "neutral"}
-          sub={auto.enabled && auto.accept_every_minutes ? `Accepted automatically ${every(auto.accept_every_minutes)}` : "Accept them on Orders"}
-          onClick={() => go("pending")} />
-        <Kpi icon="📦" label="Ready to ship" value={num(o.tabs.ready_to_ship.count)} tone="info"
-          sub={o.labels_pending ? `${num(o.labels_pending)} labels not downloaded` : "All labels downloaded"} onClick={() => go("ready_to_ship")} />
-        <Kpi icon="⏱" label="SLA at risk" value={num(atRisk)} tone={o.breached ? "bad" : atRisk ? "warn" : "good"}
-          sub={atRisk ? `${num(o.breached)} breached · ${num(o.breaching_soon)} breaching soon` : `On time · ${num(o.due_today)} to dispatch today`}
-          onClick={() => go("ready_to_ship")} />
-        <Kpi icon="🔗" label="Packed today" value={num(p.linked_today)} tone={p.open_problems ? "warn" : "good"}
-          sub={p.open_problems ? `${num(p.open_problems)} linking problems to look at` : "AWBs linked to packets"} onClick={() => go("linking")} />
-        <Kpi icon="₹" label="Next payout" value={m.next_payout ? inrShort(m.next_payout.net) : "—"} tone="good"
-          sub={m.next_payout ? dayLabel(m.next_payout.date) : "Nothing scheduled"} onClick={() => go("payments")} />
-        <Kpi icon="⌛" label="Outstanding" value={inrShort(m.outstanding_total)} tone="neutral"
-          sub={`${num(m.outstanding_orders)} orders still to be paid`} onClick={() => go("payments")} />
-      </div>
+      <StatGrid>
+        <Stat label="To accept" value={num(o.tabs.pending.count)} sub={auto.enabled && auto.accept_every_minutes ? `Accepted automatically ${every(auto.accept_every_minutes)}` : "Accept them on Orders"} onClick={() => go("pending")} tone={o.tabs.pending.count ? "brand" : "neutral"} />
+        <Stat label="Ready to ship" value={num(o.tabs.ready_to_ship.count)} sub={o.labels_pending ? `${num(o.labels_pending)} labels not downloaded` : "All labels downloaded"} onClick={() => go("ready_to_ship")} tone="info" />
+        <Stat label="SLA at risk" value={num(atRisk)} sub={atRisk ? `${num(o.breached)} breached · ${num(o.breaching_soon)} breaching soon` : `On time · ${num(o.due_today)} to dispatch today`} onClick={() => go("ready_to_ship")} tone={o.breached ? "bad" : atRisk ? "warn" : "good"} />
+        <Stat label="Packed today" value={num(p.linked_today)} sub={p.open_problems ? `${num(p.open_problems)} linking problems to look at` : "AWBs linked to packets"} onClick={() => go("linking")} tone={p.open_problems ? "warn" : "good"} />
+        <Stat label="Next payout" value={m.next_payout ? inrShort(m.next_payout.net) : "—"} sub={m.next_payout ? dayLabel(m.next_payout.date) : "Nothing scheduled"} onClick={() => go("payments")} tone="good" />
+        <Stat label="Outstanding" value={inrShort(m.outstanding_total)} sub={`${num(m.outstanding_orders)} orders still to be paid`} onClick={() => go("payments")} />
+      </StatGrid>
 
       {/* ── SKUs the labels show selling below cost ──────────────────────── */}
       <LossAlerts emptyHint />
 
       {/* ── Orders & money ───────────────────────────────────────────────── */}
-      <div style={grid(360)}>
-        <Panel title="Order pipeline" subtitle={`${num(o.open)} open orders · updated ${ago(o.updated_at)}`}
-          action={<button onClick={() => go("pending")} style={btn("ghost", "sm")}>Open orders</button>}>
-          <BarList color="#2563EB" onRow={(r) => go(r.key === "hold" ? "pending" : r.key)}
+      <Grid min={360}>
+        <Card title="Order pipeline" desc={`${num(o.open)} open orders · updated ${ago(o.updated_at)}`}
+          actions={<Button onClick={() => go("pending")} size="sm">Open orders</Button>}>
+          <BarList color={C.info} onRow={(r) => go(r.key === "hold" ? "pending" : r.key)}
             rows={STAGES.map((s) => ({
               key: s.key, label: s.label, value: o.tabs[s.key]?.count || 0,
               tooltip: `${s.label}: ${num(o.tabs[s.key]?.count || 0)}` + Object.entries(o.tabs[s.key]?.by_business || {}).map(([b, n]) => `\n${b}: ${num(n)}`).join(""),
             }))} />
-          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginTop: 14, paddingTop: 12, borderTop: `1px solid ${C.gray100}` }}>
+          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginTop: 14, paddingTop: 12, borderTop: `1px solid ${C.sunken}` }}>
             <StatusDot tone={o.breached ? "bad" : "good"}>{num(o.breached)} past SLA</StatusDot>
             <StatusDot tone={o.breaching_soon ? "warn" : "good"}>{num(o.breaching_soon)} breaching soon</StatusDot>
             <StatusDot tone="info">{num(o.due_today)} to dispatch today</StatusDot>
           </div>
-        </Panel>
+        </Card>
 
-        <Panel title="Money" subtitle={m.last_payout ? `Last payout ${inr(m.last_payout.net)} on ${dayLabel(m.last_payout.date)}` : "From Meesho's payments page"}
-          action={<button onClick={() => go("payments")} style={btn("ghost", "sm")}>Open payments</button>}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, marginBottom: 14 }}>
+        <Card title="Money" desc={m.last_payout ? `Last payout ${inr(m.last_payout.net)} on ${dayLabel(m.last_payout.date)}` : "From Meesho's payments page"}
+          actions={<Button onClick={() => go("payments")} size="sm">Open payments</Button>}>
+          <StatGrid min={110} style={{ marginBottom: 14 }}>
             <Stat label="Paid · 30 days" value={inrShort(m.paid_30d)} tone="good" hint={inr(m.paid_30d)} />
             <Stat label="Upcoming · 7 days" value={inrShort(m.upcoming_7d)} tone="info" hint={inr(m.upcoming_7d)} />
             <Stat label="Outstanding" value={inrShort(m.outstanding_total)} hint={inr(m.outstanding_total)} />
-          </div>
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: C.gray500, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 8 }}>Upcoming payouts</div>
+          </StatGrid>
+          <div style={{ fontSize: 12, fontWeight: 600, color: C.muted, marginBottom: 8 }}>Upcoming payouts</div>
           {m.upcoming.length ? (
-            <BarList color="#15803D" format={(v) => inr(v)} rows={m.upcoming.map((d) => ({ key: d.date, label: dayLabel(d.date), value: d.net }))} />
-          ) : <div style={{ fontSize: 12.5, color: C.gray400 }}>No payouts scheduled — or payments not read yet.</div>}
-        </Panel>
-      </div>
+            <BarList color={C.good} format={(v) => inr(v)} rows={m.upcoming.map((d) => ({ key: d.date, label: dayLabel(d.date), value: d.net }))} />
+          ) : <div style={{ fontSize: 13, color: C.faint }}>No payouts scheduled — or payments not read yet.</div>}
+        </Card>
+      </Grid>
 
       {/* ── Stock, labels, automation ────────────────────────────────────── */}
-      <div style={grid(300)}>
-        <Panel title="Stock" subtitle={`${num(st.skus_live)} SKUs live on Meesho`}
-          action={<button onClick={() => go("inventory")} style={btn("ghost", "sm")}>Open inventory</button>}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
+      <Grid min={300}>
+        <Card title="Stock" desc={`${num(st.skus_live)} SKUs live on Meesho`}
+          actions={<Button onClick={() => go("inventory")} size="sm">Open inventory</Button>}>
+          <StatGrid min={110}>
             <Stat label="Live catalogs" value={num(st.active)} />
             <Stat label="Paused" value={num(st.paused)} tone={st.paused ? "warn" : undefined} />
             <Stat label="Out of stock" value={num(st.out_of_stock)} tone={st.out_of_stock ? "bad" : "good"} hint="Live SKUs with 0 stock" />
             <Stat label="Low stock" value={num(st.low_stock)} tone={st.low_stock ? "warn" : undefined} hint="Live SKUs with under 10 in stock" />
-          </div>
-          <div style={{ fontSize: 12, color: C.gray500, marginTop: 12 }}>
+          </StatGrid>
+          <div style={{ fontSize: 12, color: C.muted, marginTop: 12 }}>
             {num(st.activation_pending)} waiting for activation · {num(st.blocked)} blocked
           </div>
-        </Panel>
+        </Card>
 
         <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
           <LatestLabels emptyHint />
         </div>
 
-        <Panel title="Automation" subtitle={auto.enabled ? "Running for every connected business" : "Switched off"}
-          action={<button onClick={() => go("settings")} style={btn("ghost", "sm")}>Settings</button>}>
+        <Card title="Automation" desc={auto.enabled ? "Running for every connected business" : "Switched off"}
+          actions={<Button onClick={() => go("settings")} size="sm">Settings</Button>}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13 }}>
             <StatusDot tone={auto.enabled ? "good" : "neutral"}>{auto.enabled ? "On" : "Off — nothing is accepted or labelled by itself"}</StatusDot>
-            <div><span style={{ color: C.gray500 }}>Accept pending: </span><b>{every(auto.accept_every_minutes)}</b>
-              {auto.enabled && auto.next_accept_at ? <span style={{ color: C.gray500 }}> · next {at(auto.next_accept_at)}</span> : null}</div>
-            <div><span style={{ color: C.gray500 }}>Labels ready: </span><b>{auto.label_times.length ? auto.label_times.map(clock).join(", ") : "by hand only"}</b>
-              {auto.enabled && auto.next_labels_at ? <span style={{ color: C.gray500 }}> · next {at(auto.next_labels_at)}</span> : null}</div>
+            <div><span style={{ color: C.muted }}>Accept pending: </span><b>{every(auto.accept_every_minutes)}</b>
+              {auto.enabled && auto.next_accept_at ? <span style={{ color: C.muted }}> · next {at(auto.next_accept_at)}</span> : null}</div>
+            <div><span style={{ color: C.muted }}>Labels ready: </span><b>{auto.label_times.length ? auto.label_times.map(clock).join(", ") : "by hand only"}</b>
+              {auto.enabled && auto.next_labels_at ? <span style={{ color: C.muted }}> · next {at(auto.next_labels_at)}</span> : null}</div>
           </div>
-        </Panel>
-      </div>
+        </Card>
+      </Grid>
 
       {/* ── Accounts ─────────────────────────────────────────────────────── */}
-      <Panel title="Meesho accounts" subtitle="When each business's data was last read from Meesho" pad={false}
-        action={<button onClick={() => go("settings")} style={btn("ghost", "sm")}>Manage</button>}>
+      <Card title="Meesho accounts" desc="When each business's data was last read from Meesho" pad={false}
+        actions={<Button onClick={() => go("settings")} size="sm">Manage</Button>}>
         <AccountsHealth businesses={overview.businesses} isAdmin={overview.is_admin} onReconnect={onReconnect} compact />
-      </Panel>
-    </div>
+      </Card>
+    </Stack>
   );
 }

@@ -1,29 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { C, Input, MONO, R, Spinner, Stat, StatGrid, fmt } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { AppBarChart } from "../Charts/AppBarChart";
-import {
-  Box, Chip, CircularProgress, Paper, Stack, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, Tooltip, Typography,
-} from "@mui/material";
-import { API, C, fmt } from "../../App";
+import { Box, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from "@mui/material";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 
 function SectionLoader() {
   return (
     <Box display="flex" justifyContent="center" alignItems="center" py={8}>
-      <CircularProgress size={36} sx={{ color: C.orange }} />
+      <Spinner size={36} />
     </Box>
-  );
-}
-
-function KpiCard({ label, value, sub, color = C.orange }) {
-  return (
-    <Paper variant="outlined" sx={{ flex: "1 1 150px", p: 2, borderRadius: 3, borderColor: "#E2E8F0", borderTop: `3px solid ${color}` }}>
-      <Typography variant="caption" color="text.secondary" fontWeight={700} textTransform="uppercase" letterSpacing={0.5} fontSize={10}>
-        {label}
-      </Typography>
-      <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 22, color, mt: 0.5 }}>{value}</Typography>
-      {sub && <Typography variant="caption" color="text.secondary">{sub}</Typography>}
-    </Paper>
   );
 }
 
@@ -31,21 +17,21 @@ function OrderBadge({ icon, count, color, bg, border }) {
   if (!count) return null;
   return (
     <span style={{
-      fontSize: 11, fontWeight: 600, color, background: bg,
-      padding: "1px 6px", borderRadius: 20, border: `1px solid ${border}`,
+      fontSize: 11, fontWeight: 500, color, background: bg,
+      padding: "1px 6px", borderRadius: R.full, border: `1px solid ${border}`,
     }}>{icon} {count}</span>
   );
 }
 
 function ProfitCell({ value, sub }) {
-  if (value == null) return <Typography sx={{ color: "#CBD5E1", fontFamily: "monospace", fontSize: 12 }}>—</Typography>;
+  if (value == null) return <Typography sx={{ color: C.lineStrong, fontFamily: MONO, fontSize: 12 }}>—</Typography>;
   const pos = value >= 0;
   return (
     <Box sx={{ textAlign: "right" }}>
-      <Typography sx={{ fontFamily: "monospace", fontWeight: 700, fontSize: 13, color: pos ? C.green : C.red }}>
+      <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: pos ? C.good : C.bad }}>
         {pos ? "+" : ""}{fmt(value)}
       </Typography>
-      {sub && <Typography sx={{ fontSize: 10, color: "#94A3B8" }}>{sub}</Typography>}
+      {sub && <Typography sx={{ fontSize: 11, color: C.faint }}>{sub}</Typography>}
     </Box>
   );
 }
@@ -60,17 +46,17 @@ function fmtMonth(m) {
 function recommendation(r) {
   if (r.order_count < 3) return null; // not enough signal yet
   if (r.net_profit < 0) {
-    return { label: "⏸ Pause — losing money via ads", color: C.red, bg: "#FFF1F2", border: C.redBorder };
+    return { label: "Pause — losing money via ads", color: C.bad, bg: C.badSoft, border: C.badLine };
   }
   const hasOrganic = r.organic_avg_profit_per_piece != null && r.avg_profit_per_piece != null && r.organic_delivered_count >= 3;
   if (hasOrganic && r.avg_profit_per_piece >= r.organic_avg_profit_per_piece && r.net_profit > 0) {
-    return { label: "📈 Scale up — beats organic", color: C.green, bg: "#ECFDF5", border: C.greenBorder };
+    return { label: "Scale up — beats organic", color: C.good, bg: C.goodSoft, border: C.goodLine };
   }
   if (hasOrganic && r.avg_profit_per_piece < r.organic_avg_profit_per_piece * 0.5) {
-    return { label: "🔎 Review targeting — underperforms organic", color: C.amber, bg: "#FFFBEB", border: "#FDE68A" };
+    return { label: "Review targeting — underperforms organic", color: C.warn, bg: C.warnSoft, border: C.warnLine };
   }
   if (r.net_profit > 0) {
-    return { label: "✓ Healthy", color: C.green, bg: "#ECFDF5", border: C.greenBorder };
+    return { label: "Healthy", color: C.good, bg: C.goodSoft, border: C.goodLine };
   }
   return null;
 }
@@ -127,10 +113,10 @@ export function AdsAnalysisTab() {
   const netBenefit = Number(s.net_benefit ?? 0);
   const hasSpend = s.total_ads_spend > 0;
   const benefitVerdict = !hasSpend
-    ? { label: "No ads spend recorded for this period", color: C.gray500, bg: "#F8FAFC", border: "#E2E8F0" }
+    ? { label: "No ads spend recorded for this period", color: C.muted, bg: C.subtle, border: C.line }
     : netBenefit >= 0
-      ? { label: "✅ Ads are paying off — profit from ad orders covers ad spend", color: C.green, bg: "#ECFDF5", border: "#A7F3D0" }
-      : { label: "❌ Ads are running at a net loss this period", color: C.red, bg: "#FFF1F2", border: "#FECDD3" };
+      ? { label: "Ads are paying off — profit from ad orders covers ad spend", color: C.good, bg: C.goodSoft, border: C.goodLine }
+      : { label: "Ads are running at a net loss this period", color: C.bad, bg: C.badSoft, border: C.badLine };
 
   const pauseCount = (data?.results || []).filter(r => recommendation(r)?.label.startsWith("⏸")).length;
   const scaleCount = (data?.results || []).filter(r => recommendation(r)?.label.startsWith("📈")).length;
@@ -159,20 +145,20 @@ export function AdsAnalysisTab() {
       ) : (
         <Stack spacing={2.5}>
           {/* Benefit banner */}
-          <Paper elevation={0} sx={{ p: "14px 18px", borderRadius: 3, background: benefitVerdict.bg, border: `1.5px solid ${benefitVerdict.border}` }}>
+          <Paper elevation={0} sx={{ p: "14px 18px", borderRadius: 3, background: benefitVerdict.bg, border: `1px solid ${benefitVerdict.border}` }}>
             <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1}>
               <Box>
-                <Typography sx={{ fontWeight: 800, fontSize: 15, color: benefitVerdict.color }}>{benefitVerdict.label}</Typography>
+                <Typography sx={{ fontWeight: 600, fontSize: 16, color: benefitVerdict.color }}>{benefitVerdict.label}</Typography>
                 {(pauseCount > 0 || scaleCount > 0) && (
                   <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.5 }}>
-                    {pauseCount > 0 && <>⏸ {pauseCount} SKU{pauseCount === 1 ? "" : "s"} losing money via ads</>}
+                    {pauseCount > 0 && <>{pauseCount} SKU{pauseCount === 1 ? "" : "s"} losing money via ads</>}
                     {pauseCount > 0 && scaleCount > 0 && " · "}
-                    {scaleCount > 0 && <>📈 {scaleCount} SKU{scaleCount === 1 ? "" : "s"} worth scaling</>}
+                    {scaleCount > 0 && <>{scaleCount} SKU{scaleCount === 1 ? "" : "s"} worth scaling</>}
                   </Typography>
                 )}
               </Box>
               {hasSpend && (
-                <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 20, color: benefitVerdict.color }}>
+                <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 20, color: benefitVerdict.color }}>
                   {netBenefit >= 0 ? "+" : ""}{fmt(netBenefit)} net
                 </Typography>
               )}
@@ -181,65 +167,62 @@ export function AdsAnalysisTab() {
 
           {/* KPI row */}
 
-          <Stack useFlexGap direction="row" spacing={1.5} sx={{ flexWrap: "wrap" }}>
-            <KpiCard label="Ad Orders" value={(s.total_ad_orders || 0).toLocaleString()} color={C.blue} />
-            <KpiCard label="Ad Delivery Rate" value={s.ad_delivery_rate_pct != null ? `${s.ad_delivery_rate_pct}%` : "—"}
-              sub={s.organic_delivery_rate_pct != null ? `organic: ${s.organic_delivery_rate_pct}%` : ""}
-              color={s.ad_delivery_rate_pct != null && s.organic_delivery_rate_pct != null && s.ad_delivery_rate_pct < s.organic_delivery_rate_pct ? C.amber : C.green} />
-            <KpiCard label="Returned" value={(s.total_ad_return || 0).toLocaleString()} color={C.red} />
-            <KpiCard label="RTO" value={(s.total_ad_rto || 0).toLocaleString()} color={C.amber} />
-            <KpiCard label="Claims" value={(s.total_ad_claim || 0).toLocaleString()} color="#7C3AED" />
-            <KpiCard label="Profit from Ad Orders" value={fmt(s.total_ad_net_profit)} color={s.total_ad_net_profit >= 0 ? C.green : C.red} />
-            <KpiCard label="Total Ads Spend" value={fmt(s.total_ads_spend)} color={C.orange}
-              sub={s.roi_pct != null ? `ROI ${s.roi_pct}%` : "no spend recorded"} />
-          </Stack>
+          <StatGrid>
+            <Stat label="Ad Orders" value={(s.total_ad_orders || 0).toLocaleString()} />
+            <Stat label="Ad Delivery Rate" value={s.ad_delivery_rate_pct != null ? `${s.ad_delivery_rate_pct}%` : "—"} sub={s.organic_delivery_rate_pct != null ? `organic: ${s.organic_delivery_rate_pct}%` : ""} tone={s.ad_delivery_rate_pct != null && s.organic_delivery_rate_pct != null && s.ad_delivery_rate_pct < s.organic_delivery_rate_pct ? "warn" : "good"} />
+            <Stat label="Returned" value={(s.total_ad_return || 0).toLocaleString()} tone="bad" />
+            <Stat label="RTO" value={(s.total_ad_rto || 0).toLocaleString()} tone="warn" />
+            <Stat label="Claims" value={(s.total_ad_claim || 0).toLocaleString()} />
+            <Stat label="Profit from Ad Orders" value={fmt(s.total_ad_net_profit)} tone={s.total_ad_net_profit >= 0 ? "good" : "bad"} />
+            <Stat label="Total Ads Spend" value={fmt(s.total_ads_spend)} sub={s.roi_pct != null ? `ROI ${s.roi_pct}%` : "no spend recorded"} />
+          </StatGrid>
 
-          <Typography sx={{ fontSize: 11, color: "#94A3B8" }}>
+          <Typography sx={{ fontSize: 11, color: C.faint }}>
             Ads spend is only available in aggregate — Meesho's Ads Cost export has no SKU/catalog link, so it can't be split per SKU.
             "Profit from Ad Orders" is computed the same way as the SKU Analysis tab, restricted to orders sourced through ads.
           </Typography>
 
           {/* Monthly trend */}
           {chartDataset.length > 1 && (
-            <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3, borderColor: "#E2E8F0" }}>
-              <Typography sx={{ fontWeight: 700, fontSize: 14, mb: 0.5 }}>Ads Profit vs Spend — Monthly Trend</Typography>
-              <Typography sx={{ fontSize: 12, color: "#94A3B8", mb: 1.5 }}>Green = profit earned from ad orders · Red = ad spend · Net benefit is the gap</Typography>
+            <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3, borderColor: C.line }}>
+              <Typography sx={{ fontWeight: 600, fontSize: 14, mb: 0.5 }}>Ads Profit vs Spend — Monthly Trend</Typography>
+              <Typography sx={{ fontSize: 12, color: C.faint, mb: 1.5 }}>Green = profit earned from ad orders · Red = ad spend · Net benefit is the gap</Typography>
               <AppBarChart
                 dataset={chartDataset}
                 indexKey="month"
                 series={[
-                  { dataKey: "Ad Profit", label: "Ad Profit", color: C.green },
-                  { dataKey: "Ads Spend", label: "Ads Spend", color: C.red },
-                  { dataKey: "Net Benefit", label: "Net Benefit", color: C.blue },
+                  { dataKey: "Ad Profit", label: "Ad Profit", color: C.good },
+                  { dataKey: "Ads Spend", label: "Ads Spend", color: C.bad },
+                  { dataKey: "Net Benefit", label: "Net Benefit", color: C.info },
                 ]}
                 valueFormatter={fmt}
                 height={260}
-              />
+ />
             </Paper>
           )}
 
           {/* Campaign spend breakdown */}
           {campaigns.length > 0 && (
-            <Paper variant="outlined" sx={{ borderRadius: 3, borderColor: "#E2E8F0", overflow: "hidden" }}>
-              <Box sx={{ px: 2.5, py: 1.5, borderBottom: "1px solid #E2E8F0" }}>
-                <Typography sx={{ fontWeight: 700, fontSize: 14 }}>Spend by Campaign</Typography>
-                <Typography sx={{ fontSize: 11, color: "#94A3B8" }}>Top {campaigns.length} campaigns by total cost — no SKU link available in Meesho's export</Typography>
+            <Paper variant="outlined" sx={{ borderRadius: 3, borderColor: C.line, overflow: "hidden" }}>
+              <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${C.line}` }}>
+                <Typography sx={{ fontWeight: 600, fontSize: 14 }}>Spend by Campaign</Typography>
+                <Typography sx={{ fontSize: 11, color: C.faint }}>Top {campaigns.length} campaigns by total cost — no SKU link available in Meesho's export</Typography>
               </Box>
               <TableContainer sx={{ maxHeight: 260 }}>
                 <Table size="small" stickyHeader>
                   <TableHead>
                     <TableRow>
                       {["Campaign ID", "Entries", "Total Cost"].map((h, i) => (
-                        <TableCell key={h} sx={{ fontWeight: 700, fontSize: 11, color: "#64748B", bgcolor: "#F8FAFC", textAlign: i === 2 ? "right" : "left" }}>{h}</TableCell>
+                        <TableCell key={h} sx={{ fontWeight: 600, fontSize: 11, color: C.muted, bgcolor: C.subtle, textAlign: i === 2 ? "right" : "left" }}>{h}</TableCell>
                       ))}
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {campaigns.map(c => (
                       <TableRow key={c.campaign_id} hover>
-                        <TableCell sx={{ fontFamily: "monospace", fontSize: 12 }}>{c.campaign_id}</TableCell>
-                        <TableCell sx={{ fontSize: 12, color: "#64748B" }}>{c.entries}</TableCell>
-                        <TableCell sx={{ textAlign: "right", fontFamily: "monospace", fontWeight: 700, color: C.red }}>{fmt(c.total_cost)}</TableCell>
+                        <TableCell sx={{ fontFamily: MONO, fontSize: 12 }}>{c.campaign_id}</TableCell>
+                        <TableCell sx={{ fontSize: 12, color: C.muted }}>{c.entries}</TableCell>
+                        <TableCell sx={{ textAlign: "right", fontFamily: MONO, fontWeight: 600, color: C.bad }}>{fmt(c.total_cost)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -254,26 +237,26 @@ export function AdsAnalysisTab() {
               Per-SKU Ad Performance — {results.length} of {s.sku_count || 0} SKUs
             </Typography>
             <Stack direction="row" spacing={1} alignItems="center">
-              <input
+              <Input
                 value={search} onChange={e => setSearch(e.target.value)} placeholder="Search SKU or parent…"
-                style={{ padding: "7px 12px", borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 12, width: 220, fontFamily: "inherit" }}
-              />
+ size="sm" style={{ width: 220 }}
+ />
             </Stack>
           </Stack>
 
-          <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: "#E2E8F0" }}>
+          <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: C.line }}>
             <Table size="small">
               <TableHead>
                 <TableRow sx={{ bgcolor: "#F8FAFC" }}>
-                  <TableCell sx={{ fontWeight: 700, fontSize: 11, color: "#64748B", py: 1.5 }}>SKU</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: 11, color: C.muted, py: 1.5 }}>SKU</TableCell>
                   {SORT_OPTIONS.map((opt, i) => (
                     <TableCell key={opt.key} onClick={() => toggleSort(opt.key)}
-                      sx={{ fontWeight: 700, fontSize: 11, color: sortKey === opt.key ? C.orange : "#64748B", py: 1.5, textAlign: "right", cursor: "pointer", userSelect: "none", whiteSpace: "nowrap" }}>
+                      sx={{ fontWeight: 600, fontSize: 11, color: sortKey === opt.key ? C.brand : C.muted, py: 1.5, textAlign: "right", cursor: "pointer", userSelect: "none", whiteSpace: "nowrap" }}>
                       {opt.label}{sortKey === opt.key ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
                     </TableCell>
                   ))}
-                  <TableCell sx={{ fontWeight: 700, fontSize: 11, color: "#64748B", py: 1.5, textAlign: "right" }}>Organic Avg/pc</TableCell>
-                  <TableCell sx={{ fontWeight: 700, fontSize: 11, color: "#64748B", py: 1.5 }}>Recommendation</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: 11, color: C.muted, py: 1.5, textAlign: "right" }}>Organic Avg/pc</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: 11, color: C.muted, py: 1.5 }}>Recommendation</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -285,35 +268,35 @@ export function AdsAnalysisTab() {
                     <TableRow key={r.sku_id} hover>
                       <TableCell sx={{ py: 1.25 }}>
                         <Chip label={r.sku_id} size="small" sx={{
-                          fontFamily: "monospace", fontWeight: 700, fontSize: 12,
-                          bgcolor: "#FFF7ED", color: "#C2410C", border: "1px solid #FED7AA", maxWidth: 220,
+                          fontFamily: MONO, fontWeight: 600, fontSize: 12,
+                          bgcolor: C.warnSoft, color: C.warn, border: `1px solid ${C.warnLine}`, maxWidth: 220,
                           "& .MuiChip-label": { overflow: "hidden", textOverflow: "ellipsis" },
                         }} />
-                        {r.parent_sku && <Typography sx={{ fontSize: 11, color: "#94A3B8", mt: 0.3 }}>↳ {r.parent_sku}</Typography>}
+                        {r.parent_sku && <Typography sx={{ fontSize: 11, color: C.faint, mt: 0.3 }}>↳ {r.parent_sku}</Typography>}
                       </TableCell>
                       <TableCell sx={{ textAlign: "right" }}>
                         <Stack direction="row" spacing={0.5} justifyContent="flex-end" useFlexGap sx={{ flexWrap: "wrap" }}>
-                          <OrderBadge icon="📦" count={r.order_count} color={C.blue} bg={C.blueLight} border="#BFDBFE" />
-                          <OrderBadge icon="✅" count={r.delivered_count} color={C.green} bg={C.greenLight} border={C.greenBorder} />
-                          <OrderBadge icon="↩" count={r.return_count} color={C.red} bg={C.redLight} border={C.redBorder} />
-                          <OrderBadge icon="🔄" count={r.rto_count} color={C.amber} bg={C.amberLight} border="#FDE68A" />
-                          <OrderBadge icon="⚠" count={r.claim_count} color="#7C3AED" bg="#F5F3FF" border="#DDD6FE" />
+                          <OrderBadge icon="inventory" count={r.order_count} color={C.info} bg={C.infoSoft} border={C.infoLine} />
+                          <OrderBadge icon="checkCircle" count={r.delivered_count} color={C.good} bg={C.goodSoft} border={C.goodLine} />
+                          <OrderBadge icon="returns" count={r.return_count} color={C.bad} bg={C.badSoft} border={C.badLine} />
+                          <OrderBadge icon="refresh" count={r.rto_count} color={C.warn} bg={C.warnSoft} border={C.warnLine} />
+                          <OrderBadge icon="alert" count={r.claim_count} color={C.brand} bg={C.brandSoft} border={C.brandLine} />
                         </Stack>
                       </TableCell>
                       <TableCell><ProfitCell value={r.avg_profit_per_piece} /></TableCell>
-                      <TableCell sx={{ textAlign: "right", fontFamily: "monospace", fontSize: 13 }}>{r.delivered_count}</TableCell>
+                      <TableCell sx={{ textAlign: "right", fontFamily: MONO, fontSize: 13 }}>{r.delivered_count}</TableCell>
                       <TableCell>
                         <Box sx={{ textAlign: "right" }}>
                           <Chip
                             label={`${r.net_profit >= 0 ? "+" : ""}${fmt(r.net_profit)}`}
                             size="small"
                             sx={{
-                              fontFamily: "monospace", fontWeight: 800, fontSize: 12,
-                              bgcolor: r.net_profit >= 0 ? "#ECFDF5" : "#FFF1F2",
-                              color: r.net_profit >= 0 ? C.green : C.red,
-                              border: `1px solid ${r.net_profit >= 0 ? C.greenBorder : C.redBorder}`,
+                              fontFamily: MONO, fontWeight: 600, fontSize: 12,
+                              bgcolor: r.net_profit >= 0 ? C.goodSoft : C.badSoft,
+                              color: r.net_profit >= 0 ? C.good : C.bad,
+                              border: `1px solid ${r.net_profit >= 0 ? C.goodLine : C.badLine}`,
                             }}
-                          />
+ />
                         </Box>
                       </TableCell>
                       <TableCell>
@@ -323,8 +306,8 @@ export function AdsAnalysisTab() {
                       </TableCell>
                       <TableCell>
                         {rec ? (
-                          <Chip label={rec.label} size="small" sx={{ bgcolor: rec.bg, color: rec.color, border: `1px solid ${rec.border}`, fontWeight: 700, fontSize: 11 }} />
-                        ) : <Typography sx={{ fontSize: 11, color: "#CBD5E1" }}>—</Typography>}
+                          <Chip label={rec.label} size="small" sx={{ bgcolor: rec.bg, color: rec.color, border: `1px solid ${rec.border}`, fontWeight: 600, fontSize: 11 }} />
+                        ) : <Typography sx={{ fontSize: 11, color: C.lineStrong }}>—</Typography>}
                       </TableCell>
                     </TableRow>
                   );

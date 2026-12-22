@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { API, C, S, btn } from "../../App";
-import { CircularProgress } from "@mui/material";
+import { Button, C, Card, Input, Loading, MONO, R } from "../../ui";
+import { API } from "../../lib/apiBase";
 
 /*
  * "Link to parent" for a SKU that has no parent on SKU Pricing — from the
@@ -12,8 +12,8 @@ export function ParentLinkButton({ businessId, businessName, sku, onLinked, comp
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={(e) => { e.stopPropagation(); setOpen(true); }} title={`Link ${sku} to a parent on SKU Pricing`}
-        style={{ ...btn("ghostOrange", "sm"), padding: compact ? "3px 9px" : undefined, whiteSpace: "nowrap" }}>🔗 Link to parent</button>
+      <Button icon="link" onClick={(e) => { e.stopPropagation(); setOpen(true); }} title={`Link ${sku} to a parent on SKU Pricing`}
+ variant="soft" size="sm">Link to parent</Button>
       {open && <ParentLinkDialog businessId={businessId} businessName={businessName} sku={sku}
         onClose={() => setOpen(false)} onLinked={(p) => { setOpen(false); onLinked?.(p); }} />}
     </>
@@ -59,46 +59,46 @@ function ParentLinkDialog({ businessId, businessName, sku, onClose, onLinked }) 
   return (
     <div role="dialog" aria-modal="true" aria-label={`Link ${sku} to a parent`} onClick={(e) => { e.stopPropagation(); onClose(); }}
       style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(15,23,42,.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ ...S.card, width: "100%", maxWidth: 460, padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
+      <Card onClick={(e) => e.stopPropagation()} as="div" style={{ width: "100%", maxWidth: 460, display: "flex", flexDirection: "column", gap: 12 }}>
         <div>
-          <div style={{ fontSize: 16, fontWeight: 900, color: C.gray900 }}>Link to a parent</div>
-          <div style={{ fontSize: 12.5, color: C.gray500, marginTop: 2, wordBreak: "break-all" }}>
-            <b style={{ fontFamily: "monospace", color: C.gray800 }}>{sku}</b> · {businessName}
+          <div style={{ fontSize: 16, fontWeight: 700, color: C.ink }}>Link to a parent</div>
+          <div style={{ fontSize: 13, color: C.muted, marginTop: 2, wordBreak: "break-all" }}>
+            <b style={{ fontFamily: MONO, color: C.ink }}>{sku}</b> · {businessName}
           </div>
         </div>
-        {!d && !err && <div style={{ display: "flex", justifyContent: "center", padding: 16 }}><CircularProgress size={22} style={{ color: C.orange }} /></div>}
+        {!d && !err && <Loading />}
         {d && (
           <>
             {d.suggestions.length > 0 && (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 800, color: C.gray500, textTransform: "uppercase", letterSpacing: ".04em" }}>Looks like</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>Looks like</span>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {d.suggestions.map((s) => (
                     <button key={s.item_id} onClick={() => setPick(s.item_id)} aria-pressed={pick === s.item_id}
-                      style={{ padding: "6px 10px", borderRadius: 999, fontSize: 12.5, fontWeight: 700, fontFamily: "inherit", cursor: "pointer",
-                        border: `1.5px solid ${pick === s.item_id ? C.orange : C.gray200}`, background: pick === s.item_id ? C.orangeLight : C.white,
-                        color: pick === s.item_id ? C.orange : C.gray700 }}>{s.item_id}</button>
+                      style={{ padding: "6px 10px", borderRadius: R.full, fontSize: 13, fontWeight: 600, cursor: "pointer",
+                        border: `1px solid ${pick === s.item_id ? C.brand : C.line}`, background: pick === s.item_id ? C.brandSoft : C.surface,
+                        color: pick === s.item_id ? C.brand : C.ink2 }}>{s.item_id}</button>
                   ))}
                 </div>
               </div>
             )}
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 11.5, fontWeight: 800, color: C.gray500, textTransform: "uppercase", letterSpacing: ".04em" }}>
+            <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12, fontWeight: 600, color: C.muted }}>
               Parent on SKU Pricing ({d.parents.length})
-              <input list="parent-link-options" value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Type to search parents…" autoFocus
-                style={{ ...S.inp, textTransform: "none", letterSpacing: 0, fontWeight: 600 }} />
+              <Input list="parent-link-options" value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Type to search parents…" autoFocus
+ style={{ textTransform: "none" }} />
               <datalist id="parent-link-options">{d.parents.map((p) => <option key={p} value={p} />)}</datalist>
             </label>
-            {pick && !known && <div style={{ fontSize: 12.5, color: C.amber, fontWeight: 700 }}>No parent called “{pick}” — pick one from the list, or make it on SKU Pricing first.</div>}
-            <div style={{ fontSize: 12, color: C.gray500 }}>As on SKU Pricing, the SKU then takes the parent's price.</div>
+            {pick && !known && <div style={{ fontSize: 13, color: C.warn, fontWeight: 600 }}>No parent called “{pick}” — pick one from the list, or make it on SKU Pricing first.</div>}
+            <div style={{ fontSize: 12, color: C.muted }}>As on SKU Pricing, the SKU then takes the parent's price.</div>
           </>
         )}
-        {err && <div role="alert" style={{ color: C.red, fontWeight: 700, fontSize: 13 }}>✕ {err}</div>}
+        {err && <div role="alert" style={{ color: C.bad, fontWeight: 600, fontSize: 13 }}>{err}</div>}
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-          <button onClick={onClose} style={btn("ghost", "sm")}>Cancel</button>
-          <button onClick={link} disabled={!known || busy} style={{ ...btn("primary", "sm"), opacity: !known || busy ? 0.5 : 1 }}>
-            {busy ? "Linking…" : "Link"}</button>
+          <Button onClick={onClose} size="sm">Cancel</Button>
+          <Button onClick={link} disabled={!known || busy} variant="primary" size="sm">
+            {busy ? "Linking…" : "Link"}</Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

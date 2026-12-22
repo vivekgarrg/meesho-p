@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { withPlatformSplit } from '../Flipkart/FlipkartShared';
+import { Badge, C, MONO, R, SHADOW, Spinner, fmt, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
+import { withPlatformSplit } from "../shared/Platform";
 import { FlipkartSkuAnalysis } from '../Flipkart/FlipkartSkuAnalysis';
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import LinearProgress from "@mui/material/LinearProgress";
-import CircularProgress from "@mui/material/CircularProgress";
 import TextField from "@mui/material/TextField";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -25,7 +26,6 @@ import Collapse from "@mui/material/Collapse";
 import { DataGrid } from "@mui/x-data-grid";
 import { AppBarChart } from "../Charts/AppBarChart";
 import { AppPieChart } from "../Charts/AppPieChart";
-import { API, fmt, useIsMobile } from "../../App";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 import { useBusiness } from "../../contexts/BusinessContext";
 import { useCombinedView } from "../../contexts/CombinedViewContext";
@@ -45,25 +45,24 @@ const pct = (n, d) => d > 0 ? Math.round(n / d * 100) : 0;
 // ── Design tokens ─────────────────────────────────────────────────────────────
 const DS = {
   card: {
-    background: "#fff",
-    border: "1px solid #E8EDF3",
-    borderRadius: "14px",
-    boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
+    background: C.surface,
+    border: `1px solid ${C.line}`,
+    borderRadius: R.lg,
   },
   label: {
-    fontSize: 10, fontWeight: 700,
-    textTransform: "uppercase", letterSpacing: "0.08em", color: "#94A3B8",
+    fontSize: 11, fontWeight: 600,
+    color: C.faint,
   },
 };
 
 const STATUS = {
-  delivered: { icon: "✅", color: "#059669", bg: "#ECFDF5", border: "#A7F3D0", label: "Delivered" },
-  return: { icon: "↩", color: "#DC2626", bg: "#FFF1F2", border: "#FECDD3", label: "Return" },
-  rto: { icon: "🔄", color: "#D97706", bg: "#FFFBEB", border: "#FDE68A", label: "RTO" },
-  exchange: { icon: "🔁", color: "#2563EB", bg: "#EFF6FF", border: "#BFDBFE", label: "Exchange" },
-  claim: { icon: "⚠", color: "#7C3AED", bg: "#F5F3FF", border: "#DDD6FE", label: "Claim" },
-  other: { icon: "⊘", color: "#64748B", bg: "#F8FAFC", border: "#E2E8F0", label: "Other" },
-  shipped: { icon: "🚚", color: "#2563EB", bg: "#EFF6FF", border: "#BFDBFE", label: "Shipped (provisional)" },
+  delivered: { icon: "checkCircle", color: C.good, bg: C.goodSoft, border: C.goodLine, label: "Delivered" },
+  return: { icon: "returns", color: C.bad, bg: C.badSoft, border: C.badLine, label: "Return" },
+  rto: { icon: "refresh", color: C.warn, bg: C.warnSoft, border: C.warnLine, label: "RTO" },
+  exchange: { icon: "refresh", color: C.info, bg: C.infoSoft, border: C.infoLine, label: "Exchange" },
+  claim: { icon: "alert", color: C.brand, bg: C.brandSoft, border: C.brandLine, label: "Claim" },
+  other: { icon: "⊘", color: C.muted, bg: C.subtle, border: C.line, label: "Other" },
+  shipped: { icon: "truck", color: C.info, bg: C.infoSoft, border: C.infoLine, label: "Shipped (provisional)" },
 };
 
 // ── Reusable atoms ─────────────────────────────────────────────────────────────
@@ -78,12 +77,12 @@ function PLChip({ value, large }) {
       label={`${pos ? "+" : ""}${fmt(value)}`}
       size="small"
       sx={{
-        fontFamily: "monospace", fontWeight: 800, fontSize: large ? 14 : 12,
-        bgcolor: pos ? "#ECFDF5" : "#FFF1F2",
-        color: pos ? "#059669" : "#E11D48",
-        border: `1px solid ${pos ? "#A7F3D0" : "#FECDD3"}`,
+        fontFamily: MONO, fontWeight: 600, fontSize: large ? 14 : 12,
+        bgcolor: pos ? C.goodSoft : C.badSoft,
+        color: pos ? C.good : C.bad,
+        border: `1px solid ${pos ? C.goodLine : C.badLine}`,
       }}
-    />
+ />
   );
 }
 
@@ -101,13 +100,13 @@ function MonthFilter({ months, selMonth, onSelect }) {
         {/* All time */}
         <Chip label="All time" size="small" onClick={() => onSelect(null, {})}
           sx={{
-            borderRadius: "8px", fontWeight: selMonth === null ? 700 : 500, fontSize: 12,
-            bgcolor: selMonth === null ? "#1E3A5F" : "transparent",
-            color: selMonth === null ? "#fff" : "#64748B",
-            border: selMonth === null ? "1.5px solid #1E3A5F" : "1px solid #E2E8F0",
+            borderRadius: R.md, fontWeight: selMonth === null ? 600 : 500, fontSize: 12,
+            bgcolor: selMonth === null ? C.info : "transparent",
+            color: selMonth === null ? C.onBrand : C.muted,
+            border: selMonth === null ? `1px solid ${C.info}` : `1px solid ${C.line}`,
           }} />
 
-        <Box sx={{ width: 1, height: 18, bgcolor: "#E2E8F0", mx: 0.5 }} />
+        <Box sx={{ width: 1, height: 18, bgcolor: C.line, mx: 0.5 }} />
 
         {/* Month chips */}
         {months.slice(0, 12).map(m => {
@@ -115,10 +114,10 @@ function MonthFilter({ months, selMonth, onSelect }) {
           return (
             <Chip key={m} label={fmtShort(m)} size="small" onClick={() => onSelect(m, toRange(m))}
               sx={{
-                borderRadius: "8px", fontWeight: active ? 700 : 400, fontSize: 12,
-                bgcolor: active ? "#2563EB" : "transparent",
-                color: active ? "#fff" : "#475569",
-                border: active ? "1.5px solid #2563EB" : "1px solid #E2E8F0",
+                borderRadius: R.md, fontWeight: active ? 600 : 400, fontSize: 12,
+                bgcolor: active ? C.info : "transparent",
+                color: active ? C.onBrand : C.ink2,
+                border: active ? `1px solid ${C.info}` : `1px solid ${C.line}`,
               }} />
           );
         })}
@@ -126,10 +125,10 @@ function MonthFilter({ months, selMonth, onSelect }) {
         <Chip label={`Custom${showCustom ? " ▲" : " ▼"}`} size="small"
           onClick={() => setShowCustom(s => !s)}
           sx={{
-            borderRadius: "8px", fontSize: 12,
-            bgcolor: showCustom ? "#EFF6FF" : "transparent",
-            color: showCustom ? "#2563EB" : "#64748B",
-            border: `1px solid ${showCustom ? "#2563EB" : "#E2E8F0"}`,
+            borderRadius: R.md, fontSize: 12,
+            bgcolor: showCustom ? C.infoSoft : "transparent",
+            color: showCustom ? C.info : C.muted,
+            border: `1px solid ${showCustom ? C.info : C.line}`,
           }} />
       </Box>
 
@@ -137,14 +136,14 @@ function MonthFilter({ months, selMonth, onSelect }) {
         <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", mt: 1.5, flexWrap: "wrap" }}>
           <Typography variant="caption" color="text.secondary">From</Typography>
           <TextField size="small" type="date" value={cf} onChange={e => setCf(e.target.value)}
-            sx={{ width: 150, "& .MuiOutlinedInput-root": { borderRadius: "8px", fontSize: 13 } }} />
+            sx={{ width: 150, "& .MuiOutlinedInput-root": { borderRadius: R.md, fontSize: 13 } }} />
           <Typography variant="caption" color="text.secondary">→</Typography>
           <TextField size="small" type="date" value={ct} onChange={e => setCt(e.target.value)}
-            sx={{ width: 150, "& .MuiOutlinedInput-root": { borderRadius: "8px", fontSize: 13 } }} />
+            sx={{ width: 150, "& .MuiOutlinedInput-root": { borderRadius: R.md, fontSize: 13 } }} />
           <Button size="small" variant="contained" disableElevation
             disabled={!cf || !ct}
             onClick={() => { if (cf && ct) { onSelect("custom", { date_from: cf, date_to: ct }); setShowCustom(false); } }}
-            sx={{ borderRadius: "8px", textTransform: "none", fontWeight: 600 }}>
+            sx={{ borderRadius: R.md, textTransform: "none", fontWeight: 500 }}>
             Apply
           </Button>
         </Box>
@@ -186,10 +185,10 @@ function MetricsPanel({ data, filterLabel, profitSummary, combinedCount, flipkar
 
   const statusCards = [
     { ...STATUS.delivered, count: nDel, rate: pct(nDel, nTotal), value: delPft },
-    { ...STATUS.return, count: nRet, rate: pct(nRet, nTotal), value: retLoss, color: retLoss >= 0 ? "#64748B" : "#DC2626" },
-    { ...STATUS.rto, count: nRTO, rate: pct(nRTO, nTotal), value: rtoLoss, color: rtoLoss >= 0 ? "#64748B" : "#D97706" },
-    ...(nExchange > 0 ? [{ ...STATUS.exchange, count: nExchange, rate: pct(nExchange, nTotal), value: exchNet, color: exchNet >= 0 ? "#64748B" : "#2563EB" }] : []),
-    { ...STATUS.claim, count: nClaim, rate: pct(nClaim, nTotal), value: claimLoss, color: claimLoss >= 0 ? "#059669" : "#7C3AED" },
+    { ...STATUS.return, count: nRet, rate: pct(nRet, nTotal), value: retLoss, color: retLoss >= 0 ? C.muted : C.bad },
+    { ...STATUS.rto, count: nRTO, rate: pct(nRTO, nTotal), value: rtoLoss, color: rtoLoss >= 0 ? C.muted : C.warn },
+    ...(nExchange > 0 ? [{ ...STATUS.exchange, count: nExchange, rate: pct(nExchange, nTotal), value: exchNet, color: exchNet >= 0 ? C.muted : C.info }] : []),
+    { ...STATUS.claim, count: nClaim, rate: pct(nClaim, nTotal), value: claimLoss, color: claimLoss >= 0 ? C.good : C.brand },
     ...(nOther > 0 ? [{ ...STATUS.other, count: nOther, rate: pct(nOther, nTotal), value: otherNet }] : []),
   ];
 
@@ -205,42 +204,42 @@ function MetricsPanel({ data, filterLabel, profitSummary, combinedCount, flipkar
         background: pos
           ? "linear-gradient(135deg,#ECFDF5 0%,#F0FDF4 60%,#fff 100%)"
           : "linear-gradient(135deg,#FFF1F2 0%,#FFF5F5 60%,#fff 100%)",
-        border: `1.5px solid ${pos ? "#A7F3D0" : "#FECDD3"}`,
+        border: `1px solid ${pos ? C.goodLine : C.badLine}`,
         p: 3, display: "flex", flexWrap: "wrap", gap: 3, alignItems: "center",
       }}>
         <Box sx={{ minWidth: 200 }}>
-          <Typography sx={{ ...DS.label, color: pos ? "#059669" : "#DC2626", mb: 1 }}>
+          <Typography sx={{ ...DS.label, color: pos ? C.good : C.bad, mb: 1 }}>
             Net P&L · {filterLabel}
             {combinedCount > 0 && (
               <Chip size="small" label={`🧩 combined · ${combinedCount} businesses`} sx={{
-                ml: 1, fontSize: 10.5, fontWeight: 800, height: 20,
-                bgcolor: "#FFF7ED", color: "#C2410C", border: "1px solid #FDBA74",
+                ml: 1, fontSize: 11, fontWeight: 600, height: 20,
+                bgcolor: C.warnSoft, color: C.warn, border: `1px solid ${C.warnLine}`,
               }} />
             )}
           </Typography>
-          <Typography sx={{ fontFamily: "monospace", fontWeight: 900, fontSize: 44, lineHeight: 1, color: pos ? "#059669" : "#E11D48" }}>
+          <Typography sx={{ fontFamily: MONO, fontWeight: 700, fontSize: 44, lineHeight: 1, color: pos ? C.good : C.bad }}>
             {pos ? "+" : ""}{fmt(netPL)}
           </Typography>
           <Box sx={{ display: "flex", gap: 1, mt: 1.5, flexWrap: "wrap" }}>
             <Chip size="small"
               label={pos ? "✅ Profitable period" : "❌ Loss period"}
-              sx={{ bgcolor: pos ? "#D1FAE5" : "#FEE2E2", color: pos ? "#065F46" : "#991B1B", fontWeight: 700, border: "none" }} />
+              sx={{ bgcolor: pos ? C.goodLine : C.badSoft, color: pos ? C.good : C.bad, fontWeight: 600, border: "none" }} />
             {nProfit > 0 && <Chip size="small" label={`${nProfit} profitable SKUs`} color="success" variant="outlined" />}
             {nLoss > 0 && <Chip size="small" label={`${nLoss} in loss`} color="error" variant="outlined" />}
           </Box>
         </Box>
 
-        <Box sx={{ width: 1, bgcolor: pos ? "#A7F3D0" : "#FECDD3", alignSelf: "stretch", display: { xs: "none", sm: "block" } }} />
+        <Box sx={{ width: 1, bgcolor: pos ? C.goodLine : C.badLine, alignSelf: "stretch", display: { xs: "none", sm: "block" } }} />
 
         <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
           {[
-            { label: "Settled Orders", value: nTotal.toLocaleString(), color: "#1E3A5F" },
-            { label: "Gross Revenue", value: fmt(ps.gross_revenue ?? 0), color: "#334155" },
-            { label: "Order Net P&L", value: fmt(orderNetPL), color: orderNetPL >= 0 ? "#059669" : "#DC2626" },
+            { label: "Settled Orders", value: nTotal.toLocaleString(), color: C.info },
+            { label: "Gross Revenue", value: fmt(ps.gross_revenue ?? 0), color: C.ink2 },
+            { label: "Order Net P&L", value: fmt(orderNetPL), color: orderNetPL >= 0 ? C.good : C.bad },
           ].map(({ label, value, color }) => (
             <Box key={label}>
               <Typography sx={DS.label}>{label}</Typography>
-              <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 20, color, mt: 0.5 }}>{value}</Typography>
+              <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 20, color, mt: 0.5 }}>{value}</Typography>
             </Box>
           ))}
         </Box>
@@ -253,20 +252,19 @@ function MetricsPanel({ data, filterLabel, profitSummary, combinedCount, flipkar
           {shownCards.map(({ icon, label, count, rate, value, color, bg, border }) => (
             <Box key={label} sx={{
               flex: "1 1 120px", bgcolor: bg,
-              border: `1px solid ${border}`, borderRadius: "12px", p: 1.75,
-              transition: "box-shadow 0.15s",
+              border: `1px solid ${border}`, borderRadius: R.lg, p: 1.75,
               "&:hover": { boxShadow: "0 4px 12px rgba(0,0,0,0.08)" },
             }}>
               <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1 }}>
-                <Typography sx={{ fontSize: 18 }}>{icon}</Typography>
+                <Typography sx={{ fontSize: 20 }}>{icon}</Typography>
                 <Chip label={`${rate}%`} size="small"
-                  sx={{ fontSize: 10, fontWeight: 700, height: 18, bgcolor: "rgba(255,255,255,0.7)", color: "#475569" }} />
+                  sx={{ fontSize: 11, fontWeight: 600, height: 18, bgcolor: "rgba(255,255,255,0.7)", color: C.ink2 }} />
               </Box>
-              <Typography sx={{ ...DS.label, color: "#64748B", mb: 0.5 }}>{label}</Typography>
-              <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 18, color, lineHeight: 1.1 }}>
+              <Typography sx={{ ...DS.label, color: C.muted, mb: 0.5 }}>{label}</Typography>
+              <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 20, color, lineHeight: 1.1 }}>
                 {value >= 0 ? "+" : ""}{fmt(value)}
               </Typography>
-              <Typography sx={{ fontSize: 11, color: "#94A3B8", mt: 0.5 }}>{count.toLocaleString()} orders</Typography>
+              <Typography sx={{ fontSize: 11, color: C.faint, mt: 0.5 }}>{count.toLocaleString()} orders</Typography>
             </Box>
           ))}
         </Box>
@@ -277,22 +275,22 @@ function MetricsPanel({ data, filterLabel, profitSummary, combinedCount, flipkar
         <SectionLabel>Order Outcome Rates · {nTotal.toLocaleString()} total settled</SectionLabel>
         <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
           {[
-            { label: "✅ Delivered", p: pct(nDel, nTotal), count: nDel, color: "#059669" },
-            { label: "↩ Return", p: pct(nRet, nTotal), count: nRet, color: "#DC2626" },
-            ...(flipkart ? [] : [{ label: "🔄 Pure RTO", p: pct(nRTO, nTotal), count: nRTO, color: "#D97706" }]),
-            ...(nExchange > 0 ? [{ label: "🔁 Exchange", p: pct(nExchange, nTotal), count: nExchange, color: "#2563EB" }] : []),
-            ...(flipkart ? [] : [{ label: "⚠ Claims", p: pct(nClaim, nTotal), count: nClaim, color: "#7C3AED" }]),
+            { label: "Delivered", p: pct(nDel, nTotal), count: nDel, color: C.good },
+            { label: "Return", p: pct(nRet, nTotal), count: nRet, color: C.bad },
+            ...(flipkart ? [] : [{ label: "Pure RTO", p: pct(nRTO, nTotal), count: nRTO, color: C.warn }]),
+            ...(nExchange > 0 ? [{ label: "Exchange", p: pct(nExchange, nTotal), count: nExchange, color: C.info }] : []),
+            ...(flipkart ? [] : [{ label: "Claims", p: pct(nClaim, nTotal), count: nClaim, color: C.brand }]),
           ].map(r => (
             <Box key={r.label} sx={{ flex: "1 1 160px" }}>
               <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", mb: 0.75 }}>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, color: "#475569" }}>{r.label}</Typography>
+                <Typography sx={{ fontSize: 12, fontWeight: 500, color: C.ink2 }}>{r.label}</Typography>
                 <Box>
-                  <Typography component="span" sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 14, color: r.color }}>{r.p}%</Typography>
-                  <Typography component="span" sx={{ fontSize: 11, color: "#94A3B8", ml: 0.5 }}>({r.count})</Typography>
+                  <Typography component="span" sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 14, color: r.color }}>{r.p}%</Typography>
+                  <Typography component="span" sx={{ fontSize: 11, color: C.faint, ml: 0.5 }}>({r.count})</Typography>
                 </Box>
               </Box>
               <LinearProgress variant="determinate" value={r.p}
-                sx={{ height: 8, borderRadius: 99, bgcolor: "#F1F5F9", "& .MuiLinearProgress-bar": { bgcolor: r.color, borderRadius: 99 } }} />
+                sx={{ height: 8, borderRadius: R.full, bgcolor: C.sunken, "& .MuiLinearProgress-bar": { bgcolor: r.color, borderRadius: R.full } }} />
             </Box>
           ))}
         </Box>
@@ -344,26 +342,26 @@ function SkuPauseCell({ row, pauses }) {
     return (
       <Box sx={{ display: "flex", flexDirection: "column", gap: 0.4, alignItems: "flex-start" }}>
         <Tooltip title={st.byParent ? `Paused with its product ${row.parent_item_id || ""}` : (st.info?.note || "Paused")}>
-          <Chip label={st.byParent ? "⏸ Product paused" : "⏸ Paused"} size="small" sx={{ bgcolor: "#475569", color: "#fff", fontWeight: 700, fontSize: 11 }} />
+          <Chip label={st.byParent ? "⏸ Product paused" : "⏸ Paused"} size="small" sx={{ bgcolor: C.ink2, color: C.onBrand, fontWeight: 600, fontSize: 11 }} />
         </Tooltip>
         {pauses.can && !st.byParent && (
           <Button size="small" onClick={(e) => { e.stopPropagation(); pauses.ask(row, false); }}
-            sx={{ fontSize: 11, fontWeight: 800, p: "0 6px", minWidth: 0, textTransform: "none", color: "#059669" }}>▶ Resume</Button>
+            sx={{ fontSize: 11, fontWeight: 600, p: "0 6px", minWidth: 0, textTransform: "none", color: C.good }}>Resume</Button>
         )}
       </Box>
     );
   }
-  if (!pauses.can) return <Typography sx={{ fontSize: 12, color: "#059669", fontWeight: 700 }}>● Live</Typography>;
+  if (!pauses.can) return <Typography sx={{ fontSize: 12, color: C.good, fontWeight: 600 }}>● Live</Typography>;
   if (!row.parent_item_id) {
     return <Tooltip title="Not on the Listing Hub: link this SKU to a parent on SKU Pricing first">
-      <Typography sx={{ fontSize: 11.5, color: "#94A3B8" }}>No parent</Typography></Tooltip>;
+      <Typography sx={{ fontSize: 12, color: C.faint }}>No parent</Typography></Tooltip>;
   }
   const loss = Number(row.net_profit) < 0;
   return (
     <Button size="small" variant={loss ? "contained" : "outlined"} onClick={(e) => { e.stopPropagation(); pauses.ask(row, true); }}
-      sx={{ fontSize: 11.5, fontWeight: 800, textTransform: "none", py: 0.25, px: 1, minWidth: 0, boxShadow: "none",
-        ...(loss ? { bgcolor: "#DC2626", "&:hover": { bgcolor: "#B91C1C", boxShadow: "none" } } : { color: "#475569", borderColor: "#CBD5E1" }) }}>
-      ⏸ Pause SKU
+      sx={{ fontSize: 12, fontWeight: 600, textTransform: "none", py: 0.25, px: 1, minWidth: 0,
+        ...(loss ? { bgcolor: "#DC2626", "&:hover": { bgcolor: "#B91C1C", boxShadow: "none" } } : { color: C.ink2, borderColor: C.line }) }}>
+      Pause SKU
     </Button>
   );
 }
@@ -389,22 +387,22 @@ function SkuPauseDialog({ ask, label, onClose, onDone }) {
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   const line = (k, v, color) => (
-    <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, py: 0.5, borderBottom: "1px solid #F1F5F9" }}>
-      <Typography sx={{ fontSize: 13, color: "#64748B" }}>{k}</Typography>
-      <Typography sx={{ fontSize: 13, fontWeight: 800, color: color || "#0F172A", fontFamily: "monospace", textAlign: "right" }}>{v}</Typography>
+    <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, py: 0.5, borderBottom: `1px solid ${C.line}` }}>
+      <Typography sx={{ fontSize: 13, color: C.muted }}>{k}</Typography>
+      <Typography sx={{ fontSize: 13, fontWeight: 600, color: color || C.ink, fontFamily: MONO, textAlign: "right" }}>{v}</Typography>
     </Box>
   );
   return (
     <Dialog open onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth onClick={(e) => e.stopPropagation()}>
-      <DialogTitle sx={{ fontWeight: 900, fontSize: 17 }}>{pause ? "Pause this SKU?" : "Make this SKU live again?"}</DialogTitle>
+      <DialogTitle sx={{ fontWeight: 700, fontSize: 16 }}>{pause ? "Pause this SKU?" : "Make this SKU live again?"}</DialogTitle>
       <DialogContent>
         {line("SKU", row.sku_id)}
         {line("Business", bizName || "—")}
         {row.parent_item_id && line("Parent", row.parent_item_id)}
-        {line(`Net P&L · ${label}`, `${net >= 0 ? "+" : ""}${fmt(net)}`, net < 0 ? "#DC2626" : "#059669")}
-        {row.avg_profit_per_piece != null && line("Profit / piece delivered", fmt(row.avg_profit_per_piece), row.avg_profit_per_piece < 0 ? "#DC2626" : undefined)}
+        {line(`Net P&L · ${label}`, `${net >= 0 ? "+" : ""}${fmt(net)}`, net < 0 ? C.bad : C.good)}
+        {row.avg_profit_per_piece != null && line("Profit / piece delivered", fmt(row.avg_profit_per_piece), row.avg_profit_per_piece < 0 ? C.bad : undefined)}
         {line("Delivered · returned · RTO", `${row.delivered_count || 0} · ${row.return_count || 0} · ${row.rto_count || 0}`)}
-        <Typography sx={{ fontSize: 12.5, color: "#64748B", mt: 1.5 }}>
+        <Typography sx={{ fontSize: 13, color: C.muted, mt: 1.5 }}>
           {pause
             ? <>Only <b>{row.sku_id}</b> of <b>{bizName}</b> leaves the Listing Hub — its product's other SKUs, and this SKU in other businesses, stay live. Nothing changes on Meesho.</>
             : <>{row.sku_id} of {bizName} goes back on the Listing Hub.</>}
@@ -415,8 +413,8 @@ function SkuPauseDialog({ ask, label, onClose, onDone }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={busy} sx={{ textTransform: "none" }}>Cancel</Button>
-        <Button onClick={go} disabled={busy} variant="contained" sx={{ textTransform: "none", fontWeight: 800, boxShadow: "none",
-          bgcolor: pause ? "#DC2626" : "#059669", "&:hover": { bgcolor: pause ? "#B91C1C" : "#047857" } }}>
+        <Button onClick={go} disabled={busy} variant="contained" sx={{ textTransform: "none", fontWeight: 600,
+          bgcolor: pause ? C.bad : C.good, "&:hover": { bgcolor: pause ? C.bad : C.good } }}>
           {busy ? "…" : pause ? "⏸ Pause SKU" : "▶ Resume SKU"}</Button>
       </DialogActions>
     </Dialog>
@@ -430,17 +428,17 @@ function SKUDataTable({ data, onRowClick, mode = "sku", onStockClick, pauses }) 
       renderCell: p => (
         <Box sx={{ py: 0.5 }}>
           <Chip label={p.value} size="small" sx={{
-            fontFamily: "monospace", fontWeight: 700, fontSize: 12,
-            bgcolor: "#FFF7ED", color: "#C2410C", border: "1px solid #FED7AA",
+            fontFamily: MONO, fontWeight: 600, fontSize: 12,
+            bgcolor: C.warnSoft, color: C.warn, border: `1px solid ${C.warnLine}`,
             maxWidth: 170, "& .MuiChip-label": { overflow: "hidden", textOverflow: "ellipsis" },
           }} />
           {mode === "parent" ? (
-            <Typography sx={{ fontSize: 11, color: "#94A3B8", mt: 0.3, pl: 0.5 }}>
+            <Typography sx={{ fontSize: 11, color: C.faint, mt: 0.3, pl: 0.5 }}>
               {p.row.child_count} SKU{p.row.child_count === 1 ? "" : "s"}
               {p.row.business && ` · ${p.row.business}`}
             </Typography>
           ) : p.row.parent && (
-            <Typography sx={{ fontSize: 11, color: "#94A3B8", mt: 0.3, pl: 0.5 }}>
+            <Typography sx={{ fontSize: 11, color: C.faint, mt: 0.3, pl: 0.5 }}>
               ↳ {p.row.parent}{p.row.business && ` · ${p.row.business}`}
             </Typography>
           )}
@@ -456,22 +454,22 @@ function SKUDataTable({ data, onRowClick, mode = "sku", onStockClick, pauses }) 
         const shippedCnt = s.shipped_count || 0;
         const total = del + ret + rto + (s.cancelled_count || 0) + claim;
         const dr = pct(del, total);
-        const drColor = dr >= 70 ? "#059669" : dr >= 45 ? "#D97706" : "#DC2626";
+        const drColor = dr >= 70 ? C.good : dr >= 45 ? C.warn : C.bad;
         return (
           <Box sx={{ py: 0.75, width: "100%" }}>
             <Box sx={{ display: "flex", gap: 0.5, mb: 0.75, flexWrap: "wrap" }}>
-              {del > 0 && <span style={{ fontSize: 11, fontWeight: 600, color: "#059669", background: "#ECFDF5", padding: "1px 6px", borderRadius: 20, border: "1px solid #A7F3D0" }}>✅ {del}</span>}
-              {ret > 0 && <span style={{ fontSize: 11, fontWeight: 600, color: "#DC2626", background: "#FFF1F2", padding: "1px 6px", borderRadius: 20, border: "1px solid #FECDD3" }}>↩ {ret}</span>}
-              {rto > 0 && <span style={{ fontSize: 11, fontWeight: 600, color: "#D97706", background: "#FFFBEB", padding: "1px 6px", borderRadius: 20, border: "1px solid #FDE68A" }}>🔄 {rto}</span>}
-              {claim > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: "#7C3AED", background: "#F5F3FF", padding: "1px 6px", borderRadius: 20, border: "1px solid #DDD6FE" }}>⚠ {claim}</span>}
-              {shippedCnt > 0 && <span title="Shipped, not yet settled (provisional)" style={{ fontSize: 11, fontWeight: 600, color: "#2563EB", background: "#EFF6FF", padding: "1px 6px", borderRadius: 20, border: "1px solid #BFDBFE" }}>🚚 {shippedCnt}</span>}
+              {del > 0 && <Badge tone="good">{del}</Badge>}
+              {ret > 0 && <Badge tone="bad">{ret}</Badge>}
+              {rto > 0 && <Badge tone="warn">{rto}</Badge>}
+              {claim > 0 && <Badge tone="brand">{claim}</Badge>}
+              {shippedCnt > 0 && <Badge title="Shipped, not yet settled (provisional)" tone="info">{shippedCnt}</Badge>}
             </Box>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <LinearProgress variant="determinate" value={dr} sx={{
-                flex: 1, height: 5, borderRadius: 99, bgcolor: "#F1F5F9",
-                "& .MuiLinearProgress-bar": { bgcolor: drColor, borderRadius: 99 },
+                flex: 1, height: 5, borderRadius: R.full, bgcolor: C.sunken,
+                "& .MuiLinearProgress-bar": { bgcolor: drColor, borderRadius: R.full },
               }} />
-              <Typography sx={{ fontSize: 11, fontWeight: 700, color: drColor, minWidth: 28 }}>{dr}%</Typography>
+              <Typography sx={{ fontSize: 11, fontWeight: 600, color: drColor, minWidth: 28 }}>{dr}%</Typography>
             </Box>
           </Box>
         );
@@ -482,20 +480,20 @@ function SKUDataTable({ data, onRowClick, mode = "sku", onStockClick, pauses }) 
     mode !== "parent" && {
       field: "one_unit_price", headerName: "Unit Cost", width: 100, type: "number",
       valueFormatter: value => fmt(value),
-      renderCell: p => <Typography sx={{ fontFamily: "monospace", fontSize: 13, color: "#475569" }}>{fmt(p.value)}</Typography>,
+      renderCell: p => <Typography sx={{ fontFamily: MONO, fontSize: 13, color: C.ink2 }}>{fmt(p.value)}</Typography>,
     },
     {
       field: "avg_profit_per_piece", headerName: "Avg Profit / pc", width: 140, type: "number",
       valueFormatter: value => value != null ? fmt(value) : "—",
       renderCell: p => {
-        if (p.value == null) return <Typography sx={{ color: "#CBD5E1", fontFamily: "monospace" }}>—</Typography>;
+        if (p.value == null) return <Typography sx={{ color: C.lineStrong, fontFamily: MONO }}>—</Typography>;
         const pos = p.value >= 0;
         return (
           <Box sx={{ textAlign: "right" }}>
-            <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 14, color: pos ? "#059669" : "#E11D48" }}>
+            <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 14, color: pos ? C.good : C.bad }}>
               {pos ? "+" : ""}{fmt(p.value)}
             </Typography>
-            <Typography sx={{ fontSize: 10, color: "#94A3B8" }}>per unit delivered</Typography>
+            <Typography sx={{ fontSize: 11, color: C.faint }}>per unit delivered</Typography>
           </Box>
         );
       },
@@ -504,8 +502,8 @@ function SKUDataTable({ data, onRowClick, mode = "sku", onStockClick, pauses }) 
       field: "delivered_profit", headerName: "Delivered P&L", width: 130, type: "number",
       valueFormatter: value => fmt(value),
       renderCell: p => p.value
-        ? <Typography sx={{ fontFamily: "monospace", fontSize: 13, fontWeight: 600, color: "#059669" }}>+{fmt(p.value)}</Typography>
-        : <Typography sx={{ color: "#CBD5E1", fontFamily: "monospace" }}>—</Typography>,
+        ? <Typography sx={{ fontFamily: MONO, fontSize: 13, fontWeight: 500, color: C.good }}>+{fmt(p.value)}</Typography>
+        : <Typography sx={{ color: C.lineStrong, fontFamily: MONO }}>—</Typography>,
     },
     {
       field: "net_profit", headerName: "Net P&L", width: 150, type: "number",
@@ -526,17 +524,15 @@ function SKUDataTable({ data, onRowClick, mode = "sku", onStockClick, pauses }) 
             <Tooltip title="Set Meesho stock for every SKU under this parent" placement="left">
               <IconButton size="small"
                 onClick={e => { e.stopPropagation(); onStockClick(p.row); }}
-                sx={{ color: "#CBD5E1", fontSize: 15, "&:hover": { color: "#DC2626", bgcolor: "#FFF1F2" } }}>
-                📦
-              </IconButton>
+                sx={{ color: C.lineStrong, fontSize: 16, "&:hover": { color: C.bad, bgcolor: "#FFF1F2" } }}>
+                </IconButton>
             </Tooltip>
           )}
           <Tooltip title={mode === "parent" ? "See this parent's SKUs" : "View full analysis"} placement="left">
             <IconButton size="small"
               onClick={e => { e.stopPropagation(); onRowClick(p.row); }}
-              sx={{ color: "#CBD5E1", fontSize: 18, "&:hover": { color: "#2563EB", bgcolor: "#EFF6FF" } }}>
-              ▸
-            </IconButton>
+              sx={{ color: C.lineStrong, fontSize: 20, "&:hover": { color: C.info, bgcolor: "#EFF6FF" } }}>
+              </IconButton>
           </Tooltip>
         </Box>
       ),
@@ -559,14 +555,14 @@ function SKUDataTable({ data, onRowClick, mode = "sku", onStockClick, pauses }) 
       disableRowSelectionOnClick
       sx={{
         border: "none",
-        "& .MuiDataGrid-columnHeaders": { bgcolor: "#F8FAFC", borderBottom: "2px solid #E8EDF3" },
-        "& .MuiDataGrid-columnHeaderTitle": { fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", color: "#64748B" },
-        "& .MuiDataGrid-row": { borderBottom: "1px solid #F1F5F9", cursor: "pointer" },
+        "& .MuiDataGrid-columnHeaders": { bgcolor: C.subtle, borderBottom: `2px solid ${C.line}` },
+        "& .MuiDataGrid-columnHeaderTitle": { fontWeight: 600, fontSize: 11, color: C.muted },
+        "& .MuiDataGrid-row": { borderBottom: `1px solid ${C.line}`, cursor: "pointer" },
         "& .MuiDataGrid-row:hover": { bgcolor: "#FAFBFF" },
         "& .MuiDataGrid-cell": { borderBottom: "none" },
-        "& .MuiDataGrid-footerContainer": { borderTop: "1px solid #E8EDF3" },
+        "& .MuiDataGrid-footerContainer": { borderTop: `1px solid ${C.line}` },
       }}
-    />
+ />
   );
 }
 
@@ -658,20 +654,20 @@ function SKUPaymentsPanel({ subject, range, label, base, cache, showSku }) {
   if (!data) {
     return (
       <Box sx={{ textAlign: "center", py: 6 }}>
-        <CircularProgress size={28} />
-        <Typography sx={{ color: "#94A3B8", fontSize: 13, mt: 1.5 }}>Loading payments for {label}…</Typography>
+        <Spinner size={28} />
+        <Typography sx={{ color: C.faint, fontSize: 13, mt: 1.5 }}>Loading payments for {label}…</Typography>
       </Box>
     );
   }
   if (allOrders.length === 0) {
-    return <Typography sx={{ color: "#94A3B8", textAlign: "center", py: 6 }}>No settled orders for {label}.</Typography>;
+    return <Typography sx={{ color: C.faint, textAlign: "center", py: 6 }}>No settled orders for {label}.</Typography>;
   }
 
   const totSettle = shown.reduce((s, o) => s + num(o.total_settlement), 0);
   const totCost = shown.reduce((s, o) => s + num(o.final_purchase_cost), 0);
   const totNet = shown.reduce((s, o) => s + num(o.net), 0);
-  const headCell = { fontWeight: 700, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.05em", color: "#94A3B8", whiteSpace: "nowrap", py: 1 };
-  const bodyCell = { fontFamily: "monospace", fontSize: 12, whiteSpace: "nowrap", py: 0.75 };
+  const headCell = { fontWeight: 600, fontSize: 11, color: C.faint, whiteSpace: "nowrap", py: 1 };
+  const bodyCell = { fontFamily: MONO, fontSize: 12, whiteSpace: "nowrap", py: 0.75 };
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -679,22 +675,22 @@ function SKUPaymentsPanel({ subject, range, label, base, cache, showSku }) {
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
         {[["all", orders.length], ...Object.entries(statusCounts)].map(([s, n]) => {
           const active = statusFilter === s;
-          const st = s === "all" ? { color: "#1E3A5F", bg: "#EFF6FF", border: "#BFDBFE", label: "All" } : statusStyle(s);
+          const st = s === "all" ? { color: C.info, bg: C.infoSoft, border: C.infoLine, label: "All" } : statusStyle(s);
           return (
             <Chip key={s} label={`${s === "all" ? "All" : s} · ${n}`} size="small" onClick={() => setStatusFilter(s)}
               sx={{
-                fontWeight: 700, cursor: "pointer",
-                bgcolor: active ? st.color : st.bg, color: active ? "#fff" : st.color,
+                fontWeight: 600, cursor: "pointer",
+                bgcolor: active ? st.color : st.bg, color: active ? C.onBrand : st.color,
                 border: `1px solid ${active ? st.color : st.border}`,
                 "&:hover": { bgcolor: active ? st.color : st.bg },
               }} />
           );
         })}
         <Box sx={{ flex: 1 }} />
-        <Typography sx={{ fontSize: 12, color: "#64748B" }}>
-          Settlement <b style={{ fontFamily: "monospace", color: "#334155" }}>{fmt(totSettle)}</b>
-          {" · "}Cost <b style={{ fontFamily: "monospace", color: "#DC2626" }}>{fmt(-totCost)}</b>
-          {" · "}Net <b style={{ fontFamily: "monospace", color: totNet >= 0 ? "#059669" : "#E11D48" }}>{fmt(totNet)}</b>
+        <Typography sx={{ fontSize: 12, color: C.muted }}>
+          Settlement <b style={{ color: C.ink2 }}>{fmt(totSettle)}</b>
+          {" · "}Cost <b style={{ color: C.bad }}>{fmt(-totCost)}</b>
+          {" · "}Net <b style={{ color: totNet >= 0 ? C.good : C.bad }}>{fmt(totNet)}</b>
         </Typography>
       </Box>
 
@@ -709,25 +705,25 @@ function SKUPaymentsPanel({ subject, range, label, base, cache, showSku }) {
       {shown.slice(0, limit).map(o => {
         const st = statusStyle(o.status);
         return (
-          <Box key={o.sub_order_no} sx={{ ...DS.card, overflow: "hidden", borderLeft: `4px solid ${st.color}` }}>
+          <Box key={o.sub_order_no} sx={{ ...DS.card, overflow: "hidden" }}>
             {/* Order header */}
-            <Box sx={{ px: 2, py: 1.25, display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", bgcolor: "#F8FAFC", borderBottom: "1px solid #E8EDF3" }}>
-              <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 13, color: "#0F172A" }}>{o.sub_order_no}</Typography>
+            <Box sx={{ px: 2, py: 1.25, display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", bgcolor: C.subtle, borderBottom: `1px solid ${C.line}` }}>
+              <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: C.ink }}>{o.sub_order_no}</Typography>
               {showSku && o.sku && (
                 <Chip label={o.sku} size="small" onClick={() => setSkuFilter(o.sku)}
-                  sx={{ fontFamily: "monospace", fontWeight: 700, fontSize: 11, bgcolor: "#FFF7ED", color: "#C2410C", border: "1px solid #FED7AA", cursor: "pointer" }} />
+                  sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 11, bgcolor: C.warnSoft, color: C.warn, border: `1px solid ${C.warnLine}`, cursor: "pointer" }} />
               )}
               <Chip label={`${st.icon} ${o.status}`} size="small"
-                sx={{ fontWeight: 700, fontSize: 11, bgcolor: st.bg, color: st.color, border: `1px solid ${st.border}` }} />
-              <Typography sx={{ fontSize: 12, color: "#64748B" }}>
+                sx={{ fontWeight: 600, fontSize: 11, bgcolor: st.bg, color: st.color, border: `1px solid ${st.border}` }} />
+              <Typography sx={{ fontSize: 12, color: C.muted }}>
                 Ordered {o.order_date || "—"} · Qty {o.quantity}{o.size ? ` · Size ${o.size}` : ""} · {o.payments.length} payment row{o.payments.length === 1 ? "" : "s"}
               </Typography>
               <Box sx={{ flex: 1 }} />
-              <Typography sx={{ fontSize: 12, color: "#64748B" }}>
-                Settled <b style={{ fontFamily: "monospace", color: "#334155" }}>{fmt(num(o.total_settlement))}</b>
+              <Typography sx={{ fontSize: 12, color: C.muted }}>
+                Settled <b style={{ color: C.ink2 }}>{fmt(num(o.total_settlement))}</b>
                 {num(o.final_purchase_cost) !== 0 && (
                   <Tooltip title={`Item ${fmt(num(o.purchase_cost))} + packaging ${fmt(num(o.packaging_cost))} + GST ${fmt(num(o.tax_cost))}`}>
-                    <span> · Cost <b style={{ fontFamily: "monospace", color: "#DC2626" }}>{fmt(-num(o.final_purchase_cost))}</b></span>
+                    <span> · Cost <b style={{ color: C.bad }}>{fmt(-num(o.final_purchase_cost))}</b></span>
                   </Tooltip>
                 )}
               </Typography>
@@ -750,19 +746,19 @@ function SKUPaymentsPanel({ subject, range, label, base, cache, showSku }) {
                     return (
                       <TableRow key={p.id} sx={{ "&:hover": { bgcolor: "#FAFBFF" } }}>
                         <TableCell sx={bodyCell}>{p.payment_date || "—"}</TableCell>
-                        <TableCell sx={{ ...bodyCell, fontFamily: "inherit", fontWeight: 600, color: p.live_order_status ? statusStyle(p.live_order_status).color : "#94A3B8" }}>
+                        <TableCell sx={{ ...bodyCell, fontWeight: 500, color: p.live_order_status ? statusStyle(p.live_order_status).color : C.faint }}>
                           {p.live_order_status || "Adjustment"}
                         </TableCell>
-                        <TableCell sx={{ ...bodyCell, color: "#64748B" }}>{p.transaction_id || "—"}</TableCell>
+                        <TableCell sx={{ ...bodyCell, color: C.muted }}>{p.transaction_id || "—"}</TableCell>
                         {visibleCols.map(c => (
-                          <TableCell key={c.key} sx={{ ...bodyCell, textAlign: "right", color: num(p[c.key]) < 0 ? "#DC2626" : "#334155" }}>
+                          <TableCell key={c.key} sx={{ ...bodyCell, textAlign: "right", color: num(p[c.key]) < 0 ? C.bad : C.ink2 }}>
                             {moneyCell(p[c.key])}
                           </TableCell>
                         ))}
-                        <TableCell sx={{ ...bodyCell, textAlign: "right", fontWeight: 800, color: settle >= 0 ? "#059669" : "#E11D48" }}>
+                        <TableCell sx={{ ...bodyCell, textAlign: "right", fontWeight: 600, color: settle >= 0 ? C.good : C.bad }}>
                           {fmt(settle)}
                         </TableCell>
-                        <TableCell sx={{ fontSize: 11, color: "#64748B", py: 0.75, minWidth: 120 }}>{note || "—"}</TableCell>
+                        <TableCell sx={{ fontSize: 11, color: C.muted, py: 0.75, minWidth: 120 }}>{note || "—"}</TableCell>
                       </TableRow>
                     );
                   })}
@@ -773,7 +769,7 @@ function SKUPaymentsPanel({ subject, range, label, base, cache, showSku }) {
         );
       })}
       {shown.length > limit && (
-        <Button variant="outlined" onClick={() => setLimit(l => l + PAYMENTS_PAGE)} sx={{ alignSelf: "center", textTransform: "none", fontWeight: 700 }}>
+        <Button variant="outlined" onClick={() => setLimit(l => l + PAYMENTS_PAGE)} sx={{ alignSelf: "center", textTransform: "none", fontWeight: 600 }}>
           Show {Math.min(PAYMENTS_PAGE, shown.length - limit)} more · {limit} of {shown.length} shown
         </Button>
       )}
@@ -907,12 +903,12 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
   const clmPct = pct(nClaim, nTotal);
 
   const statusPieData = [
-    { id: 0, value: nDel, label: "Delivered", color: "#059669" },
-    { id: 1, value: nRet, label: "Return", color: "#DC2626" },
-    { id: 2, value: nRTO, label: "RTO", color: "#D97706" },
-    { id: 3, value: nExchange, label: "Exchange", color: "#2563EB" },
-    { id: 4, value: nClaim, label: "Claim", color: "#7C3AED" },
-    { id: 5, value: nOther, label: "Other", color: "#94A3B8" },
+    { id: 0, value: nDel, label: "Delivered", color: C.good },
+    { id: 1, value: nRet, label: "Return", color: C.bad },
+    { id: 2, value: nRTO, label: "RTO", color: C.warn },
+    { id: 3, value: nExchange, label: "Exchange", color: C.info },
+    { id: 4, value: nClaim, label: "Claim", color: C.brand },
+    { id: 5, value: nOther, label: "Other", color: C.faint },
   ].filter(x => x.value > 0);
 
   const plBarData = [
@@ -933,10 +929,10 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
 
   const settlementRows = [
     { ...STATUS.delivered, count: nDel, qty: delQty, gross: delGross, cost: delCost > 0 ? -delCost : null, net: delNet, note: `${delQty} units · cost incl. pkg + GST`, show: nDel > 0, netColor: "#059669" },
-    { ...STATUS.return, count: nRet, qty: null, gross: null, cost: null, net: retNet, note: "pkg already deducted", show: nRet > 0, netColor: retNet >= 0 ? "#64748B" : "#DC2626" },
-    { ...STATUS.rto, count: nRTO, qty: null, gross: null, cost: null, net: rtoNet, note: "pkg already deducted", show: nRTO > 0, netColor: rtoNet >= 0 ? "#64748B" : "#D97706" },
-    { ...STATUS.exchange, count: nExchange, qty: null, gross: null, cost: null, net: exchNet, note: "2×pkg deducted", show: nExchange > 0, netColor: exchNet >= 0 ? "#64748B" : "#2563EB" },
-    { ...STATUS.claim, count: nClaim, qty: null, gross: claimsRcv || null, cost: claimsRcv ? -(claimsRcv - claimNet) : null, net: claimNet, note: claimsRcv > 0 ? `${fmt(claimsRcv)} received` : "item cost deducted", show: nClaim > 0, netColor: claimNet >= 0 ? "#059669" : "#7C3AED" },
+    { ...STATUS.return, count: nRet, qty: null, gross: null, cost: null, net: retNet, note: "pkg already deducted", show: nRet > 0, netColor: retNet >= 0 ? C.muted : C.bad },
+    { ...STATUS.rto, count: nRTO, qty: null, gross: null, cost: null, net: rtoNet, note: "pkg already deducted", show: nRTO > 0, netColor: rtoNet >= 0 ? C.muted : C.warn },
+    { ...STATUS.exchange, count: nExchange, qty: null, gross: null, cost: null, net: exchNet, note: "2×pkg deducted", show: nExchange > 0, netColor: exchNet >= 0 ? C.muted : C.info },
+    { ...STATUS.claim, count: nClaim, qty: null, gross: claimsRcv || null, cost: claimsRcv ? -(claimsRcv - claimNet) : null, net: claimNet, note: claimsRcv > 0 ? `${fmt(claimsRcv)} received` : "item cost deducted", show: nClaim > 0, netColor: claimNet >= 0 ? C.good : C.brand },
     { ...STATUS.other, count: nOther, qty: null, gross: null, cost: null, net: otherNet, note: "cancelled / adj", show: nOther > 0, netColor: "#64748B" },
     { ...STATUS.shipped, count: nShipped, qty: null, gross: shippedGross || null, cost: shippedCost ? -shippedCost : null, net: shippedProfit, note: "in-transit — excluded from Total below", show: nShipped > 0, netColor: "#2563EB" },
   ].filter(r => r.show);
@@ -954,11 +950,11 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
     { id: "history", label: "Monthly History" },
   ];
 
-  const accentColor = pos ? "#059669" : "#E11D48";
+  const accentColor = pos ? C.good : C.bad;
 
   return (
     <Dialog open maxWidth="lg" fullWidth fullScreen={fullView || isMobile} onClose={onClose}
-      PaperProps={{ sx: { borderRadius: fullView || isMobile ? 0 : "20px", maxHeight: fullView || isMobile ? "none" : "94vh", overflow: "hidden", display: "flex", flexDirection: "column" } }}>
+      PaperProps={{ sx: { borderRadius: fullView || isMobile ? 0 : R.full, maxHeight: fullView || isMobile ? "none" : "94vh", overflow: "hidden", display: "flex", flexDirection: "column" } }}>
 
       {/* ── Gradient header ────────────────────────────────────────────────── */}
       <Box sx={{
@@ -966,36 +962,36 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
           ? "linear-gradient(135deg,#ECFDF5 0%,#D1FAE5 100%)"
           : "linear-gradient(135deg,#FFF1F2 0%,#FFE4E6 100%)",
         px: 3, pt: 2.5, pb: 0,
-        borderBottom: `2px solid ${pos ? "#A7F3D0" : "#FECDD3"}`,
+        borderBottom: `2px solid ${pos ? C.goodLine : C.badLine}`,
         flexShrink: 0,
       }}>
         <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2, mb: 1.5, flexWrap: "wrap" }}>
           <Box sx={{ flex: 1 }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 1 }}>
               <Chip label={isParent ? `▦ ${title}` : title} sx={{
-                fontFamily: "monospace", fontWeight: 800, fontSize: 15,
-                bgcolor: isParent ? "#EEF2FF" : "#FFF7ED", color: isParent ? "#4338CA" : "#C2410C",
-                border: `1px solid ${isParent ? "#C7D2FE" : "#FED7AA"}`,
+                fontFamily: MONO, fontWeight: 600, fontSize: 16,
+                bgcolor: isParent ? C.infoSoft : C.warnSoft, color: isParent ? C.brand : C.warn,
+                border: `1px solid ${isParent ? C.infoLine : C.warnLine}`,
                 height: 32,
               }} />
               {isParent ? (
-                <Typography sx={{ fontSize: 12, color: "#64748B" }}>
-                  Parent · every SKU under it merged{children.length ? <> · <strong style={{ color: "#334155" }}>{children.length} SKU{children.length === 1 ? "" : "s"}</strong> with orders in {label}</> : null}
+                <Typography sx={{ fontSize: 12, color: C.muted }}>
+                  Parent · every SKU under it merged{children.length ? <> · <strong style={{ color: C.ink2 }}>{children.length} SKU{children.length === 1 ? "" : "s"}</strong> with orders in {label}</> : null}
                 </Typography>
               ) : (
-                <Typography sx={{ fontSize: 12, color: "#64748B" }}>
-                  Unit cost: <strong style={{ fontFamily: "monospace", color: "#334155" }}>{fmt(unitCost)}</strong>
+                <Typography sx={{ fontSize: 12, color: C.muted }}>
+                  Unit cost: <strong style={{ color: C.ink2 }}>{fmt(unitCost)}</strong>
                 </Typography>
               )}
               {/* One SKU, or its whole parent: the same tabs either way. */}
               {sku && parent && (
-                <Box sx={{ display: "inline-flex", bgcolor: "rgba(255,255,255,0.7)", borderRadius: "10px", p: "3px", border: "1px solid #E2E8F0", maxWidth: "100%", minWidth: 0 }}>
+                <Box sx={{ display: "inline-flex", bgcolor: "rgba(255,255,255,0.7)", borderRadius: R.md, p: "3px", border: `1px solid ${C.line}`, maxWidth: "100%", minWidth: 0 }}>
                   {[{ id: "sku", label: "This SKU" }, { id: "parent", label: `Whole parent · ${parent.key}` }].map(o => (
                     <Box key={o.id} onClick={() => setScope(o.id)} sx={{
-                      px: 1.5, py: 0.5, borderRadius: "8px", cursor: "pointer", maxWidth: 280, minWidth: 0, flexShrink: o.id === "sku" ? 0 : 1,
-                      bgcolor: scope === o.id ? "#fff" : "transparent", boxShadow: scope === o.id ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
+                      px: 1.5, py: 0.5, borderRadius: R.md, cursor: "pointer", maxWidth: 280, minWidth: 0, flexShrink: o.id === "sku" ? 0 : 1,
+                      bgcolor: scope === o.id ? C.surface : "transparent",
                     }}>
-                      <Typography noWrap sx={{ fontSize: 12, fontWeight: 700, color: scope === o.id ? "#0F172A" : "#64748B" }}>{o.label}</Typography>
+                      <Typography noWrap sx={{ fontSize: 12, fontWeight: 600, color: scope === o.id ? C.ink : C.muted }}>{o.label}</Typography>
                     </Box>
                   ))}
                 </Box>
@@ -1003,19 +999,19 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
             </Box>
             {!periodLoading && (
               <Box sx={{ display: "flex", alignItems: "baseline", gap: 1.5, flexWrap: "wrap" }}>
-                <Typography sx={{ fontFamily: "monospace", fontWeight: 900, fontSize: 38, color: accentColor, lineHeight: 1 }}>
+                <Typography sx={{ fontFamily: MONO, fontWeight: 700, fontSize: 38, color: accentColor, lineHeight: 1 }}>
                   {pos ? "+" : ""}{fmt(totalNet)}
                 </Typography>
-                <Typography sx={{ fontSize: 13, color: "#94A3B8" }}>net P&L · {label}</Typography>
+                <Typography sx={{ fontSize: 13, color: C.faint }}>net P&L · {label}</Typography>
               </Box>
             )}
           </Box>
           <Tooltip title={fullView ? "Exit full view" : "Full view"}>
-            <IconButton onClick={() => setFullView(v => !v)} sx={{ color: "#64748B", fontSize: 18, "&:hover": { bgcolor: "rgba(0,0,0,0.06)" } }}>
-              {fullView ? "⤡" : "⤢"}
+            <IconButton onClick={() => setFullView(v => !v)} sx={{ color: C.muted, fontSize: 20, "&:hover": { bgcolor: "rgba(0,0,0,0.06)" } }}>
+              {fullView ? "" : ""}
             </IconButton>
           </Tooltip>
-          <IconButton onClick={onClose} sx={{ color: "#64748B", "&:hover": { bgcolor: "rgba(0,0,0,0.06)" } }}>✕</IconButton>
+          <IconButton onClick={onClose} sx={{ color: C.muted, "&:hover": { bgcolor: "rgba(0,0,0,0.06)" } }}></IconButton>
         </Box>
 
         {/* Tab navigation — scrolls sideways on a phone */}
@@ -1026,8 +1022,8 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
               borderBottom: activeTab === t.id ? `3px solid ${accentColor}` : "3px solid transparent",
             }}>
               <Typography sx={{
-                fontSize: 13, fontWeight: activeTab === t.id ? 700 : 500,
-                color: activeTab === t.id ? accentColor : "#64748B",
+                fontSize: 13, fontWeight: activeTab === t.id ? 600 : 500,
+                color: activeTab === t.id ? accentColor : C.muted,
               }}>{t.label}</Typography>
             </Box>
           ))}
@@ -1035,7 +1031,7 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
       </Box>
 
       {/* ── Period filter ──────────────────────────────────────────────────── */}
-      <Box sx={{ px: 3, py: 1.5, bgcolor: "#F8FAFC", borderBottom: "1px solid #E2E8F0", flexShrink: 0 }}>
+      <Box sx={{ px: 3, py: 1.5, bgcolor: C.subtle, borderBottom: `1px solid ${C.line}`, flexShrink: 0 }}>
         <MonthFilter months={months} selMonth={selMonth} onSelect={handleMonthSelect} />
       </Box>
 
@@ -1044,14 +1040,14 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
           <Box sx={{ p: 3 }}><Alert severity="error">Couldn't load {label}: {periodError}</Alert></Box>
         ) : periodLoading ? (
           <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", py: 10, gap: 2 }}>
-            <CircularProgress sx={{ color: accentColor }} />
-            <Typography sx={{ color: "#94A3B8", fontSize: 14 }}>Loading data for {label}…</Typography>
+            <Spinner />
+            <Typography sx={{ color: C.faint, fontSize: 14 }}>Loading data for {label}…</Typography>
           </Box>
         ) : nTotal === 0 ? (
           <Box sx={{ textAlign: "center", py: 10 }}>
-            <Typography sx={{ fontSize: 44, mb: 1.5 }}>📭</Typography>
-            <Typography sx={{ fontWeight: 700, fontSize: 18, mb: 0.5 }}>No orders for {label}</Typography>
-            <Typography sx={{ color: "#94A3B8" }}>Select a different period above.</Typography>
+            <Typography sx={{ fontSize: 44, mb: 1.5 }}></Typography>
+            <Typography sx={{ fontWeight: 600, fontSize: 20, mb: 0.5 }}>No orders for {label}</Typography>
+            <Typography sx={{ color: C.faint }}>Select a different period above.</Typography>
           </Box>
         ) : (
           <Box sx={{ p: 3, display: "flex", flexDirection: "column", gap: 3 }}>
@@ -1063,21 +1059,21 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
                 <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
                   {[
                     { label: "Net P&L", value: fmt(totalNet), color: accentColor, accent: accentColor, big: true },
-                    { label: "Total Orders", value: nTotal.toLocaleString(), color: "#1E3A5F", accent: "#3B82F6" },
-                    { label: "Delivery Rate", value: `${drPct}%`, color: drPct >= 70 ? "#059669" : drPct >= 45 ? "#D97706" : "#DC2626", accent: drPct >= 70 ? "#059669" : drPct >= 45 ? "#D97706" : "#DC2626" },
-                    { label: "Units Delivered", value: delQty.toLocaleString(), color: "#059669", accent: "#059669" },
-                    ...(avgProfit != null ? [{ label: "Avg Profit / pc", value: fmt(avgProfit), color: avgProfit >= 0 ? "#059669" : "#E11D48", accent: avgProfit >= 0 ? "#059669" : "#E11D48" }] : []),
-                    { label: "Packaging Cost", value: fmt(pkgCost), color: "#D97706", accent: "#D97706" },
-                    { label: "GST on Items", value: fmt(taxCost), color: "#D97706", accent: "#D97706" },
+                    { label: "Total Orders", value: nTotal.toLocaleString(), color: C.info, accent: C.info },
+                    { label: "Delivery Rate", value: `${drPct}%`, color: drPct >= 70 ? C.good : drPct >= 45 ? C.warn : C.bad, accent: drPct >= 70 ? C.good : drPct >= 45 ? C.warn : C.bad },
+                    { label: "Units Delivered", value: delQty.toLocaleString(), color: C.good, accent: C.good },
+                    ...(avgProfit != null ? [{ label: "Avg Profit / pc", value: fmt(avgProfit), color: avgProfit >= 0 ? C.good : C.bad, accent: avgProfit >= 0 ? C.good : C.bad }] : []),
+                    { label: "Packaging Cost", value: fmt(pkgCost), color: C.warn, accent: C.warn },
+                    { label: "GST on Items", value: fmt(taxCost), color: C.warn, accent: C.warn },
                   ].map(({ label: lbl, value, color, accent, big }) => (
                     <Box key={lbl} sx={{
                       flex: big ? "1 1 160px" : "1 1 100px",
-                      bgcolor: "#fff", border: "1px solid #E8EDF3",
-                      borderTop: `3px solid ${accent}`, borderRadius: "12px",
-                      p: 1.75, boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
+                      bgcolor: C.surface, border: `1px solid ${C.line}`,
+                      borderRadius: R.lg,
+                      p: 1.75,
                     }}>
                       <Typography sx={DS.label}>{lbl}</Typography>
-                      <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: big ? 24 : 18, color, mt: 0.75, lineHeight: 1 }}>
+                      <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: big ? 24 : 20, color, mt: 0.75, lineHeight: 1 }}>
                         {value}
                       </Typography>
                     </Box>
@@ -1089,30 +1085,30 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
                   <SectionLabel>Order Outcome Rates · {nTotal} settled</SectionLabel>
                   <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
                     {[
-                      { label: "✅ Delivered", p: drPct, count: nDel, color: "#059669" },
-                      { label: "↩ Return", p: retPct, count: nRet, color: "#DC2626" },
-                      { label: "🔄 RTO", p: rtoPct, count: nRTO, color: "#D97706" },
-                      ...(nExchange > 0 ? [{ label: "🔁 Exchange", p: excPct, count: nExchange, color: "#2563EB" }] : []),
-                      ...(nClaim > 0 ? [{ label: "⚠ Claim", p: clmPct, count: nClaim, color: "#7C3AED" }] : []),
+                      { label: "Delivered", p: drPct, count: nDel, color: C.good },
+                      { label: "Return", p: retPct, count: nRet, color: C.bad },
+                      { label: "RTO", p: rtoPct, count: nRTO, color: C.warn },
+                      ...(nExchange > 0 ? [{ label: "Exchange", p: excPct, count: nExchange, color: C.info }] : []),
+                      ...(nClaim > 0 ? [{ label: "Claim", p: clmPct, count: nClaim, color: C.brand }] : []),
                     ].map(r => (
                       <Box key={r.label} sx={{ flex: "1 1 160px" }}>
                         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", mb: 0.5 }}>
-                          <Typography sx={{ fontSize: 12, fontWeight: 600, color: "#475569" }}>{r.label}</Typography>
-                          <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 14, color: r.color }}>
-                            {r.p}% <span style={{ fontSize: 11, fontWeight: 400, color: "#94A3B8" }}>({r.count})</span>
+                          <Typography sx={{ fontSize: 12, fontWeight: 500, color: C.ink2 }}>{r.label}</Typography>
+                          <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 14, color: r.color }}>
+                            {r.p}% <span style={{ fontSize: 11, fontWeight: 400, color: C.faint }}>({r.count})</span>
                           </Typography>
                         </Box>
                         <LinearProgress variant="determinate" value={r.p}
-                          sx={{ height: 8, borderRadius: 99, bgcolor: "#F1F5F9", "& .MuiLinearProgress-bar": { bgcolor: r.color, borderRadius: 99 } }} />
+                          sx={{ height: 8, borderRadius: R.full, bgcolor: C.sunken, "& .MuiLinearProgress-bar": { bgcolor: r.color, borderRadius: R.full } }} />
                       </Box>
                     ))}
                   </Box>
                 </Box>
                 {isParent && children.length > 0 && (
                   <Box sx={{ ...DS.card, overflow: "hidden" }}>
-                    <Box sx={{ px: 2.5, py: 1.5, borderBottom: "1px solid #E8EDF3" }}>
-                      <Typography sx={{ fontWeight: 700, fontSize: 14 }}>SKUs in this parent · {label}</Typography>
-                      <Typography sx={{ fontSize: 12, color: "#94A3B8" }}>
+                    <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${C.line}` }}>
+                      <Typography sx={{ fontWeight: 600, fontSize: 14 }}>SKUs in this parent · {label}</Typography>
+                      <Typography sx={{ fontSize: 12, color: C.faint }}>
                         What each SKU adds to the figures above{onOpenSku ? " · click a SKU to open it on its own" : ""}
                       </Typography>
                     </Box>
@@ -1121,7 +1117,7 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
                         <TableHead>
                           <TableRow sx={{ bgcolor: "#F8FAFC" }}>
                             {["SKU", "Orders", "✅ Del", "↩ Ret", "🔄 RTO", "Delivery %", "Units", "Avg / pc", "Share of P&L", "Net P&L"].map((h, i) => (
-                              <TableCell key={h} sx={{ fontWeight: 700, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.05em", color: "#94A3B8", whiteSpace: "nowrap", py: 1.25, textAlign: i ? "right" : "left" }}>{h}</TableCell>
+                              <TableCell key={h} sx={{ fontWeight: 600, fontSize: 11, color: C.faint, whiteSpace: "nowrap", py: 1.25, textAlign: i ? "right" : "left" }}>{h}</TableCell>
                             ))}
                           </TableRow>
                         </TableHead>
@@ -1131,19 +1127,19 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
                             const orders = Number(c.order_count || 0);
                             const units = Number(c.delivered_quantity || 0);
                             const share = totalNet ? (net / Math.abs(totalNet)) * 100 : 0;
-                            const cell = { fontFamily: "monospace", fontSize: 12, textAlign: "right", whiteSpace: "nowrap" };
+                            const cell = { fontFamily: MONO, fontSize: 12, textAlign: "right", whiteSpace: "nowrap" };
                             return (
                               <TableRow key={c.sku_id} hover onClick={onOpenSku ? () => onOpenSku(c.sku_id) : undefined}
                                 sx={{ cursor: onOpenSku ? "pointer" : "default" }}>
-                                <TableCell sx={{ fontFamily: "monospace", fontWeight: 700, fontSize: 12, color: "#C2410C" }}>{c.sku_id}</TableCell>
+                                <TableCell sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 12, color: C.warn }}>{c.sku_id}</TableCell>
                                 <TableCell sx={cell}>{orders}</TableCell>
-                                <TableCell sx={{ ...cell, color: "#059669" }}>{c.delivered_count || "—"}</TableCell>
-                                <TableCell sx={{ ...cell, color: "#DC2626" }}>{c.return_count || "—"}</TableCell>
-                                <TableCell sx={{ ...cell, color: "#D97706" }}>{c.rto_count || "—"}</TableCell>
+                                <TableCell sx={{ ...cell, color: C.good }}>{c.delivered_count || "—"}</TableCell>
+                                <TableCell sx={{ ...cell, color: C.bad }}>{c.return_count || "—"}</TableCell>
+                                <TableCell sx={{ ...cell, color: C.warn }}>{c.rto_count || "—"}</TableCell>
                                 <TableCell sx={cell}>{pct(Number(c.delivered_count || 0), orders)}%</TableCell>
                                 <TableCell sx={cell}>{units || "—"}</TableCell>
                                 <TableCell sx={cell}>{units ? fmt(Number(c.delivered_profit || 0) / units) : "—"}</TableCell>
-                                <TableCell sx={{ ...cell, color: share < 0 ? "#DC2626" : "#64748B" }}>{totalNet ? `${share.toFixed(0)}%` : "—"}</TableCell>
+                                <TableCell sx={{ ...cell, color: share < 0 ? C.bad : C.muted }}>{totalNet ? `${share.toFixed(0)}%` : "—"}</TableCell>
                                 <TableCell sx={{ textAlign: "right" }}><PLChip value={net} /></TableCell>
                               </TableRow>
                             );
@@ -1159,9 +1155,9 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
             {/* ── SETTLEMENT ─────────────────────────────────────────────── */}
             {activeTab === "settlement" && (
               <Box sx={{ ...DS.card, overflow: "hidden" }}>
-                <Box sx={{ px: 2.5, py: 1.75, borderBottom: "1px solid #E8EDF3" }}>
-                  <Typography sx={{ fontWeight: 700, fontSize: 15 }}>Settlement Breakdown</Typography>
-                  <Typography sx={{ fontSize: 12, color: "#94A3B8", mt: 0.25 }}>Period: {label}</Typography>
+                <Box sx={{ px: 2.5, py: 1.75, borderBottom: `1px solid ${C.line}` }}>
+                  <Typography sx={{ fontWeight: 600, fontSize: 16 }}>Settlement Breakdown</Typography>
+                  <Typography sx={{ fontSize: 12, color: C.faint, mt: 0.25 }}>Period: {label}</Typography>
                 </Box>
                 <Box sx={{ overflowX: "auto" }}>
                   <Table>
@@ -1169,9 +1165,9 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
                       <TableRow sx={{ bgcolor: "#F8FAFC" }}>
                         {["Status", "Orders", "Qty", "Gross Settlement", "Purchase Cost", "Net P&L"].map((h, i) => (
                           <TableCell key={h} sx={{
-                            fontWeight: 700, fontSize: 10, textTransform: "uppercase",
-                            letterSpacing: "0.07em", color: "#94A3B8",
-                            borderBottom: "2px solid #E8EDF3",
+                            fontWeight: 600, fontSize: 11,
+                            color: C.faint,
+                            borderBottom: `2px solid ${C.line}`,
                             textAlign: i >= 3 ? "right" : "left", py: 1.5,
                           }}>{h}</TableCell>
                         ))}
@@ -1180,26 +1176,26 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
                     <TableBody>
                       {settlementRows.map(row => (
                         <TableRow key={row.label}
-                          sx={{ borderLeft: `3px solid ${row.color}`, "&:hover": { bgcolor: "#F8FAFC" } }}>
+                          sx={{ "&:hover": { bgcolor: "#F8FAFC" } }}>
                           <TableCell sx={{ py: 1.5, pl: 2 }}>
                             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
                               <Box sx={{
-                                width: 32, height: 32, borderRadius: "8px",
+                                width: 32, height: 32, borderRadius: R.md,
                                 bgcolor: row.bg, border: `1px solid ${row.border}`,
-                                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15,
+                                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16,
                               }}>{row.icon}</Box>
                               <Box>
-                                <Typography sx={{ fontWeight: 700, fontSize: 13 }}>{row.label}</Typography>
-                                {row.note && <Typography sx={{ fontSize: 11, color: "#94A3B8" }}>{row.note}</Typography>}
+                                <Typography sx={{ fontWeight: 600, fontSize: 13 }}>{row.label}</Typography>
+                                {row.note && <Typography sx={{ fontSize: 11, color: C.faint }}>{row.note}</Typography>}
                               </Box>
                             </Box>
                           </TableCell>
-                          <TableCell sx={{ fontFamily: "monospace", color: "#475569" }}>{row.count.toLocaleString()}</TableCell>
-                          <TableCell sx={{ fontFamily: "monospace", color: "#94A3B8" }}>{row.qty != null ? row.qty : "—"}</TableCell>
-                          <TableCell sx={{ textAlign: "right", fontFamily: "monospace", color: "#334155" }}>
+                          <TableCell sx={{ fontFamily: MONO, color: C.ink2 }}>{row.count.toLocaleString()}</TableCell>
+                          <TableCell sx={{ fontFamily: MONO, color: C.faint }}>{row.qty != null ? row.qty : "—"}</TableCell>
+                          <TableCell sx={{ textAlign: "right", fontFamily: MONO, color: C.ink2 }}>
                             {row.gross != null && row.gross !== 0 ? fmt(row.gross) : "—"}
                           </TableCell>
-                          <TableCell sx={{ textAlign: "right", fontFamily: "monospace", color: "#DC2626" }}>
+                          <TableCell sx={{ textAlign: "right", fontFamily: MONO, color: C.bad }}>
                             {row.cost != null && row.cost !== 0 ? fmt(row.cost) : "—"}
                           </TableCell>
                           <TableCell sx={{ textAlign: "right", pr: 2 }}>
@@ -1208,11 +1204,11 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
                         </TableRow>
                       ))}
                       <TableRow sx={{ bgcolor: "#F8FAFC" }}>
-                        <TableCell sx={{ fontWeight: 800, fontSize: 14, pl: 2, py: 1.75 }}>Total</TableCell>
-                        <TableCell sx={{ fontFamily: "monospace", fontWeight: 700 }}>{nTotal.toLocaleString()}</TableCell>
-                        <TableCell sx={{ fontFamily: "monospace", fontWeight: 700 }}>{delQty > 0 ? delQty : "—"}</TableCell>
-                        <TableCell sx={{ textAlign: "right", fontFamily: "monospace", fontWeight: 700 }}>{delGross > 0 ? fmt(delGross) : "—"}</TableCell>
-                        <TableCell sx={{ textAlign: "right", fontFamily: "monospace", fontWeight: 700, color: "#DC2626" }}>{delCost > 0 ? fmt(-delCost) : "—"}</TableCell>
+                        <TableCell sx={{ fontWeight: 600, fontSize: 14, pl: 2, py: 1.75 }}>Total</TableCell>
+                        <TableCell sx={{ fontFamily: MONO, fontWeight: 600 }}>{nTotal.toLocaleString()}</TableCell>
+                        <TableCell sx={{ fontFamily: MONO, fontWeight: 600 }}>{delQty > 0 ? delQty : "—"}</TableCell>
+                        <TableCell sx={{ textAlign: "right", fontFamily: MONO, fontWeight: 600 }}>{delGross > 0 ? fmt(delGross) : "—"}</TableCell>
+                        <TableCell sx={{ textAlign: "right", fontFamily: MONO, fontWeight: 600, color: C.bad }}>{delCost > 0 ? fmt(-delCost) : "—"}</TableCell>
                         <TableCell sx={{ textAlign: "right", pr: 2 }}><PLChip value={totalNet} large /></TableCell>
                       </TableRow>
                     </TableBody>
@@ -1232,19 +1228,19 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
               <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
                   <Box sx={{ ...DS.card, p: 2.5, flex: "0 0 300px" }}>
-                    <Typography sx={{ fontWeight: 700, fontSize: 14, mb: 0.5 }}>Order Distribution</Typography>
-                    <Typography sx={{ fontSize: 12, color: "#94A3B8", mb: 1 }}>{nTotal} total orders</Typography>
+                    <Typography sx={{ fontWeight: 600, fontSize: 14, mb: 0.5 }}>Order Distribution</Typography>
+                    <Typography sx={{ fontSize: 12, color: C.faint, mb: 1 }}>{nTotal} total orders</Typography>
                     <AppPieChart data={statusPieData} height={200} valueFormatter={(v) => v} />
                     <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap", mt: 1 }}>
                       {statusPieData.map(s => (
                         <Chip key={s.label} label={`${s.label} ${pct(s.value, nTotal)}%`} size="small"
-                          sx={{ bgcolor: "transparent", border: `1px solid ${s.color}`, color: s.color, fontWeight: 600, fontSize: 10 }} />
+                          sx={{ bgcolor: "transparent", border: `1px solid ${s.color}`, color: s.color, fontWeight: 500, fontSize: 11 }} />
                       ))}
                     </Box>
                   </Box>
                   <Box sx={{ ...DS.card, p: 2.5, flex: "1 1 300px" }}>
-                    <Typography sx={{ fontWeight: 700, fontSize: 14, mb: 0.5 }}>Net P&L by Status</Typography>
-                    <Typography sx={{ fontSize: 12, color: "#94A3B8", mb: 1 }}>Green = profit · Red = loss</Typography>
+                    <Typography sx={{ fontWeight: 600, fontSize: 14, mb: 0.5 }}>Net P&L by Status</Typography>
+                    <Typography sx={{ fontSize: 12, color: C.faint, mb: 1 }}>Green = profit · Red = loss</Typography>
                     <AppBarChart
                       dataset={plBarData}
                       indexKey="s"
@@ -1252,7 +1248,7 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
                       diverging
                       valueFormatter={fmt}
                       height={230}
-                    />
+ />
                   </Box>
                 </Box>
               </Box>
@@ -1266,34 +1262,34 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
                     Couldn't load the monthly history: {monthlyError}
                   </Alert>
                 ) : monthlyLoading ? (
-                  <Box sx={{ textAlign: "center", py: 6 }}><CircularProgress size={28} /></Box>
+                  <Box sx={{ textAlign: "center", py: 6 }}><Spinner size={28} /></Box>
                 ) : (
                   <>
                     <Box sx={{ ...DS.card, p: 2.5 }}>
-                      <Typography sx={{ fontWeight: 700, fontSize: 14, mb: 0.5 }}>Monthly Trend — All Time</Typography>
-                      <Typography sx={{ fontSize: 12, color: "#94A3B8", mb: 1.5 }}>Delivered profit vs return & RTO losses</Typography>
+                      <Typography sx={{ fontWeight: 600, fontSize: 14, mb: 0.5 }}>Monthly Trend — All Time</Typography>
+                      <Typography sx={{ fontSize: 12, color: C.faint, mb: 1.5 }}>Delivered profit vs return & RTO losses</Typography>
                       <AppBarChart
                         dataset={monthlyChartData}
                         indexKey="month"
                         series={[
-                          { dataKey: "Delivered", label: "Delivered +", color: "#059669" },
-                          { dataKey: "Return", label: "Return −", color: "#DC2626" },
-                          { dataKey: "RTO", label: "RTO −", color: "#D97706" },
+                          { dataKey: "Delivered", label: "Delivered +", color: C.good },
+                          { dataKey: "Return", label: "Return −", color: C.bad },
+                          { dataKey: "RTO", label: "RTO −", color: C.warn },
                         ]}
                         valueFormatter={fmt}
                         height={240}
-                      />
+ />
                     </Box>
                     <Box sx={{ ...DS.card, overflow: "hidden" }}>
-                      <Box sx={{ px: 2.5, py: 1.5, borderBottom: "1px solid #E8EDF3" }}>
-                        <Typography sx={{ fontWeight: 700, fontSize: 14 }}>Month-by-Month Detail</Typography>
+                      <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${C.line}` }}>
+                        <Typography sx={{ fontWeight: 600, fontSize: 14 }}>Month-by-Month Detail</Typography>
                       </Box>
                       <Box sx={{ overflowX: "auto" }}>
                         <Table size="small">
                           <TableHead>
                             <TableRow sx={{ bgcolor: "#F8FAFC" }}>
                               {["Month", "✅ Del", "↩ Ret", "🔄 RTO", "⚠ Claims", "Del. Profit", "Ret. Loss", "RTO Loss", "Exchange", "Claim Net", "Pkg Cost", "Net P&L"].map(h => (
-                                <TableCell key={h} sx={{ fontWeight: 700, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.05em", color: "#94A3B8", whiteSpace: "nowrap", py: 1.25 }}>{h}</TableCell>
+                                <TableCell key={h} sx={{ fontWeight: 600, fontSize: 11, color: C.faint, whiteSpace: "nowrap", py: 1.25 }}>{h}</TableCell>
                               ))}
                             </TableRow>
                           </TableHead>
@@ -1310,22 +1306,22 @@ function SKUDetailModal({ sku, parent, bizId, months, initialRange, initialMonth
                               const computedNet = mDel + mRet + mRTO + mExch + mClm;
                               return (
                                 <TableRow key={month} sx={{ "&:hover": { bgcolor: "#F8FAFC" } }}>
-                                  <TableCell sx={{ fontWeight: 700, whiteSpace: "nowrap", fontSize: 13 }}>{fmtShort(month)}</TableCell>
-                                  <TableCell sx={{ color: "#059669", fontFamily: "monospace", fontSize: 12 }}>{raw.delivered_count || "—"}</TableCell>
-                                  <TableCell sx={{ color: "#DC2626", fontFamily: "monospace", fontSize: 12 }}>{raw.return_count || "—"}</TableCell>
-                                  <TableCell sx={{ color: "#D97706", fontFamily: "monospace", fontSize: 12 }}>{raw.rto_count || "—"}</TableCell>
-                                  <TableCell sx={{ color: "#7C3AED", fontFamily: "monospace", fontSize: 12 }}>{raw.claim_count || "—"}</TableCell>
-                                  <TableCell sx={{ color: "#059669", fontFamily: "monospace", fontSize: 12 }}>{mDel !== 0 ? `+${fmt(mDel)}` : "—"}</TableCell>
-                                  <TableCell sx={{ color: "#DC2626", fontFamily: "monospace", fontSize: 12 }}>{mRet !== 0 ? fmt(mRet) : "—"}</TableCell>
-                                  <TableCell sx={{ color: "#D97706", fontFamily: "monospace", fontSize: 12 }}>{mRTO !== 0 ? fmt(mRTO) : "—"}</TableCell>
-                                  <TableCell sx={{ color: "#2563EB", fontFamily: "monospace", fontSize: 12 }}>{mExch !== 0 ? `${mExch >= 0 ? "+" : ""}${fmt(mExch)}` : "—"}</TableCell>
-                                  <TableCell sx={{ color: "#7C3AED", fontFamily: "monospace", fontSize: 12 }}>{mClm !== 0 ? `${mClm >= 0 ? "+" : ""}${fmt(mClm)}` : "—"}</TableCell>
-                                  <TableCell sx={{ color: "#D97706", fontFamily: "monospace", fontSize: 12 }}>{mPkg > 0 ? `−${fmt(mPkg)}` : "—"}</TableCell>
+                                  <TableCell sx={{ fontWeight: 600, whiteSpace: "nowrap", fontSize: 13 }}>{fmtShort(month)}</TableCell>
+                                  <TableCell sx={{ color: C.good, fontFamily: MONO, fontSize: 12 }}>{raw.delivered_count || "—"}</TableCell>
+                                  <TableCell sx={{ color: C.bad, fontFamily: MONO, fontSize: 12 }}>{raw.return_count || "—"}</TableCell>
+                                  <TableCell sx={{ color: C.warn, fontFamily: MONO, fontSize: 12 }}>{raw.rto_count || "—"}</TableCell>
+                                  <TableCell sx={{ color: C.brand, fontFamily: MONO, fontSize: 12 }}>{raw.claim_count || "—"}</TableCell>
+                                  <TableCell sx={{ color: C.good, fontFamily: MONO, fontSize: 12 }}>{mDel !== 0 ? `+${fmt(mDel)}` : "—"}</TableCell>
+                                  <TableCell sx={{ color: C.bad, fontFamily: MONO, fontSize: 12 }}>{mRet !== 0 ? fmt(mRet) : "—"}</TableCell>
+                                  <TableCell sx={{ color: C.warn, fontFamily: MONO, fontSize: 12 }}>{mRTO !== 0 ? fmt(mRTO) : "—"}</TableCell>
+                                  <TableCell sx={{ color: C.info, fontFamily: MONO, fontSize: 12 }}>{mExch !== 0 ? `${mExch >= 0 ? "+" : ""}${fmt(mExch)}` : "—"}</TableCell>
+                                  <TableCell sx={{ color: C.brand, fontFamily: MONO, fontSize: 12 }}>{mClm !== 0 ? `${mClm >= 0 ? "+" : ""}${fmt(mClm)}` : "—"}</TableCell>
+                                  <TableCell sx={{ color: C.warn, fontFamily: MONO, fontSize: 12 }}>{mPkg > 0 ? `−${fmt(mPkg)}` : "—"}</TableCell>
                                   <TableCell>
                                     <PLChip value={mNet} />
                                     {Math.abs(computedNet - mNet) > 0.5 && (
                                       <Tooltip title={`Computed: ${fmt(computedNet)} vs Backend: ${fmt(mNet)}`}>
-                                        <Typography sx={{ fontSize: 9, color: "#E11D48", mt: 0.3 }}>⚠ mismatch</Typography>
+                                        <Typography sx={{ fontSize: 11, color: C.bad, mt: 0.3 }}>mismatch</Typography>
                                       </Tooltip>
                                     )}
                                   </TableCell>
@@ -1359,8 +1355,8 @@ function LowMarginPanel({ rows, threshold, setThreshold, onRowClick }) {
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
       {/* Threshold selector */}
       <Box sx={{ ...DS.card, p: 2.5 }}>
-        <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 0.5 }}>Low Margin SKU Detector</Typography>
-        <Typography sx={{ fontSize: 12, color: "#94A3B8", mb: 1.5 }}>
+        <Typography sx={{ fontWeight: 600, fontSize: 16, mb: 0.5 }}>Low Margin SKU Detector</Typography>
+        <Typography sx={{ fontSize: 12, color: C.faint, mb: 1.5 }}>
           Flag SKUs where avg profit per delivered unit is below the threshold.
         </Typography>
         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
@@ -1369,7 +1365,7 @@ function LowMarginPanel({ rows, threshold, setThreshold, onRowClick }) {
             <Button key={t} size="small" disableElevation
               variant={threshold === t ? "contained" : "outlined"} color="warning"
               onClick={() => setThreshold(t)}
-              sx={{ borderRadius: "8px", fontFamily: "monospace", fontWeight: 700, minWidth: 60, textTransform: "none" }}>
+              sx={{ borderRadius: R.md, fontFamily: MONO, fontWeight: 600, minWidth: 60, textTransform: "none" }}>
               &lt;₹{t}
             </Button>
           ))}
@@ -1379,28 +1375,28 @@ function LowMarginPanel({ rows, threshold, setThreshold, onRowClick }) {
       {/* Summary strip */}
       <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
         {[
-          { label: `SKUs below ₹${threshold}/pc`, value: rows.length, color: "#D97706", accent: "#D97706" },
-          { label: "Units delivered", value: totalQty.toLocaleString(), color: "#1E3A5F", accent: "#3B82F6" },
-          { label: "Delivered profit", value: fmt(totalProfit), color: totalProfit >= 0 ? "#059669" : "#E11D48", accent: totalProfit >= 0 ? "#059669" : "#E11D48" },
-          { label: "Net P&L incl. returns", value: fmt(totalNetPL), color: totalNetPL >= 0 ? "#059669" : "#E11D48", accent: totalNetPL >= 0 ? "#059669" : "#E11D48" },
+          { label: `SKUs below ₹${threshold}/pc`, value: rows.length, color: C.warn, accent: C.warn },
+          { label: "Units delivered", value: totalQty.toLocaleString(), color: C.info, accent: C.info },
+          { label: "Delivered profit", value: fmt(totalProfit), color: totalProfit >= 0 ? C.good : C.bad, accent: totalProfit >= 0 ? C.good : C.bad },
+          { label: "Net P&L incl. returns", value: fmt(totalNetPL), color: totalNetPL >= 0 ? C.good : C.bad, accent: totalNetPL >= 0 ? C.good : C.bad },
         ].map(item => (
-          <Box key={item.label} sx={{ ...DS.card, p: 2, flex: "1 1 150px", borderTop: `3px solid ${item.accent}` }}>
+          <Box key={item.label} sx={{ ...DS.card, p: 2, flex: "1 1 150px" }}>
             <Typography sx={DS.label}>{item.label}</Typography>
-            <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 22, color: item.color, mt: 0.75 }}>{item.value}</Typography>
+            <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 24, color: item.color, mt: 0.75 }}>{item.value}</Typography>
           </Box>
         ))}
       </Box>
 
       {rows.length === 0 ? (
         <Box sx={{ ...DS.card, textAlign: "center", py: 8 }}>
-          <Typography sx={{ fontSize: 36, mb: 1 }}>✅</Typography>
-          <Typography sx={{ fontWeight: 700, fontSize: 18, mb: 0.5 }}>All Clear!</Typography>
-          <Typography sx={{ color: "#94A3B8" }}>No SKUs earning below ₹{threshold}/piece.</Typography>
+          <Typography sx={{ fontSize: 36, mb: 1 }}></Typography>
+          <Typography sx={{ fontWeight: 600, fontSize: 20, mb: 0.5 }}>All Clear!</Typography>
+          <Typography sx={{ color: C.faint }}>No SKUs earning below ₹{threshold}/piece.</Typography>
         </Box>
       ) : (
         <Box sx={{ ...DS.card, overflow: "hidden" }}>
           {/* Header row */}
-          <Box sx={{ display: "flex", bgcolor: "#F8FAFC", borderBottom: "2px solid #E8EDF3", px: 2.5, py: 1.25, gap: 1 }}>
+          <Box sx={{ display: "flex", bgcolor: C.subtle, borderBottom: `2px solid ${C.line}`, px: 2.5, py: 1.25, gap: 1 }}>
             {["SKU", "Unit Cost", "Avg Settle/pc", "Avg Profit/pc", "Units", "Del. Profit", "Return Rate", "Net P&L"].map((h, i) => (
               <Typography key={h} sx={{
                 ...DS.label,
@@ -1430,35 +1426,34 @@ function LowMarginPanel({ rows, threshold, setThreshold, onRowClick }) {
             return (
               <Box key={s.sku_id} onClick={() => onRowClick(s)} sx={{
                 display: "flex", alignItems: "center", px: 2.5, py: 1.5, gap: 1,
-                bgcolor: rowBg, borderBottom: "1px solid #E8EDF3",
-                borderLeft: `3px solid ${leftBorder}`,
-                cursor: "pointer", transition: "filter 0.12s",
+                bgcolor: rowBg, borderBottom: `1px solid ${C.line}`,
+                cursor: "pointer",
                 "&:hover": { filter: "brightness(0.97)" },
               }}>
                 <Box sx={{ flex: "1 1 150px" }}>
                   <Chip label={s.sku_id} size="small" sx={{
-                    fontFamily: "monospace", fontWeight: 700, fontSize: 11,
-                    bgcolor: "#F5F3FF", color: "#6D28D9", border: "1px solid #C4B5FD", maxWidth: "100%",
+                    fontFamily: MONO, fontWeight: 600, fontSize: 11,
+                    bgcolor: C.brandSoft, color: C.brand, border: `1px solid ${C.brandLine}`, maxWidth: "100%",
                   }} />
-                  <Typography sx={{ fontSize: 11, color: "#94A3B8", mt: 0.3 }}>{nDel} delivered</Typography>
+                  <Typography sx={{ fontSize: 11, color: C.faint, mt: 0.3 }}>{nDel} delivered</Typography>
                 </Box>
-                <Typography sx={{ fontFamily: "monospace", flex: "1 1 90px", textAlign: "right", color: "#475569", fontSize: 13 }}>{fmt(cost)}</Typography>
-                <Typography sx={{ fontFamily: "monospace", flex: "1 1 90px", textAlign: "right", color: "#2563EB", fontSize: 13 }}>{avgSettle != null ? fmt(avgSettle) : "—"}</Typography>
+                <Typography sx={{ fontFamily: MONO, flex: "1 1 90px", textAlign: "right", color: C.ink2, fontSize: 13 }}>{fmt(cost)}</Typography>
+                <Typography sx={{ fontFamily: MONO, flex: "1 1 90px", textAlign: "right", color: C.info, fontSize: 13 }}>{avgSettle != null ? fmt(avgSettle) : "—"}</Typography>
                 <Box sx={{ flex: "0 0 130px", textAlign: "right" }}>
-                  <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 15, color: leftBorder }}>
+                  <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 16, color: leftBorder }}>
                     {avg < 0 ? "" : "+"}{fmt(avg)}
                   </Typography>
-                  <Typography sx={{ fontSize: 10, color: "#94A3B8" }}>₹{(threshold - avg).toFixed(0)} below limit</Typography>
+                  <Typography sx={{ fontSize: 11, color: C.faint }}>₹{(threshold - avg).toFixed(0)} below limit</Typography>
                 </Box>
-                <Typography sx={{ fontFamily: "monospace", flex: "1 1 90px", textAlign: "right", fontSize: 13 }}>{qty}</Typography>
-                <Typography sx={{ fontFamily: "monospace", flex: "1 1 90px", textAlign: "right", fontSize: 13, color: dPft >= 0 ? "#059669" : "#E11D48" }}>{fmt(dPft)}</Typography>
+                <Typography sx={{ fontFamily: MONO, flex: "1 1 90px", textAlign: "right", fontSize: 13 }}>{qty}</Typography>
+                <Typography sx={{ fontFamily: MONO, flex: "1 1 90px", textAlign: "right", fontSize: 13, color: dPft >= 0 ? C.good : C.bad }}>{fmt(dPft)}</Typography>
                 <Box sx={{ flex: "1 1 90px", textAlign: "right" }}>
-                  <Typography sx={{ fontFamily: "monospace", fontWeight: 700, fontSize: 13, color: retRt > 30 ? "#E11D48" : retRt > 15 ? "#D97706" : "#64748B" }}>{retRt}%</Typography>
-                  <Typography sx={{ fontSize: 10, color: "#94A3B8" }}>{nRet + nRTO} back</Typography>
+                  <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: retRt > 30 ? C.bad : retRt > 15 ? C.warn : C.muted }}>{retRt}%</Typography>
+                  <Typography sx={{ fontSize: 11, color: C.faint }}>{nRet + nRTO} back</Typography>
                 </Box>
                 <PLChip value={s.net_profit} />
                 <Tooltip title="View full analysis">
-                  <IconButton size="small" sx={{ color: "#CBD5E1", width: 44, "&:hover": { color: "#2563EB", bgcolor: "#EFF6FF" } }}>▸</IconButton>
+                  <IconButton size="small" sx={{ color: C.lineStrong, width: 44, "&:hover": { color: C.info, bgcolor: "#EFF6FF" } }}></IconButton>
                 </Tooltip>
               </Box>
             );
@@ -1488,8 +1483,8 @@ function AddPriceDialog({ skuId, onClose, onSaved }) {
       key={k} label={label} size="small" type={type} fullWidth required={required}
       value={form[k]} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))}
       InputProps={adornment ? { startAdornment: <InputAdornment position="start">{adornment}</InputAdornment> } : undefined}
-      sx={{ "& .MuiOutlinedInput-root": { borderRadius: "8px" } }}
-    />
+      sx={{ "& .MuiOutlinedInput-root": { borderRadius: R.md } }}
+ />
   );
 
   const handleSave = async () => {
@@ -1513,8 +1508,8 @@ function AddPriceDialog({ skuId, onClose, onSaved }) {
 
   return (
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800, fontSize: 16, pb: 1 }}>
-        Add Pricing — <span style={{ fontFamily: "monospace", color: "#D97706" }}>{skuId}</span>
+      <DialogTitle sx={{ fontWeight: 600, fontSize: 16, pb: 1 }}>
+        Add Pricing — <span style={{ fontFamily: MONO, color: C.warn }}>{skuId}</span>
       </DialogTitle>
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: "14px", pt: "12px !important" }}>
         {err && <Alert severity="error" sx={{ fontSize: 12 }}>{err}</Alert>}
@@ -1525,21 +1520,21 @@ function AddPriceDialog({ skuId, onClose, onSaved }) {
           {field("final_price", "Final / Listed Price (MSP)", false)}
           {computedFinal && (
             <Tooltip title="Auto-calculated from item price + tax + packaging">
-              <Button size="small" variant="outlined" sx={{ whiteSpace: "nowrap", fontSize: 11, textTransform: "none", borderRadius: "8px" }}
+              <Button size="small" variant="outlined" sx={{ whiteSpace: "nowrap", fontSize: 11, textTransform: "none", borderRadius: R.md }}
                 onClick={() => setForm(f => ({ ...f, final_price: computedFinal }))}>
                 Use {computedFinal}
               </Button>
             </Tooltip>
           )}
         </Box>
-        <Typography sx={{ fontSize: 11, color: "#94A3B8" }}>
+        <Typography sx={{ fontSize: 11, color: C.faint }}>
           Final price = item × (1 + tax%) + packaging · Can be overridden manually
         </Typography>
       </DialogContent>
       <DialogActions sx={{ px: "24px", pb: "16px", gap: "8px" }}>
         <Button onClick={onClose} variant="outlined" color="inherit">Cancel</Button>
         <Button onClick={handleSave} disabled={saving} variant="contained"
-          sx={{ textTransform: "none", fontWeight: 700, borderRadius: "8px" }}>
+          sx={{ textTransform: "none", fontWeight: 600, borderRadius: R.md }}>
           {saving ? "Saving…" : "Save Price"}
         </Button>
       </DialogActions>
@@ -1595,43 +1590,43 @@ function LinkToParentDialog({ skuId, onClose, onSaved }) {
 
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800, fontSize: 16, pb: 1 }}>
-        Link to Parent — <span style={{ fontFamily: "monospace", color: "#D97706" }}>{skuId}</span>
+      <DialogTitle sx={{ fontWeight: 600, fontSize: 16, pb: 1 }}>
+        Link to Parent — <span style={{ fontFamily: MONO, color: C.warn }}>{skuId}</span>
       </DialogTitle>
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: "14px", pt: "12px !important" }}>
         {err && <Alert severity="error" sx={{ fontSize: 12 }}>{err}</Alert>}
-        <Typography sx={{ fontSize: 12, color: "#64748B" }}>
+        <Typography sx={{ fontSize: 12, color: C.muted }}>
           The SKU will inherit all pricing from the selected parent (item price, tax, packaging, final price). Future parent price changes will update this SKU automatically.
         </Typography>
         <TextField
           label="Search parent ID" size="small" fullWidth
           value={search} onChange={e => setSearch(e.target.value)}
           placeholder="e.g. PARENT-123"
-          InputProps={{ startAdornment: <InputAdornment position="start">🔍</InputAdornment> }}
-          sx={{ "& .MuiOutlinedInput-root": { borderRadius: "8px" } }}
-        />
+          InputProps={{ startAdornment: <InputAdornment position="start"></InputAdornment> }}
+          sx={{ "& .MuiOutlinedInput-root": { borderRadius: R.md } }}
+ />
         {searching && <LinearProgress sx={{ borderRadius: 2 }} />}
 
         {/* Results list */}
         {results.length > 0 && (
-          <Box sx={{ border: "1px solid #E2E8F0", borderRadius: "8px", overflow: "hidden" }}>
+          <Box sx={{ border: `1px solid ${C.line}`, borderRadius: R.md, overflow: "hidden" }}>
             {results.map(p => (
               <Box key={p.item_id}
                 onClick={() => setSelected(p)}
                 sx={{
                   px: "14px", py: "10px", cursor: "pointer",
-                  background: selected?.item_id === p.item_id ? "#EFF6FF" : "#fff",
-                  borderLeft: `3px solid ${selected?.item_id === p.item_id ? "#2563EB" : "transparent"}`,
-                  borderBottom: "1px solid #F1F5F9",
-                  "&:hover": { background: "#F8FAFC" },
+                  background: selected?.item_id === p.item_id ? C.infoSoft : C.surface,
+                  borderLeft: `3px solid ${selected?.item_id === p.item_id ? C.info : "transparent"}`,
+                  borderBottom: `1px solid ${C.line}`,
+                  "&:hover": { background: C.subtle },
                   "&:last-child": { borderBottom: 0 },
                 }}
-              >
+ >
                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                  <Typography sx={{ fontFamily: "monospace", fontWeight: 700, fontSize: 13, color: "#0F172A" }}>
+                  <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: C.ink }}>
                     {p.item_id}
                   </Typography>
-                  <Box sx={{ display: "flex", gap: "10px", fontSize: 12, color: "#64748B" }}>
+                  <Box sx={{ display: "flex", gap: "10px", fontSize: 12, color: C.muted }}>
                     {p.item_price != null && <span>Cost: <strong>₹{p.item_price}</strong></span>}
                     {p.final_price != null && <span>MSP: <strong>₹{p.final_price}</strong></span>}
                     {p.tax_percent != null && <span>Tax: <strong>{p.tax_percent}%</strong></span>}
@@ -1639,7 +1634,7 @@ function LinkToParentDialog({ skuId, onClose, onSaved }) {
                   </Box>
                 </Box>
                 {p.sku_ids?.length > 0 && (
-                  <Typography sx={{ fontSize: 10, color: "#94A3B8", mt: "3px" }}>
+                  <Typography sx={{ fontSize: 11, color: C.faint, mt: "3px" }}>
                     {p.sku_ids.length} SKU{p.sku_ids.length > 1 ? "s" : ""} linked: {p.sku_ids.slice(0, 3).join(", ")}{p.sku_ids.length > 3 ? ` +${p.sku_ids.length - 3} more` : ""}
                   </Typography>
                 )}
@@ -1648,7 +1643,7 @@ function LinkToParentDialog({ skuId, onClose, onSaved }) {
           </Box>
         )}
         {search.length > 0 && !searching && results.length === 0 && (
-          <Typography sx={{ fontSize: 12, color: "#94A3B8", textAlign: "center", py: "10px" }}>No parents found for "{search}"</Typography>
+          <Typography sx={{ fontSize: 12, color: C.faint, textAlign: "center", py: "10px" }}>No parents found for "{search}"</Typography>
         )}
 
         {selected && (
@@ -1660,7 +1655,7 @@ function LinkToParentDialog({ skuId, onClose, onSaved }) {
       <DialogActions sx={{ px: "24px", pb: "16px", gap: "8px" }}>
         <Button onClick={onClose} variant="outlined" color="inherit">Cancel</Button>
         <Button onClick={handleSave} disabled={saving || !selected} variant="contained" color="primary"
-          sx={{ textTransform: "none", fontWeight: 700, borderRadius: "8px" }}>
+          sx={{ textTransform: "none", fontWeight: 600, borderRadius: R.md }}>
           {saving ? "Linking…" : "Link to Parent"}
         </Button>
       </DialogActions>
@@ -1741,8 +1736,8 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
 
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800, fontSize: 16, pb: 1 }}>
-        Meesho stock update — <span style={{ fontFamily: "monospace", color: "#D97706" }}>{parentId}</span>
+      <DialogTitle sx={{ fontWeight: 600, fontSize: 16, pb: 1 }}>
+        Meesho stock update — <span style={{ color: C.warn }}>{parentId}</span>
       </DialogTitle>
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: "14px", pt: "12px !important" }}>
         {loadErr && <Alert severity="error" sx={{ fontSize: 12 }}>{loadErr}</Alert>}
@@ -1750,8 +1745,8 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
 
         {!plan && !loadErr && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 2 }}>
-            <CircularProgress size={18} />
-            <Typography sx={{ fontSize: 13, color: "#94A3B8" }}>Looking up this parent's SKUs…</Typography>
+            <Spinner size={18} />
+            <Typography sx={{ fontSize: 13, color: C.faint }}>Looking up this parent's SKUs…</Typography>
           </Box>
         )}
 
@@ -1760,18 +1755,18 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
             <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
               <Box>
                 <Typography sx={DS.label}>SKUs under parent</Typography>
-                <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 20 }}>{plan.sku_count}</Typography>
+                <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 20 }}>{plan.sku_count}</Typography>
               </Box>
               <Box>
                 <Typography sx={DS.label}>Sheet lines</Typography>
-                <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 20, color: "#059669" }}>
+                <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 20, color: C.good }}>
                   {plan.rows_ready}
                 </Typography>
               </Box>
               {plan.missing?.length > 0 && (
                 <Box>
                   <Typography sx={DS.label}>Not on Meesho file</Typography>
-                  <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 20, color: "#D97706" }}>
+                  <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 20, color: C.warn }}>
                     {plan.missing.length}
                   </Typography>
                 </Box>
@@ -1779,7 +1774,7 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
             </Box>
 
             {plan.rows_ready > plan.sku_count && (
-              <Typography sx={{ fontSize: 11.5, color: "#94A3B8" }}>
+              <Typography sx={{ fontSize: 12, color: C.faint }}>
                 More lines than SKUs because Meesho lists some of these under more than one
                 variation — each variation is its own line in the template.
               </Typography>
@@ -1795,7 +1790,7 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
             {plan.missing?.length > 0 && ready && (
               <Alert severity="warning" sx={{ fontSize: 12 }}>
                 Left out of the sheet (no Meesho catalog row on file):{" "}
-                <Box component="span" sx={{ fontFamily: "monospace" }}>{plan.missing.join(", ")}</Box>
+                <Box component="span" sx={{ fontFamily: MONO }}>{plan.missing.join(", ")}</Box>
               </Alert>
             )}
 
@@ -1807,16 +1802,16 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
                   onClick={() => setMode("zero")}
                   variant={mode === "zero" ? "contained" : "outlined"}
                   color={mode === "zero" ? "error" : "inherit"}
-                  sx={{ textTransform: "none", fontWeight: 700, borderRadius: "8px" }}
-                >
+                  sx={{ textTransform: "none", fontWeight: 600, borderRadius: R.md }}
+ >
                   0 — stop selling
                 </Button>
                 <Button
                   onClick={() => setMode("qty")}
                   variant={mode === "qty" ? "contained" : "outlined"}
                   color={mode === "qty" ? "primary" : "inherit"}
-                  sx={{ textTransform: "none", fontWeight: 700, borderRadius: "8px" }}
-                >
+                  sx={{ textTransform: "none", fontWeight: 600, borderRadius: R.md }}
+ >
                   A quantity
                 </Button>
                 {mode === "qty" && (
@@ -1826,13 +1821,13 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
                     onKeyDown={(e) => { if (e.key === "Enter" && ready) download(); }}
                     placeholder="e.g. 50"
                     inputProps={{ min: 0, step: 1 }}
-                    sx={{ width: 130, "& .MuiOutlinedInput-root": { borderRadius: "8px" } }}
-                  />
+                    sx={{ width: 130, "& .MuiOutlinedInput-root": { borderRadius: R.md } }}
+ />
                 )}
               </Box>
             </Box>
 
-            <Typography sx={{ fontSize: 11.5, color: "#94A3B8" }}>
+            <Typography sx={{ fontSize: 12, color: C.faint }}>
               {mode === "zero"
                 ? "Every line gets YOUR STOCK COUNT = 0, which is how Meesho takes a product off sale."
                 : "Every line gets the same quantity. This is the stock each variation is set to, not an amount added."}
@@ -1841,32 +1836,32 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
 
             {/* What is in the sheet */}
             {ready && (
-              <Box sx={{ border: "1px solid #E8EDF3", borderRadius: "10px", overflow: "hidden", maxHeight: 220, overflowY: "auto" }}>
+              <Box sx={{ border: `1px solid ${C.line}`, borderRadius: R.md, overflow: "hidden", maxHeight: 220, overflowY: "auto" }}>
                 <Table size="small" stickyHeader>
                   <TableHead>
                     <TableRow>
-                      <TableCell sx={{ fontWeight: 800, fontSize: 11 }}>SKU</TableCell>
-                      <TableCell sx={{ fontWeight: 800, fontSize: 11 }}>Catalog ID</TableCell>
-                      <TableCell sx={{ fontWeight: 800, fontSize: 11 }}>Variation</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 800, fontSize: 11 }}>Now</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 800, fontSize: 11 }}>After</TableCell>
+                      <TableCell sx={{ fontWeight: 600, fontSize: 11 }}>SKU</TableCell>
+                      <TableCell sx={{ fontWeight: 600, fontSize: 11 }}>Catalog ID</TableCell>
+                      <TableCell sx={{ fontWeight: 600, fontSize: 11 }}>Variation</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600, fontSize: 11 }}>Now</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600, fontSize: 11 }}>After</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {plan.matched.flatMap((m) =>
                       m.variations.map((v, i) => (
                         <TableRow key={`${m.sku_id}-${v.catalog_id}-${v.variation_id}-${i}`}>
-                          <TableCell sx={{ fontFamily: "monospace", fontSize: 11.5 }}>
+                          <TableCell sx={{ fontFamily: MONO, fontSize: 12 }}>
                             {i === 0 ? m.sku_id : ""}
                           </TableCell>
-                          <TableCell sx={{ fontFamily: "monospace", fontSize: 11.5 }}>{v.catalog_id}</TableCell>
-                          <TableCell sx={{ fontSize: 11.5 }}>{v.variation}</TableCell>
-                          <TableCell align="right" sx={{ fontFamily: "monospace", fontSize: 11.5, color: "#94A3B8" }}>
+                          <TableCell sx={{ fontFamily: MONO, fontSize: 12 }}>{v.catalog_id}</TableCell>
+                          <TableCell sx={{ fontSize: 12 }}>{v.variation}</TableCell>
+                          <TableCell align="right" sx={{ fontFamily: MONO, fontSize: 12, color: C.faint }}>
                             {v.system_stock_count}
                           </TableCell>
                           <TableCell align="right" sx={{
-                            fontFamily: "monospace", fontSize: 11.5, fontWeight: 800,
-                            color: Number(stockCount) === 0 ? "#DC2626" : "#059669",
+                            fontFamily: MONO, fontSize: 12, fontWeight: 600,
+                            color: Number(stockCount) === 0 ? C.bad : C.good,
                           }}>
                             {mode === "qty" && !String(qty).trim() ? "—" : Number(stockCount)}
                           </TableCell>
@@ -1885,8 +1880,8 @@ function StockUpdateDialog({ parentId, onClose, notify }) {
         <Button
           onClick={download} disabled={busy || !ready}
           variant="contained" color={mode === "zero" ? "error" : "primary"}
-          sx={{ textTransform: "none", fontWeight: 700, borderRadius: "8px" }}
-        >
+          sx={{ textTransform: "none", fontWeight: 600, borderRadius: R.md }}
+ >
           {busy ? "Building…" : Number(stockCount) === 0 ? "Download stop-sale sheet" : "Download stock sheet"}
         </Button>
       </DialogActions>
@@ -1916,69 +1911,66 @@ function MissingSkuPanel({ missingSkus, ordersCount, onResolved }) {
       {addDialog && <AddPriceDialog skuId={addDialog} onClose={() => setAddDialog(null)} onSaved={handleSaved} />}
       {linkDialog && <LinkToParentDialog skuId={linkDialog} onClose={() => setLinkDialog(null)} onSaved={handleSaved} />}
 
-      <Box sx={{ border: "1.5px solid #FDE68A", borderRadius: "12px", overflow: "hidden", mb: 0 }}>
+      <Box sx={{ border: `1px solid ${C.warnLine}`, borderRadius: R.lg, overflow: "hidden", mb: 0 }}>
         {/* Header */}
         <Box
           onClick={() => setOpen(o => !o)}
           sx={{
             display: "flex", alignItems: "center", gap: "10px", cursor: "pointer",
-            background: "#FFFBEB", px: "16px", py: "12px", userSelect: "none"
+            background: C.warnSoft, px: "16px", py: "12px", userSelect: "none"
           }}
-        >
-          <Typography sx={{ fontSize: 16, lineHeight: 1 }}>⚠️</Typography>
+ >
+          <Typography sx={{ fontSize: 16, lineHeight: 1 }}></Typography>
           <Box sx={{ flex: 1 }}>
-            <Typography sx={{ fontWeight: 800, fontSize: 14, color: "#92400E" }}>
+            <Typography sx={{ fontWeight: 600, fontSize: 14, color: C.warn }}>
               {pending.length} SKU{pending.length > 1 ? "s" : ""} with no unit price (missing or ₹0)
             </Typography>
-            <Typography sx={{ fontSize: 12, color: "#B45309" }}>
+            <Typography sx={{ fontSize: 12, color: C.warn }}>
               {ordersCount} order{ordersCount !== 1 ? "s" : ""} excluded from profit calculations · Add a price or link to a parent SKU to fix
             </Typography>
           </Box>
-          <Typography sx={{ fontSize: 12, color: "#92400E", fontWeight: 600 }}>{open ? "Hide ▲" : "Show ▼"}</Typography>
+          <Typography sx={{ fontSize: 12, color: C.warn, fontWeight: 500 }}>{open ? "Hide ▲" : "Show ▼"}</Typography>
         </Box>
 
         {/* Table */}
         <Collapse in={open}>
-          <Box sx={{ background: "#fff", borderTop: "1px solid #FDE68A", overflowX: "auto" }}>
+          <Box sx={{ background: C.surface, borderTop: `1px solid ${C.warnLine}`, overflowX: "auto" }}>
             <Table size="small" sx={{ borderCollapse: "collapse" }}>
               <TableHead>
-                <TableRow sx={{ background: "#FFF7ED" }}>
-                  <TableCell sx={{ py: "8px", px: "16px", fontSize: 10, fontWeight: 700, color: "#B45309", textTransform: "uppercase", letterSpacing: "0.07em", width: "50%" }}>
+                <TableRow sx={{ background: C.warnSoft }}>
+                  <TableCell sx={{ py: "8px", px: "16px", fontSize: 11, fontWeight: 600, color: C.warn, width: "50%" }}>
                     SKU ID
                   </TableCell>
-                  <TableCell sx={{ py: "8px", px: "16px", fontSize: 10, fontWeight: 700, color: "#B45309", textTransform: "uppercase", letterSpacing: "0.07em" }}>
+                  <TableCell sx={{ py: "8px", px: "16px", fontSize: 11, fontWeight: 600, color: C.warn }}>
                     Actions
                   </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {pending.map(sku => (
-                  <TableRow key={sku} sx={{ borderTop: "1px solid #FEF3C7", "&:hover": { background: "#FFFBEB" } }}>
+                  <TableRow key={sku} sx={{ borderTop: `1px solid ${C.warnLine}`, "&:hover": { background: C.warnSoft } }}>
                     <TableCell sx={{ py: "10px", px: "16px" }}>
-                      <span style={{
-                        fontFamily: "monospace", fontWeight: 700, fontSize: 13, color: "#D97706",
-                        background: "#FEF3C7", border: "1px solid #FDE68A", borderRadius: "5px", padding: "3px 10px"
-                      }}>
+                      <Badge tone="warn">
                         {sku}
-                      </span>
+                      </Badge>
                     </TableCell>
                     <TableCell sx={{ py: "8px", px: "16px" }}>
                       <Box sx={{ display: "flex", gap: "8px" }}>
                         <Button size="small" variant="contained" disableElevation
                           onClick={() => setAddDialog(sku)}
                           sx={{
-                            textTransform: "none", fontWeight: 700, fontSize: 12, borderRadius: "7px",
-                            background: "#059669", "&:hover": { background: "#047857" }
+                            textTransform: "none", fontWeight: 600, fontSize: 12, borderRadius: R.sm,
+                            background: C.good, "&:hover": { background: C.good }
                           }}>
                           + Add Price
                         </Button>
                         <Button size="small" variant="outlined"
                           onClick={() => setLinkDialog(sku)}
                           sx={{
-                            textTransform: "none", fontWeight: 700, fontSize: 12, borderRadius: "7px",
-                            borderColor: "#2563EB", color: "#2563EB", "&:hover": { background: "#EFF6FF" }
+                            textTransform: "none", fontWeight: 600, fontSize: 12, borderRadius: R.sm,
+                            borderColor: C.info, color: C.info, "&:hover": { background: C.infoSoft }
                           }}>
-                          🔗 Link to Parent
+                          Link to Parent
                         </Button>
                       </Box>
                     </TableCell>
@@ -2172,9 +2164,9 @@ function MeeshoSKUAnalysisTab() {
       {/* ── Page header ──────────────────────────────────────────────────── */}
       <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 2 }}>
         <Box>
-          <Typography sx={{ fontWeight: 900, fontSize: 26, color: "#0F172A", lineHeight: 1.1 }}>SKU P&L Analysis</Typography>
-          <Typography sx={{ fontSize: 13, color: "#94A3B8", mt: 0.5 }}>
-            Settled orders · <strong style={{ color: "#475569" }}>{label}</strong>
+          <Typography sx={{ fontWeight: 700, fontSize: 24, color: C.ink, lineHeight: 1.1 }}>SKU P&L Analysis</Typography>
+          <Typography sx={{ fontSize: 13, color: C.faint, mt: 0.5 }}>
+            Settled orders · <strong style={{ color: C.ink2 }}>{label}</strong>
           </Typography>
         </Box>
 
@@ -2187,20 +2179,19 @@ function MeeshoSKUAnalysisTab() {
                 display: "flex", alignItems: "center", gap: 0.75,
                 px: 1.75, py: 0.875,
                 bgcolor: active ? v.activeBg : v.idleBg,
-                border: `1.5px solid ${active ? v.activeBg : v.idleBorder}`,
-                borderRadius: "10px", cursor: "pointer",
-                transition: "all 0.15s",
+                border: `1px solid ${active ? v.activeBg : v.idleBorder}`,
+                borderRadius: R.md, cursor: "pointer",
                 "&:hover": { boxShadow: "0 2px 8px rgba(0,0,0,0.1)" },
               }}>
-                <Typography sx={{ fontSize: 13, fontWeight: 700, color: active ? v.activeText : v.idleText }}>
+                <Typography sx={{ fontSize: 13, fontWeight: 600, color: active ? v.activeText : v.idleText }}>
                   {v.label}
                 </Typography>
                 <Box sx={{
-                  minWidth: 22, height: 22, borderRadius: "6px",
+                  minWidth: 22, height: 22, borderRadius: R.sm,
                   bgcolor: active ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.06)",
                   display: "flex", alignItems: "center", justifyContent: "center",
                 }}>
-                  <Typography sx={{ fontSize: 11, fontWeight: 800, color: active ? v.activeText : v.idleText }}>{v.count}</Typography>
+                  <Typography sx={{ fontSize: 11, fontWeight: 600, color: active ? v.activeText : v.idleText }}>{v.count}</Typography>
                 </Box>
               </Box>
             );
@@ -2210,18 +2201,16 @@ function MeeshoSKUAnalysisTab() {
 
       {/* ── Group-by toggle ──────────────────────────────────────────────── */}
       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        <Typography sx={{ fontSize: 12, fontWeight: 700, color: "#94A3B8" }}>Group by:</Typography>
-        <Box sx={{ display: "inline-flex", bgcolor: "#F1F5F9", borderRadius: "10px", p: "3px", border: "1px solid #E2E8F0" }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 600, color: C.faint }}>Group by:</Typography>
+        <Box sx={{ display: "inline-flex", bgcolor: C.sunken, borderRadius: R.md, p: "3px", border: `1px solid ${C.line}` }}>
           {[{ id: "sku", label: "SKU" }, { id: "parent", label: "Parent SKU" }].map(g => {
             const active = groupBy === g.id;
             return (
               <Box key={g.id} onClick={() => { setGroupBy(g.id); setDrillParent(null); setView("all"); }} sx={{
-                px: 1.75, py: 0.625, borderRadius: "8px", cursor: "pointer",
-                bgcolor: active ? "#fff" : "transparent",
-                boxShadow: active ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
-                transition: "all 0.15s",
+                px: 1.75, py: 0.625, borderRadius: R.md, cursor: "pointer",
+                bgcolor: active ? C.surface : "transparent",
               }}>
-                <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: active ? "#0F172A" : "#64748B" }}>
+                <Typography sx={{ fontSize: 13, fontWeight: 600, color: active ? C.ink : C.muted }}>
                   {g.label}
                 </Typography>
               </Box>
@@ -2229,7 +2218,7 @@ function MeeshoSKUAnalysisTab() {
           })}
         </Box>
         {groupBy === "parent" && (
-          <Typography sx={{ fontSize: 11.5, color: "#94A3B8" }}>
+          <Typography sx={{ fontSize: 12, color: C.faint }}>
             {groupedData.length} parent group{groupedData.length === 1 ? "" : "s"} · SKUs with no parent on file show as their own group
           </Typography>
         )}
@@ -2241,7 +2230,7 @@ function MeeshoSKUAnalysisTab() {
           missingSkus={profitSummary?.missing_sku}
           ordersCount={profitSummary?.orders_missing_sku ?? 0}
           onResolved={() => setReloadTick(t => t + 1)}
-        />
+ />
       )}
 
       {/* ── Unattributed orders panel ─────────────────────────────────────── */}
@@ -2252,14 +2241,14 @@ function MeeshoSKUAnalysisTab() {
         return (
           <Box sx={{
             ...DS.card, p: 2, display: "flex", gap: 2, alignItems: "flex-start",
-            border: "1px solid #FDE68A", bgcolor: "#FFFBEB",
+            border: `1px solid ${C.warnLine}`, bgcolor: C.warnSoft,
           }}>
-            <Typography sx={{ fontSize: 22, lineHeight: 1, mt: 0.25 }}>📦</Typography>
+            <Typography sx={{ fontSize: 24, lineHeight: 1, mt: 0.25 }}></Typography>
             <Box sx={{ flex: 1 }}>
-              <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#92400E", mb: 0.5 }}>
+              <Typography sx={{ fontSize: 14, fontWeight: 600, color: C.warn, mb: 0.5 }}>
                 Left out of profit — {uCount} orders with no unit price
               </Typography>
-              <Typography sx={{ fontSize: 12, color: "#78350F", mb: 1.5 }}>
+              <Typography sx={{ fontSize: 12, color: C.warn, mb: 1.5 }}>
                 Their item has no unit price (missing, or ₹0) on the order date. Costed at ₹0 their whole payout would read
                 as profit, so these orders are left out of <b>Order Net P&L</b> ({fmt(orderNetPL)}) and every SKU row until a price is added.
                 {(profitSummary?.excluded_no_unit_price?.zero_price_skus?.length ?? 0) > 0 && (
@@ -2268,14 +2257,14 @@ function MeeshoSKUAnalysisTab() {
               </Typography>
               <Box sx={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                 <Box>
-                  <Typography sx={{ fontSize: 11, color: "#92400E", fontWeight: 700, letterSpacing: 0.5 }}>ORDERS</Typography>
-                  <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 22, color: "#92400E", lineHeight: 1.2 }}>
+                  <Typography sx={{ fontSize: 11, color: C.warn, fontWeight: 600 }}>ORDERS</Typography>
+                  <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 24, color: C.warn, lineHeight: 1.2 }}>
                     {uCount}
                   </Typography>
                 </Box>
                 <Box>
-                  <Typography sx={{ fontSize: 11, color: "#92400E", fontWeight: 700, letterSpacing: 0.5 }}>PAYOUT LEFT OUT</Typography>
-                  <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 22, lineHeight: 1.2, color: uAmt >= 0 ? "#059669" : "#DC2626" }}>
+                  <Typography sx={{ fontSize: 11, color: C.warn, fontWeight: 600 }}>PAYOUT LEFT OUT</Typography>
+                  <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 24, lineHeight: 1.2, color: uAmt >= 0 ? C.good : C.bad }}>
                     {uAmt >= 0 ? "+" : ""}{fmt(uAmt)}
                   </Typography>
                 </Box>
@@ -2283,8 +2272,8 @@ function MeeshoSKUAnalysisTab() {
                   <Chip
                     label="Add pricing → Pricing tab"
                     size="small"
-                    sx={{ bgcolor: "#FEF3C7", color: "#92400E", fontWeight: 700, border: "1px solid #FCD34D", cursor: "pointer" }}
-                  />
+                    sx={{ bgcolor: C.warnLine, color: C.warn, fontWeight: 600, border: `1px solid ${C.warn}`, cursor: "pointer" }}
+ />
                 </Box>
               </Box>
             </Box>
@@ -2295,16 +2284,16 @@ function MeeshoSKUAnalysisTab() {
       {/* ── Loading ──────────────────────────────────────────────────────── */}
       {loading && (
         <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", py: 10, gap: 2 }}>
-          <CircularProgress sx={{ color: "#3B82F6" }} />
-          <Typography sx={{ color: "#94A3B8", fontSize: 14 }}>Crunching numbers for {label}…</Typography>
+          <Spinner />
+          <Typography sx={{ color: C.faint, fontSize: 14 }}>Crunching numbers for {label}…</Typography>
         </Box>
       )}
 
       {!loading && allData.length === 0 && (
         <Box sx={{ ...DS.card, textAlign: "center", py: 10 }}>
-          <Typography sx={{ fontSize: 44, mb: 1.5 }}>📭</Typography>
-          <Typography sx={{ fontWeight: 800, fontSize: 20, mb: 0.5, color: "#0F172A" }}>No data for {label}</Typography>
-          <Typography sx={{ color: "#94A3B8" }}>No settled orders with pricing found. Try All time or another month.</Typography>
+          <Typography sx={{ fontSize: 44, mb: 1.5 }}></Typography>
+          <Typography sx={{ fontWeight: 600, fontSize: 20, mb: 0.5, color: C.ink }}>No data for {label}</Typography>
+          <Typography sx={{ color: C.faint }}>No settled orders with pricing found. Try All time or another month.</Typography>
         </Box>
       )}
 
@@ -2315,10 +2304,10 @@ function MeeshoSKUAnalysisTab() {
           {/* ── Top SKUs / parent groups chart ─────────────────────────── */}
           {!drillParent && chartData.length > 0 && (
             <Box sx={{ ...DS.card, p: 2.5 }}>
-              <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 0.25 }}>
+              <Typography sx={{ fontWeight: 600, fontSize: 16, mb: 0.25 }}>
                 Top {chartData.length} {groupBy === "parent" ? "Parent Groups" : "SKUs"} by Absolute Impact
               </Typography>
-              <Typography sx={{ fontSize: 12, color: "#94A3B8", mb: 1.5 }}>
+              <Typography sx={{ fontSize: 12, color: C.faint, mb: 1.5 }}>
                 Click a bar to {groupBy === "parent" ? "see that group's SKUs" : "open that SKU's full analysis"} · Green = profit, Red = loss
               </Typography>
               <AppBarChart
@@ -2336,7 +2325,7 @@ function MeeshoSKUAnalysisTab() {
                   if (!row) return;
                   if (groupBy === "parent") setDrillParent({ key: row.sku_id, business: row.business }); else setSelSKU(row);
                 }}
-              />
+ />
             </Box>
           )}
 
@@ -2349,35 +2338,35 @@ function MeeshoSKUAnalysisTab() {
           {/* ── Drilled into one parent group's child SKUs ──────────────── */}
           {drillParent && (
             <Box sx={{ ...DS.card, overflow: "hidden" }}>
-              <Box sx={{ px: 2.5, py: 1.75, borderBottom: "1px solid #E8EDF3", display: "flex", alignItems: "center", gap: 1.5 }}>
-                <Button size="small" onClick={() => setDrillParent(null)} sx={{ textTransform: "none", fontWeight: 700, minWidth: 0, px: 1 }}>
+              <Box sx={{ px: 2.5, py: 1.75, borderBottom: `1px solid ${C.line}`, display: "flex", alignItems: "center", gap: 1.5 }}>
+                <Button size="small" onClick={() => setDrillParent(null)} sx={{ textTransform: "none", fontWeight: 600, minWidth: 0, px: 1 }}>
                   ← Back
                 </Button>
                 <Box>
-                  <Typography sx={{ fontWeight: 700, fontSize: 15 }}>
+                  <Typography sx={{ fontWeight: 600, fontSize: 16 }}>
                     {drillRows.length} SKU{drillRows.length === 1 ? "" : "s"}
-                    <Typography component="span" sx={{ fontSize: 13, fontWeight: 400, color: "#94A3B8", ml: 1 }}>
-                      under <Box component="span" sx={{ fontFamily: "monospace", fontWeight: 700, color: "#0F172A" }}>{drillParent.key}</Box>
+                    <Typography component="span" sx={{ fontSize: 13, fontWeight: 400, color: C.faint, ml: 1 }}>
+                      under <Box component="span" sx={{ fontFamily: MONO, fontWeight: 600, color: C.ink }}>{drillParent.key}</Box>
                       {drillParent.business && <> · {drillParent.business}</>}
                     </Typography>
                   </Typography>
-                  <Typography sx={{ fontSize: 12, color: "#94A3B8", mt: 0.25 }}>Click any row to open full P&L analysis</Typography>
+                  <Typography sx={{ fontSize: 12, color: C.faint, mt: 0.25 }}>Click any row to open full P&L analysis</Typography>
                 </Box>
                 <Button
                   size="small" variant="contained" disableElevation
                   onClick={() => openParent(drillParent.key, drillParent.business)}
-                  sx={{ ml: "auto", textTransform: "none", fontWeight: 700, borderRadius: "8px", whiteSpace: "nowrap" }}
-                >
-                  📊 Parent P&L — all SKUs merged
+                  sx={{ ml: "auto", textTransform: "none", fontWeight: 600, borderRadius: R.md, whiteSpace: "nowrap" }}
+ >
+                  Parent P&L — all SKUs merged
                 </Button>
                 {/* Acting on the parent you are already looking at — the whole
                     point is not having to go find it on another tab. */}
                 <Button
                   size="small" variant="outlined" color="error"
                   onClick={() => setStockParent(drillParent.key)}
-                  sx={{ textTransform: "none", fontWeight: 700, borderRadius: "8px", whiteSpace: "nowrap" }}
-                >
-                  📦 Meesho stock
+                  sx={{ textTransform: "none", fontWeight: 600, borderRadius: R.md, whiteSpace: "nowrap" }}
+ >
+                  Meesho stock
                 </Button>
               </Box>
               <SKUDataTable data={drillRows} onRowClick={setSelSKU} pauses={pauses} />
@@ -2387,14 +2376,14 @@ function MeeshoSKUAnalysisTab() {
           {/* ── SKU / Parent-group DataGrid ──────────────────────────────── */}
           {!drillParent && view !== "low-margin" && (
             <Box sx={{ ...DS.card, overflow: "hidden" }}>
-              <Box sx={{ px: 2.5, py: 1.75, borderBottom: "1px solid #E8EDF3" }}>
-                <Typography sx={{ fontWeight: 700, fontSize: 15 }}>
+              <Box sx={{ px: 2.5, py: 1.75, borderBottom: `1px solid ${C.line}` }}>
+                <Typography sx={{ fontWeight: 600, fontSize: 16 }}>
                   {viewData.length} {groupBy === "parent" ? "parent group" + (viewData.length === 1 ? "" : "s") : "SKUs"}
-                  <Typography component="span" sx={{ fontSize: 13, fontWeight: 400, color: "#94A3B8", ml: 1 }}>
+                  <Typography component="span" sx={{ fontSize: 13, fontWeight: 400, color: C.faint, ml: 1 }}>
                     {view === "profit" ? "— profitable" : view === "loss" ? "— in loss" : "— all"}
                   </Typography>
                 </Typography>
-                <Typography sx={{ fontSize: 12, color: "#94A3B8", mt: 0.25 }}>
+                <Typography sx={{ fontSize: 12, color: C.faint, mt: 0.25 }}>
                   {groupBy === "parent"
                     ? "Click any row to see that parent's SKUs, or use 📦 to set its Meesho stock"
                     : "Click any row to open full P&L analysis"}
@@ -2420,7 +2409,7 @@ function MeeshoSKUAnalysisTab() {
           initialRange={range}
           initialMonth={globalMode === "month" ? globalMonth : null}
           onClose={() => setSel(null)}
-        />
+ />
       )}
 
       {stockParent && (
@@ -2428,12 +2417,12 @@ function MeeshoSKUAnalysisTab() {
           parentId={stockParent}
           onClose={() => setStockParent(null)}
           notify={(text) => { setStockMsg(text); setTimeout(() => setStockMsg(""), 8000); }}
-        />
+ />
       )}
 
       {stockMsg && (
         <Alert severity="success" onClose={() => setStockMsg("")}
-          sx={{ position: "fixed", bottom: 24, right: 24, zIndex: 1400, fontSize: 12.5, maxWidth: 440, boxShadow: "0 8px 24px rgba(0,0,0,0.18)" }}>
+          sx={{ position: "fixed", bottom: 24, right: 24, zIndex: 1400, fontSize: 13, maxWidth: 440, boxShadow: SHADOW.pop }}>
           {stockMsg}
         </Alert>
       )}
@@ -2447,4 +2436,7 @@ function MeeshoSKUAnalysisTab() {
 const FlipkartSkuView = () => (
   <FlipkartSkuAnalysis parts={{ SKUDataTable, MetricsPanel, LowMarginPanel, SectionLabel }} />
 );
-export const SKUAnalysisTab = withPlatformSplit(MeeshoSKUAnalysisTab, FlipkartSkuView);
+export const SKUAnalysisTab = withPlatformSplit(MeeshoSKUAnalysisTab, FlipkartSkuView, {
+  title: "SKU analysis",
+  desc: "Which products make money and which lose it, from settled orders.",
+});

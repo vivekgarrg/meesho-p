@@ -1,5 +1,6 @@
 import React,{ useEffect, useState } from 'react';
-import { API, C, S } from '../../App';
+import { C, Table } from "../../ui";
+import { API } from "../../lib/apiBase";
 import ItemEdit from '../Helper/ItemEdit';
 
 export default function ItemList({ handleEdit }) {
@@ -22,20 +23,20 @@ export default function ItemList({ handleEdit }) {
   useEffect(() => { load(); }, []);
 
   if (loading) return (
-    <div style={{ textAlign: "center", padding: "20px 0", color: C.gray400, fontSize: 13 }}>
+    <div style={{ textAlign: "center", padding: "20px 0", color: C.faint, fontSize: 13 }}>
       Loading parent items…
     </div>
   );
 
   if (data.length === 0) return (
-    <div style={{ textAlign: "center", padding: "20px 0", color: C.gray400, fontSize: 13, fontStyle: "italic" }}>
+    <div style={{ textAlign: "center", padding: "20px 0", color: C.faint, fontSize: 13, fontStyle: "italic" }}>
       No parent items yet — add one above.
     </div>
   );
 
   return (
-    <div style={{ overflowX: "auto", borderRadius: 8, border: `1px solid ${C.border}`, overflow: "hidden", marginTop: 14 }}>
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+
+      <Table wrapStyle={{ marginTop: 14 }}>
         <thead>
           <tr>
             {[
@@ -47,7 +48,7 @@ export default function ItemList({ handleEdit }) {
               { h: "Linked SKUs",  align: "left"  },
               { h: "",             align: "left"  },
             ].map(({ h, align }, i) => (
-              <th key={h || i} style={{ ...S.th, textAlign: align, fontSize: 10 }}>{h}</th>
+              <th key={h || i} style={{ textAlign: align }}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -57,11 +58,11 @@ export default function ItemList({ handleEdit }) {
               key={item.item_id}
               item={item}
               handleEdit={handleEdit}
-              rowBg={i % 2 === 0 ? C.white : C.gray50}
-            />
+              rowBg={i % 2 === 0 ? C.surface : C.subtle}
+ />
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
+
   );
 }

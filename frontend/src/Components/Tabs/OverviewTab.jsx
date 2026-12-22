@@ -1,20 +1,20 @@
 import React, { useState, useEffect } from 'react';
+import { Alert as UiAlert, Badge, Button, C, Icon, Loading, MONO, R, Spinner, Stat, StatGrid, Table, Td, fmt } from "../../ui";
+import { API } from "../../lib/apiBase";
 // Seller Hub as it is now — loaded only when its tab opens.
 const FlipkartLive = (name) => React.lazy(() => import("./FlipkartSellerTab").then((m) => ({ default: m[name] })));
-import { TabbedPage } from "../shared/SubTabs";
+import { TabbedPage } from "../shared/TabbedPage";
 import { useAccess } from "../../contexts/AccessContext";
 // Loaded only when its tab is opened: it brings every Meesho section with it.
 const MeeshoHubTab = React.lazy(() => import("./MeeshoHubTab").then((m) => ({ default: m.MeeshoHubTab })));
-import { withPlatformSplit } from '../Flipkart/FlipkartShared';
+import { withPlatformSplit } from "../shared/Platform";
 import { FlipkartOverviewPanel } from '../Flipkart/FlipkartOverviewPanel';
 import { TodayFlowStrip } from './DailyFlow';
 import { useNavigate } from 'react-router-dom';
-import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
 import { AppBarChart } from '../Charts/AppBarChart';
 import { AppLineChart } from '../Charts/AppLineChart';
 import { AppPieChart } from '../Charts/AppPieChart';
-import { API, C, fmt, btn, Tag } from '../../App';
 import { useDateFilter } from '../../contexts/DateFilterContext';
 import { useBusiness } from '../../contexts/BusinessContext';
 import { useCombinedView } from '../../contexts/CombinedViewContext';
@@ -25,14 +25,13 @@ import { mergeProfitResponses, mergeDashboardResponses } from '../../lib/combine
 // ─────────────────────────────────────────────────────────────────────────────
 const T = {
   card: {
-    background: '#fff',
-    border: '1px solid #E2E8F0',
-    borderRadius: 16,
+    background: C.surface,
+    border: `1px solid ${C.line}`,
+    borderRadius: R.lg,
     padding: '20px 22px',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
   },
-  mono: { fontFamily: 'monospace' },
-  label: { fontSize: 11, fontWeight: 700, color: '#94A3B8', letterSpacing: '0.07em', textTransform: 'uppercase' },
+  mono: { fontFamily: MONO },
+  label: { fontSize: 11, fontWeight: 600, color: C.faint },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -76,14 +75,13 @@ function KPICard({ label, value, sub, color, icon, accent, style }) {
     <div
       style={{
         ...T.card,
-        borderTop: `3px solid ${accent || color || C.blue}`,
         flex: '1 1 180px',
         minWidth: 0,
         position: 'relative',
         overflow: 'hidden',
         ...style,
       }}
-    >
+ >
       <div
         style={{
           position: 'absolute',
@@ -92,14 +90,14 @@ function KPICard({ label, value, sub, color, icon, accent, style }) {
           width: 60,
           height: 60,
           borderRadius: '50%',
-          background: accent || color || C.blue,
+          background: accent || color || C.info,
           opacity: 0.06,
         }}
-      />
-      {icon && <div style={{ fontSize: 18, marginBottom: 6 }}>{icon}</div>}
+ />
+      {icon && <div style={{ fontSize: 20, marginBottom: 6 }}>{icon}</div>}
       <p style={{ ...T.label, marginBottom: 6 }}>{label}</p>
-      <p style={{ fontSize: 22, fontWeight: 800, ...T.mono, color: color || C.gray800, lineHeight: 1.1 }}>{value}</p>
-      {sub && <p style={{ fontSize: 11, color: C.gray400, marginTop: 5 }}>{sub}</p>}
+      <p style={{ fontSize: 24, fontWeight: 600, ...T.mono, color: color || C.ink, lineHeight: 1.1 }}>{value}</p>
+      {sub && <p style={{ fontSize: 11, color: C.faint, marginTop: 5 }}>{sub}</p>}
     </div>
   );
 }
@@ -113,32 +111,24 @@ function StatRow({ label, value, color, bold, sub, borderless, badge }) {
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '7px 0',
-        borderBottom: borderless ? 'none' : '1px solid #F1F5F9',
+        borderBottom: borderless ? 'none' : `1px solid ${C.line}`,
       }}
-    >
-      <span style={{ fontSize: 12, color: C.gray500 }}>{label}</span>
+ >
+      <span style={{ fontSize: 12, color: C.muted }}>{label}</span>
       <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 8 }}>
         {badge && (
-          <span
-            style={{
-              fontSize: 10,
-              fontWeight: 700,
-              background: C.gray100,
-              color: C.gray500,
-              padding: '1px 7px',
-              borderRadius: 20,
-            }}
-          >
+          <Badge
+ >
             {badge}
-          </span>
+          </Badge>
         )}
         <div>
           <span
-            style={{ fontFamily: 'monospace', fontWeight: bold ? 800 : 700, fontSize: 13, color: color || C.gray800 }}
-          >
+            style={{ fontWeight: bold ? 600 : 600, fontSize: 13, color: color || C.ink }}
+ >
             {value}
           </span>
-          {sub && <span style={{ fontSize: 10, color: C.gray400, display: 'block' }}>{sub}</span>}
+          {sub && <span style={{ fontSize: 11, color: C.faint, display: 'block' }}>{sub}</span>}
         </div>
       </div>
     </div>
@@ -150,21 +140,20 @@ function RateBar({ label, pct, count, color }) {
   return (
     <div style={{ marginBottom: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
-        <span style={{ fontSize: 12, color: C.gray600, fontWeight: 600 }}>{label}</span>
-        <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 800, color }}>
-          {pct}% <span style={{ fontSize: 10, fontWeight: 400, color: C.gray400 }}>({count})</span>
+        <span style={{ fontSize: 12, color: C.ink2, fontWeight: 500 }}>{label}</span>
+        <span style={{ fontSize: 13, fontWeight: 600, color }}>
+          {pct}% <span style={{ fontSize: 11, fontWeight: 400, color: C.faint }}>({count})</span>
         </span>
       </div>
-      <div style={{ height: 7, borderRadius: 99, background: '#F1F5F9', overflow: 'hidden' }}>
+      <div style={{ height: 7, borderRadius: R.full, background: C.sunken, overflow: 'hidden' }}>
         <div
           style={{
             width: `${Math.min(pct, 100)}%`,
             height: '100%',
             background: color,
-            borderRadius: 99,
-            transition: 'width 0.5s ease',
+            borderRadius: R.full,
           }}
-        />
+ />
       </div>
     </div>
   );
@@ -174,33 +163,33 @@ function RateBar({ label, pct, count, color }) {
 function FormulaStep({ sign, label, value, color, note, bold, divider }) {
   return (
     <>
-      {divider && <div style={{ height: 1, background: '#E2E8F0', margin: '10px 0' }} />}
+      {divider && <div style={{ height: 1, background: C.line, margin: '10px 0' }} />}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '6px 0' }}>
         <span
           style={{
             fontSize: 14,
-            fontWeight: 800,
-            color: color || C.gray500,
+            fontWeight: 600,
+            color: color || C.muted,
             width: 16,
             flexShrink: 0,
-            fontFamily: 'monospace',
+
             marginTop: 1,
           }}
-        >
+ >
           {sign}
         </span>
         <div style={{ flex: 1 }}>
-          <span style={{ fontSize: 12, color: C.gray600, fontWeight: bold ? 700 : 400 }}>{label}</span>
-          {note && <span style={{ display: 'block', fontSize: 10, color: C.gray400, marginTop: 1 }}>{note}</span>}
+          <span style={{ fontSize: 12, color: C.ink2, fontWeight: bold ? 600 : 400 }}>{label}</span>
+          {note && <span style={{ display: 'block', fontSize: 11, color: C.faint, marginTop: 1 }}>{note}</span>}
         </div>
         <span
           style={{
-            fontFamily: 'monospace',
-            fontWeight: bold ? 800 : 700,
-            fontSize: bold ? 15 : 13,
-            color: color || C.gray800,
+
+            fontWeight: bold ? 600 : 600,
+            fontSize: bold ? 16 : 13,
+            color: color || C.ink,
           }}
-        >
+ >
           {fmt(value)}
         </span>
       </div>
@@ -223,9 +212,7 @@ function OutcomeCard({ icon, label, count, rate, rateColor, netLabel, net, netCo
         flex: '1 1 210px',
         minWidth: 0,
         padding: '14px 16px',
-        borderLeft: `4px solid ${rateColor}`,
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'box-shadow 0.12s, transform 0.12s',
       }}
       onMouseEnter={
         onClick
@@ -243,33 +230,31 @@ function OutcomeCard({ icon, label, count, rate, rateColor, netLabel, net, netCo
             }
           : undefined
       }
-    >
+ >
       {/* Row 1 — the two captions */}
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
         <p
           style={{
             fontSize: 11,
-            fontWeight: 700,
-            color: C.gray400,
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
+            fontWeight: 600,
+            color: C.faint,
             minWidth: 0,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           }}
-        >
+ >
           {icon} {label}
         </p>
         <p
           style={{
-            fontSize: 10,
-            color: C.gray400,
+            fontSize: 11,
+            color: C.faint,
             marginLeft: 'auto',
             whiteSpace: 'nowrap',
             flexShrink: 0,
           }}
-        >
+ >
           {netLabel}
         </p>
       </div>
@@ -279,32 +264,32 @@ function OutcomeCard({ icon, label, count, rate, rateColor, netLabel, net, netCo
         <p
           style={{
             fontSize: 24,
-            fontWeight: 800,
-            fontFamily: 'monospace',
+            fontWeight: 600,
+
             color: rateColor,
             lineHeight: 1.05,
             minWidth: 0,
           }}
-        >
+ >
           {Number(count || 0).toLocaleString()}
         </p>
         <p
           style={{
-            fontSize: 15,
-            fontWeight: 800,
-            fontFamily: 'monospace',
+            fontSize: 16,
+            fontWeight: 600,
+
             color: netColor,
             marginLeft: 'auto',
             whiteSpace: 'nowrap',
             flexShrink: 0,
             lineHeight: 1.05,
           }}
-        >
+ >
           {fmt(net)}
         </p>
       </div>
 
-      <p style={{ fontSize: 11, color: C.gray400, marginBottom: 8, whiteSpace: 'nowrap' }}>orders · {rate}%</p>
+      <p style={{ fontSize: 11, color: C.faint, marginBottom: 8, whiteSpace: 'nowrap' }}>orders · {rate}%</p>
 
       {subStats &&
         subStats.map(({ label: sl, value: sv, color: sc }) => (
@@ -316,31 +301,31 @@ function OutcomeCard({ icon, label, count, rate, rateColor, netLabel, net, netCo
               alignItems: 'baseline',
               gap: 8,
               padding: '3px 0',
-              borderTop: '1px solid #F8FAFC',
+              borderTop: `1px solid ${C.line}`,
             }}
-          >
+ >
             <span
               style={{
                 fontSize: 11,
-                color: C.gray400,
+                color: C.faint,
                 minWidth: 0,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
               }}
-            >
+ >
               {sl}
             </span>
             <span
               style={{
                 fontSize: 11,
-                fontFamily: 'monospace',
-                fontWeight: 600,
-                color: sc || C.gray600,
+
+                fontWeight: 500,
+                color: sc || C.ink2,
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
               }}
-            >
+ >
               {sv}
             </span>
           </div>
@@ -352,23 +337,13 @@ function OutcomeCard({ icon, label, count, rate, rateColor, netLabel, net, netCo
 /** Settlement by status compact table */
 function SettlementTable({ rows, total }) {
   return (
-    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+    <Table>
       <thead>
-        <tr style={{ background: '#F8FAFC' }}>
+        <tr>
           {['Status', 'Orders', 'Gross Settlement', 'Item Cost', 'Net P&L'].map((h, i) => (
             <th
               key={h}
-              style={{
-                padding: '7px 12px',
-                textAlign: i <= 1 ? 'left' : 'right',
-                fontSize: 10,
-                fontWeight: 700,
-                color: C.gray500,
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                borderBottom: '2px solid #E2E8F0',
-              }}
-            >
+ >
               {h}
             </th>
           ))}
@@ -376,73 +351,50 @@ function SettlementTable({ rows, total }) {
       </thead>
       <tbody>
         {rows.map(({ icon, label, count, gross, cost, net, netColor }, i) => (
-          <tr key={label} style={{ borderBottom: i < rows.length - 1 ? '1px solid #F1F5F9' : '2px solid #E2E8F0' }}>
-            <td style={{ padding: '8px 12px' }}>
+          <tr key={label}>
+            <td>
               <span style={{ marginRight: 6 }}>{icon}</span>
-              <span style={{ fontWeight: 600, color: C.gray700 }}>{label}</span>
+              <span style={{ fontWeight: 500, color: C.ink2 }}>{label}</span>
             </td>
-            <td style={{ padding: '8px 12px', fontFamily: 'monospace', color: C.gray500 }}>{count.toLocaleString()}</td>
-            <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'monospace', color: C.gray700 }}>
+            <Td muted>{count.toLocaleString()}</Td>
+            <Td num>
               {fmt(gross)}
-            </td>
-            <td
-              style={{
-                padding: '8px 12px',
-                textAlign: 'right',
-                fontFamily: 'monospace',
-                color: cost < 0 ? C.red : C.gray300,
-              }}
-            >
+            </Td>
+            <Td
+ num tone={cost < 0 ? "bad" : undefined}
+ >
               {cost !== 0 ? fmt(cost) : '—'}
-            </td>
-            <td
-              style={{
-                padding: '8px 12px',
-                textAlign: 'right',
-                fontFamily: 'monospace',
-                fontWeight: 800,
-                color: netColor,
-              }}
-            >
+            </Td>
+            <Td
+ num strong style={{ color: netColor }}
+ >
               {fmt(net)}
-            </td>
+            </Td>
           </tr>
         ))}
-        <tr style={{ background: '#F8FAFC' }}>
-          <td style={{ padding: '9px 12px', fontWeight: 800, color: C.gray800, fontSize: 13 }}>Total</td>
-          <td style={{ padding: '9px 12px', fontFamily: 'monospace', fontWeight: 700, color: C.gray600 }}>
+        <tr>
+          <Td strong>Total</Td>
+          <Td strong>
             {total.count.toLocaleString()}
-          </td>
-          <td
-            style={{
-              padding: '9px 12px',
-              textAlign: 'right',
-              fontFamily: 'monospace',
-              fontWeight: 700,
-              color: C.gray700,
-            }}
-          >
+          </Td>
+          <Td
+ num strong
+ >
             {fmt(total.gross)}
-          </td>
-          <td
-            style={{ padding: '9px 12px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: C.red }}
-          >
+          </Td>
+          <Td
+ num strong tone="bad"
+ >
             {fmt(total.cost)}
-          </td>
-          <td
-            style={{
-              padding: '9px 12px',
-              textAlign: 'right',
-              fontFamily: 'monospace',
-              fontWeight: 800,
-              color: total.net >= 0 ? C.green : C.red,
-            }}
-          >
+          </Td>
+          <Td
+ num strong tone={total.net >= 0 ? "good" : "bad"}
+ >
             {fmt(total.net)}
-          </td>
+          </Td>
         </tr>
       </tbody>
-    </table>
+    </Table>
   );
 }
 
@@ -455,27 +407,18 @@ function DeductionRow({ label, value, pct, color }) {
         justifyContent: 'space-between',
         alignItems: 'center',
         padding: '8px 0',
-        borderBottom: '1px solid #F1F5F9',
+        borderBottom: `1px solid ${C.line}`,
       }}
-    >
-      <span style={{ fontSize: 12, color: C.gray600 }}>{label}</span>
+ >
+      <span style={{ fontSize: 12, color: C.ink2 }}>{label}</span>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 13, color }}>{fmt(value)}</span>
+        <span style={{ fontWeight: 600, fontSize: 13, color }}>{fmt(value)}</span>
         {pct !== undefined && (
-          <span
-            style={{
-              background: '#F1F5F9',
-              color: C.gray600,
-              fontSize: 11,
-              fontWeight: 700,
-              padding: '2px 8px',
-              borderRadius: 20,
-              minWidth: 46,
-              textAlign: 'center',
-            }}
-          >
+          <Badge
+ style={{ minWidth: 46, textAlign: 'center' }}
+ >
             {pct}%
-          </span>
+          </Badge>
         )}
       </div>
     </div>
@@ -512,90 +455,82 @@ function PackagingCard({ profit, settings, onSave, saving }) {
   const dirty = picked && (picked.length !== charged.length || picked.some((v) => !charged.includes(v)));
 
   return (
-    <SectionCard title="Packaging Cost" accent={C.orange}>
+    <SectionCard title="Packaging Cost" accent={C.brand}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
         <span
-          style={{ fontSize: 26, fontWeight: 800, fontFamily: 'monospace', color: C.gray800, letterSpacing: '-0.02em' }}
-        >
+          style={{ fontSize: 24, fontWeight: 600, color: C.ink }}
+ >
           {fmt(all)}
         </span>
-        <span style={{ fontSize: 11, color: C.gray400 }}>deducted from profit this period</span>
+        <span style={{ fontSize: 11, color: C.faint }}>deducted from profit this period</span>
       </div>
 
       <div style={{ marginTop: 12 }}>
         <StatRow
-          label="📦 On orders that sold"
+          label="On orders that sold"
           value={fmt(sold)}
-          color={C.gray600}
+          color={C.ink2}
           sub="delivered · exchange · claim"
-        />
+ />
         <StatRow
-          label="↩ On orders that came back"
+          label="On orders that came back"
           value={fmt(back)}
-          color={back > 0 ? C.red : C.gray400}
+          color={back > 0 ? C.bad : C.faint}
           sub={
             back > 0
               ? 'returns · RTO — the box went out and was lost'
               : 'not charged — turn on Returned / RTO below to include'
           }
           borderless
-        />
+ />
       </div>
 
-      <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px dashed ${C.gray200}` }}>
+      <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px dashed ${C.line}` }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span
             style={{
-              fontSize: 10,
-              fontWeight: 700,
-              color: C.gray400,
-              textTransform: 'uppercase',
-              letterSpacing: '0.07em',
+              fontSize: 11,
+              fontWeight: 600,
+              color: C.faint,
             }}
-          >
+ >
             Charged on
           </span>
           {(settings?.available_statuses || []).map((s) => (
-            <Tag key={s.value} variant={current.includes(s.value) ? 'green' : 'gray'} fontSize={10.5}>
-              {current.includes(s.value) ? '✓ ' : ''}
+            <Badge key={s.value} tone={current.includes(s.value) ? "good" : "neutral"}>
+              {current.includes(s.value) ? "" : ''}
               {s.label}
-            </Tag>
+            </Badge>
           ))}
-          <button
+          <Button
             onClick={() => {
               setOpen((o) => !o);
               setPicked(null);
             }}
-            style={{ ...btn('ghost', 'sm'), marginLeft: 'auto' }}
-          >
+ size="sm" style={{ marginLeft: 'auto' }}
+ >
             {open ? 'Close' : 'Change'}
-          </button>
+          </Button>
         </div>
 
         {open && (
-          <div
-            style={{
-              marginTop: 10,
-              padding: 12,
-              borderRadius: 10,
-              background: C.orangeLight,
-              border: `1px solid ${C.orangeBorder}`,
-            }}
-          >
-            <div style={{ fontSize: 11.5, color: C.gray600, marginBottom: 9, lineHeight: 1.6 }}>
+          <UiAlert
+ tone="brand" style={{ marginTop: 10 }}
+ >
+            <div style={{ fontSize: 12, color: C.ink2, marginBottom: 9, lineHeight: 1.6 }}>
               Pick the outcomes whose packaging you want subtracted. This is a judgement about your business — the
               numbers can't decide it for you.
             </div>
             <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
               {(settings?.available_statuses || []).map((s) => (
-                <button
+                <Button icon="check"
                   key={s.value}
                   onClick={() => toggle(s.value)}
-                  style={btn(current.includes(s.value) ? 'primary' : 'ghost', 'sm')}
-                >
-                  {current.includes(s.value) ? '✓ ' : ''}
+ variant={current.includes(s.value) ? "primary" : "secondary"} size="sm"
+ >
+                  {current.includes(s.value) ? "" : ''}
                   {s.label}
-                </button>
+                </Button>
               ))}
             </div>
             <label
@@ -604,31 +539,31 @@ function PackagingCard({ profit, settings, onSave, saving }) {
                 alignItems: 'center',
                 gap: 8,
                 marginTop: 11,
-                fontSize: 12.5,
-                color: C.gray700,
+                fontSize: 13,
+                color: C.ink2,
                 cursor: 'pointer',
               }}
-            >
+ >
               <input
                 type="checkbox"
                 checked={!!settings?.exchange_uses_two_packets}
                 onChange={(e) => onSave({ exchange_uses_two_packets: e.target.checked })}
-              />
+ />
               An exchange uses two boxes (it ships out twice)
             </label>
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-              <button
+              <Button
                 disabled={saving || !dirty}
                 onClick={() => onSave({ packaging_statuses: current }).then(() => setPicked(null))}
-                style={{ ...btn('primary', 'sm'), opacity: dirty ? 1 : 0.5 }}
-              >
+ variant="primary" size="sm"
+ >
                 {saving ? 'Saving…' : 'Save'}
-              </button>
-              <button onClick={() => setPicked(null)} style={btn('ghost', 'sm')}>
+              </Button>
+              <Button onClick={() => setPicked(null)} size="sm">
                 Reset
-              </button>
+              </Button>
             </div>
-          </div>
+          </UiAlert>
         )}
       </div>
     </SectionCard>
@@ -648,8 +583,8 @@ function TaxCard({ profit, settings, onSave, saving }) {
   const owing = due >= 0;
 
   return (
-    <SectionCard title="GST Position" accent={owing ? C.red : C.green}>
-      <p style={{ fontSize: 11, color: C.gray400, marginBottom: 12, lineHeight: 1.7 }}>
+    <SectionCard title="GST Position" accent={owing ? C.bad : C.good}>
+      <p style={{ fontSize: 11, color: C.faint, marginBottom: 12, lineHeight: 1.7 }}>
         Counted on the {g.orders_counted?.toLocaleString('en-IN')} orders that actually sold — delivered and exchange. A
         return never transferred goods, so no output tax arises on it.
       </p>
@@ -658,55 +593,55 @@ function TaxCard({ profit, settings, onSave, saving }) {
         sign="+"
         label="GST collected on sales"
         value={out}
-        color={C.red}
+        color={C.bad}
         note={`on ${fmt(g.output_base)} of taxable sales`}
-      />
+ />
       <FormulaStep
         sign="−"
         label="GST already paid on purchases"
         value={inp}
-        color={C.green}
+        color={C.good}
         note={`on ${fmt(g.input_base)} of stock that sold`}
-      />
+ />
       <FormulaStep
         sign="="
         label={owing ? 'To pay the government' : 'Input credit carried forward'}
         value={Math.abs(due)}
-        color={owing ? C.red : C.green}
+        color={owing ? C.bad : C.good}
         bold
         divider
-      />
+ />
 
       <div
         style={{
           marginTop: 12,
           padding: '10px 12px',
-          borderRadius: 8,
-          background: '#F8FAFC',
-          border: '1px dashed #E2E8F0',
+          borderRadius: R.md,
+          background: C.subtle,
+          border: `1px dashed ${C.line}`,
         }}
-      >
+ >
         <label
           style={{
             display: 'flex',
             alignItems: 'flex-start',
             gap: 8,
-            fontSize: 11.5,
-            color: C.gray600,
+            fontSize: 12,
+            color: C.ink2,
             cursor: 'pointer',
             lineHeight: 1.6,
           }}
-        >
+ >
           <input
             type="checkbox"
             style={{ marginTop: 2 }}
             disabled={saving}
             checked={!!settings?.sale_price_includes_gst}
             onChange={(e) => onSave({ sale_price_includes_gst: e.target.checked })}
-          />
+ />
           <span>
             My Meesho sale prices already include GST.
-            <span style={{ display: 'block', color: C.gray400, marginTop: 2 }}>
+            <span style={{ display: 'block', color: C.faint, marginTop: 2 }}>
               On: a ₹340 sale at 5% carries ₹16.19 of tax inside it. Off: ₹17.00 is added on top. Meesho's own field is{' '}
               <i>listing price incl. taxes</i>, so leaving this on is almost always right.
             </span>
@@ -803,15 +738,15 @@ const fmtNum = (v) => (v == null || Number.isNaN(v) ? '—' : v.toLocaleString('
  *  `goodWhenDown` flips the colour for metrics where lower is better (returns, RTO). */
 function Delta({ cur, prev, mode = 'pct', goodWhenDown }) {
   if (cur == null || prev == null || (mode === 'pct' && prev === 0)) {
-    return <span style={{ fontSize: 12, color: C.gray400 }}>—</span>;
+    return <span style={{ fontSize: 12, color: C.faint }}>—</span>;
   }
   const diff = mode === 'pct' ? ((cur - prev) / Math.abs(prev)) * 100 : cur - prev;
-  if (Math.abs(diff) < 0.05) return <span style={{ fontSize: 12, color: C.gray400 }}>no change</span>;
+  if (Math.abs(diff) < 0.05) return <span style={{ fontSize: 12, color: C.faint }}>no change</span>;
   const up = diff > 0;
   const good = goodWhenDown ? !up : up;
   return (
-    <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'monospace', color: good ? C.green : C.red }}>
-      {up ? '▲' : '▼'} {Math.abs(diff).toFixed(1)}
+    <span style={{ fontSize: 12, fontWeight: 600, color: good ? C.good : C.bad }}>
+      {<Icon name={up ? "up" : "down"} size={16} />} {Math.abs(diff).toFixed(1)}
       {mode === 'pct' ? '%' : ' pts'}
     </span>
   );
@@ -819,7 +754,7 @@ function Delta({ cur, prev, mode = 'pct', goodWhenDown }) {
 
 function PercentageInsights({ cur, prev, prevLabel, hasPeriod }) {
   if (!cur) return null;
-  const roiColor = cur.roi == null ? C.gray800 : cur.roi >= 0 ? C.green : C.red;
+  const roiColor = cur.roi == null ? C.ink : cur.roi >= 0 ? C.good : C.bad;
   const rows = [
     { label: 'Orders packed', cur: cur.packed, prev: prev?.packed, f: fmtNum, mode: 'pct' },
     { label: 'Net profit', cur: cur.net, prev: prev?.net, f: fmt, mode: 'pct' },
@@ -835,51 +770,23 @@ function PercentageInsights({ cur, prev, prevLabel, hasPeriod }) {
   ];
   return (
     <SectionCard title="Percentage Insights">
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 18 }}>
-        <KPICard
-          label="ROI"
-          value={fmtPct(cur.roi)}
-          color={roiColor}
-          icon="📈"
-          sub="net profit ÷ purchase cost"
-        />
-        <KPICard
-          label="Return % of packed"
-          value={fmtPct(cur.returnPct)}
-          color={C.red}
-          icon="↩"
-          sub={`${fmtNum(cur.packed)} orders packed`}
-        />
-        <KPICard label="RTO %" value={fmtPct(cur.rtoPct)} color={C.orange} icon="🔄" sub="of orders packed" />
-        <KPICard
-          label="Orders vs last period"
-          value={prev ? <Delta cur={cur.packed} prev={prev.packed} /> : '—'}
-          icon="📦"
-          sub={prev ? `${fmtNum(prev.packed)} → ${fmtNum(cur.packed)} orders` : hasPeriod ? 'no earlier data' : 'select a month to compare'}
-        />
-        <KPICard
-          label="Avg orders / day"
-          value={fmtNum(cur.ordersPerDay)}
-          icon="🗓️"
-          sub={`over ${cur.days} day${cur.days === 1 ? '' : 's'}`}
-        />
-        <KPICard
-          label="Avg profit / day"
-          value={fmt(cur.profitPerDay)}
-          color={cur.profitPerDay >= 0 ? C.green : C.red}
-          icon="💰"
-          sub={cur.profitPerOrder == null ? undefined : `${fmt(cur.profitPerOrder)} per order`}
-        />
-      </div>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+      <StatGrid style={{ marginBottom: 18 }}>
+        <Stat label="ROI" value={fmtPct(cur.roi)} sub="net profit ÷ purchase cost" tone={roiColor} />
+        <Stat label="Return % of packed" value={fmtPct(cur.returnPct)} sub={`${fmtNum(cur.packed)} orders packed`} tone="bad" />
+        <Stat label="RTO %" value={fmtPct(cur.rtoPct)} sub="of orders packed" />
+        <Stat label="Orders vs last period" value={prev ? <Delta cur={cur.packed} prev={prev.packed} /> : '—'} sub={prev ? `${fmtNum(prev.packed)} → ${fmtNum(cur.packed)} orders` : hasPeriod ? 'no earlier data' : 'select a month to compare'} />
+        <Stat label="Avg orders / day" value={fmtNum(cur.ordersPerDay)} sub={`over ${cur.days} day${cur.days === 1 ? '' : 's'}`} />
+        <Stat label="Avg profit / day" value={fmt(cur.profitPerDay)} sub={cur.profitPerOrder == null ? undefined : `${fmt(cur.profitPerOrder)} per order`} tone={cur.profitPerDay >= 0 ? "good" : "bad"} />
+      </StatGrid>
+
+        <Table>
           <thead>
             <tr>
               {['Metric', 'This period', prev ? `Previous (${prevLabel})` : 'Previous', 'Change'].map((h, i) => (
                 <th
                   key={h}
-                  style={{ ...T.label, textAlign: i === 0 ? 'left' : 'right', padding: '6px 10px', borderBottom: '1px solid #E2E8F0' }}
-                >
+ style={T.label}
+ >
                   {h}
                 </th>
               ))}
@@ -887,23 +794,23 @@ function PercentageInsights({ cur, prev, prevLabel, hasPeriod }) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.label} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                <td style={{ padding: '8px 10px', color: C.gray500 }}>{r.label}</td>
-                <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: C.gray800 }}>
+              <tr key={r.label}>
+                <Td muted>{r.label}</Td>
+                <Td num strong>
                   {r.f(r.cur)}
-                </td>
-                <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', color: C.gray500 }}>
+                </Td>
+                <Td num muted>
                   {prev ? r.f(r.prev) : '—'}
-                </td>
-                <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                </Td>
+                <Td num>
                   <Delta cur={r.cur} prev={r.prev} mode={r.mode} goodWhenDown={r.down} />
-                </td>
+                </Td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
-      <p style={{ fontSize: 10.5, color: C.gray400, marginTop: 10, lineHeight: 1.6 }}>
+        </Table>
+
+      <p style={{ fontSize: 11, color: C.faint, marginTop: 10, lineHeight: 1.6 }}>
         Percentages are of orders packed in the period. Rate changes are in percentage points; profit and order changes
         are relative. A month still in progress is compared with the full previous month — use the per-day averages for a
         like-for-like view.
@@ -951,23 +858,23 @@ function InsightsPanel({ cur, prev, prevLabel, hasPeriod, profit, dash, daily, d
   })();
 
   const outcomeMix = [
-    { label: 'Delivered', value: os.delivered_summary?.order_count ?? 0, color: C.green },
-    { label: 'Return', value: os.return_summary?.order_count ?? 0, color: C.red },
-    { label: 'RTO', value: os.rto_summary?.order_count ?? 0, color: C.orange },
-    { label: 'Exchanged', value: os.exchanged_summary?.order_count ?? 0, color: C.amber },
-    { label: 'Claim', value: os.claim_summary?.order_count ?? 0, color: '#7C3AED' },
-    { label: 'Shipped', value: os.shipped_summary?.order_count ?? 0, color: C.blue },
-    { label: 'Unknown', value: os.unknown_summary?.order_count ?? 0, color: C.gray400 },
+    { label: 'Delivered', value: os.delivered_summary?.order_count ?? 0, color: C.good },
+    { label: 'Return', value: os.return_summary?.order_count ?? 0, color: C.bad },
+    { label: 'RTO', value: os.rto_summary?.order_count ?? 0, color: C.brand },
+    { label: 'Exchanged', value: os.exchanged_summary?.order_count ?? 0, color: C.warn },
+    { label: 'Claim', value: os.claim_summary?.order_count ?? 0, color: C.brand },
+    { label: 'Shipped', value: os.shipped_summary?.order_count ?? 0, color: C.info },
+    { label: 'Unknown', value: os.unknown_summary?.order_count ?? 0, color: C.faint },
   ].filter((d) => d.value > 0);
 
   const net = Number(profit?.net_revenue ?? 0);
   const moneySplit = [
-    { label: 'Net profit', value: Math.max(net, 0), color: C.green },
-    { label: 'Purchase cost', value: Math.abs(Number(profit?.total_purchase_cost ?? 0)), color: C.blue },
-    { label: 'Commission', value: Math.abs(Number(profit?.total_commission_paid ?? 0)), color: C.amber },
-    { label: 'Ads', value: Math.abs(Number(profit?.total_ads_cost ?? 0)), color: C.orange },
-    { label: 'TCS + TDS', value: Math.abs(Number(profit?.total_tcs ?? 0)) + Math.abs(Number(profit?.total_tds ?? 0)), color: C.gray400 },
-    { label: 'Shipping', value: Math.abs(Number(profit?.total_shipping_cost ?? 0)), color: '#7C3AED' },
+    { label: 'Net profit', value: Math.max(net, 0), color: C.good },
+    { label: 'Purchase cost', value: Math.abs(Number(profit?.total_purchase_cost ?? 0)), color: C.info },
+    { label: 'Commission', value: Math.abs(Number(profit?.total_commission_paid ?? 0)), color: C.warn },
+    { label: 'Ads', value: Math.abs(Number(profit?.total_ads_cost ?? 0)), color: C.brand },
+    { label: 'TCS + TDS', value: Math.abs(Number(profit?.total_tcs ?? 0)) + Math.abs(Number(profit?.total_tds ?? 0)), color: C.faint },
+    { label: 'Shipping', value: Math.abs(Number(profit?.total_shipping_cost ?? 0)), color: C.brand },
   ].filter((d) => d.value > 0.01);
 
   const profitByStatus = [
@@ -1003,8 +910,8 @@ function InsightsPanel({ cur, prev, prevLabel, hasPeriod, profit, dash, daily, d
     : [];
 
   const chartCard = { flex: '1 1 340px', minWidth: 0 };
-  const hint = (t) => <p style={{ fontSize: 11, color: C.gray400, marginBottom: 10, lineHeight: 1.6 }}>{t}</p>;
-  const noData = <p style={{ fontSize: 12, color: C.gray400, padding: '30px 0', textAlign: 'center' }}>No data for this period.</p>;
+  const hint = (t) => <p style={{ fontSize: 11, color: C.faint, marginBottom: 10, lineHeight: 1.6 }}>{t}</p>;
+  const noData = <p style={{ fontSize: 12, color: C.faint, padding: '30px 0', textAlign: 'center' }}>No data for this period.</p>;
 
   return (
     <>
@@ -1029,7 +936,7 @@ function InsightsPanel({ cur, prev, prevLabel, hasPeriod, profit, dash, daily, d
               diverging
               height={230}
               valueFormatter={fmt}
-            />
+ />
           ) : (
             noData
           )}
@@ -1041,7 +948,7 @@ function InsightsPanel({ cur, prev, prevLabel, hasPeriod, profit, dash, daily, d
           `By ship day${isAllTime ? ' — last 30 days (pick a month for a full view)' : ''}. Recent days are still settling, so they firm up over the following weeks.`,
         )}
         {dailyLoading ? (
-          <div style={{ textAlign: 'center', padding: 30 }}><CircularProgress size={22} /></div>
+          <Loading />
         ) : dailyRows.length ? (
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 340px', minWidth: 0 }}>
@@ -1055,19 +962,19 @@ function InsightsPanel({ cur, prev, prevLabel, hasPeriod, profit, dash, daily, d
                 maxTicks={12}
                 valueFormatter={fmt}
                 indexFormatter={shortDate}
-              />
+ />
             </div>
             <div style={{ flex: '1 1 340px', minWidth: 0 }}>
               <p style={{ ...T.label, marginBottom: 6 }}>Cumulative profit</p>
               <AppLineChart
                 dataset={dailyRows}
                 indexKey="date"
-                series={[{ dataKey: 'cumulative', label: 'Cumulative profit', color: C.green }]}
+                series={[{ dataKey: 'cumulative', label: 'Cumulative profit', color: C.good }]}
                 height={240}
                 maxTicks={12}
                 valueFormatter={fmt}
                 indexFormatter={shortDate}
-              />
+ />
             </div>
           </div>
         ) : (
@@ -1083,27 +990,27 @@ function InsightsPanel({ cur, prev, prevLabel, hasPeriod, profit, dash, daily, d
               dataset={dailyRows}
               indexKey="date"
               series={[
-                { dataKey: 'shipped', label: 'Packed', color: C.blue },
-                { dataKey: 'delivered', label: 'Delivered', color: C.green },
-                { dataKey: 'returns', label: 'Return', color: C.red },
-                { dataKey: 'rto', label: 'RTO', color: C.orange },
+                { dataKey: 'shipped', label: 'Packed', color: C.info },
+                { dataKey: 'delivered', label: 'Delivered', color: C.good },
+                { dataKey: 'returns', label: 'Return', color: C.bad },
+                { dataKey: 'rto', label: 'RTO', color: C.brand },
               ]}
               height={250}
               maxTicks={12}
               indexFormatter={shortDate}
-            />
+ />
           </SectionCard>
           <SectionCard title="Return + RTO % by Ship Day" style={{ flex: '1 1 380px', minWidth: 0 }}>
             {hint('Share of each day’s packed orders that came back. Very recent days read low until returns land.')}
             <AppLineChart
               dataset={dailyRows}
               indexKey="date"
-              series={[{ dataKey: 'returnPct', label: 'Return + RTO %', color: C.red }]}
+              series={[{ dataKey: 'returnPct', label: 'Return + RTO %', color: C.bad }]}
               height={250}
               maxTicks={12}
               valueFormatter={(v) => `${v}%`}
               indexFormatter={shortDate}
-            />
+ />
           </SectionCard>
         </div>
       )}
@@ -1115,9 +1022,9 @@ function InsightsPanel({ cur, prev, prevLabel, hasPeriod, profit, dash, daily, d
             <AppBarChart
               dataset={weekdayData}
               indexKey="day"
-              series={[{ dataKey: 'orders', label: 'Avg orders', color: C.blue }]}
+              series={[{ dataKey: 'orders', label: 'Avg orders', color: C.info }]}
               height={230}
-            />
+ />
           ) : (
             noData
           )}
@@ -1129,14 +1036,14 @@ function InsightsPanel({ cur, prev, prevLabel, hasPeriod, profit, dash, daily, d
               dataset={rateCompare}
               indexKey="metric"
               series={[
-                { dataKey: 'Previous', label: prevLabel || 'Previous', color: C.gray300 },
-                { dataKey: 'This', label: 'This period', color: C.blue },
+                { dataKey: 'Previous', label: prevLabel || 'Previous', color: C.lineStrong },
+                { dataKey: 'This', label: 'This period', color: C.info },
               ]}
               height={230}
               valueFormatter={(v) => `${v}%`}
-            />
+ />
           ) : (
-            <p style={{ fontSize: 12, color: C.gray400, padding: '30px 0', textAlign: 'center' }}>
+            <p style={{ fontSize: 12, color: C.faint, padding: '30px 0', textAlign: 'center' }}>
               {hasPeriod ? 'No earlier data to compare.' : 'Select a month to compare with the previous one.'}
             </p>
           )}
@@ -1182,29 +1089,29 @@ function LifetimeTotals({ combinedIds, path = 'profit/overall/' }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, key]);
 
-  const hidden = <span style={{ letterSpacing: '0.18em', color: C.gray300 }}>₹ ••••••</span>;
+  const hidden = <span style={{ letterSpacing: '0.18em', color: C.lineStrong }}>₹ ••••••</span>;
   const cell = (label, value, color, sub) => (
     <div style={{ minWidth: 150 }}>
       <p style={{ ...T.label, marginBottom: 5 }}>{label}</p>
-      <p style={{ fontSize: 24, fontWeight: 800, fontFamily: 'monospace', color: shown && data ? color : C.gray300 }}>
+      <p style={{ fontSize: 24, fontWeight: 600, color: shown && data ? color : C.lineStrong }}>
         {shown ? (loading || !data ? '…' : value) : hidden}
       </p>
-      {sub && shown && data && <p style={{ fontSize: 11, color: C.gray400, marginTop: 3 }}>{sub}</p>}
+      {sub && shown && data && <p style={{ fontSize: 11, color: C.faint, marginTop: 3 }}>{sub}</p>}
     </div>
   );
 
   return (
     <div style={{ ...T.card, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, flexWrap: 'wrap', padding: '16px 22px' }}>
       <div style={{ display: 'flex', gap: 36, flexWrap: 'wrap' }}>
-        {cell('Total revenue · till now', fmt(data?.gross ?? 0), C.gray800, data ? `net settlement ${fmt(data.settled)} · ${data.orders.toLocaleString('en-IN')} orders` : null)}
-        {cell('Total profit · till now', fmt(data?.profit ?? 0), (data?.profit ?? 0) >= 0 ? C.green : C.red)}
+        {cell('Total revenue · till now', fmt(data?.gross ?? 0), C.ink, data ? `net settlement ${fmt(data.settled)} · ${data.orders.toLocaleString('en-IN')} orders` : null)}
+        {cell('Total profit · till now', fmt(data?.profit ?? 0), (data?.profit ?? 0) >= 0 ? C.good : C.bad)}
       </div>
       <div style={{ textAlign: 'right' }}>
-        <button onClick={() => setShown((v) => !v)} style={btn(shown ? 'ghost' : 'ghostOrange', 'md')}>
-          {shown ? '🙈 Hide' : '👁 Show'}
-        </button>
-        {shown && failed && <p style={{ fontSize: 11, color: C.red, marginTop: 6 }}>Could not load — try again.</p>}
-        {shown && !failed && !data && loading && <p style={{ fontSize: 11, color: C.gray400, marginTop: 6 }}>Working it out…</p>}
+        <Button icon="viewOff" onClick={() => setShown((v) => !v)} variant={shown ? "secondary" : "soft"}>
+          {shown ? "Hide" : "Show"}
+        </Button>
+        {shown && failed && <p style={{ fontSize: 11, color: C.bad, marginTop: 6 }}>Could not load — try again.</p>}
+        {shown && !failed && !data && loading && <p style={{ fontSize: 11, color: C.faint, marginTop: 6 }}>Working it out…</p>}
       </div>
     </div>
   );
@@ -1429,8 +1336,8 @@ function MeeshoOverviewTab() {
   const prevLabel = prevRange ? fmtShort(prevRange.date_from.slice(0, 7)) : '';
 
   const matchPieData = [
-    { id: 0, value: join_stats?.matched_count ?? 0, label: 'Matched', color: C.green },
-    { id: 1, value: join_stats?.unmatched_count ?? 0, label: 'Unmatched', color: C.amber },
+    { id: 0, value: join_stats?.matched_count ?? 0, label: 'Matched', color: C.good },
+    { id: 1, value: join_stats?.unmatched_count ?? 0, label: 'Unmatched', color: C.warn },
   ].filter((d) => d.value > 0);
 
   const deductionPieData = [
@@ -1489,54 +1396,54 @@ function MeeshoOverviewTab() {
 
   const settlementRows = [
     {
-      icon: '✅',
+      icon: "checkCircle",
       label: 'Delivered',
       count: nDel,
       gross: delGross,
       cost: delCost,
       rate: delRate,
       net: deliveredSummary?.net_profit_loss,
-      netColor: C.green,
+      netColor: C.good,
     },
     {
-      icon: '↩',
+      icon: "returns",
       label: 'Return',
       count: nRet,
       gross: retGross,
       cost: retPkgCost,
       net: returnSummary?.net_profit_loss,
       rate: retRate,
-      netColor: returnSummary?.net_profit_loss >= 0 ? C.gray600 : C.red,
+      netColor: returnSummary?.net_profit_loss >= 0 ? C.ink2 : C.bad,
     },
     {
-      icon: '🔄',
+      icon: "refresh",
       label: 'RTO',
       count: nRTO,
       gross: rtoGross,
       cost: rtoPkgCost,
       net: rtoNet,
       rate: rtoRate,
-      netColor: rtoNet >= 0 ? C.gray600 : C.amber,
+      netColor: rtoNet >= 0 ? C.ink2 : C.warn,
     },
     {
-      icon: '🔁',
+      icon: "refresh",
       label: 'Exchanged',
       count: nExchange,
       gross: exchGross,
       cost: exchPkgCost,
       rate: exchangeRate,
       net: nExchangeProfitLoss,
-      netColor: nExchangeProfitLoss >= 0 ? C.gray600 : C.blue,
+      netColor: nExchangeProfitLoss >= 0 ? C.ink2 : C.info,
     },
     {
-      icon: '⚠',
+      icon: "alert",
       label: 'Claim',
       count: nClaim,
       gross: claimGross,
       cost: claimCost,
       net: nClaimProfitLoss,
       rate: claimRate,
-      netColor: nClaimProfitLoss >= 0 ? C.gray600 : '#7C3AED',
+      netColor: nClaimProfitLoss >= 0 ? C.ink2 : C.brand,
     },
     {
       icon: '⊘',
@@ -1546,27 +1453,27 @@ function MeeshoOverviewTab() {
       cost: 0,
       net: otherNet,
       rate: otherRate,
-      netColor: otherNet >= 0 ? C.gray600 : C.red,
+      netColor: otherNet >= 0 ? C.ink2 : C.bad,
     },
     {
-      icon: '🚚',
+      icon: "truck",
       label: 'Shipped',
       count: shipped.count,
       gross: shipped.settlement_paid,
       cost: 0,
       net: shipped.expected_profit,
       rate: pct2(shipped.count, nTotal),
-      netColor: C.blue,
+      netColor: C.info,
     },
   ];
 
   const statusIcons = {
-    DELIVERED: { icon: '✅', color: C.green },
-    RETURN: { icon: '↩', color: C.red },
-    RTO: { icon: '🔄', color: C.orange },
-    EXCHANGED: { icon: '🔁', color: C.amber },
-    CLAIM: { icon: '⚠', color: C.blue },
-    UNKNOWN: { icon: '⊘', color: C.gray400 },
+    DELIVERED: { icon: "checkCircle", color: C.good },
+    RETURN: { icon: "returns", color: C.bad },
+    RTO: { icon: "refresh", color: C.brand },
+    EXCHANGED: { icon: "refresh", color: C.warn },
+    CLAIM: { icon: "alert", color: C.info },
+    UNKNOWN: { icon: '⊘', color: C.faint },
   };
 
   const orders_summary_cards_data = profit?.order_summary;
@@ -1587,14 +1494,14 @@ function MeeshoOverviewTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {loading && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '80px 0', gap: 14 }}>
-          <CircularProgress color="primary" />
-          <span style={{ fontSize: 13, color: C.gray400 }}>Loading overview…</span>
+          <Spinner />
+          <span style={{ fontSize: 13, color: C.faint }}>Loading overview…</span>
         </div>
       )}
 
       {!loading && profit && (
         <>
-          <div style={{ display: 'flex', gap: 6, borderBottom: '1px solid #E2E8F0' }}>
+          <div style={{ display: 'flex', gap: 6, borderBottom: `1px solid ${C.line}` }}>
             {[
               ['overview', '📊 Overview'],
               ['insights', '📈 Insights & Charts'],
@@ -1606,15 +1513,15 @@ function MeeshoOverviewTab() {
                 style={{
                   background: 'none',
                   border: 'none',
-                  borderBottom: `3px solid ${subTab === key ? C.orange : 'transparent'}`,
+                  borderBottom: `3px solid ${subTab === key ? C.brand : 'transparent'}`,
                   padding: '10px 18px',
                   fontSize: 13,
-                  fontWeight: subTab === key ? 800 : 600,
-                  color: subTab === key ? C.gray800 : C.gray500,
+                  fontWeight: subTab === key ? 600 : 500,
+                  color: subTab === key ? C.ink : C.muted,
                   cursor: 'pointer',
                   marginBottom: -1,
                 }}
-              >
+ >
                 {label}
               </button>
             ))}
@@ -1624,8 +1531,8 @@ function MeeshoOverviewTab() {
           <div
             style={{
               ...T.card,
-              background: `linear-gradient(135deg, ${!showPnl ? '#F8FAFC' : pos ? '#ECFDF5' : '#FFF1F2'} 0%, #fff 65%)`,
-              border: `1.5px solid ${!showPnl ? C.gray200 : pos ? C.greenBorder : C.redBorder}`,
+              background: `linear-gradient(135deg, ${!showPnl ? C.subtle : pos ? C.goodSoft : C.badSoft} 0%, #fff 65%)`,
+              border: `1px solid ${!showPnl ? C.line : pos ? C.goodLine : C.badLine}`,
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'flex-start',
@@ -1633,19 +1540,17 @@ function MeeshoOverviewTab() {
               gap: 24,
               padding: '24px 28px',
             }}
-          >
+ >
             {/* Left: main P&L */}
             <div>
               <p
                 style={{
                   fontSize: 11,
-                  fontWeight: 700,
-                  color: C.gray400,
-                  letterSpacing: '0.12em',
+                  fontWeight: 600,
+                  color: C.faint,
                   marginBottom: 8,
-                  textTransform: 'uppercase',
                 }}
-              >
+ >
                 Net P&L — {filterLabel}
                 <button
                   type="button"
@@ -1653,110 +1558,78 @@ function MeeshoOverviewTab() {
                   title={showPnl ? 'Hide profit & loss' : 'Show profit & loss'}
                   aria-label={showPnl ? 'Hide profit and loss' : 'Show profit and loss'}
                   style={{
-                    marginLeft: 8, verticalAlign: 'middle', cursor: 'pointer', border: `1px solid ${C.gray200}`,
-                    background: '#fff', borderRadius: 8, padding: '2px 8px', fontSize: 14, lineHeight: 1.4,
+                    marginLeft: 8, verticalAlign: 'middle', cursor: 'pointer', border: `1px solid ${C.line}`,
+                    background: C.surface, borderRadius: R.md, padding: '2px 8px', fontSize: 14, lineHeight: 1.4,
                   }}
-                >
-                  {showPnl ? '🙈' : '👁'}
+ >
+                  {showPnl ? "" : ""}
                 </button>
                 {combinedIds && (
-                  <span
-                    style={{
-                      marginLeft: 8, fontSize: 10.5, fontWeight: 800, color: C.orange,
-                      background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 20,
-                      padding: '2px 8px', textTransform: 'none', letterSpacing: 0,
-                    }}
-                  >
-                    🧩 combined · {combinedIds.length} businesses
-                  </span>
+                  <Badge
+ tone="brand" style={{ marginLeft: 8, textTransform: 'none' }}
+ >
+                    combined · {combinedIds.length} businesses
+                  </Badge>
                 )}
               </p>
               <p
                 style={{
                   fontSize: 48,
-                  fontWeight: 900,
-                  fontFamily: 'monospace',
-                  color: !showPnl ? C.gray300 : pos ? C.green : C.red,
+                  fontWeight: 700,
+
+                  color: !showPnl ? C.lineStrong : pos ? C.good : C.bad,
                   lineHeight: 1,
-                  letterSpacing: '-0.03em',
                 }}
-              >
+ >
                 {showPnl ? <>{pos ? '+' : ''}{fmt(netProfit)}</> : '₹ ••••••'}
               </p>
               <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
                 {showPnl && (
-                  <span
-                    style={{
-                      background: pos ? C.greenLight : C.redLight,
-                      color: pos ? C.green : C.red,
-                      border: `1px solid ${pos ? C.greenBorder : C.redBorder}`,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      padding: '3px 12px',
-                      borderRadius: 20,
-                    }}
-                  >
-                    {pos ? '✅ Profitable' : '❌ In Loss'}
-                  </span>
+                  <Badge
+ tone={pos ? "good" : "bad"}
+ >
+                    {pos ? "Profitable" : "In Loss"}
+                  </Badge>
                 )}
-                <span
-                  style={{
-                    background: '#F8FAFC',
-                    color: C.gray600,
-                    border: '1px solid #E2E8F0',
-                    fontSize: 11,
-                    fontWeight: 600,
-                    padding: '3px 12px',
-                    borderRadius: 20,
-                  }}
-                >
+                <Badge
+ >
                   {(profit.order_count ?? 0).toLocaleString()} settled orders
-                </span>
-                <span
-                  style={{
-                    background: '#FFF7ED',
-                    color: C.amber,
-                    border: '1px solid #FDE68A',
-                    fontSize: 11,
-                    fontWeight: 600,
-                    padding: '3px 12px',
-                    borderRadius: 20,
-                  }}
-                >
+                </Badge>
+                <Badge
+ tone="warn"
+ >
                   {profit.ads_campaigns ?? 0} ad campaigns
-                </span>
+                </Badge>
               </div>
             </div>
             {/* Right: key secondary metrics */}
             <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap' }}>
               {[
-                { label: 'Gross Revenue', value: fmt(profit.gross_revenue), color: C.gray800 },
-                { label: 'Net Settlement', value: fmt(profit.total_settled), color: C.green },
+                { label: 'Gross Revenue', value: fmt(profit.gross_revenue), color: C.ink },
+                { label: 'Net Settlement', value: fmt(profit.total_settled), color: C.good },
                 // Included in the overall figures; the Settled-only switch leaves it out.
                 ...(Number(profit.outstanding_settlement || 0) !== 0 ? [{
                   label: `of which outstanding (${profit.outstanding_orders} orders, not paid yet)`,
-                  value: fmt(profit.outstanding_settlement), color: '#B45309',
+                  value: fmt(profit.outstanding_settlement), color: C.warn,
                 }] : []),
                 {
                   label: 'Order Net P&L',
                   value: showPnl ? fmt(profit?.net_profit_loss) : '₹ ••••••',
-                  color: !showPnl ? C.gray300 : Number(profit?.net_profit_loss) >= 0 ? C.green : C.red,
+                  color: !showPnl ? C.lineStrong : Number(profit?.net_profit_loss) >= 0 ? C.good : C.bad,
                 },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{ textAlign: 'right' }}>
                   <p
                     style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      color: C.gray400,
-                      letterSpacing: '0.07em',
-                      textTransform: 'uppercase',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: C.faint,
                       marginBottom: 5,
                     }}
-                  >
+ >
                     {label}
                   </p>
-                  <p style={{ fontSize: 22, fontWeight: 800, fontFamily: 'monospace', color }}>{value}</p>
+                  <p style={{ fontSize: 24, fontWeight: 600, color }}>{value}</p>
                 </div>
               ))}
             </div>
@@ -1769,28 +1642,28 @@ function MeeshoOverviewTab() {
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: 14,
-                background: '#FFFBEB',
-                border: '1.5px dashed #F59E0B',
-                borderRadius: 12,
+                background: C.warnSoft,
+                border: `1px dashed ${C.warn}`,
+                borderRadius: R.lg,
                 padding: '14px 20px',
               }}
-            >
-              <span style={{ fontSize: 24, flexShrink: 0 }}>🚚</span>
+ >
+              <Icon name="truck" size={28} />
               <div>
-                <p style={{ fontSize: 13, fontWeight: 700, color: C.amber, marginBottom: 4 }}>
+                <p style={{ fontSize: 13, fontWeight: 600, color: C.warn, marginBottom: 4 }}>
                   {shipped.count} orders SHIPPED (in-transit) — provisional, excluded from Net P&L above until
                   delivered/returned/RTO'd
                 </p>
                 <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 12, color: C.gray500 }}>
+                  <span style={{ fontSize: 12, color: C.muted }}>
                     Provisional settlement:{' '}
-                    <strong style={{ fontFamily: 'monospace' }}>{fmt(shipped.settlement_paid)}</strong>
+                    <strong >{fmt(shipped.settlement_paid)}</strong>
                   </span>
-                  <span style={{ fontSize: 12, color: C.gray500 }}>
+                  <span style={{ fontSize: 12, color: C.muted }}>
                     Provisional profit if delivered:{' '}
                     <strong
-                      style={{ fontFamily: 'monospace', color: Number(shipped.expected_profit) >= 0 ? C.green : C.red }}
-                    >
+                      style={{ color: Number(shipped.expected_profit) >= 0 ? C.good : C.bad }}
+ >
                       {fmt(shipped.expected_profit)}
                     </strong>
                   </span>
@@ -1810,7 +1683,7 @@ function MeeshoOverviewTab() {
               daily={daily}
               dailyLoading={dailyLoading}
               isAllTime={!prevRange}
-            />
+ />
           )}
 
           {!onInsights && (
@@ -1826,7 +1699,7 @@ function MeeshoOverviewTab() {
                 const title = key.split('_')[0].toLocaleUpperCase();
                 const isShipped = key === 'shipped_summary';
                 const data = orders_summary_cards_data?.[key] || {};
-                const color = isShipped ? C.blue : data.net_profit_loss > 0 ? C.green : C.red;
+                const color = isShipped ? C.info : data.net_profit_loss > 0 ? C.good : C.bad;
                 const row = settlementRows.find((obj) => obj.label.toLowerCase() === title.toLocaleLowerCase());
                 const cardColor = row?.netColor;
                 return (
@@ -1847,12 +1720,12 @@ function MeeshoOverviewTab() {
                     }
                     subStats={[
                       { label: 'Gross settlement', value: fmt(data.total_settlement ?? 0) },
-                      { label: 'Item cost (all-in)', value: fmt(data.final_item_cost ?? 0), color: C.red },
-                      { label: '  └ incl. purchase', value: fmt(data.purchase_cost ?? 0), color: C.gray400 },
-                      { label: '  └ incl. pkg', value: fmt(data.packaging_cost ?? 0), color: C.gray400 },
-                      { label: '  └ incl. GST', value: fmt(data.tax_cost ?? 0), color: C.gray400 },
+                      { label: 'Item cost (all-in)', value: fmt(data.final_item_cost ?? 0), color: C.bad },
+                      { label: '  └ incl. purchase', value: fmt(data.purchase_cost ?? 0), color: C.faint },
+                      { label: '  └ incl. pkg', value: fmt(data.packaging_cost ?? 0), color: C.faint },
+                      { label: '  └ incl. GST', value: fmt(data.tax_cost ?? 0), color: C.faint },
                     ]}
-                  />
+ />
                 );
               })
             }
@@ -1862,7 +1735,7 @@ function MeeshoOverviewTab() {
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
             {/* Profit formula */}
             <SectionCard title="Profit Formula" style={{ flex: '1 1 340px', minWidth: 0 }}>
-              <p style={{ fontSize: 11, color: C.gray400, marginBottom: 14, lineHeight: 1.7 }}>
+              <p style={{ fontSize: 11, color: C.faint, marginBottom: 14, lineHeight: 1.7 }}>
                 Commission / TCS / TDS / Shipping are already deducted by Meesho inside the settlement — not subtracted
                 again here.
               </p>
@@ -1870,49 +1743,49 @@ function MeeshoOverviewTab() {
                 sign="+"
                 label={`Net Settlement`}
                 value={profit.total_settled}
-                color={C.green}
+                color={C.good}
                 note="Total Settlement"
-              />
+ />
 
               <FormulaStep
                 sign="-"
                 label={`Purchase Cost`}
                 value={profit.total_purchase_cost}
-                color={C.red}
+                color={C.bad}
                 note="total items purchased with gst and packaging cost included"
-              />
+ />
 
               {Number(profit.total_other || 0) !== 0 && (
                 <FormulaStep
                   sign="±"
                   label={`Other — ${nOther} orders`}
                   value={profit.total_other}
-                  color={Number(profit.total_other) >= 0 ? C.gray600 : C.red}
+                  color={Number(profit.total_other) >= 0 ? C.ink2 : C.bad}
                   note="cancelled / affiliate fee / manual pickup"
-                />
+ />
               )}
               <FormulaStep
                 sign="="
                 label="Order Net P&L"
                 value={profit.net_profit_loss}
-                color={Number(profit.net_profit_loss) >= 0 ? C.green : C.red}
+                color={Number(profit.net_profit_loss) >= 0 ? C.good : C.bad}
                 bold
                 divider
-              />
+ />
               <FormulaStep
                 sign="−"
                 label="Ads Spend"
                 value={profit.total_ads_cost}
-                color={C.orange}
+                color={C.brand}
                 note="ad campaigns — always a cost"
-              />
+ />
               <FormulaStep
                 sign="±"
                 label="Compensation / Recovery"
                 value={profit.total_compensation_recovery}
-                color={Number(profit.total_compensation_recovery) >= 0 ? C.blue : C.red}
-              />
-              <FormulaStep sign="+" label="Referral Income" value={profit.total_referral_income} color={C.green} />
+                color={Number(profit.total_compensation_recovery) >= 0 ? C.info : C.bad}
+ />
+              <FormulaStep sign="+" label="Referral Income" value={profit.total_referral_income} color={C.good} />
               {/* Transportation is a business-level overhead. Shown whenever there
                 are charges, so the figure is never invisible: deducted when the
                 business has the switch on, listed for information when it doesn't. */}
@@ -1922,17 +1795,17 @@ function MeeshoOverviewTab() {
                     sign="−"
                     label="Transportation Charges"
                     value={profit.total_transport_charges}
-                    color={C.orange}
+                    color={C.brand}
                     note="daily transport recorded under Expenses"
-                  />
+ />
                 ) : (
                   <FormulaStep
                     sign="·"
                     label="Transportation Charges (not deducted)"
                     value={profit.total_transport_charges}
-                    color={C.gray400}
+                    color={C.faint}
                     note="turn on 'Deduct transportation charges' in Business Profile to subtract this"
-                  />
+ />
                 ))}
               {/* Salaries, same rule as transport: always visible when there is a
                 cost, subtracted only when the business has the switch on. */}
@@ -1944,18 +1817,18 @@ function MeeshoOverviewTab() {
                   Number(b.bonus) > 0 ? `bonus ${fmt(b.bonus)}` : "",
                 ].filter(Boolean).join(" + ");
                 return profit.salary_cost_deducted ? (
-                  <FormulaStep sign="−" label="Employee Salaries" value={profit.total_salary_cost} color={C.orange} note={parts} />
+                  <FormulaStep sign="−" label="Employee Salaries" value={profit.total_salary_cost} color={C.brand} note={parts} />
                 ) : (
-                  <FormulaStep sign="·" label="Employee Salaries (not deducted)" value={profit.total_salary_cost} color={C.gray400}
+                  <FormulaStep sign="·" label="Employee Salaries (not deducted)" value={profit.total_salary_cost} color={C.faint}
                     note="turn on 'Deduct employee salaries' in Business Profile to subtract this" />
                 );
               })()}
               {Number(profit.total_owner_spent || 0) !== 0 && (
                 profit.owner_spent_deducted ? (
-                  <FormulaStep sign="−" label="Owner Spent" value={profit.total_owner_spent} color={C.orange}
+                  <FormulaStep sign="−" label="Owner Spent" value={profit.total_owner_spent} color={C.brand}
                     note="amount taken by the owner (Employees → Spent)" />
                 ) : (
-                  <FormulaStep sign="·" label="Owner Spent (not deducted)" value={profit.total_owner_spent} color={C.gray400}
+                  <FormulaStep sign="·" label="Owner Spent (not deducted)" value={profit.total_owner_spent} color={C.faint}
                     note="turn on 'Deduct owner spent' in Business Profile to subtract this" />
                 )
               )}
@@ -1963,56 +1836,54 @@ function MeeshoOverviewTab() {
                 sign="="
                 label="NET P&L (Final)"
                 value={netProfit}
-                color={pos ? C.green : C.red}
+                color={pos ? C.good : C.bad}
                 bold
                 divider
-              />
+ />
 
               <div
                 style={{
                   marginTop: 12,
                   padding: '10px 12px',
-                  borderRadius: 8,
-                  background: '#F8FAFC',
-                  border: '1px dashed #E2E8F0',
+                  borderRadius: R.md,
+                  background: C.subtle,
+                  border: `1px dashed ${C.line}`,
                 }}
-              >
+ >
                 <p
                   style={{
-                    fontSize: 9,
-                    fontWeight: 700,
-                    color: C.gray300,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.07em',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    color: C.lineStrong,
                     marginBottom: 8,
                   }}
-                >
+ >
                   Cost Breakdown (already inside purchase cost — info only)
                 </p>
                 <div style={{ display: 'flex', gap: 16 }}>
                   <div>
-                    <p style={{ fontSize: 10, color: C.gray400, marginBottom: 2 }}>📦 Packaging</p>
-                    <p style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 700, color: C.gray600 }}>
+                    <p style={{ fontSize: 11, color: C.faint, marginBottom: 2 }}>Packaging</p>
+                    <p style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>
                       {fmt(profit.total_packaging_cost_all ?? profit.total_packaging_cost ?? 0)}
                     </p>
                   </div>
                   <div>
-                    <p style={{ fontSize: 10, color: C.gray400, marginBottom: 2 }}>🏷️ GST on Items</p>
-                    <p style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 700, color: C.gray600 }}>
+                    <p style={{ fontSize: 11, color: C.faint, marginBottom: 2 }}>GST on Items</p>
+                    <p style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>
                       {fmt(profit.total_tax_cost ?? 0)}
                     </p>
                   </div>
                   {Number(profit.total_buffer_cost || 0) > 0 && (
                     <div>
-                      <p style={{ fontSize: 10, color: C.gray400, marginBottom: 2 }}>🛟 Loss buffer</p>
-                      <p style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 700, color: C.amber }}>
+                      <p style={{ fontSize: 11, color: C.faint, marginBottom: 2 }}>Loss buffer</p>
+                      <p style={{ fontSize: 13, fontWeight: 600, color: C.warn }}>
                         {fmt(profit.total_buffer_cost)}
                       </p>
                     </div>
                   )}
                   <div>
-                    <p style={{ fontSize: 10, color: C.gray400, marginBottom: 2 }}>📦+🏷️ Combined</p>
-                    <p style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 700, color: C.gray600 }}>
+                    <p style={{ fontSize: 11, color: C.faint, marginBottom: 2 }}>📦+🏷️ Combined</p>
+                    <p style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>
                       {fmt(
                         (profit.total_packaging_cost_all ?? profit.total_packaging_cost ?? 0) +
                           (profit.total_tax_cost ?? 0),
@@ -2030,26 +1901,26 @@ function MeeshoOverviewTab() {
                 <StatRow
                   label={`✅ Delivered (${nDel})`}
                   value={fmt(nDelProfitLoss)}
-                  color={C.green}
+                  color={C.good}
                   sub="settlement − item_cost×qty"
-                />
+ />
                 <StatRow
                   label={`↩ Return pure (${nRet}) · ${retRate}%`}
                   value={fmt(nRetProfitLoss)}
-                  color={retNet >= 0 ? C.gray600 : C.red}
+                  color={retNet >= 0 ? C.ink2 : C.bad}
                   sub={pkgNote('RETURN', 'item back, no claim')}
-                />
+ />
                 <StatRow
                   label={`🔄 RTO pure (${nRTO}) · ${rtoRate}%`}
                   value={fmt(nRTOProfitLoss)}
-                  color={rtoNet >= 0 ? C.gray600 : C.amber}
+                  color={rtoNet >= 0 ? C.ink2 : C.warn}
                   sub={pkgNote('RTO', 'item back, no claim')}
-                />
+ />
                 {nExchange > 0 && (
                   <StatRow
                     label={`🔁 Exchange (${nExchange}) · ${exchangeRate}%`}
                     value={fmt(nExchangeProfitLoss)}
-                    color={exchangeNet >= 0 ? C.gray600 : C.blue}
+                    color={exchangeNet >= 0 ? C.ink2 : C.info}
                     sub={
                       pkgOn('EXCHANGE')
                         ? settings?.exchange_uses_two_packets
@@ -2057,20 +1928,20 @@ function MeeshoOverviewTab() {
                           : 'settlement − item cost − packaging'
                         : 'settlement − item cost · packaging not charged'
                     }
-                  />
+ />
                 )}
                 <StatRow
                   label={`⚠ Claim (${nClaim}) · ${claimRate}%`}
                   value={fmt(nClaimProfitLoss)}
-                  color={nClaimProfitLoss >= 0 ? C.gray600 : '#7C3AED'}
+                  color={nClaimProfitLoss >= 0 ? C.ink2 : C.brand}
                   sub="settlement − item_cost (claim-first)"
-                />
+ />
                 <StatRow
                   label={`⊘ Other · ${nOther} orders`}
                   value={fmt(profit.nOtherProfitLoss || 0)}
-                  color={nOtherProfitLoss >= 0 ? C.gray600 : C.red}
+                  color={nOtherProfitLoss >= 0 ? C.ink2 : C.bad}
                   sub="cancelled / affiliate fee / manual pickup"
-                />
+ />
               </SectionCard>
             </div>
           </div>
@@ -2095,82 +1966,82 @@ function MeeshoOverviewTab() {
                 cost: totalCost,
                 net: Number(profit.net_profit_loss),
               }}
-            />
+ />
           </SectionCard>
 
           {/* ── 7. Meesho Deductions ───────────────────────────────────────── */}
           {(() => {
             const deductItems = [
               {
-                icon: '🏷️',
+                icon: "tag",
                 label: 'Commission incl. GST',
                 desc: "Meesho's platform fee on each sale",
                 value: commAmt,
                 pct: commPct,
-                accent: '#F59E0B',
-                bg: '#FFFBEB',
-                border: '#FDE68A',
+                accent: C.warn,
+                bg: C.warnSoft,
+                border: C.warnLine,
               },
               {
-                icon: '🏛️',
+                icon: "bank",
                 label: 'TCS — Tax Collected at Source',
                 desc: 'Govt-mandated 1% TCS on marketplace sales',
                 value: tcsAmt,
                 pct: tcsPct,
-                accent: '#64748B',
-                bg: '#F8FAFC',
-                border: '#E2E8F0',
+                accent: C.muted,
+                bg: C.subtle,
+                border: C.line,
               },
               {
-                icon: '🏛️',
+                icon: "bank",
                 label: 'TDS — Tax Deducted at Source',
                 desc: 'TDS deducted by Meesho before payout',
                 value: tdsAmt,
                 pct: tdsPct,
-                accent: '#64748B',
-                bg: '#F8FAFC',
-                border: '#E2E8F0',
+                accent: C.muted,
+                bg: C.subtle,
+                border: C.line,
               },
               {
-                icon: '🚚',
+                icon: "truck",
                 label: 'Shipping Charges',
                 desc: 'Forward / reverse logistics charged to account',
                 value: profit.total_shipping_cost,
                 pct: null,
-                accent: '#D97706',
-                bg: '#FFFBEB',
-                border: '#FDE68A',
+                accent: C.warn,
+                bg: C.warnSoft,
+                border: C.warnLine,
               },
               {
-                icon: '📢',
+                icon: "campaign",
                 label: 'Ads Spend',
                 desc: 'Smart Store / Performance ads cost',
                 value: profit.total_ads_cost,
                 pct: null,
-                accent: '#DC2626',
-                bg: '#FFF1F2',
-                border: '#FECDD3',
+                accent: C.bad,
+                bg: C.badSoft,
+                border: C.badLine,
                 bold: true,
               },
               {
-                icon: '🤝',
+                icon: "group",
                 label: 'Affiliate Fee',
                 desc: 'Influencer / affiliate partner payouts',
                 value: profit.total_affiliate_fee,
                 pct: null,
-                accent: '#DC2626',
-                bg: '#FFF1F2',
-                border: '#FECDD3',
+                accent: C.bad,
+                bg: C.badSoft,
+                border: C.badLine,
               },
               {
-                icon: '🛡️',
+                icon: "shield",
                 label: 'Return Assurance Fee',
                 desc: 'Return Assurance Program charges',
                 value: profit.total_return_assurance_fee,
                 pct: null,
-                accent: '#DC2626',
-                bg: '#FFF1F2',
-                border: '#FECDD3',
+                accent: C.bad,
+                bg: C.badSoft,
+                border: C.badLine,
               },
             ];
             const totalMeeshoDeduct = Number(commAmt) + Number(tcsAmt) + Number(tdsAmt);
@@ -2180,21 +2051,21 @@ function MeeshoOverviewTab() {
             // Revenue waterfall steps
             const shippingAmt = Number(profit.total_shipping_cost || 0);
             const waterfallSteps = [
-              { label: 'Gross Revenue', value: grossRev, color: '#1E3A5F', bg: '#EFF6FF', arrow: false },
-              { label: '− Commission + GST', value: -Math.abs(commAmt), color: '#D97706', bg: '#FFFBEB', arrow: true },
+              { label: 'Gross Revenue', value: grossRev, color: C.info, bg: C.infoSoft, arrow: false },
+              { label: '− Commission + GST', value: -Math.abs(commAmt), color: C.warn, bg: C.warnSoft, arrow: true },
               {
                 label: '− TCS + TDS',
                 value: -(Math.abs(tcsAmt) + Math.abs(tdsAmt)),
-                color: '#64748B',
-                bg: '#F8FAFC',
+                color: C.muted,
+                bg: C.subtle,
                 arrow: true,
               },
-              { label: '− Shipping', value: -Math.abs(shippingAmt), color: '#D97706', bg: '#FFFBEB', arrow: true },
+              { label: '− Shipping', value: -Math.abs(shippingAmt), color: C.warn, bg: C.warnSoft, arrow: true },
               {
                 label: '= Net Settlement',
                 value: netSettle,
-                color: netSettle >= 0 ? '#059669' : '#DC2626',
-                bg: netSettle >= 0 ? '#ECFDF5' : '#FFF1F2',
+                color: netSettle >= 0 ? C.good : C.bad,
+                bg: netSettle >= 0 ? C.goodSoft : C.badSoft,
                 arrow: true,
                 bold: true,
               },
@@ -2209,32 +2080,30 @@ function MeeshoOverviewTab() {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     padding: '16px 22px 14px',
-                    borderBottom: '1px solid #F1F5F9',
+                    borderBottom: `1px solid ${C.line}`,
                     background: 'linear-gradient(135deg,#FFFBEB 0%,#fff 100%)',
                   }}
-                >
+ >
                   <div>
-                    <p style={{ ...T.label, color: '#D97706', marginBottom: 4 }}>Meesho Deductions</p>
-                    <p style={{ fontSize: 13, fontWeight: 600, color: '#475569' }}>
+                    <p style={{ ...T.label, color: C.warn, marginBottom: 4 }}>Meesho Deductions</p>
+                    <p style={{ fontSize: 13, fontWeight: 500, color: C.ink2 }}>
                       Amounts already deducted by Meesho before paying you
                     </p>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <p
                       style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        color: '#94A3B8',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.07em',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: C.faint,
                         marginBottom: 4,
                       }}
-                    >
+ >
                       Total Platform Deductions
                     </p>
-                    <p style={{ fontFamily: 'monospace', fontWeight: 900, fontSize: 22, color: '#DC2626' }}>
+                    <p style={{ fontWeight: 700, fontSize: 24, color: C.bad }}>
                       {fmt(totalMeeshoDeduct)}
-                      <span style={{ fontSize: 12, fontWeight: 600, color: '#94A3B8', marginLeft: 8 }}>
+                      <span style={{ fontSize: 12, fontWeight: 500, color: C.faint, marginLeft: 8 }}>
                         {totalDeductPct}% of gross
                       </span>
                     </p>
@@ -2257,27 +2126,27 @@ function MeeshoOverviewTab() {
                             gap: 12,
                             padding: '10px 12px',
                             marginBottom: 6,
-                            borderRadius: 10,
-                            background: v !== 0 ? bg : '#F8FAFC',
-                            border: `1px solid ${v !== 0 ? border : '#E2E8F0'}`,
+                            borderRadius: R.md,
+                            background: v !== 0 ? bg : C.subtle,
+                            border: `1px solid ${v !== 0 ? border : C.line}`,
                             opacity: v === 0 ? 0.55 : 1,
                           }}
-                        >
+ >
                           {/* Icon */}
                           <div
                             style={{
                               width: 34,
                               height: 34,
-                              borderRadius: 8,
+                              borderRadius: R.md,
                               flexShrink: 0,
-                              background: '#fff',
-                              border: `1.5px solid ${border}`,
+                              background: C.surface,
+                              border: `1px solid ${border}`,
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
                               fontSize: 16,
                             }}
-                          >
+ >
                             {icon}
                           </div>
                           {/* Label + bar */}
@@ -2286,40 +2155,31 @@ function MeeshoOverviewTab() {
                               <span
                                 style={{
                                   fontSize: 13,
-                                  fontWeight: bold ? 800 : 600,
-                                  color: '#334155',
+                                  fontWeight: bold ? 600 : 500,
+                                  color: C.ink2,
                                   whiteSpace: 'nowrap',
                                 }}
-                              >
+ >
                                 {label}
                               </span>
                               {v === 0 && (
-                                <span
-                                  style={{
-                                    fontSize: 10,
-                                    fontWeight: 700,
-                                    color: '#CBD5E1',
-                                    background: '#F8FAFC',
-                                    padding: '1px 7px',
-                                    borderRadius: 20,
-                                  }}
-                                >
+                                <Badge
+ >
                                   nil
-                                </span>
+                                </Badge>
                               )}
                             </div>
-                            <p style={{ fontSize: 11, color: '#94A3B8', marginBottom: barW > 0 ? 5 : 0 }}>{desc}</p>
+                            <p style={{ fontSize: 11, color: C.faint, marginBottom: barW > 0 ? 5 : 0 }}>{desc}</p>
                             {barW > 0 && (
-                              <div style={{ height: 4, borderRadius: 99, background: '#E2E8F0' }}>
+                              <div style={{ height: 4, borderRadius: R.full, background: C.line }}>
                                 <div
                                   style={{
                                     width: `${barW}%`,
                                     height: '100%',
                                     background: accent,
-                                    borderRadius: 99,
-                                    transition: 'width 0.6s ease',
+                                    borderRadius: R.full,
                                   }}
-                                />
+ />
                               </div>
                             )}
                           </div>
@@ -2327,26 +2187,26 @@ function MeeshoOverviewTab() {
                           <div style={{ textAlign: 'right', flexShrink: 0 }}>
                             <p
                               style={{
-                                fontFamily: 'monospace',
-                                fontWeight: bold ? 900 : 700,
+
+                                fontWeight: bold ? 700 : 600,
                                 fontSize: 14,
-                                color: v === 0 ? '#CBD5E1' : accent,
+                                color: v === 0 ? C.lineStrong : accent,
                               }}
-                            >
+ >
                               {v === 0 ? '—' : fmt(v)}
                             </p>
                             {pct !== null && v !== 0 && (
                               <span
                                 style={{
-                                  fontSize: 10,
-                                  fontWeight: 700,
+                                  fontSize: 11,
+                                  fontWeight: 600,
                                   padding: '1px 7px',
-                                  borderRadius: 20,
-                                  background: '#fff',
+                                  borderRadius: R.full,
+                                  background: C.surface,
                                   color: accent,
                                   border: `1px solid ${border}`,
                                 }}
-                              >
+ >
                                 {pct}%
                               </span>
                             )}
@@ -2363,38 +2223,36 @@ function MeeshoOverviewTab() {
                         justifyContent: 'space-between',
                         marginTop: 10,
                         padding: '12px 14px',
-                        borderRadius: 10,
-                        background: '#FFF1F2',
-                        border: '1.5px solid #FECDD3',
+                        borderRadius: R.md,
+                        background: C.badSoft,
+                        border: `1px solid ${C.badLine}`,
                       }}
-                    >
+ >
                       <div>
                         <p
                           style={{
                             fontSize: 11,
-                            fontWeight: 700,
-                            color: '#DC2626',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.07em',
+                            fontWeight: 600,
+                            color: C.bad,
                           }}
-                        >
+ >
                           Total Platform Cut (Comm + TCS + TDS)
                         </p>
-                        <p style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>
+                        <p style={{ fontSize: 11, color: C.faint, marginTop: 2 }}>
                           subtracted by Meesho from your gross settlement
                         </p>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        <p style={{ fontFamily: 'monospace', fontWeight: 900, fontSize: 18, color: '#DC2626' }}>
+                        <p style={{ fontWeight: 700, fontSize: 20, color: C.bad }}>
                           {fmt(totalMeeshoDeduct)}
                         </p>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>{totalDeductPct}%</span>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: C.faint }}>{totalDeductPct}%</span>
                       </div>
                     </div>
                   </div>
 
                   {/* ── Divider ─────────────────────────────────────────── */}
-                  <div style={{ width: 1, background: '#F1F5F9', flexShrink: 0, alignSelf: 'stretch' }} />
+                  <div style={{ width: 1, background: C.sunken, flexShrink: 0, alignSelf: 'stretch' }} />
 
                   {/* ── Right: Revenue waterfall + Claims ───────────────── */}
                   <div
@@ -2405,7 +2263,7 @@ function MeeshoOverviewTab() {
                       flexDirection: 'column',
                       gap: 14,
                     }}
-                  >
+ >
                     {/* Revenue waterfall */}
                     <div>
                       <p style={{ ...T.label, marginBottom: 12 }}>Revenue Waterfall</p>
@@ -2413,7 +2271,7 @@ function MeeshoOverviewTab() {
                         <div key={label}>
                           {arrow && (
                             <div style={{ display: 'flex', justifyContent: 'center', margin: '2px 0' }}>
-                              <span style={{ fontSize: 14, color: '#CBD5E1' }}>↓</span>
+                              <Icon name="download" size={18} style={{ color: C.lineStrong }} />
                             </div>
                           )}
                           <div
@@ -2422,22 +2280,22 @@ function MeeshoOverviewTab() {
                               alignItems: 'center',
                               justifyContent: 'space-between',
                               padding: '8px 12px',
-                              borderRadius: 8,
+                              borderRadius: R.md,
                               background: bg,
-                              border: `1.5px solid ${bld ? color + '44' : '#E2E8F0'}`,
+                              border: `1px solid ${bld ? color + '44' : C.line}`,
                             }}
-                          >
-                            <span style={{ fontSize: 12, fontWeight: bld ? 700 : 500, color: bld ? color : '#64748B' }}>
+ >
+                            <span style={{ fontSize: 12, fontWeight: bld ? 600 : 500, color: bld ? color : C.muted }}>
                               {label}
                             </span>
                             <span
                               style={{
-                                fontFamily: 'monospace',
-                                fontWeight: bld ? 900 : 700,
+
+                                fontWeight: bld ? 700 : 600,
                                 fontSize: bld ? 16 : 13,
                                 color,
                               }}
-                            >
+ >
                               {value > 0 && idx > 0 ? '+' : ''}
                               {fmt(value)}
                             </span>
@@ -2447,14 +2305,9 @@ function MeeshoOverviewTab() {
                     </div>
 
                     {/* Claims card */}
-                    <div
-                      style={{
-                        borderRadius: 12,
-                        padding: '14px 16px',
-                        background: claimPos ? '#F0FDF4' : '#F5F3FF',
-                        border: `1.5px solid ${claimPos ? '#A7F3D0' : '#DDD6FE'}`,
-                      }}
-                    >
+                    <UiAlert
+ tone={claimPos ? "good" : "brand"}
+ >
                       <div
                         style={{
                           display: 'flex',
@@ -2462,60 +2315,51 @@ function MeeshoOverviewTab() {
                           justifyContent: 'space-between',
                           marginBottom: 8,
                         }}
-                      >
+ >
                         <p
                           style={{
-                            fontSize: 10,
-                            fontWeight: 700,
-                            color: claimPos ? '#059669' : '#7C3AED',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.07em',
+                            fontSize: 11,
+                            fontWeight: 600,
+                            color: claimPos ? C.good : C.brand,
                           }}
-                        >
-                          ⚠ Claim Orders
+ >
+                          Claim Orders
                         </p>
-                        <span
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: 20,
-                            background: claimPos ? '#D1FAE5' : '#EDE9FE',
-                            color: claimPos ? '#065F46' : '#5B21B6',
-                          }}
-                        >
+                        <Badge
+ tone={claimPos ? "good" : "brand"}
+ >
                           {claimRate}% of settled
-                        </span>
+                        </Badge>
                       </div>
                       <p
                         style={{
-                          fontFamily: 'monospace',
-                          fontWeight: 900,
-                          fontSize: 26,
-                          color: claimPos ? '#059669' : '#7C3AED',
+
+                          fontWeight: 700,
+                          fontSize: 24,
+                          color: claimPos ? C.good : C.brand,
                           lineHeight: 1,
                           marginBottom: 6,
                         }}
-                      >
+ >
                         {claimPos ? '+' : ''}
                         {fmt(claimNet)}
                       </p>
-                      <div style={{ height: 1, background: claimPos ? '#A7F3D0' : '#DDD6FE', margin: '10px 0' }} />
+                      <div style={{ height: 1, background: claimPos ? C.goodLine : C.brandSoft, margin: '10px 0' }} />
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <div>
-                          <p style={{ fontSize: 10, color: '#94A3B8', marginBottom: 2 }}>Orders</p>
-                          <p style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: 16, color: '#334155' }}>
+                          <p style={{ fontSize: 11, color: C.faint, marginBottom: 2 }}>Orders</p>
+                          <p style={{ fontWeight: 600, fontSize: 16, color: C.ink2 }}>
                             {nClaim.toLocaleString()}
                           </p>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <p style={{ fontSize: 10, color: '#94A3B8', marginBottom: 2 }}>Item cost deducted</p>
-                          <p style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: 16, color: '#DC2626' }}>
+                          <p style={{ fontSize: 11, color: C.faint, marginBottom: 2 }}>Item cost deducted</p>
+                          <p style={{ fontWeight: 600, fontSize: 16, color: C.bad }}>
                             −{fmt(Math.abs(claimCost))}
                           </p>
                         </div>
                       </div>
-                    </div>
+                    </UiAlert>
                   </div>
                 </div>
               </div>
@@ -2526,14 +2370,14 @@ function MeeshoOverviewTab() {
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
             {/* Order outcome rates */}
             <SectionCard title="Order Outcome Rates" style={{ flex: '1 1 260px', minWidth: 0 }}>
-              <RateBar label="✅ Delivery Rate" pct={delRate} count={nDel} color={C.green} />
-              <RateBar label="↩ Pure Return Rate" pct={retRate} count={nRet} color={C.red} />
-              <RateBar label="🔄 Pure RTO Rate" pct={rtoRate} count={nRTO} color={C.amber} />
+              <RateBar label="Delivery Rate" pct={delRate} count={nDel} color={C.good} />
+              <RateBar label="Pure Return Rate" pct={retRate} count={nRet} color={C.bad} />
+              <RateBar label="Pure RTO Rate" pct={rtoRate} count={nRTO} color={C.warn} />
               {nExchange > 0 && (
-                <RateBar label="🔁 Exchange Rate" pct={exchangeRate} count={nExchange} color={C.blue} />
+                <RateBar label="Exchange Rate" pct={exchangeRate} count={nExchange} color={C.info} />
               )}
-              <RateBar label="⚠ Claim Rate" pct={claimRate} count={nClaim} color="#7C3AED" />
-              <p style={{ fontSize: 11, color: C.gray400, marginTop: 6, lineHeight: 1.6 }}>
+              <RateBar label="Claim Rate" pct={claimRate} count={nClaim} color={C.brand} />
+              <p style={{ fontSize: 11, color: C.faint, marginTop: 6, lineHeight: 1.6 }}>
                 Based on {nTotal.toLocaleString()} settled orders. Claim-first: any order with a claim payment is
                 classified as CLAIM, not return/RTO.
               </p>
@@ -2547,27 +2391,27 @@ function MeeshoOverviewTab() {
                     label: 'Orders Settled',
                     value: (profit.order_count ?? 0).toLocaleString(),
                     sub: `${profit.orders_with_price ?? 0} with price`,
-                    accent: C.blue,
+                    accent: C.info,
                   },
                   {
                     label: 'Missing Price',
                     value: (profit.orders_missing_price ?? 0).toLocaleString(),
                     sub: 'no unit price (₹0 or missing) — not in profit',
-                    accent: C.amber,
+                    accent: C.warn,
                   },
-                  { label: 'Pure Returns', value: nRet.toLocaleString(), sub: 'no claim taken', accent: C.red },
-                  { label: 'Claim Orders', value: nClaim.toLocaleString(), sub: fmt(claimNet), accent: '#7C3AED' },
+                  { label: 'Pure Returns', value: nRet.toLocaleString(), sub: 'no claim taken', accent: C.bad },
+                  { label: 'Claim Orders', value: nClaim.toLocaleString(), sub: fmt(claimNet), accent: C.brand },
                   {
                     label: 'Ad Campaigns',
                     value: (profit.ads_campaigns ?? 0).toLocaleString(),
                     sub: `${profit.adjustment_count ?? 0} adj. rows`,
-                    accent: C.orange,
+                    accent: C.brand,
                   },
                   {
                     label: 'Referral Count',
                     value: (profit.referral_count ?? 0).toLocaleString(),
                     sub: fmt(profit.total_referral_income ?? 0),
-                    accent: C.green,
+                    accent: C.good,
                   },
                 ].map(({ label, value, sub, accent }) => (
                   <div
@@ -2575,27 +2419,24 @@ function MeeshoOverviewTab() {
                     style={{
                       flex: '1 1 130px',
                       minWidth: 0,
-                      background: '#F8FAFC',
-                      border: '1px solid #E2E8F0',
-                      borderRadius: 10,
+                      background: C.subtle,
+                      border: `1px solid ${C.line}`,
+                      borderRadius: R.md,
                       padding: '12px 14px',
-                      borderLeft: `3px solid ${accent}`,
                     }}
-                  >
+ >
                     <p
                       style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        color: C.gray400,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: C.faint,
                         marginBottom: 6,
                       }}
-                    >
+ >
                       {label}
                     </p>
-                    <p style={{ fontSize: 18, fontWeight: 800, fontFamily: 'monospace', color: accent }}>{value}</p>
-                    {sub && <p style={{ fontSize: 11, color: C.gray400, marginTop: 3 }}>{sub}</p>}
+                    <p style={{ fontSize: 20, fontWeight: 600, color: accent }}>{value}</p>
+                    {sub && <p style={{ fontSize: 11, color: C.faint, marginTop: 3 }}>{sub}</p>}
                   </div>
                 ))}
               </div>
@@ -2611,15 +2452,15 @@ function MeeshoOverviewTab() {
                 <div style={{ textAlign: 'center', marginTop: 8 }}>
                   <p
                     style={{
-                      fontSize: 28,
-                      fontWeight: 900,
-                      fontFamily: 'monospace',
-                      color: matchRate >= 80 ? C.green : C.amber,
+                      fontSize: 24,
+                      fontWeight: 700,
+
+                      color: matchRate >= 80 ? C.good : C.warn,
                     }}
-                  >
+ >
                     {matchRate}%
                   </p>
-                  <p style={{ fontSize: 11, color: C.gray400 }}>{join_stats?.matched_count ?? 0} linked payments</p>
+                  <p style={{ fontSize: 11, color: C.faint }}>{join_stats?.matched_count ?? 0} linked payments</p>
                 </div>
               </SectionCard>
 
@@ -2627,29 +2468,29 @@ function MeeshoOverviewTab() {
               <SectionCard title="Payment Deductions Breakdown" style={{ flex: '1 1 300px', minWidth: 0 }}>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   {[
-                    { label: 'Total Sale Amount', value: payment_stats?.total_sale, color: C.green },
+                    { label: 'Total Sale Amount', value: payment_stats?.total_sale, color: C.good },
                     {
                       label: 'Net Settlement',
                       value: payment_stats?.total_settlement,
-                      color: netSettle >= 0 ? C.green : C.red,
+                      color: netSettle >= 0 ? C.good : C.bad,
                     },
-                    { label: 'Commission (incl. GST)', value: payment_stats?.total_commission, color: C.orange },
-                    { label: 'TCS Deducted', value: payment_stats?.total_tcs, color: C.gray500 },
-                    { label: 'TDS Deducted', value: payment_stats?.total_tds, color: C.gray500 },
+                    { label: 'Commission (incl. GST)', value: payment_stats?.total_commission, color: C.brand },
+                    { label: 'TCS Deducted', value: payment_stats?.total_tcs, color: C.muted },
+                    { label: 'TDS Deducted', value: payment_stats?.total_tds, color: C.muted },
                   ].map(({ label, value, color }) => (
                     <div
                       key={label}
                       style={{
                         flex: '1 1 140px',
                         minWidth: 0,
-                        background: '#F8FAFC',
-                        border: '1px solid #E2E8F0',
-                        borderRadius: 10,
+                        background: C.subtle,
+                        border: `1px solid ${C.line}`,
+                        borderRadius: R.md,
                         padding: '12px 14px',
                       }}
-                    >
-                      <p style={{ fontSize: 11, color: C.gray400, marginBottom: 5 }}>{label}</p>
-                      <p style={{ fontSize: 16, fontWeight: 700, fontFamily: 'monospace', color }}>{fmt(value)}</p>
+ >
+                      <p style={{ fontSize: 11, color: C.faint, marginBottom: 5 }}>{label}</p>
+                      <p style={{ fontSize: 16, fontWeight: 600, color }}>{fmt(value)}</p>
                     </div>
                   ))}
                 </div>
@@ -2661,25 +2502,25 @@ function MeeshoOverviewTab() {
                   label="Settled Payments"
                   value={(payment_stats?.total ?? 0).toLocaleString()}
                   sub="payment rows"
-                />
+ />
                 <StatRow
                   label="Orders Tracked"
                   value={(order_stats?.total ?? 0).toLocaleString()}
                   sub="order records"
-                />
+ />
                 <StatRow
                   label="Unmatched Payments"
                   value={(join_stats?.unmatched_count ?? 0).toLocaleString()}
-                  color={C.amber}
-                />
-                <StatRow label="Net Settlement" value={fmt(netSettle)} color={netSettle >= 0 ? C.green : C.red} />
+                  color={C.warn}
+ />
+                <StatRow label="Net Settlement" value={fmt(netSettle)} color={netSettle >= 0 ? C.good : C.bad} />
                 <StatRow
                   label="Settlement Efficiency"
                   value={`${settleEff}%`}
-                  color={C.orange}
+                  color={C.brand}
                   sub="settlement ÷ sale"
                   borderless
-                />
+ />
               </SectionCard>
             </div>
           )}
@@ -2695,21 +2536,21 @@ function MeeshoOverviewTab() {
                 alignItems: 'center',
                 gap: 20,
                 cursor: 'pointer',
-                background: '#FFF1F2',
-                border: '1.5px solid #FECDD3',
+                background: C.badSoft,
+                border: `1px solid ${C.badLine}`,
                 padding: '16px 22px',
               }}
-            >
-              <span style={{ fontSize: 28 }}>⚠️</span>
+ >
+              <Icon name="alert" size={28} />
               <div style={{ flex: 1 }}>
-                <p style={{ fontSize: 13, fontWeight: 700, color: C.red, marginBottom: 3 }}>
+                <p style={{ fontSize: 13, fontWeight: 600, color: C.bad, marginBottom: 3 }}>
                   {(unsettled.count ?? 0).toLocaleString()} Unsettled Orders
                 </p>
-                <p style={{ fontSize: 12, color: C.gray500 }}>
+                <p style={{ fontSize: 12, color: C.muted }}>
                   {unsettled.total_value ? `At-risk value: ${fmt(unsettled.total_value)}` : 'No payment record'}
                 </p>
               </div>
-              <span style={{ fontSize: 13, fontWeight: 700, color: C.red }}>View details →</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: C.bad }}>View details →</span>
             </div>
           )}
 
@@ -2719,12 +2560,12 @@ function MeeshoOverviewTab() {
               onClick={() => navigate('/order-scan')}
               style={{
                 ...T.card, display: 'flex', alignItems: 'center', gap: 20, cursor: 'pointer',
-                background: '#FFF1F2', border: '1.5px solid #FECDD3', padding: '16px 22px', flexWrap: 'wrap',
+                background: C.badSoft, border: `1px solid ${C.badLine}`, padding: '16px 22px', flexWrap: 'wrap',
               }}
-            >
-              <span style={{ fontSize: 28 }}>📦</span>
+ >
+              <Icon name="inventory" size={28} />
               <div style={{ flex: 1, minWidth: 200 }}>
-                <p style={{ fontSize: 13, fontWeight: 800, color: C.red, marginBottom: 4 }}>
+                <p style={{ fontSize: 13, fontWeight: 600, color: C.bad, marginBottom: 4 }}>
                   {scanAlerts.total.toLocaleString()} order{scanAlerts.total === 1 ? '' : 's'} not sent — status not updated
                 </p>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -2734,14 +2575,13 @@ function MeeshoOverviewTab() {
                     ['not_shipped', 'sent, marketplace says not shipped'],
                     ['unrecognised', 'scanned, no order found'],
                   ].filter(([k]) => scanAlerts[k]?.count).map(([k, label]) => (
-                    <span key={k} style={{ fontSize: 11.5, fontWeight: 700, color: C.gray700, background: '#fff',
-                      border: '1px solid #FECDD3', borderRadius: 20, padding: '2px 10px' }}>
+                    <Badge key={k}>
                       {scanAlerts[k].count} {label}
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               </div>
-              <span style={{ fontSize: 13, fontWeight: 700, color: C.red }}>Review in Order scan →</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: C.bad }}>Review in Order scan →</span>
             </div>
           )}
 
@@ -2755,37 +2595,28 @@ function MeeshoOverviewTab() {
                 alignItems: 'center',
                 gap: 20,
                 cursor: 'pointer',
-                background: '#EFF6FF',
-                border: '1.5px solid #BFDBFE',
+                background: C.infoSoft,
+                border: `1px solid ${C.infoLine}`,
                 padding: '16px 22px',
                 flexWrap: 'wrap',
               }}
-            >
-              <span style={{ fontSize: 28 }}>🚚</span>
+ >
+              <Icon name="truck" size={28} />
               <div style={{ flex: 1, minWidth: 200 }}>
-                <p style={{ fontSize: 13, fontWeight: 700, color: C.blue, marginBottom: 3 }}>
+                <p style={{ fontSize: 13, fontWeight: 600, color: C.info, marginBottom: 3 }}>
                   {labelsToday.total.toLocaleString()} labels processed today — ready for pickup
                 </p>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {labelsToday.couriers.map((c) => (
-                    <span
+                    <Badge
                       key={c.courier_name}
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        color: C.gray700,
-                        background: '#fff',
-                        border: '1px solid #BFDBFE',
-                        borderRadius: 20,
-                        padding: '2px 10px',
-                      }}
-                    >
+ >
                       {c.courier_name}: {c.count}
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               </div>
-              <span style={{ fontSize: 13, fontWeight: 700, color: C.blue }}>Cross-check →</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: C.info }}>Cross-check →</span>
             </div>
           )}
 
@@ -2799,39 +2630,30 @@ function MeeshoOverviewTab() {
                 alignItems: 'center',
                 gap: 20,
                 cursor: 'pointer',
-                background: '#FFF7ED',
-                border: '1.5px solid #FED7AA',
+                background: C.warnSoft,
+                border: `1px solid ${C.warnLine}`,
                 padding: '16px 22px',
                 flexWrap: 'wrap',
               }}
-            >
-              <span style={{ fontSize: 28 }}>💰</span>
+ >
+              <Icon name="rupee" size={28} />
               <div style={{ flex: 1, minWidth: 220 }}>
-                <p style={{ fontSize: 13, fontWeight: 700, color: '#C2410C', marginBottom: 3 }}>
+                <p style={{ fontSize: 13, fontWeight: 600, color: C.warn, marginBottom: 3 }}>
                   {fmt(salaryDue.total_due)} salary due to {salaryDue.employee_count}{' '}
                   {salaryDue.employee_count === 1 ? 'employee' : 'employees'}
                   {salaryDue.months.length > 1 ? ` across ${salaryDue.months.length} months` : ''}
                 </p>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
                   {salaryDue.months.map((m) => (
-                    <span
+                    <Badge
                       key={m.month}
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        color: C.gray700,
-                        background: '#fff',
-                        border: '1px solid #FED7AA',
-                        borderRadius: 20,
-                        padding: '2px 10px',
-                      }}
-                    >
+ >
                       {fmtShort(m.month)}: {fmt(m.due)}
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               </div>
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#C2410C' }}>Run payroll →</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: C.warn }}>Run payroll →</span>
             </div>
           )}
 
@@ -2844,19 +2666,19 @@ function MeeshoOverviewTab() {
             )}
             {timelineData.length > 0 && (
               <SectionCard title="Daily Settlement Activity" style={{ flex: '1 1 320px', minWidth: 0 }}>
-                <p style={{ fontSize: 11, color: C.gray400, marginBottom: 10 }}>
+                <p style={{ fontSize: 11, color: C.faint, marginBottom: 10 }}>
                   Settlements per day vs orders placed. Gap = pending settlement.
                 </p>
                 <AppLineChart
                   dataset={timelineData}
                   indexKey="date"
                   series={[
-                    { dataKey: 'settlements', label: 'Settlements', color: C.green },
-                    { dataKey: 'orders', label: 'Orders Placed', color: C.blue },
+                    { dataKey: 'settlements', label: 'Settlements', color: C.good },
+                    { dataKey: 'orders', label: 'Orders Placed', color: C.info },
                   ]}
                   maxTicks={15}
                   height={230}
-                />
+ />
               </SectionCard>
             )}
           </div>
@@ -2868,17 +2690,17 @@ function MeeshoOverviewTab() {
                 <AppBarChart
                   dataset={order_stats.by_status}
                   indexKey="reason_for_credit_entry"
-                  series={[{ dataKey: 'count', label: 'Orders', color: C.blue }]}
+                  series={[{ dataKey: 'count', label: 'Orders', color: C.info }]}
                   height={200}
-                />
+ />
               </SectionCard>
               <SectionCard title="Payments by Settlement Status" style={{ flex: '1 1 300px', minWidth: 0 }}>
                 <AppBarChart
                   dataset={payment_stats.by_status}
                   indexKey="live_order_status"
-                  series={[{ dataKey: 'count', label: 'Payments', color: C.blue }]}
+                  series={[{ dataKey: 'count', label: 'Payments', color: C.info }]}
                   height={200}
-                />
+ />
               </SectionCard>
             </div>
           )}
@@ -2886,28 +2708,18 @@ function MeeshoOverviewTab() {
           {/* ── 13. Payout CSV Reconciliation ──────────────────────────────── */}
           {profit?.payout_breakdown?.length > 0 && (
             <SectionCard title="Payout Reconciliation — compare with Meesho payout summary CSV">
-              <p style={{ fontSize: 11, color: C.gray400, marginBottom: 12, lineHeight: 1.7 }}>
+              <p style={{ fontSize: 11, color: C.faint, marginBottom: 12, lineHeight: 1.7 }}>
                 Raw per-status settlement amounts from your uploaded payment data for this period. Compare these numbers
                 directly to your Meesho payout summary CSV. If counts or amounts differ, upload the missing payment
                 Excel files for this month.
               </p>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <Table>
                 <thead>
-                  <tr style={{ background: '#F8FAFC' }}>
+                  <tr>
                     {['Type', 'Orders in DB', 'Settlement (DB)', 'Return Shipping', 'Note'].map((h, i) => (
                       <th
                         key={h}
-                        style={{
-                          padding: '7px 12px',
-                          textAlign: i <= 1 ? 'left' : 'right',
-                          fontSize: 10,
-                          fontWeight: 700,
-                          color: C.gray500,
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.05em',
-                          borderBottom: '2px solid #E2E8F0',
-                        }}
-                      >
+ >
                         {h}
                       </th>
                     ))}
@@ -2917,65 +2729,45 @@ function MeeshoOverviewTab() {
                   {profit.payout_breakdown.map((row, i) => {
                     const isAdj = row.type.startsWith('Adj:');
                     const isClaim = row.type === 'Claims Accepted';
-                    const color = isClaim ? '#7C3AED' : isAdj ? C.amber : C.gray700;
+                    const color = isClaim ? C.brand : isAdj ? C.warn : C.ink2;
                     return (
                       <tr
                         key={row.type}
-                        style={{
-                          borderBottom: '1px solid #F1F5F9',
-                          background: isClaim ? '#F5F3FF' : isAdj ? '#FFFBEB' : 'white',
-                        }}
-                      >
-                        <td style={{ padding: '8px 12px', fontWeight: 600, color }}>{row.type}</td>
-                        <td style={{ padding: '8px 12px', fontFamily: 'monospace', color: C.gray600 }}>
+ style={{ background: isClaim ? C.brandSoft : isAdj ? C.warnSoft : 'white' }}
+ >
+                        <td style={{ color }}>{row.type}</td>
+                        <td>
                           {(row.count || 0).toLocaleString()}
                         </td>
-                        <td
-                          style={{
-                            padding: '8px 12px',
-                            textAlign: 'right',
-                            fontFamily: 'monospace',
-                            fontWeight: 700,
-                            color: row.settlement >= 0 ? C.gray700 : C.red,
-                          }}
-                        >
+                        <Td
+ num strong tone={row.settlement >= 0 ? undefined : "bad"}
+ >
                           {fmt(row.settlement)}
-                        </td>
-                        <td
-                          style={{
-                            padding: '8px 12px',
-                            textAlign: 'right',
-                            fontFamily: 'monospace',
-                            color: (row.return_shipping || 0) < 0 ? C.red : C.gray300,
-                          }}
-                        >
+                        </Td>
+                        <Td
+ num tone={(row.return_shipping || 0) < 0 ? "bad" : undefined}
+ >
                           {row.return_shipping ? fmt(row.return_shipping) : '—'}
-                        </td>
-                        <td style={{ padding: '8px 12px', textAlign: 'right', fontSize: 11, color: C.gray400 }}>
+                        </Td>
+                        <Td num muted>
                           {isClaim ? `Claims amount: ${fmt(row.claims_amount)}` : ''}
-                        </td>
+                        </Td>
                       </tr>
                     );
                   })}
                 </tbody>
-              </table>
-              <div
-                style={{
-                  marginTop: 12,
-                  padding: '10px 14px',
-                  borderRadius: 8,
-                  background: '#FFF7ED',
-                  border: '1px solid #FDE68A',
-                }}
-              >
-                <p style={{ fontSize: 11, fontWeight: 700, color: C.amber, marginBottom: 4 }}>
+              </Table>
+              <UiAlert
+ tone="warn" style={{ marginTop: 12 }}
+ >
+                <p style={{ fontSize: 11, fontWeight: 600, color: C.warn, marginBottom: 4 }}>
                   If your Meesho CSV shows higher claim counts or missing charges (MANUAL_PICKUP, Affiliate Fee):
                 </p>
-                <p style={{ fontSize: 11, color: C.gray600, lineHeight: 1.7 }}>
+                <p style={{ fontSize: 11, color: C.ink2, lineHeight: 1.7 }}>
                   Upload the complete payment Excel for this period — Meesho often processes claim payments in batches
                   across multiple weeks. Each weekly Excel file may contain rows not yet in your DB.
                 </p>
-              </div>
+              </UiAlert>
             </SectionCard>
           )}
           </>
@@ -2999,7 +2791,7 @@ function MeeshoOverviewTab() {
 const FlipkartOverviewView = () => (
   <FlipkartOverviewPanel
     parts={{ T, SectionCard, KPICard, StatRow, RateBar, FormulaStep, OutcomeCard, SettlementTable, DeductionRow, LifetimeTotals, Delta, previousRange }}
-  />
+ />
 );
 // Meesho: the business's profit and sales, and the live Meesho panel — what needs
 // doing now, orders, money, stock and accounts (?section=panel; it was its own
@@ -3012,8 +2804,8 @@ function MeeshoOverviewSections() {
   const { isPathVisible } = useAccess();
   return (
     <TabbedPage tabs={[
-      { key: "business", label: "Profit & sales", icon: "◈", Component: MeeshoOverviewTab, hidden: !isPathVisible("/") },
-      { key: "panel", label: "Meesho panel", icon: "◧", Component: MeeshoPanelOverview, hidden: !isPathVisible("/meesho-orders") },
+      { key: "business", label: "Profit & sales", icon: "chart", Component: MeeshoOverviewTab, hidden: !isPathVisible("/") },
+      { key: "panel", label: "Meesho panel", icon: "dashboard", Component: MeeshoPanelOverview, hidden: !isPathVisible("/meesho-orders") },
     ]} />
   );
 }
@@ -3027,21 +2819,21 @@ function FlipkartOverviewSections() {
   const { isPathVisible } = useAccess();
   return (
     <TabbedPage tabs={[
-      { key: "business", label: "Profit & sales", icon: "◈", Component: FlipkartOverviewView, color: "#2874F0" },
-      { key: "panel", label: "Seller Hub panel", icon: "🛒", Component: FlipkartSellerPanel, color: "#2874F0", hidden: !isPathVisible("/flipkart-seller") },
-      { key: "labels", label: "Labels", icon: "🏷", Component: FlipkartLabelsDashboard, color: "#2874F0", hidden: !isPathVisible("/flipkart-seller") },
+      { key: "business", label: "Profit & sales", icon: "chart", Component: FlipkartOverviewView },
+      { key: "panel", label: "Seller Hub panel", icon: "cart", Component: FlipkartSellerPanel, hidden: !isPathVisible("/flipkart-seller") },
+      { key: "labels", label: "Labels", icon: "tag", Component: FlipkartLabelsDashboard, hidden: !isPathVisible("/flipkart-seller") },
     ]} />
   );
 }
 
-const OverviewSplit = withPlatformSplit(MeeshoOverviewSections, FlipkartOverviewSections, { tabbed: true, flipkartTabbed: true });
-// Today's orders in and returns back — Meesho and Flipkart together — above both platforms' overviews.
-export function OverviewTab(props) {
+// Today's orders in and returns back — Meesho and Flipkart together — above both.
+function TodayIntro() {
   const { isPathVisible } = useAccess();
-  return (
-    <>
-      {isPathVisible("/") && <TodayFlowStrip style={{ marginBottom: 16 }} />}
-      <OverviewSplit {...props} />
-    </>
-  );
+  return isPathVisible("/") ? <TodayFlowStrip /> : null;
 }
+
+export const OverviewTab = withPlatformSplit(MeeshoOverviewSections, FlipkartOverviewSections, {
+  title: "Overview",
+  desc: "Profit, sales and what needs doing today.",
+  Intro: TodayIntro,
+});

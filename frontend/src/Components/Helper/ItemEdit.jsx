@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { C, S, btn, fmt } from '../../App';
+import { Badge, Button, C, R, Td, fmt } from "../../ui";
 
 export default function ItemEdit({ item, handleEdit, rowBg = "#fff" }) {
   const [expanded, setExpanded] = useState(false);
@@ -10,68 +10,66 @@ export default function ItemEdit({ item, handleEdit, rowBg = "#fff" }) {
   return (
     <tr
       style={{ background: rowBg }}
-      onMouseEnter={e => e.currentTarget.style.background = "#F0F7FF"}
-      onMouseLeave={e => e.currentTarget.style.background = rowBg}
-    >
+ >
       {/* Item ID */}
-      <td style={S.td}>
-        <span style={{ fontFamily: "monospace", fontSize: 12, color: C.orange, fontWeight: 700, background: C.orangeLight, padding: "3px 9px", borderRadius: 6, border: `1px solid ${C.orangeBorder}` }}>
-          📦 {item.item_id}
-        </span>
+      <td>
+        <Badge tone="brand">
+          {item.item_id}
+        </Badge>
       </td>
 
       {/* Price */}
-      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", fontWeight: 600, color: C.gray700 }}>
+      <Td num>
         {fmt(item.item_price)}
-      </td>
+      </Td>
 
       {/* Tax */}
-      <td style={{ ...S.td, textAlign: "center" }}>
-        <span style={{ background: C.gray100, color: C.gray600, padding: "2px 8px", borderRadius: 4, fontSize: 12, fontWeight: 600 }}>
+      <td style={{ textAlign: "center" }}>
+        <Badge>
           {item.tax_percent ?? 0}%
-        </span>
+        </Badge>
       </td>
 
       {/* Packaging */}
-      <td style={{ ...S.td, textAlign: "right", fontFamily: "monospace", color: C.gray500, fontSize: 12 }}>
+      <Td num muted>
         {fmt(item.packaging_cost)}
-      </td>
+      </Td>
 
       {/* Final Price */}
-      <td style={{ ...S.td, textAlign: "right" }}>
-        <span style={{ fontFamily: "monospace", fontWeight: 800, color: C.orange, background: C.orangeLight, padding: "3px 10px", borderRadius: 6, border: `1px solid ${C.orangeBorder}`, fontSize: 13 }}>
+      <Td num>
+        <Badge tone="brand">
           {fmt(item.final_price)}
-        </span>
-      </td>
+        </Badge>
+      </Td>
 
       {/* Linked SKUs */}
-      <td style={{ ...S.td, maxWidth: 280 }}>
+      <td style={{ maxWidth: 280 }}>
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
           {skusToShow.map(sku => (
-            <span key={sku} style={{ fontFamily: "monospace", fontSize: 10, color: C.blue, background: C.blueLight, padding: "2px 7px", borderRadius: 4, border: "1px solid #BFDBFE", fontWeight: 600 }}>
+            <Badge key={sku} tone="info">
               ↳ {sku}
-            </span>
+            </Badge>
           ))}
           {hasMore && (
             <button
               onClick={() => setExpanded(true)}
-              style={{ fontSize: 10, color: C.gray500, background: C.gray100, border: `1px solid ${C.gray200}`, padding: "2px 7px", borderRadius: 4, cursor: "pointer", fontFamily: "inherit", fontWeight: 600 }}
-            >
+              style={{ fontSize: 11, color: C.muted, background: C.sunken, border: `1px solid ${C.line}`, padding: "2px 7px", borderRadius: R.sm, cursor: "pointer", fontWeight: 500 }}
+ >
               +{item.sku_ids.length - MAX} more
             </button>
           )}
           {item.sku_ids.length === 0 && (
-            <span style={{ fontSize: 11, color: C.gray300, fontStyle: "italic" }}>no SKUs linked</span>
+            <span style={{ fontSize: 11, color: C.lineStrong, fontStyle: "italic" }}>no SKUs linked</span>
           )}
         </div>
       </td>
 
       {/* Edit button */}
-      <td style={{ ...S.td, whiteSpace: "nowrap" }}>
-        <button onClick={() => handleEdit(item)} style={{ ...btn("ghost", "sm"), fontSize: 11 }}>
-          ✏️ Edit
-        </button>
-      </td>
+      <Td nowrap>
+        <Button icon="edit" onClick={() => handleEdit(item)} size="sm">
+          Edit
+        </Button>
+      </Td>
     </tr>
   );
 }

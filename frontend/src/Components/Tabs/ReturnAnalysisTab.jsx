@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { TabbedPage } from "../shared/SubTabs";
+import { Alert, Badge as UiBadge, C, Card, Icon, Input, Loading, PageHeader, R, Select, Stack, Stat, StatGrid, Table, Td, fmt } from "../../ui";
+import { API } from "../../lib/apiBase";
+import { TabbedPage } from "../shared/TabbedPage";
 import { useAccess } from "../../contexts/AccessContext";
-import { withPlatformSplit } from "../Flipkart/FlipkartShared";
+import { withPlatformSplit } from "../shared/Platform";
 // Loaded only when its tab opens.
 const MeeshoReturnAnalysis = React.lazy(() => import("./MeeshoReturnAnalysis").then((m) => ({ default: m.MeeshoReturnAnalysis })));
-import CircularProgress from '@mui/material/CircularProgress';
-import { API, C, S, fmt } from '../../App';
 import { useDateFilter } from '../../contexts/DateFilterContext';
 import { AppBarChart } from '../Charts/AppBarChart';
 import { AppLineChart } from '../Charts/AppLineChart';
@@ -35,22 +35,22 @@ const short = (s, n = 24) => (s && s.length > n ? `${s.slice(0, n - 1)}…` : s)
 // Verdict → colours + wording, shared by the actions list, the table badges and
 // the charts so a product reads the same colour everywhere.
 const VERDICT = {
-  fix: { label: 'Fix now', icon: '🚨', bg: C.redLight, border: C.redBorder, fg: C.red },
-  watch: { label: 'Watch', icon: '⚠️', bg: C.amberLight, border: C.amberBorder, fg: C.amber },
-  healthy: { label: 'Healthy', icon: '✅', bg: C.greenLight, border: C.greenBorder, fg: C.green },
-  star: { label: 'Star', icon: '⭐', bg: C.greenLight, border: C.greenBorder, fg: C.green },
+  fix: { label: 'Fix now', icon: "alert", bg: C.badSoft, border: C.badLine, fg: C.bad },
+  watch: { label: 'Watch', icon: "alert", bg: C.warnSoft, border: C.warnLine, fg: C.warn },
+  healthy: { label: 'Healthy', icon: "checkCircle", bg: C.goodSoft, border: C.goodLine, fg: C.good },
+  star: { label: 'Star', icon: "star", bg: C.goodSoft, border: C.goodLine, fg: C.good },
 };
 const verdictOf = (row) => VERDICT[row.action?.verdict] || VERDICT.healthy;
 
 const GROUP_COLORS = {
-  size_fit: C.blue,
-  wrong_missing: C.orange,
-  quality: C.red,
-  not_as_listed: C.amber,
-  changed_mind: C.gray400,
+  size_fit: C.info,
+  wrong_missing: C.brand,
+  quality: C.bad,
+  not_as_listed: C.warn,
+  changed_mind: C.faint,
   delivery: '#7C3AED',
-  other: C.gray300,
-  unspecified: C.gray200 || C.gray300,
+  other: C.lineStrong,
+  unspecified: C.line || C.lineStrong,
 };
 
 const SORTS = [
@@ -60,49 +60,22 @@ const SORTS = [
   { key: 'loss', label: 'Biggest net loss' },
 ];
 
-/** A plain count/text tile — prints whatever string it's handed as-is. */
-function KpiTile({ label, value, sub, accent, icon }) {
-  return (
-    <div style={{ ...S.card, borderTop: `3px solid ${accent}`, display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <p
-        style={{
-          fontSize: 11,
-          fontWeight: 700,
-          color: C.gray400,
-          letterSpacing: '0.07em',
-          textTransform: 'uppercase',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 5,
-        }}
-      >
-        {icon && <span>{icon}</span>}
-        {label}
-      </p>
-      <p style={{ fontSize: 24, fontWeight: 800, color: accent, fontFamily: 'monospace', lineHeight: 1.1 }}>{value}</p>
-      {sub && <p style={{ fontSize: 11, color: C.gray400 }}>{sub}</p>}
-    </div>
-  );
-}
-
 function ChartCard({ title, hint, children, style }) {
   return (
-    <div style={{ ...S.card, ...style }}>
+    <Card style={style}>
       <p
         style={{
           fontSize: 11,
-          fontWeight: 700,
-          color: C.gray500,
-          letterSpacing: '0.07em',
-          textTransform: 'uppercase',
+          fontWeight: 600,
+          color: C.muted,
           marginBottom: 4,
         }}
-      >
+ >
         {title}
       </p>
-      {hint && <p style={{ fontSize: 12, color: C.gray400, marginBottom: 14, lineHeight: 1.5 }}>{hint}</p>}
+      {hint && <p style={{ fontSize: 12, color: C.faint, marginBottom: 14, lineHeight: 1.5 }}>{hint}</p>}
       {children}
-    </div>
+    </Card>
   );
 }
 
@@ -112,53 +85,43 @@ function Badge({ row }) {
     <span
       style={{
         display: 'inline-block',
-        fontSize: 10.5,
-        fontWeight: 800,
+        fontSize: 11,
+        fontWeight: 600,
         padding: '2px 9px',
-        borderRadius: 20,
+        borderRadius: R.full,
         background: v.bg,
         color: v.fg,
         border: `1px solid ${v.border}`,
         whiteSpace: 'nowrap',
       }}
-    >
+ >
       {v.icon} {v.label}
     </span>
   );
 }
 
 function TrendCell({ trend }) {
-  if (!trend) return <span style={{ color: C.gray300 }}>—</span>;
+  if (!trend) return <span style={{ color: C.lineStrong }}>—</span>;
   const d = trend.delta_pts;
-  if (Math.abs(d) < 1) return <span style={{ color: C.gray400, fontSize: 12 }}>→ flat</span>;
+  if (Math.abs(d) < 1) return <span style={{ color: C.faint, fontSize: 12 }}>→ flat</span>;
   const up = d > 0; // return rate rising is bad
   return (
-    <span style={{ color: up ? C.red : C.green, fontWeight: 700, fontSize: 12, fontFamily: 'monospace' }}>
-      {up ? '▲' : '▼'} {Math.abs(d).toFixed(1)} pts
+    <span style={{ color: up ? C.bad : C.good, fontWeight: 600, fontSize: 12 }}>
+      {<Icon name={up ? "up" : "down"} size={16} />} {Math.abs(d).toFixed(1)} pts
     </span>
   );
 }
 
 function ReasonChips({ groups }) {
-  if (!groups?.length) return <span style={{ color: C.gray300 }}>—</span>;
+  if (!groups?.length) return <span style={{ color: C.lineStrong }}>—</span>;
   return (
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
       {groups.slice(0, 2).map((g) => (
-        <span
+        <UiBadge
           key={g.group}
-          style={{
-            fontSize: 10.5,
-            fontWeight: 600,
-            padding: '1px 7px',
-            borderRadius: 10,
-            background: C.gray100,
-            color: C.gray600,
-            borderLeft: `3px solid ${GROUP_COLORS[g.group] || C.gray300}`,
-            whiteSpace: 'nowrap',
-          }}
-        >
+ >
           {g.label} · {g.count}
-        </span>
+        </UiBadge>
       ))}
     </div>
   );
@@ -168,13 +131,11 @@ const SubHead = ({ children }) => (
   <div
     style={{
       fontSize: 11,
-      fontWeight: 700,
-      color: C.gray500,
-      textTransform: 'uppercase',
-      letterSpacing: '0.06em',
+      fontWeight: 600,
+      color: C.muted,
       marginBottom: 6,
     }}
-  >
+ >
     {children}
   </div>
 );
@@ -185,7 +146,7 @@ function Detail({ row, isParent }) {
   const groupPie = (row.reason_groups || []).map((g) => ({
     label: g.label,
     value: g.count,
-    color: GROUP_COLORS[g.group] || C.gray300,
+    color: GROUP_COLORS[g.group] || C.lineStrong,
   }));
   return (
     <div style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -195,26 +156,24 @@ function Detail({ row, isParent }) {
           gap: 10,
           alignItems: 'flex-start',
           padding: '10px 12px',
-          borderRadius: 10,
+          borderRadius: R.md,
           background: meta.bg,
           border: `1px solid ${meta.border}`,
         }}
-      >
-        <span style={{ fontSize: 15 }}>{meta.icon}</span>
+ >
+        <span style={{ fontSize: 16 }}>{meta.icon}</span>
         <div>
           <div
             style={{
               fontSize: 11,
-              fontWeight: 800,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
+              fontWeight: 600,
               color: meta.fg,
               marginBottom: 2,
             }}
-          >
+ >
             {meta.label}
           </div>
-          <div style={{ fontSize: 12.5, color: C.gray700, lineHeight: 1.55 }}>{row.action?.text}</div>
+          <div style={{ fontSize: 13, color: C.ink2, lineHeight: 1.55 }}>{row.action?.text}</div>
         </div>
       </div>
 
@@ -226,7 +185,7 @@ function Detail({ row, isParent }) {
               <AppPieChart data={groupPie} height={150} valueFormatter={num} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6 }}>
                 {groupPie.map((g) => (
-                  <span key={g.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.gray600 }}>
+                  <span key={g.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.ink2 }}>
                     <span style={{ width: 9, height: 9, borderRadius: '50%', background: g.color }} />
                     {g.label} · <b>{num(g.value)}</b>
                   </span>
@@ -234,13 +193,13 @@ function Detail({ row, isParent }) {
               </div>
             </>
           ) : (
-            <p style={{ fontSize: 12, color: C.gray400 }}>No reasons recorded.</p>
+            <p style={{ fontSize: 12, color: C.faint }}>No reasons recorded.</p>
           )}
           {isParent && row.top_reasons?.length > 0 && (
             <div style={{ marginTop: 10 }}>
               <SubHead>Exact wording</SubHead>
               {row.top_reasons.map((r) => (
-                <div key={r.reason} style={{ fontSize: 12, color: C.gray600, lineHeight: 1.6 }}>
+                <div key={r.reason} style={{ fontSize: 12, color: C.ink2, lineHeight: 1.6 }}>
                   “{short(r.reason, 60)}” · <b>{r.count}</b>
                 </div>
               ))}
@@ -255,16 +214,16 @@ function Detail({ row, isParent }) {
               <AppLineChart
                 dataset={row.monthly}
                 indexKey="month"
-                series={[{ dataKey: 'rate', label: 'Return rate %', color: C.red }]}
+                series={[{ dataKey: 'rate', label: 'Return rate %', color: C.bad }]}
                 indexFormatter={fmtMonth}
                 valueFormatter={(v) => `${v}%`}
                 maxTicks={10}
                 height={180}
-              />
+ />
             ) : (
-              <p style={{ fontSize: 12, color: C.gray400 }}>Not enough months for a trend yet.</p>
+              <p style={{ fontSize: 12, color: C.faint }}>Not enough months for a trend yet.</p>
             )}
-            <div style={{ fontSize: 11.5, color: C.gray500, marginTop: 6 }}>
+            <div style={{ fontSize: 12, color: C.muted, marginTop: 6 }}>
               First order {fmtDate(row.first_order_date)} · Last order {fmtDate(row.last_order_date)}
             </div>
           </div>
@@ -274,11 +233,11 @@ function Detail({ row, isParent }) {
       {isParent && row.children?.length > 0 && (
         <div style={{ overflowX: 'auto' }}>
           <SubHead>Child SKUs ({row.children.length})</SubHead>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <Table>
             <thead>
               <tr>
                 {['SKU', 'Orders', 'Returns', 'Rate', 'Trend', 'Main reason', 'Net', 'Verdict'].map((h, i) => (
-                  <th key={h} style={{ ...S.th, padding: '8px 10px', textAlign: i === 0 || i === 5 ? 'left' : 'right' }}>
+                  <th key={h}>
                     {h}
                   </th>
                 ))}
@@ -286,50 +245,36 @@ function Detail({ row, isParent }) {
             </thead>
             <tbody>
               {row.children.map((c, ci) => (
-                <tr key={`${c.sku}-${ci}`} style={{ background: C.white }}>
-                  <td style={{ ...S.td, padding: '8px 10px', maxWidth: 220 }}>
-                    <div style={{ fontWeight: 600, color: C.gray800 }}>{short(c.sku, 30)}</div>
-                    {c.product_name && <div style={{ fontSize: 10.5, color: C.gray400 }}>{short(c.product_name, 36)}</div>}
+                <tr key={`${c.sku}-${ci}`}>
+                  <td style={{ maxWidth: 220 }}>
+                    <div style={{ fontWeight: 500, color: C.ink }}>{short(c.sku, 30)}</div>
+                    {c.product_name && <div style={{ fontSize: 11, color: C.faint }}>{short(c.product_name, 36)}</div>}
                   </td>
-                  <td style={{ ...S.td, padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{num(c.orders_total)}</td>
-                  <td style={{ ...S.td, padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>{num(c.returns)}</td>
-                  <td
-                    style={{
-                      ...S.td,
-                      padding: '8px 10px',
-                      textAlign: 'right',
-                      fontFamily: 'monospace',
-                      color: c.action?.verdict === 'fix' ? C.red : C.gray600,
-                      fontWeight: c.action?.verdict === 'fix' ? 800 : 400,
-                    }}
-                  >
+                  <Td num>{num(c.orders_total)}</Td>
+                  <Td num strong>{num(c.returns)}</Td>
+                  <Td
+ num tone={c.action?.verdict === 'fix' ? "bad" : undefined} style={{ fontWeight: c.action?.verdict === 'fix' ? 600 : 400 }}
+ >
                     {pct(c.return_rate)}
-                  </td>
-                  <td style={{ ...S.td, padding: '8px 10px', textAlign: 'right' }}>
+                  </Td>
+                  <Td num>
                     <TrendCell trend={c.trend} />
-                  </td>
-                  <td style={{ ...S.td, padding: '8px 10px' }}>
+                  </Td>
+                  <td>
                     <ReasonChips groups={c.reason_groups} />
                   </td>
-                  <td
-                    style={{
-                      ...S.td,
-                      padding: '8px 10px',
-                      textAlign: 'right',
-                      fontFamily: 'monospace',
-                      fontWeight: 700,
-                      color: c.net_settlement < 0 ? C.red : C.green,
-                    }}
-                  >
+                  <Td
+ num strong tone={c.net_settlement < 0 ? "bad" : "good"}
+ >
                     {fmt(c.net_settlement)}
-                  </td>
-                  <td style={{ ...S.td, padding: '8px 10px', textAlign: 'right' }}>
+                  </Td>
+                  <Td num>
                     <Badge row={c} />
-                  </td>
+                  </Td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </div>
@@ -408,7 +353,7 @@ function ReturnLossAnalysis() {
 
   // ── chart datasets ──────────────────────────────────────────────────────
   const groupPie = useMemo(
-    () => groups.map((g) => ({ label: g.label, value: g.count, color: GROUP_COLORS[g.group] || C.gray300 })),
+    () => groups.map((g) => ({ label: g.label, value: g.count, color: GROUP_COLORS[g.group] || C.lineStrong })),
     [groups],
   );
   const reasonBars = useMemo(
@@ -441,8 +386,8 @@ function ReturnLossAnalysis() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div>
-        <h2 style={{ fontSize: 18, fontWeight: 800, color: C.gray800, marginBottom: 4 }}>Return Analysis</h2>
-        <p style={{ fontSize: 12, color: C.gray400, maxWidth: 820, lineHeight: 1.6 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 600, color: C.ink, marginBottom: 4 }}>Return Analysis</h2>
+        <p style={{ fontSize: 12, color: C.faint, maxWidth: 820, lineHeight: 1.6 }}>
           <b>Customer returns only</b> — RTO (parcels that never reached the buyer) is left out of every number here.
           Return rate = returns ÷ orders that reached the customer (delivered + returned + exchanged). Products are
           judged against <b>your own average ({avgRate}%)</b>, so “high” means high for this business. · {periodLabel}
@@ -450,27 +395,17 @@ function ReturnLossAnalysis() {
       </div>
 
       {error && (
-        <div
-          style={{
-            padding: '10px 16px',
-            borderRadius: 10,
-            background: C.redLight,
-            border: `1px solid ${C.redBorder}`,
-            color: C.red,
-            fontSize: 13,
-            fontWeight: 600,
-          }}
-        >
+        <Alert
+ tone="bad"
+ >
           {error}
-        </div>
+        </Alert>
       )}
 
       {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}>
-          <CircularProgress style={{ color: C.orange }} />
-        </div>
+        <Loading />
       ) : !s || s.total_returns === 0 ? (
-        <div style={{ textAlign: 'center', padding: 60, color: C.gray400 }}>
+        <div style={{ textAlign: 'center', padding: 60, color: C.faint }}>
           <p style={{ fontSize: 14 }}>No customer returns found in this period.</p>
           <p style={{ fontSize: 12, marginTop: 6 }}>
             No order with a RETURN status settled in the selected date range — try a wider range or upload the payment
@@ -480,58 +415,22 @@ function ReturnLossAnalysis() {
       ) : (
         <>
           {/* ── KPI row ── */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
-            <KpiTile
-              label="Return rate"
-              value={`${s.return_rate}%`}
-              accent={s.return_rate >= 20 ? C.red : s.return_rate >= 12 ? C.amber : C.green}
-              icon="↩"
-              sub={`${num(s.total_returns)} returns of ${num(s.total_orders)} orders · ${num(s.total_qty)} unit(s)`}
-            />
-            <KpiTile
-              label="Net money lost on returns"
-              value={fmt(s.net_return_settlement)}
-              accent={s.net_return_settlement < 0 ? C.red : C.green}
-              icon="📉"
-              sub={s.avg_loss_per_return ? `≈ ${fmt(s.avg_loss_per_return)} per return` : 'net settlement on returned orders'}
-            />
-            <KpiTile
-              label="Avoidable loss"
-              value={fmt(s.excess_loss_total)}
-              accent={s.excess_loss_total > 0 ? C.orange : C.green}
-              icon="🎯"
-              sub="saved if every product returned at your average rate"
-            />
-            <KpiTile
-              label="Products to fix"
-              value={`${num(s.fix_now_count)} fix · ${num(s.watch_count)} watch`}
-              accent={s.fix_now_count > 0 ? C.red : C.green}
-              icon="🚨"
-              sub={`of ${num(s.distinct_products)} parent products with returns`}
-            />
-            <KpiTile
-              label="Return shipping"
-              value={fmt(s.return_shipping_cost)}
-              accent={C.red}
-              icon="🚚"
-              sub={`refunded to customers: ${fmt(s.refunded_amount)}`}
-            />
-            <KpiTile
-              label="Claims recovered"
-              value={fmt(s.claim_recovered_amount)}
-              accent={C.green}
-              icon="✅"
-              sub={`${num(s.claim_recovered_count)} of ${num(s.total_returns)} returns claimed`}
-            />
-          </div>
+          <StatGrid>
+            <Stat label="Return rate" value={`${s.return_rate}%`} sub={`${num(s.total_returns)} returns of ${num(s.total_orders)} orders · ${num(s.total_qty)} unit(s)`} tone={s.return_rate >= 20 ? "bad" : s.return_rate >= 12 ? "warn" : "good"} />
+            <Stat label="Net money lost on returns" value={fmt(s.net_return_settlement)} sub={s.avg_loss_per_return ? `≈ ${fmt(s.avg_loss_per_return)} per return` : 'net settlement on returned orders'} tone={s.net_return_settlement < 0 ? "bad" : "good"} />
+            <Stat label="Avoidable loss" value={fmt(s.excess_loss_total)} sub="saved if every product returned at your average rate" tone={s.excess_loss_total > 0 ? "brand" : "good"} />
+            <Stat label="Products to fix" value={`${num(s.fix_now_count)} fix · ${num(s.watch_count)} watch`} sub={`of ${num(s.distinct_products)} parent products with returns`} tone={s.fix_now_count > 0 ? "bad" : "good"} />
+            <Stat label="Return shipping" value={fmt(s.return_shipping_cost)} sub={`refunded to customers: ${fmt(s.refunded_amount)}`} tone="bad" />
+            <Stat label="Claims recovered" value={fmt(s.claim_recovered_amount)} sub={`${num(s.claim_recovered_count)} of ${num(s.total_returns)} returns claimed`} tone="good" />
+          </StatGrid>
 
           {/* ── What to do ── */}
           {(insights.length > 0 || stars.length > 0) && (
             <div style={{ display: 'grid', gridTemplateColumns: stars.length ? '2fr 1fr' : '1fr', gap: 16 }}>
               {insights.length > 0 && (
-                <div style={{ ...S.card }}>
-                  <p style={{ fontSize: 11, fontWeight: 700, color: C.gray500, letterSpacing: '0.07em', textTransform: 'uppercase', marginBottom: 12 }}>
-                    🎯 What to do first — biggest money at stake on top
+                <Card>
+                  <p style={{ fontSize: 11, fontWeight: 600, color: C.muted, marginBottom: 12 }}>
+                    What to do first — biggest money at stake on top
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {insights.map((it, i) => {
@@ -544,45 +443,45 @@ function ReturnLossAnalysis() {
                             gap: 10,
                             alignItems: 'flex-start',
                             padding: '10px 12px',
-                            borderRadius: 10,
+                            borderRadius: R.md,
                             background: meta.bg,
                             border: `1px solid ${meta.border}`,
                           }}
-                        >
-                          <span style={{ fontSize: 15 }}>{meta.icon}</span>
+ >
+                          <span style={{ fontSize: 16 }}>{meta.icon}</span>
                           <div>
-                            <div style={{ fontSize: 13, fontWeight: 700, color: C.gray800 }}>
+                            <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>
                               {it.parent}{' '}
-                              <span style={{ color: C.gray400, fontWeight: 500 }}>
+                              <span style={{ color: C.faint, fontWeight: 500 }}>
                                 · {num(it.returns)} returns{it.return_rate != null ? ` · ${it.return_rate}%` : ''}
                                 {it.excess_loss > 0 ? ` · avoidable ${fmt(it.excess_loss)}` : ''}
                               </span>
                             </div>
-                            <div style={{ fontSize: 12.5, color: C.gray700, lineHeight: 1.5 }}>{it.text}</div>
+                            <div style={{ fontSize: 13, color: C.ink2, lineHeight: 1.5 }}>{it.text}</div>
                           </div>
                         </div>
                       );
                     })}
                   </div>
-                </div>
+                </Card>
               )}
               {stars.length > 0 && (
-                <div style={{ ...S.card }}>
-                  <p style={{ fontSize: 11, fontWeight: 700, color: C.gray500, letterSpacing: '0.07em', textTransform: 'uppercase', marginBottom: 12 }}>
-                    ⭐ Safe to scale
+                <Card>
+                  <p style={{ fontSize: 11, fontWeight: 600, color: C.muted, marginBottom: 12 }}>
+                    Safe to scale
                   </p>
-                  <p style={{ fontSize: 12, color: C.gray400, marginBottom: 10, lineHeight: 1.5 }}>
+                  <p style={{ fontSize: 12, color: C.faint, marginBottom: 10, lineHeight: 1.5 }}>
                     Good volume and well below your average return rate — the safest products to advertise.
                   </p>
                   {stars.map((st) => (
-                    <div key={st.parent} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: `1px solid ${C.gray100}`, fontSize: 12.5 }}>
-                      <span style={{ fontWeight: 600, color: C.gray800 }}>{short(st.parent, 26)}</span>
-                      <span style={{ fontFamily: 'monospace', color: C.green, fontWeight: 700 }}>
-                        {st.return_rate}% <span style={{ color: C.gray400, fontWeight: 400 }}>· {num(st.orders_total)} orders</span>
+                    <div key={st.parent} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: `1px solid ${C.sunken}`, fontSize: 13 }}>
+                      <span style={{ fontWeight: 500, color: C.ink }}>{short(st.parent, 26)}</span>
+                      <span style={{ color: C.good, fontWeight: 600 }}>
+                        {st.return_rate}% <span style={{ color: C.faint, fontWeight: 400 }}>· {num(st.orders_total)} orders</span>
                       </span>
                     </div>
                   ))}
-                </div>
+                </Card>
               )}
             </div>
           )}
@@ -592,19 +491,19 @@ function ReturnLossAnalysis() {
             <ChartCard
               title="Return rate by month"
               hint="Is the business getting better or worse? Recent months read low until late returns land."
-            >
+ >
               {trend.length > 1 ? (
                 <AppLineChart
                   dataset={trend}
                   indexKey="month"
-                  series={[{ dataKey: 'rate', label: 'Return rate %', color: C.red }]}
+                  series={[{ dataKey: 'rate', label: 'Return rate %', color: C.bad }]}
                   indexFormatter={fmtMonth}
                   valueFormatter={(v) => `${v}%`}
                   maxTicks={12}
                   height={230}
-                />
+ />
               ) : (
-                <p style={{ fontSize: 12, color: C.gray400 }}>Pick a wider range to see a monthly trend.</p>
+                <p style={{ fontSize: 12, color: C.faint }}>Pick a wider range to see a monthly trend.</p>
               )}
             </ChartCard>
 
@@ -614,16 +513,16 @@ function ReturnLossAnalysis() {
                   dataset={trend}
                   indexKey="month"
                   series={[
-                    { dataKey: 'orders', label: 'Orders', color: C.blue },
-                    { dataKey: 'returns', label: 'Returns', color: C.red },
+                    { dataKey: 'orders', label: 'Orders', color: C.info },
+                    { dataKey: 'returns', label: 'Returns', color: C.bad },
                   ]}
                   indexFormatter={fmtMonth}
                   valueFormatter={num}
                   maxTicks={12}
                   height={230}
-                />
+ />
               ) : (
-                <p style={{ fontSize: 12, color: C.gray400 }}>No data.</p>
+                <p style={{ fontSize: 12, color: C.faint }}>No data.</p>
               )}
             </ChartCard>
 
@@ -633,15 +532,15 @@ function ReturnLossAnalysis() {
                   <AppPieChart data={groupPie} height={190} valueFormatter={num} />
                   <div style={{ display: 'flex', gap: '4px 14px', justifyContent: 'center', marginTop: 8, flexWrap: 'wrap' }}>
                     {groups.map((g) => (
-                      <span key={g.group} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.gray600 }}>
-                        <span style={{ width: 9, height: 9, borderRadius: '50%', background: GROUP_COLORS[g.group] || C.gray300 }} />
+                      <span key={g.group} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.ink2 }}>
+                        <span style={{ width: 9, height: 9, borderRadius: '50%', background: GROUP_COLORS[g.group] || C.lineStrong }} />
                         {g.label} · <b>{g.pct}%</b>
                       </span>
                     ))}
                   </div>
                 </>
               ) : (
-                <p style={{ fontSize: 12, color: C.gray400 }}>No data.</p>
+                <p style={{ fontSize: 12, color: C.faint }}>No data.</p>
               )}
             </ChartCard>
 
@@ -650,14 +549,14 @@ function ReturnLossAnalysis() {
                 <AppBarChart
                   dataset={reasonBars}
                   indexKey="reason"
-                  series={[{ dataKey: 'count', label: 'Returns', color: C.orange }]}
+                  series={[{ dataKey: 'count', label: 'Returns', color: C.brand }]}
                   layout="horizontal"
                   colorful
                   valueFormatter={num}
                   height={Math.max(200, reasonBars.length * 32)}
-                />
+ />
               ) : (
-                <p style={{ fontSize: 12, color: C.gray400 }}>No reason recorded on these returns.</p>
+                <p style={{ fontSize: 12, color: C.faint }}>No reason recorded on these returns.</p>
               )}
             </ChartCard>
           </div>
@@ -667,7 +566,7 @@ function ReturnLossAnalysis() {
             <ChartCard
               title="Where the returns come from"
               hint={`Top ${top10.length} parent products = ${top10Share}% of all returns — fix these first.`}
-            >
+ >
               <AppBarChart
                 dataset={returnsBars}
                 indexKey="name"
@@ -676,13 +575,13 @@ function ReturnLossAnalysis() {
                 colorByIndex={verdictColor}
                 valueFormatter={num}
                 height={Math.max(220, returnsBars.length * 32)}
-              />
+ />
             </ChartCard>
 
             <ChartCard
               title="Return rate by product"
               hint={`Products with 10+ orders. Your average is ${avgRate}% — red bars are well above it.`}
-            >
+ >
               {rateBars.length ? (
                 <AppBarChart
                   dataset={rateBars}
@@ -692,16 +591,16 @@ function ReturnLossAnalysis() {
                   colorByIndex={verdictColor}
                   valueFormatter={(v) => `${v}%`}
                   height={Math.max(220, rateBars.length * 32)}
-                />
+ />
               ) : (
-                <p style={{ fontSize: 12, color: C.gray400 }}>No product has 10+ orders yet.</p>
+                <p style={{ fontSize: 12, color: C.faint }}>No product has 10+ orders yet.</p>
               )}
             </ChartCard>
 
             <ChartCard
               title="Avoidable loss by product"
               hint="What each product costs over a product returning at your average — the rupee value of fixing it."
-            >
+ >
               {lossBars.length ? (
                 <AppBarChart
                   dataset={lossBars}
@@ -711,24 +610,24 @@ function ReturnLossAnalysis() {
                   colorByIndex={verdictColor}
                   valueFormatter={fmt}
                   height={Math.max(220, lossBars.length * 32)}
-                />
+ />
               ) : (
-                <p style={{ fontSize: 12, color: C.gray400 }}>No product is returning above your average.</p>
+                <p style={{ fontSize: 12, color: C.faint }}>No product is returning above your average.</p>
               )}
             </ChartCard>
           </div>
 
           {/* ── Decision table ── */}
-          <div style={{ ...S.card, padding: 0, overflow: 'hidden' }}>
+          <Card pad={false}>
             <div style={{ padding: '16px 18px 12px' }}>
-              <p style={{ fontSize: 11, fontWeight: 700, color: C.gray500, letterSpacing: '0.07em', textTransform: 'uppercase' }}>
+              <p style={{ fontSize: 11, fontWeight: 600, color: C.muted }}>
                 Decision table
               </p>
-              <p style={{ fontSize: 12, color: C.gray400, margin: '4px 0 12px' }}>
+              <p style={{ fontSize: 12, color: C.faint, margin: '4px 0 12px' }}>
                 Switch between <b>parent</b> and <b>SKU</b> level. Click a row for the recommended action, causes and history.
               </p>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                <div style={{ display: 'flex', borderRadius: 8, overflow: 'hidden', border: `1px solid ${C.border}` }}>
+                <div style={{ display: 'flex', borderRadius: R.md, overflow: 'hidden', border: `1px solid ${C.line}` }}>
                   {[
                     ['parent', 'By parent'],
                     ['sku', 'By SKU'],
@@ -742,13 +641,13 @@ function ReturnLossAnalysis() {
                       style={{
                         padding: '6px 14px',
                         fontSize: 12,
-                        fontWeight: 700,
+                        fontWeight: 600,
                         border: 'none',
                         cursor: 'pointer',
-                        background: level === k ? C.orange : C.white,
-                        color: level === k ? '#fff' : C.gray600,
+                        background: level === k ? C.brand : C.surface,
+                        color: level === k ? C.onBrand : C.ink2,
                       }}
-                    >
+ >
                       {l}
                     </button>
                   ))}
@@ -765,50 +664,50 @@ function ReturnLossAnalysis() {
                     onClick={() => setVerdictFilter(k)}
                     style={{
                       padding: '5px 12px',
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                      borderRadius: 20,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      borderRadius: R.full,
                       cursor: 'pointer',
-                      border: `1px solid ${verdictFilter === k ? C.orange : C.border}`,
-                      background: verdictFilter === k ? C.orangeLight : C.white,
-                      color: verdictFilter === k ? C.orange : C.gray600,
+                      border: `1px solid ${verdictFilter === k ? C.brand : C.line}`,
+                      background: verdictFilter === k ? C.brandSoft : C.surface,
+                      color: verdictFilter === k ? C.brand : C.ink2,
                     }}
-                  >
+ >
                     {l}
                   </button>
                 ))}
-                <select
+                <Select
                   value={sortKey}
                   onChange={(e) => setSortKey(e.target.value)}
-                  style={{ ...S.inp, width: 'auto', padding: '6px 10px', fontSize: 12 }}
-                >
+ size="sm"
+ >
                   {SORTS.map((o) => (
                     <option key={o.key} value={o.key}>
                       Sort: {o.label}
                     </option>
                   ))}
-                </select>
-                <select
+                </Select>
+                <Select
                   value={minOrders}
                   onChange={(e) => setMinOrders(Number(e.target.value))}
-                  style={{ ...S.inp, width: 'auto', padding: '6px 10px', fontSize: 12 }}
-                >
+ size="sm"
+ >
                   {[0, 5, 10, 20, 50].map((n) => (
                     <option key={n} value={n}>
                       {n === 0 ? 'Any volume' : `${n}+ orders`}
                     </option>
                   ))}
-                </select>
-                <input
+                </Select>
+                <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search SKU / product…"
-                  style={{ ...S.inp, width: 190, padding: '6px 10px', fontSize: 12 }}
-                />
+ size="sm" style={{ width: 190 }}
+ />
               </div>
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+
+              <Table>
                 <thead>
                   <tr>
                     {[
@@ -822,7 +721,7 @@ function ReturnLossAnalysis() {
                       'Main causes',
                       'Verdict',
                     ].map((h, i) => (
-                      <th key={h} style={{ ...S.th, textAlign: i === 0 || i === 7 ? 'left' : 'right' }}>
+                      <th key={h}>
                         {h}
                       </th>
                     ))}
@@ -831,11 +730,11 @@ function ReturnLossAnalysis() {
                 <tbody>
                   {rows.length === 0 && (
                     <tr>
-                      <td colSpan={9} style={{ ...S.td, textAlign: 'center', padding: 30, color: C.gray400 }}>
+                      <Td colSpan={9} muted style={{ textAlign: 'center' }}>
                         {showMinHint
                           ? 'Nothing matches these filters — try “Any volume” or clear the verdict filter.'
                           : 'No rows.'}
-                      </td>
+                      </Td>
                     </tr>
                   )}
                   {rows.map((p, idx) => {
@@ -847,20 +746,16 @@ function ReturnLossAnalysis() {
                       <React.Fragment key={key}>
                         <tr
                           onClick={() => toggle(key)}
-                          style={{
-                            background: isOpen ? C.orangeLight : idx % 2 === 0 ? C.white : C.gray50,
-                            cursor: 'pointer',
-                            borderLeft: `3px solid ${p.action?.verdict === 'fix' ? C.red : 'transparent'}`,
-                          }}
-                        >
-                          <td style={{ ...S.td, maxWidth: 300 }}>
+ style={{ cursor: 'pointer', borderLeft: `3px solid ${p.action?.verdict === 'fix' ? C.bad : 'transparent'}` }}
+ >
+                          <td style={{ maxWidth: 300 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span style={{ color: C.gray400, fontSize: 11, width: 12 }}>{isOpen ? '▾' : '▸'}</span>
+                              <span style={{ color: C.faint, fontSize: 11, width: 12 }}>{<Icon name={isOpen ? "down" : "right"} size={16} />}</span>
                               <div style={{ minWidth: 0 }}>
-                                <div style={{ fontWeight: 700, color: C.gray800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 250 }}>
+                                <div style={{ fontWeight: 600, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 250 }}>
                                   {isParent ? p.parent : p.sku}
                                 </div>
-                                <div style={{ fontSize: 11, color: C.gray400 }}>
+                                <div style={{ fontSize: 11, color: C.faint }}>
                                   {isParent
                                     ? p.is_grouped
                                       ? `${p.child_count} SKU${p.child_count === 1 ? '' : 's'}`
@@ -872,33 +767,33 @@ function ReturnLossAnalysis() {
                               </div>
                             </div>
                           </td>
-                          <td style={{ ...S.td, textAlign: 'right', fontFamily: 'monospace', color: C.gray600 }}>{num(p.orders_total)}</td>
-                          <td style={{ ...S.td, textAlign: 'right', fontFamily: 'monospace', fontWeight: 800 }}>{num(p.returns)}</td>
-                          <td style={{ ...S.td, textAlign: 'right', fontFamily: 'monospace', color: v.fg, fontWeight: 700 }}>
+                          <Td num>{num(p.orders_total)}</Td>
+                          <Td num strong>{num(p.returns)}</Td>
+                          <Td num strong style={{ color: v.fg }}>
                             {pct(p.return_rate)}
                             {p.vs_avg != null && p.orders_total >= 10 && (
-                              <span style={{ color: C.gray400, fontWeight: 400, fontSize: 11 }}> · {p.vs_avg}×</span>
+                              <span style={{ color: C.faint, fontWeight: 400, fontSize: 11 }}> · {p.vs_avg}×</span>
                             )}
-                          </td>
-                          <td style={{ ...S.td, textAlign: 'right' }}>
+                          </Td>
+                          <Td num>
                             <TrendCell trend={p.trend} />
-                          </td>
-                          <td style={{ ...S.td, textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: p.net_settlement < 0 ? C.red : C.green }}>
+                          </Td>
+                          <Td num strong tone={p.net_settlement < 0 ? "bad" : "good"}>
                             {fmt(p.net_settlement)}
-                          </td>
-                          <td style={{ ...S.td, textAlign: 'right', fontFamily: 'monospace', color: p.excess_loss > 0 ? C.orange : C.gray300, fontWeight: 700 }}>
+                          </Td>
+                          <Td num strong style={{ color: p.excess_loss > 0 ? C.brand : C.lineStrong }}>
                             {p.excess_loss > 0 ? fmt(p.excess_loss) : '—'}
-                          </td>
-                          <td style={{ ...S.td }}>
+                          </Td>
+                          <td>
                             <ReasonChips groups={p.reason_groups} />
                           </td>
-                          <td style={{ ...S.td, textAlign: 'right' }}>
+                          <Td num>
                             <Badge row={p} />
-                          </td>
+                          </Td>
                         </tr>
                         {isOpen && (
                           <tr>
-                            <td colSpan={9} style={{ padding: 0, background: C.gray50, borderBottom: `1px solid ${C.border}` }}>
+                            <td colSpan={9}>
                               <Detail row={p} isParent={isParent} />
                             </td>
                           </tr>
@@ -907,9 +802,9 @@ function ReturnLossAnalysis() {
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
-          </div>
+              </Table>
+
+          </Card>
         </>
       )}
     </div>
@@ -936,34 +831,27 @@ function MeeshoReturnsSections() {
   const analysis = !isPathVisible("/return-analysis") && !isPathVisible("/meesho-orders");
   return (
     <TabbedPage tabs={[
-      { key: "returns", label: "Returns", icon: "↩", Component: MeeshoReturnsLive, hidden: !isPathVisible("/meesho-orders") },
-      { key: "act", label: "Act now", icon: "🚦", Component: MeeshoReturnAnalysis, color: "#B91C1C", hidden: analysis },
-      { key: "deep", label: "Losses, reasons & trends", icon: "📉", Component: ReturnLossAnalysis, hidden: !isPathVisible("/return-analysis") },
+      { key: "returns", label: "Returns", icon: "returns", Component: MeeshoReturnsLive, hidden: !isPathVisible("/meesho-orders") },
+      { key: "act", label: "Act now", icon: "alert", Component: MeeshoReturnAnalysis, hidden: analysis },
+      { key: "deep", label: "Losses, reasons & trends", icon: "trendDown", Component: ReturnLossAnalysis, hidden: !isPathVisible("/return-analysis") },
     ]} />
   );
 }
 
 const FlipkartReturnsView = () => (
-  <React.Suspense fallback={<div style={{ padding: 40, textAlign: "center", color: C.gray400 }}>Loading…</div>}>
+  <React.Suspense fallback={<Loading />}>
     <FlipkartReturns />
   </React.Suspense>
 );
-const ReturnsSplit = withPlatformSplit(MeeshoReturnsSections, FlipkartReturnsView, { tabbed: true });
+const HEADER = {
+  title: "Returns",
+  desc: "Every return from Meesho and Flipkart — what came back, which products to stop, and what returns cost.",
+};
+const ReturnsSplit = withPlatformSplit(MeeshoReturnsSections, FlipkartReturnsView, { ...HEADER, Intro: TodayFlowStrip });
 
 export function ReturnAnalysisTab() {
   const { isPathVisible } = useAccess();
   // Someone given only Flipkart sees Flipkart's returns, without a Meesho side.
-  const meesho = isPathVisible("/return-analysis") || isPathVisible("/meesho-orders");
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div>
-        <h1 style={{ fontSize: 22, fontWeight: 900, color: C.gray900, margin: 0 }}>Returns</h1>
-        <p style={{ fontSize: 13, color: C.gray500, margin: "4px 0 0", maxWidth: 860 }}>
-          Every return from Meesho and Flipkart — what came back, which products to stop, and what returns cost.
-        </p>
-      </div>
-      {meesho && <TodayFlowStrip />}
-      {meesho ? <ReturnsSplit /> : <FlipkartReturnsView />}
-    </div>
-  );
+  if (isPathVisible("/return-analysis") || isPathVisible("/meesho-orders")) return <ReturnsSplit />;
+  return <Stack><PageHeader {...HEADER} /><FlipkartReturnsView /></Stack>;
 }

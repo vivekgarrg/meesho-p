@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { Alert, Button, C, Card, Loading, PageHeader, Row, Segmented, Stack, StatusDot, ago } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { useNavigate, useParams, useSearchParams, Navigate } from "react-router-dom";
-import { API, C, btn } from "../../App";
-import { CircularProgress } from "@mui/material";
 import { MeeshoOrdersTab } from "./MeeshoOrdersTab";
 import { MeeshoLiveInventoryTab } from "./MeeshoLiveInventoryTab";
 import { MeeshoSyncTab } from "./MeeshoSyncTab";
@@ -16,7 +16,6 @@ import { AutomationCard, LatestLabels } from "./MeeshoAutomation";
 import { LossAlerts } from "./LossAlerts";
 import { MeeshoOverview } from "./MeeshoOverview";
 import { SessionAlerts, ReconnectDialog, AccountsHealth } from "./MeeshoAccounts";
-import { Panel, ago } from "./MeeshoUI";
 
 /*
  * Meesho — everything the Meesho panel sync does. Each section is its own page
@@ -44,23 +43,23 @@ import { Panel, ago } from "./MeeshoUI";
 
 // The sections, their addresses and sidebar entries (navConfig.js lists the same).
 export const MEESHO_SECTIONS = [
-  { key: "overview", slug: "", label: "Overview", icon: "◧" },
-  { key: "orders", slug: "orders", label: "Orders", icon: "📦" },
-  { key: "linking", slug: "linking", label: "Order linking", icon: "🔗" },
-  { key: "returns", slug: "returns", label: "Returns", icon: "↩" },
-  { key: "return-analysis", slug: "return-analysis", label: "Return analysis", icon: "📉" },
-  { key: "otps", slug: "otps", label: "Delivery OTPs", icon: "🔑" },
-  { key: "inventory", slug: "inventory", label: "Inventory", icon: "▤" },
-  { key: "payments", slug: "payments", label: "Payments", icon: "₹" },
-  { key: "ads", slug: "ads", label: "Ads", icon: "📣" },
-  { key: "settings", slug: "settings", label: "Settings", icon: "⚙" },
+  { key: "overview", slug: "", label: "Overview", icon: "dashboard" },
+  { key: "orders", slug: "orders", label: "Orders", icon: "inventory" },
+  { key: "linking", slug: "linking", label: "Order linking", icon: "link" },
+  { key: "returns", slug: "returns", label: "Returns", icon: "returns" },
+  { key: "return-analysis", slug: "return-analysis", label: "Return analysis", icon: "trendDown" },
+  { key: "otps", slug: "otps", label: "Delivery OTPs", icon: "key" },
+  { key: "inventory", slug: "inventory", label: "Inventory", icon: "list" },
+  { key: "payments", slug: "payments", label: "Payments", icon: "payments" },
+  { key: "ads", slug: "ads", label: "Ads", icon: "campaign" },
+  { key: "settings", slug: "settings", label: "Settings", icon: "settings" },
 ];
 // The Orders page's tabs, one per Meesho order status.
 export const ORDER_STATUSES = [
-  { key: "pending", slug: "pending", label: "Pending", icon: "✋" },
-  { key: "ready_to_ship", slug: "ready-to-ship", label: "Ready to ship", icon: "📦" },
-  { key: "shipped", slug: "shipped", label: "Shipped", icon: "🚚" },
-  { key: "cancelled", slug: "cancelled", label: "Cancelled", icon: "✕" },
+  { key: "pending", slug: "pending", label: "Pending", icon: "hand" },
+  { key: "ready_to_ship", slug: "ready-to-ship", label: "Ready to ship", icon: "inventory" },
+  { key: "shipped", slug: "shipped", label: "Shipped", icon: "truck" },
+  { key: "cancelled", slug: "cancelled", label: "Cancelled", icon: "close" },
 ];
 // Where each section lives now: the panel overview is a tab of Overview, the
 // orders a tab of Orders, and linking is part of Order Scan.
@@ -90,30 +89,8 @@ export function MeeshoLegacyRedirect() {
 /** The Orders page's status tabs, each with how many orders it holds. */
 function StatusTabs({ current, counts, onPick }) {
   return (
-    <nav role="tablist" aria-label="Order status" style={{ display: "flex", gap: 4, padding: 4, background: C.gray100, borderRadius: 12, overflowX: "auto" }}>
-      {ORDER_STATUSES.map((s) => {
-        const on = current === s.key;
-        const n = counts?.[s.key]?.count;
-        return (
-          <button key={s.key} role="tab" aria-selected={on} onClick={() => onPick(s.key)}
-            style={{ border: "none", cursor: "pointer", fontFamily: "inherit", padding: "9px 16px", borderRadius: 9, whiteSpace: "nowrap",
-              background: on ? C.white : "transparent", boxShadow: on ? "0 1px 3px rgba(15,23,42,.12)" : "none",
-              color: on ? C.gray900 : C.gray600, fontWeight: on ? 800 : 700, fontSize: 13.5, display: "flex", gap: 7, alignItems: "center" }}>
-            <span aria-hidden>{s.icon}</span>{s.label}
-            {n != null && <span style={{ fontSize: 12, fontWeight: 800, color: on ? C.gray700 : C.gray500, fontVariantNumeric: "tabular-nums" }}>{n.toLocaleString("en-IN")}</span>}
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
-
-function Badge({ n, tone }) {
-  if (!n) return null;
-  const bg = tone === "bad" ? C.red : tone === "brand" ? C.orange : C.gray500;
-  return (
-    <span style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 9, background: bg, color: "#fff", fontSize: 11, fontWeight: 800,
-      display: "inline-flex", alignItems: "center", justifyContent: "center", fontVariantNumeric: "tabular-nums" }}>{n > 999 ? "999+" : n}</span>
+    <Segmented label="Order status" value={current} onChange={onPick}
+      options={ORDER_STATUSES.map((s) => ({ value: s.key, label: s.label, icon: s.icon, count: counts?.[s.key]?.count?.toLocaleString("en-IN") }))} />
   );
 }
 
@@ -177,70 +154,57 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
       : broken ? { tone: "bad", text: `${broken} session${broken === 1 ? "" : "s"} expired` }
         : failing ? { tone: "warn", text: `${failing} business${failing === 1 ? "" : "es"} with sync errors` }
           : connected ? { tone: "good", text: `In sync · ${ago(latest)}` } : { tone: "neutral", text: "Not connected" };
-  const healthColor = { bad: C.red, warn: "#B45309", good: "#15803D", neutral: C.gray500 }[health?.tone || "neutral"];
-
-  const badge = {
-    orders: summary && <Badge n={summary.orders.tabs.pending.count} tone="brand" />,
-    linking: summary && <Badge n={summary.packing.open_problems} tone="bad" />,
-    inventory: summary && <Badge n={summary.stock.out_of_stock} />,
-    settings: (broken || failing) ? <span title="Needs attention" style={{ width: 8, height: 8, borderRadius: 4, background: C.red }} /> : null,
-  };
-
   if (oldStatus) return <Navigate to={meeshoPath(oldStatus.key)} replace />;
   // Sections that moved: their old addresses land where they are now.
   if (!embedded && (tab === "overview" || tab === "linking")) return <Navigate to={meeshoPath(tab)} replace />;
   if (!embedded && tab === "orders") return <Navigate to={meeshoPath(status.key)} replace />;
   if (!embedded && (tab === "return-analysis" || tab === "returns" || tab === "payments" || tab === "settings")) return <Navigate to={meeshoPath(tab === "return-analysis" ? "returns" : tab)} replace />;
-  if (!overview) return <div style={{ display: "flex", justifyContent: "center", padding: 80 }}><CircularProgress style={{ color: C.orange }} /></div>;
+  if (!overview) return <Loading />;
+
+  const about = (
+    <>
+      Read from Meesho in the background for {connected} of {businesses.length} business{businesses.length === 1 ? "" : "es"}
+      {businesses.length > 1 ? ` (${businesses.map((b) => b.business_name).join(", ")})` : ""}.
+    </>
+  );
+  const refresh = (
+    <Button icon="refresh" size={embedded ? "sm" : "md"} onClick={refreshAll} disabled={!connected} loading={refreshing}>Refresh everything</Button>
+  );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 1440 }}>
-      {/* ── Header ───────────────────────────────────────────────────────── */}
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <h1 style={{ fontSize: 24, fontWeight: 900, color: C.gray900, margin: 0, letterSpacing: "-0.02em" }}>
-              {tab === "overview" ? "Meesho" : <><span style={{ color: C.gray400, fontWeight: 700 }}>Meesho · </span>{current.label}</>}
-              {badge[tab] && <span style={{ marginLeft: 10, verticalAlign: "middle" }}>{badge[tab]}</span>}
-            </h1>
-            {health && (
-              <span role="status" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 999,
-                background: C.white, border: `1px solid ${C.gray200}`, fontSize: 12.5, fontWeight: 700, color: healthColor }}>
-                <span aria-hidden style={{ width: 8, height: 8, borderRadius: 4, background: healthColor }} />{health.text}
-              </span>
-            )}
-          </div>
-          <p style={{ fontSize: 13, color: C.gray500, margin: "4px 0 0" }}>
-            Orders, packing, stock and payments for {connected} of {businesses.length} business{businesses.length === 1 ? "" : "es"}
-            {businesses.length > 1 ? ` (${businesses.map((b) => b.business_name).join(", ")})` : ""} — kept in step with Meesho in the background.
-          </p>
-        </div>
-        <button onClick={refreshAll} disabled={refreshing || !connected}
-          style={{ ...btn("primary", "md"), minWidth: 170, opacity: refreshing || !connected ? 0.6 : 1 }}>
-          {refreshing ? <><CircularProgress size={14} style={{ color: "#fff", marginRight: 6, verticalAlign: "-2px" }} />Starting…</> : "↻ Refresh everything"}
-        </button>
-      </header>
+    <Stack>
+      {/* On its own address the section is a page; inside another page it only says how fresh it is. */}
+      {embedded ? (
+        <Row justify="space-between" gap={12}>
+          <Row gap={12} style={{ fontSize: 13, color: C.muted, flex: "1 1 300px" }}>
+            {health && <StatusDot tone={health.tone}>{health.text}</StatusDot>}
+            <span>{about}</span>
+          </Row>
+          {refresh}
+        </Row>
+      ) : (
+        <PageHeader title={current.label} meta={health && <StatusDot tone={health.tone}>{health.text}</StatusDot>} desc={about} actions={refresh} />
+      )}
 
       <SessionAlerts businesses={businesses} isAdmin={overview.is_admin} onReconnect={setReconnect} />
       {(!overview.queue || !overview.worker) && (
-        <div role="alert" style={{ background: C.amberLight, border: `1.5px solid ${C.amberBorder}`, borderRadius: 12, padding: "10px 14px", color: "#92400E", fontSize: 13, fontWeight: 700 }}>
-          ⚠ {!overview.queue ? "The job queue (Redis) can't be reached" : "The sync worker (Sidekiq) isn't running"} — nothing is read from Meesho, and nothing updates, until it is.
-        </div>
+        <Alert tone="warn">
+          {!overview.queue ? "The job queue (Redis) can't be reached" : "The sync worker (Sidekiq) isn't running"} — nothing is read from Meesho, and nothing updates, until it is.
+        </Alert>
       )}
-      {note && <div role="status" style={{ fontSize: 13, fontWeight: 700, color: note.ok ? C.gray600 : C.red }}>{note.text}</div>}
+      {note && <Alert tone={note.ok ? "good" : "bad"} compact onClose={() => setNote(null)}>{note.text}</Alert>}
 
-      {/* ── Content ──────────────────────────────────────────────────────── */}
       <div role="region" aria-label={current.label}>
         {tab === "overview" && (summary
           ? <MeeshoOverview summary={summary} overview={overview} go={go} onReconnect={setReconnect} />
-          : <div style={{ display: "flex", justifyContent: "center", padding: 60 }}><CircularProgress style={{ color: C.orange }} /></div>)}
+          : <Loading />)}
         {tab === "orders" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <Stack>
             <StatusTabs current={status.key} counts={summary?.orders.tabs} onPick={go} />
             {status.key === "ready_to_ship" && <LossAlerts />}
             <MeeshoOrdersTab status={status.key} key={status.key} />
             {status.key === "ready_to_ship" && <LatestLabels />}
-          </div>
+          </Stack>
         )}
         {tab === "linking" && <MeeshoLinkingTab />}
         {tab === "returns" && <MeeshoReturnsTab part="returns" key="returns" />}
@@ -250,27 +214,27 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
         {tab === "payments" && <MeeshoPaymentsTab />}
         {tab === "ads" && <MeeshoAdsTab />}
         {tab === "settings" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 1100 }}>
+          <Stack>
             <AutomationCard />
             <SyncScheduleCard isAdmin={overview.is_admin} />
             {overview.is_admin && (
-              <Panel title="Job queue"
-                subtitle="Every job the sync worker runs — waiting, running, scheduled, retrying and failed — on Sidekiq's own dashboard. It asks for its own username and password."
-                action={<a href="/sidekiq/" target="_blank" rel="noreferrer" style={{ ...btn("ghost", "sm"), textDecoration: "none" }}>Open job queue ↗</a>}>
-                <div style={{ fontSize: 12.5, color: C.gray500 }}>
+              <Card title="Job queue"
+                desc="Every job the sync worker runs — waiting, running, scheduled, retrying and failed — on Sidekiq's own dashboard. It asks for its own username and password."
+                actions={<Button href="/sidekiq/" target="_blank" rel="noreferrer" size="sm" iconRight="open">Open job queue</Button>}>
+                <div style={{ fontSize: 13, color: C.muted }}>
                   Queues: <b>critical</b> (Refresh, accept, labels, linking) and <b>default</b> (scheduled reads). The Cron tab shows the every-minute scheduler.
                 </div>
-              </Panel>
+              </Card>
             )}
-            <Panel title="Meesho accounts" pad={false}
-              subtitle="One Meesho supplier account per business. When a session expires, log in again here — the sync picks up straight after.">
+            <Card title="Meesho accounts" pad={false}
+              desc="One Meesho supplier account per business. When a session expires, log in again here — the sync picks up straight after.">
               <AccountsHealth businesses={businesses} isAdmin={overview.is_admin} onReconnect={setReconnect} />
-            </Panel>
-            <Panel title="This business's connection"
-              subtitle={`The account of the business on screen — supplier details, schedule and recent runs.${businesses.length > 1 ? " Switch business at the top of the app to manage another." : ""}`}>
+            </Card>
+            <Card title="This business's connection"
+              desc={`The account of the business on screen — supplier details, schedule and recent runs.${businesses.length > 1 ? " Switch business at the top of the app to manage another." : ""}`}>
               <MeeshoSyncTab embedded />
-            </Panel>
-          </div>
+            </Card>
+          </Stack>
         )}
       </div>
 
@@ -278,6 +242,6 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
         <ReconnectDialog business={reconnect} onClose={() => { setReconnect(null); load(); }}
           onDone={() => { setNote({ ok: true, text: `${reconnect.business_name} is connected again — reading its data now.` }); setReconnect(null); load(); }} />
       )}
-    </div>
+    </Stack>
   );
 }

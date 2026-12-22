@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { TabbedPage } from "../shared/SubTabs";
+import { C, MONO } from "../../ui";
+import { API } from "../../lib/apiBase";
+import { TabbedPage } from "../shared/TabbedPage";
 import { ClaimSheetTab } from "./ClaimSheetTab";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
@@ -13,7 +15,6 @@ import TableBody from "@mui/material/TableBody";
 import TableRow from "@mui/material/TableRow";
 import TableCell from "@mui/material/TableCell";
 import Chip from "@mui/material/Chip";
-import { API, C } from "../../App";
 
 /**
  * One drop zone. The card owns the outer spacing; this component only fills the
@@ -46,29 +47,28 @@ function UploadSection({ title, subtitle, icon, accept, endpoint, isOrders, summ
         onDragLeave={() => setDragging(false)}
         onDrop={e => { e.preventDefault(); setDragging(false); handleFile(e.dataTransfer.files[0]); }}
         sx={{
-          border: `2px dashed ${dragging ? C.orange : "#CBD5E1"}`,
+          border: `2px dashed ${dragging ? C.brand : C.lineStrong}`,
           borderRadius: 2.5,
           // Tighter on phones, where the old 36px block pushed the button below
           // the fold; responsive values keep the zone tappable without dead space.
           px: { xs: 2, sm: 3 },
           py: { xs: 3, sm: 4 },
           textAlign: "center",
-          bgcolor: dragging ? C.orangeLight : "grey.50",
-          transition: "border-color 0.2s, background-color 0.2s",
+          bgcolor: dragging ? C.brandSoft : "grey.50",
           cursor: "pointer",
           minWidth: 0,
         }}
-      >
+ >
         <Box sx={{ fontSize: { xs: 32, sm: 38 }, lineHeight: 1, mb: 1.5 }} aria-hidden>
           {icon}
         </Box>
 
         <Typography
           sx={{
-            fontWeight: 700, mb: 0.75, lineHeight: 1.3,
+            fontWeight: 600, mb: 0.75, lineHeight: 1.3,
             fontSize: { xs: 15, sm: 16 },
           }}
-        >
+ >
           {title}
         </Typography>
 
@@ -78,17 +78,17 @@ function UploadSection({ title, subtitle, icon, accept, endpoint, isOrders, summ
           variant="body2"
           color="text.secondary"
           sx={{
-            mb: 2.5, fontFamily: "monospace", fontSize: { xs: 11, sm: 12 },
+            mb: 2.5, fontFamily: MONO, fontSize: { xs: 11, sm: 12 },
             overflowWrap: "anywhere",
           }}
-        >
+ >
           {subtitle}
         </Typography>
 
         <Button
           variant="contained" component="label" disabled={loading} disableElevation
-          sx={{ textTransform: "none", fontWeight: 600, px: 3, width: { xs: "100%", sm: "auto" } }}
-        >
+          sx={{ textTransform: "none", fontWeight: 500, px: 3, width: { xs: "100%", sm: "auto" } }}
+ >
           {loading ? "Uploading…" : "Choose File"}
           <input type="file" accept={accept} hidden onChange={e => handleFile(e.target.files[0])} disabled={loading} />
         </Button>
@@ -105,15 +105,15 @@ function UploadSection({ title, subtitle, icon, accept, endpoint, isOrders, summ
                 justifyContent: "space-between", alignItems: "baseline",
                 py: 0.5, borderBottom: "1px solid rgba(0,0,0,0.08)", minWidth: 0,
               }}
-            >
-              <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
+ >
+              <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: "anywhere" }}>
                 {k}{isOrders ? `: ${v}` : ""}
               </Typography>
               {!isOrders && (
                 <Typography
                   variant="body2"
-                  sx={{ fontFamily: "monospace", color: "success.main", fontSize: 12, overflowWrap: "anywhere" }}
-                >
+                  sx={{ fontFamily: MONO, color: "success.main", fontSize: 12, overflowWrap: "anywhere" }}
+ >
                   {Object.entries(v).map(([kk, vv]) => `${kk}: ${vv}`).join(", ")}
                 </Typography>
               )}
@@ -156,7 +156,7 @@ function ScanCheck({ s }) {
       {rows.map(([k, v]) => (
         <Box key={k} sx={{ display: "flex", justifyContent: "space-between", gap: 1, py: 0.4, borderBottom: "1px solid rgba(0,0,0,0.08)" }}>
           <Typography variant="body2">{k}</Typography>
-          <Typography variant="body2" sx={{ fontWeight: 700 }}>{v}</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>{v}</Typography>
         </Box>
       ))}
       {s.waiting?.length > 0 && (
@@ -165,7 +165,7 @@ function ScanCheck({ s }) {
             {open ? "Hide" : "Show"} dispatched but not shipped{waiting > s.waiting.length ? ` (first ${s.waiting.length})` : ""}
           </Button>
           {open && s.waiting.map((w) => (
-            <Typography key={w.order} variant="body2" sx={{ fontFamily: "monospace", fontSize: 12, overflowWrap: "anywhere" }}>
+            <Typography key={w.order} variant="body2" sx={{ fontFamily: MONO, fontSize: 12, overflowWrap: "anywhere" }}>
               {w.order}{w.awb ? ` · ${w.awb}` : ""}{w.courier ? ` · ${w.courier}` : ""} · {w.status}
             </Typography>
           ))}
@@ -179,14 +179,14 @@ function UploadCard({ eyebrow, children }) {
   return (
     // height 100% + stretch alignment from the grid keeps both cards the same
     // height even when one shows an upload result and the other doesn't.
-    <Card elevation={0} sx={{ height: "100%", border: `1px solid ${C.border}`, borderRadius: 3 }}>
+    <Card elevation={0} sx={{ height: "100%", border: `1px solid ${C.line}`, borderRadius: 3 }}>
       <CardContent sx={{ p: { xs: 2, sm: 2.5 }, "&:last-child": { pb: { xs: 2, sm: 2.5 } } }}>
         <Typography
           sx={{
-            fontSize: 11, fontWeight: 700, letterSpacing: "0.08em",
-            textTransform: "uppercase", color: C.gray400, mb: 1.75,
+            fontSize: 11, fontWeight: 600,
+            color: C.faint, mb: 1.75,
           }}
-        >
+ >
           {eyebrow}
         </Typography>
         {children}
@@ -265,10 +265,10 @@ function CleanupPanel() {
 
   const key = (u) => `${u.dataset}-${u.start}`;
   return (
-    <Card elevation={0} sx={{ border: `1.5px solid ${C.orange}`, borderRadius: 3 }}>
+    <Card elevation={0} sx={{ border: `1px solid ${C.brand}`, borderRadius: 3 }}>
       <CardContent sx={{ p: { xs: 2, sm: 2.5 }, "&:last-child": { pb: { xs: 2, sm: 2.5 } }, display: "flex", flexDirection: "column", gap: 1.5 }}>
         <Box>
-          <Typography sx={{ fontWeight: 800, fontSize: 17 }}>🧹 Clean up an upload</Typography>
+          <Typography sx={{ fontWeight: 600, fontSize: 16 }}>Clean up an upload</Typography>
           <Typography variant="body2" color="text.secondary">
             Uploaded the wrong file? Find it by when it was uploaded and remove the rows it added. Rows it only updated
             (orders already in the system) keep their values — upload the correct file again to put those right.
@@ -277,10 +277,10 @@ function CleanupPanel() {
         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
           {[{ key: "", label: "All uploads" }, ...(data?.datasets || [])].map((d) => (
             <Chip key={d.key} label={d.label} onClick={() => { setDataset(d.key); setConfirming(null); }}
-              color={dataset === d.key ? "primary" : "default"} variant={dataset === d.key ? "filled" : "outlined"} sx={{ fontWeight: 700 }} />
+              color={dataset === d.key ? "primary" : "default"} variant={dataset === d.key ? "filled" : "outlined"} sx={{ fontWeight: 600 }} />
           ))}
           <Box component="select" value={days} onChange={(e) => setDays(Number(e.target.value))}
-            sx={{ ml: "auto", p: "6px 10px", borderRadius: 2, border: `1px solid ${C.border}`, fontFamily: "inherit", fontSize: 13, bgcolor: "#fff" }}>
+            sx={{ ml: "auto", p: "6px 10px", borderRadius: 2, border: `1px solid ${C.line}`, fontSize: 13, bgcolor: C.surface }}>
             {[[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"], [365, "Last year"], [730, "Last 2 years"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </Box>
         </Box>
@@ -295,11 +295,11 @@ function CleanupPanel() {
             {data.uploads.map((u) => {
               const asking = confirming === key(u);
               return (
-                <Box key={key(u)} sx={{ border: `1px solid ${asking ? "#FCA5A5" : C.border}`, bgcolor: asking ? "#FEF2F2" : "#fff",
+                <Box key={key(u)} sx={{ border: `1px solid ${asking ? C.badLine : C.line}`, bgcolor: asking ? C.badSoft : C.surface,
                   borderRadius: 2, p: 1.5, display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
                   <Box sx={{ flex: "1 1 260px", minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 800, fontSize: 14 }}>
-                      {u.dataset_label} <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>· uploaded {fmtWhen(u.start)}</Box>
+                    <Typography sx={{ fontWeight: 600, fontSize: 14 }}>
+                      {u.dataset_label} <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>· uploaded {fmtWhen(u.start)}</Box>
                     </Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
                       {u.counts.map((c) => `${c.rows.toLocaleString("en-IN")} ${c.label.toLowerCase()}`).join(" · ")}
@@ -308,16 +308,16 @@ function CleanupPanel() {
                   </Box>
                   {data.can_delete && (asking ? (
                     <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-                      <Typography variant="body2" sx={{ fontWeight: 700, color: "#B91C1C" }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: C.bad }}>
                         Remove {u.rows.toLocaleString("en-IN")} rows? This can't be undone.
                       </Typography>
-                      <Button size="small" variant="contained" color="error" disabled={busy} disableElevation onClick={() => remove(u)} sx={{ textTransform: "none", fontWeight: 700 }}>
+                      <Button size="small" variant="contained" color="error" disabled={busy} disableElevation onClick={() => remove(u)} sx={{ textTransform: "none", fontWeight: 600 }}>
                         {busy ? "Removing…" : "Yes, remove"}
                       </Button>
                       <Button size="small" disabled={busy} onClick={() => setConfirming(null)} sx={{ textTransform: "none" }}>Cancel</Button>
                     </Box>
                   ) : (
-                    <Button size="small" variant="outlined" color="error" onClick={() => { setConfirming(key(u)); setMsg(null); }} sx={{ textTransform: "none", fontWeight: 700 }}>
+                    <Button size="small" variant="outlined" color="error" onClick={() => { setConfirming(key(u)); setMsg(null); }} sx={{ textTransform: "none", fontWeight: 600 }}>
                       Remove this upload
                     </Button>
                   ))}
@@ -348,7 +348,7 @@ function UploadFiles() {
 
       <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }}>
         <Box sx={{ flex: "1 1 280px", minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 800, fontSize: { xs: 20, sm: 24 }, mb: 0.5, lineHeight: 1.25 }}>
+          <Typography sx={{ fontWeight: 600, fontSize: { xs: 20, sm: 24 }, mb: 0.5, lineHeight: 1.25 }}>
             Upload Data
           </Typography>
           <Typography variant="body2" color="text.secondary">
@@ -356,8 +356,8 @@ function UploadFiles() {
           </Typography>
         </Box>
         <Button variant="outlined" onClick={() => setCleanup((v) => !v)}
-          sx={{ textTransform: "none", fontWeight: 700 }}>
-          {cleanup ? "Close clean up" : "🧹 Clean up"}
+          sx={{ textTransform: "none", fontWeight: 600 }}>
+          {cleanup ? "Close clean up" : "Clean up"}
         </Button>
       </Box>
 
@@ -373,33 +373,33 @@ function UploadFiles() {
           alignItems: "stretch",
           gap: { xs: 2, sm: 2.5 },
         }}
-      >
+ >
         <UploadCard eyebrow="Payment Report (Excel or ZIP)">
           <UploadSection
             title="Drop the Meesho payment file here"
             subtitle="SP_ORDER_ADS_REFERRAL_PAYMENT_FILE_*.xlsx — or the .zip Meesho gives you, unopened"
-            icon="📊"
+            icon="chart"
             accept=".xlsx,.xls,.zip"
             endpoint="/upload/"
             isOrders={false}
-          />
+ />
         </UploadCard>
 
         <UploadCard eyebrow="Orders CSV">
           <UploadSection
             title="Drop Orders CSV here"
             subtitle="Orders*.csv"
-            icon="📦"
+            icon="inventory"
             accept=".csv"
             endpoint="/upload-orders/"
             isOrders={true}
             summarize={meeshoOrdersSummary}
-          />
+ />
         </UploadCard>
       </Box>
 
       <Box>
-        <Typography sx={{ fontWeight: 800, fontSize: { xs: 17, sm: 19 }, mb: 0.5, lineHeight: 1.25 }}>
+        <Typography sx={{ fontWeight: 600, fontSize: { xs: 17, sm: 19 }, mb: 0.5, lineHeight: 1.25 }}>
           Flipkart
         </Typography>
         <Typography variant="body2" color="text.secondary">
@@ -415,40 +415,40 @@ function UploadFiles() {
           alignItems: "stretch",
           gap: { xs: 2, sm: 2.5 },
         }}
-      >
+ >
         <UploadCard eyebrow="Flipkart Payments (Settlement Report)">
           <UploadSection
             title="Drop the Flipkart Settlement Report here"
             subtitle="<uuid>_<timestamp>.xlsx — with the Orders, Ads, Fines… sheets"
-            icon="💸"
+            icon="rupee"
             accept=".xlsx,.xls"
             endpoint="/flipkart-profit/upload/"
             isOrders={true}
             summarize={flipkartPaymentsSummary}
-          />
+ />
         </UploadCard>
 
         <UploadCard eyebrow="Flipkart Orders (Orders report)">
           <UploadSection
             title="Drop the Flipkart Orders report here"
             subtitle="<uuid>_<timestamp>.xlsx — order_item_id, order_item_status, sku…"
-            icon="🛍️"
+            icon="cart"
             accept=".xlsx,.xls"
             endpoint="/flipkart-orders/upload/"
             isOrders={true}
             summarize={flipkartOrdersSummary}
-          />
+ />
         </UploadCard>
       </Box>
 
-      <Card elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: 3 }}>
+      <Card elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: 3 }}>
         <CardContent sx={{ p: { xs: 2, sm: 2.5 }, "&:last-child": { pb: { xs: 2, sm: 2.5 } } }}>
           <Typography
             sx={{
-              fontSize: 11, fontWeight: 700, letterSpacing: "0.08em",
-              textTransform: "uppercase", color: C.gray400, mb: 1.75,
+              fontSize: 11, fontWeight: 600,
+              color: C.faint, mb: 1.75,
             }}
-          >
+ >
             Excel Sheet → MySQL Table Mapping
           </Typography>
           {/* Four columns can't fit a phone; scroll the table instead of
@@ -458,7 +458,7 @@ function UploadFiles() {
               <TableHead>
                 <TableRow>
                   {["Excel Sheet", "MySQL Table", "Primary Key", "Behaviour on Re-upload"].map(h => (
-                    <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12, whiteSpace: "nowrap", color: C.gray600 }}>
+                    <TableCell key={h} sx={{ fontWeight: 600, fontSize: 12, whiteSpace: "nowrap", color: C.ink2 }}>
                       {h}
                     </TableCell>
                   ))}
@@ -469,10 +469,10 @@ function UploadFiles() {
                   <TableRow key={table}>
                     <TableCell>
                       <Chip label={sheet} size="small"
-                        sx={{ fontWeight: 600, bgcolor: C.orangeLight, color: C.orange, border: `1px solid ${C.orangeBorder}` }} />
+                        sx={{ fontWeight: 500, bgcolor: C.brandSoft, color: C.brand, border: `1px solid ${C.brandLine}` }} />
                     </TableCell>
-                    <TableCell sx={{ fontFamily: "monospace", fontSize: 12, whiteSpace: "nowrap" }}>{table}</TableCell>
-                    <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "#2563EB", whiteSpace: "nowrap" }}>{pk}</TableCell>
+                    <TableCell sx={{ fontFamily: MONO, fontSize: 12, whiteSpace: "nowrap" }}>{table}</TableCell>
+                    <TableCell sx={{ fontFamily: MONO, fontSize: 12, color: C.info, whiteSpace: "nowrap" }}>{pk}</TableCell>
                     <TableCell>
                       <Typography variant="body2" color="text.secondary">{behaviour}</Typography>
                     </TableCell>
@@ -490,9 +490,9 @@ function UploadFiles() {
 // Upload Data, and the claim sheet (?section=claims) — it was its own page.
 export function UploadTab() {
   return (
-    <TabbedPage tabs={[
-      { key: "files", label: "Upload files", icon: "⇧", Component: UploadFiles },
-      { key: "claims", label: "Claim Sheet", icon: "₹", Component: ClaimSheetTab },
+    <TabbedPage title="Upload data" desc="Meesho's and Flipkart's reports, dropped here, become the numbers on every other page." tabs={[
+      { key: "files", label: "Upload files", icon: "upload", Component: UploadFiles },
+      { key: "claims", label: "Claim sheet", icon: "receipt", Component: ClaimSheetTab },
     ]} />
   );
 }

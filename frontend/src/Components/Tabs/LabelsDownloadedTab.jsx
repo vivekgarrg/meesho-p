@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { API, C, S, btn, Tag, useIsMobile } from "../../App";
-import { CircularProgress } from "@mui/material";
+import { Badge, Button, C, Card, Icon, Loading, R, Spinner, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { LabelItems, fetchPdf } from "./MeeshoAutomation";
 
 /*
@@ -71,64 +71,63 @@ export function LabelsDownloadedTab() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1100 }}>
       <div>
-        <h1 style={{ fontSize: 22, fontWeight: 900, color: C.gray900, margin: 0 }}>Labels downloaded</h1>
-        <p style={{ fontSize: 13, color: C.gray500, margin: "4px 0 0" }}>
+        <h1 style={{ fontSize: 24, fontWeight: 700, color: C.ink, margin: 0 }}>Labels downloaded</h1>
+        <p style={{ fontSize: 13, color: C.muted, margin: "4px 0 0" }}>
           Every labels PDF made — Meesho's and Flipkart's, each automatic run and each Generate — with what's on it, to pack from
           and to print again. Newest first.
         </p>
       </div>
-      <div role="tablist" aria-label="Marketplace" style={{ display: "flex", gap: 4, padding: 3, borderRadius: 10, background: C.gray100, alignSelf: "flex-start" }}>
+      <div role="tablist" aria-label="Marketplace" style={{ display: "flex", gap: 4, padding: 3, borderRadius: R.md, background: C.sunken, alignSelf: "flex-start" }}>
         {[["", "All"], ["meesho", "Meesho"], ["flipkart", "Flipkart"]].map(([k, l]) => (
           <button key={k || "all"} role="tab" aria-selected={platform === k} onClick={() => { setPlatform(k); setFiles(null); }}
-            style={{ border: "none", borderRadius: 8, padding: "6px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit",
-              background: platform === k ? (k === "flipkart" ? "#2874F0" : k === "meesho" ? "#9F2089" : C.white) : "transparent",
-              color: platform === k ? (k ? "#fff" : C.gray900) : C.gray500 }}>{l}</button>
+            style={{ border: "none", borderRadius: R.md, padding: "6px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer",
+              background: platform === k ? (k === "flipkart" ? C.flipkart : k === "meesho" ? C.meesho : C.surface) : "transparent",
+              color: platform === k ? (k ? C.onBrand : C.ink) : C.muted }}>{l}</button>
         ))}
       </div>
-      {err && <div role="alert" style={{ color: C.red, fontWeight: 700, fontSize: 13.5 }}>✕ {err}</div>}
-      {note && <div role="status" style={{ color: note.ok ? "#15803D" : C.red, fontWeight: 700, fontSize: 13.5 }}>{note.ok ? "✓ " : "✕ "}{note.text}</div>}
+      {err && <div role="alert" style={{ color: C.bad, fontWeight: 600, fontSize: 13 }}>{err}</div>}
+      {note && <div role="status" style={{ color: note.ok ? C.good : C.bad, fontWeight: 600, fontSize: 13 }}>{note.ok ? "" : ""}{note.text}</div>}
       {meta.admin && !meta.channels.length && files?.length > 0 && (
-        <div style={{ fontSize: 12.5, color: C.gray500 }}>To send these to Telegram, add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to the server's .env.</div>
+        <div style={{ fontSize: 13, color: C.muted }}>To send these to Telegram, add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to the server's .env.</div>
       )}
-      {!files ? <div style={{ display: "flex", justifyContent: "center", padding: 40 }}><CircularProgress style={{ color: C.orange }} /></div>
+      {!files ? <Loading />
         : files.length === 0 ? (
-          <div style={{ ...S.card, padding: 20, color: C.gray500, fontSize: 13.5 }}>
+          <Card style={{ color: C.muted, fontSize: 13 }}>
             No labels yet. They appear here after each automatic label run (set the times under Meesho → Settings) or a Generate on Meesho Orders → Ready to ship.
-          </div>
+          </Card>
         ) : files.map((f, i) => {
           const isOpen = open === f.id;
           return (
-            <div key={f.id} style={{ ...S.card, padding: 0, overflow: "hidden", borderLeft: `5px solid ${i === 0 ? C.orange : C.gray200}` }}>
+            <Card key={f.id} pad={false}>
               <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: isMobile ? "10px 12px" : "12px 16px" }}>
                 <button onClick={() => setOpen(isOpen ? null : f.id)} aria-expanded={isOpen}
-                  style={{ flex: 1, minWidth: 200, textAlign: "left", background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit" }}>
-                  <div style={{ fontWeight: 900, fontSize: 15, color: C.gray900 }}>
-                    {isOpen ? "▾" : "▸"} {f.labels} label{f.labels === 1 ? "" : "s"} · {when(f.created_at)}{" "}
-                    <span style={{ fontSize: 11, fontWeight: 900, borderRadius: 6, padding: "1px 7px", verticalAlign: "1px", color: "#fff",
-                      background: f.platform === "flipkart" ? "#2874F0" : "#9F2089" }}>{f.platform === "flipkart" ? "Flipkart" : "Meesho"}</span>{" "}
-                    <Tag variant={f.trigger === "AUTO" ? "blue" : "gray"}>{f.trigger === "AUTO" ? "Automatic" : f.platform === "flipkart" ? "Run by hand" : "Generated"}</Tag>
-                    {i === 0 && <> <Tag variant="amber">Latest</Tag></>}
+                  style={{ flex: 1, minWidth: 200, textAlign: "left", background: "none", border: "none", padding: 0, cursor: "pointer" }}>
+                  <div style={{ fontWeight: 700, fontSize: 16, color: C.ink }}>
+                    {<Icon name={isOpen ? "down" : "right"} size={16} />} {f.labels} label{f.labels === 1 ? "" : "s"} · {when(f.created_at)}{" "}
+                    <Badge tone={f.platform === "flipkart" ? "flipkart" : "meesho"}>{f.platform === "flipkart" ? "Flipkart" : "Meesho"}</Badge>{" "}
+                    <Badge tone={f.trigger === "AUTO" ? "info" : "neutral"}>{f.trigger === "AUTO" ? "Automatic" : f.platform === "flipkart" ? "Run by hand" : "Generated"}</Badge>
+                    {i === 0 && <> <Badge tone="warn">Latest</Badge></>}
                   </div>
-                  <div style={{ fontSize: 12.5, color: C.gray500, marginTop: 2 }}>
+                  <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
                     {f.businesses.join(", ")}{f.sorted ? " · sorted by parent SKU" : ""}{f.pages ? ` · ${f.pages} pages` : ""}
                   </div>
                 </button>
-                <button onClick={() => pdf(f, false)} disabled={!!busy} style={btn("ghost", "sm")}>
-                  {busy === `p${f.id}` ? <CircularProgress size={13} style={{ color: C.orange }} /> : "🖨 Open PDF"}</button>
-                <button onClick={() => pdf(f, true)} disabled={!!busy} style={btn("ghost", "sm")}>
-                  {busy === `d${f.id}` ? <CircularProgress size={13} style={{ color: C.orange }} /> : "⬇ Download"}</button>
-                {!isOpen && <button onClick={() => setOpen(f.id)} style={btn("ghostOrange", "sm")}>📋 Items</button>}
+                <Button icon="printer" onClick={() => pdf(f, false)} disabled={!!busy} size="sm">
+                  {busy === `p${f.id}` ? <Spinner size={13} /> : "Open PDF"}</Button>
+                <Button icon="download" onClick={() => pdf(f, true)} disabled={!!busy} size="sm">
+                  {busy === `d${f.id}` ? <Spinner size={13} /> : "Download"}</Button>
+                {!isOpen && <Button icon="copy" onClick={() => setOpen(f.id)} variant="soft" size="sm">Items</Button>}
                 {canSend && (
                   <>
-                    <button onClick={() => send(f, "both")} disabled={!!busy} title={`The PDF, then its list of items, to ${where}`} style={btn("ghost", "sm")}>
-                      {busy === `sboth${f.id}` ? <CircularProgress size={13} style={{ color: C.orange }} /> : `📨 PDF + items to ${where}`}</button>
-                    <button onClick={() => send(f, "items")} disabled={!!busy} title={`Only the list of items, to ${where}`} style={btn("ghost", "sm")}>
-                      {busy === `sitems${f.id}` ? <CircularProgress size={13} style={{ color: C.orange }} /> : `📋 Items only to ${where}`}</button>
+                    <Button onClick={() => send(f, "both")} disabled={!!busy} title={`The PDF, then its list of items, to ${where}`} size="sm">
+                      {busy === `sboth${f.id}` ? <Spinner size={13} /> : `📨 PDF + items to ${where}`}</Button>
+                    <Button onClick={() => send(f, "items")} disabled={!!busy} title={`Only the list of items, to ${where}`} size="sm">
+                      {busy === `sitems${f.id}` ? <Spinner size={13} /> : `📋 Items only to ${where}`}</Button>
                   </>
                 )}
               </div>
               {isOpen && <LabelItems file={f} inline />}
-            </div>
+            </Card>
           );
         })}
     </div>

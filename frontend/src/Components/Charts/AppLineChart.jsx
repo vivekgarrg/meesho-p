@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
+import { C } from "../../ui";
 import { ResponsiveLine } from "@nivo/line";
-import { C } from "../../shared";
 import { nivoTheme, ANIMATE, colorForKey } from "./nivoTheme";
 import { ChartLegend } from "./AppBarChart";
 
@@ -27,14 +27,14 @@ export function AppLineChart({ dataset, indexKey, series, height = 260, valueFor
 
   return (
     <div style={{ height, width: "100%", display: "flex", flexDirection: "column" }}>
-      <ChartLegend items={lines.map((l) => ({ id: l.id, label: l.id, color: l.color || C.orange }))} />
+      <ChartLegend items={lines.map((l) => ({ id: l.id, label: l.id, color: l.color || C.brand }))} />
       <div style={{ flex: 1, minHeight: 0 }}>
       <ResponsiveLine
         data={lines}
         margin={margin || { top: 16, right: 20, bottom: manyPoints ? 56 : 40, left: 54 }}
         xScale={{ type: "point" }}
         yScale={{ type: "linear", min: "auto", max: "auto", nice: true }}
-        colors={(d) => colorMap[d.id] || C.orange}
+        colors={(d) => colorMap[d.id] || C.brand}
         theme={nivoTheme}
         curve="monotoneX"
         lineWidth={2.5}
@@ -51,16 +51,16 @@ export function AppLineChart({ dataset, indexKey, series, height = 260, valueFor
         axisLeft={{ tickSize: 0, tickPadding: 8, format: valueFormatter }}
         tooltip={({ point }) => (
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <div style={{ fontWeight: 700, color: C.gray800 }}>{indexFormatter ? indexFormatter(point.data.x) : String(point.data.x)}</div>
+            <div style={{ fontWeight: 600, color: C.ink }}>{indexFormatter ? indexFormatter(point.data.x) : String(point.data.x)}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <span style={{ width: 8, height: 8, borderRadius: "50%", background: point.seriesColor, display: "inline-block" }} />
-              <span style={{ color: C.gray500 }}>{point.seriesId}:</span>
+              <span style={{ color: C.muted }}>{point.seriesId}:</span>
               <b>{valueFormatter ? valueFormatter(point.data.y) : point.data.y}</b>
             </div>
           </div>
         )}
         legends={[]}
-      />
+ />
       </div>
     </div>
   );

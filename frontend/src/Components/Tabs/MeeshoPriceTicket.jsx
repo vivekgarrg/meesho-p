@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { C, S, btn, Tag } from "../../App";
-import { CircularProgress } from "@mui/material";
+import { Alert, Badge, Button, C, Card, Input, Loading, Select, Spinner, Textarea } from "../../ui";
 
 /*
  * Send a price change straight to Meesho — the sheet the Download button gives,
@@ -48,69 +47,67 @@ export function PriceTicketDialog({ base, what, rows, lockBusiness = null, send,
   };
 
   const field = (label, el) => (
-    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12.5, fontWeight: 800, color: C.gray600 }}>{label}{el}</label>
+    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, fontWeight: 600, color: C.ink2 }}>{label}{el}</label>
   );
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Send price change to Meesho" onClick={busy ? undefined : onClose}
       style={{ position: "fixed", inset: 0, zIndex: 3400, background: "rgba(15,23,42,.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ ...S.card, maxWidth: 520, width: "100%", padding: 20, display: "flex", flexDirection: "column", gap: 12,
-        borderTop: `5px solid ${C.orange}`, maxHeight: "92vh", overflowY: "auto" }}>
-        <div style={{ fontSize: 18, fontWeight: 900, color: C.gray900 }}>Send the price change to Meesho</div>
-        <div style={{ fontSize: 13, color: C.gray600, lineHeight: 1.5 }}>
+      <Card onClick={(e) => e.stopPropagation()} as="div" style={{ maxWidth: 520, width: "100%", display: "flex", flexDirection: "column", gap: 12, maxHeight: "92vh", overflowY: "auto" }}>
+        <div style={{ fontSize: 20, fontWeight: 700, color: C.ink }}>Send the price change to Meesho</div>
+        <div style={{ fontSize: 13, color: C.ink2, lineHeight: 1.5 }}>
           {what} — {rows} row{rows === 1 ? "" : "s"}. The sheet is uploaded to the business's Meesho account and attached to a
           Support ticket, as the panel does it. Meesho checks the sheet and changes the prices from the ticket.
         </div>
 
         {result?.ok ? (
-          <div role="status" style={{ background: C.greenLight, border: `1.5px solid ${C.greenBorder}`, borderRadius: 12, padding: "12px 14px", color: "#166534", fontSize: 13.5 }}>
-            <b>✓ Sent to Meesho for {result.run?.business_name}</b>
+          <Alert tone="good">
+            <b>Sent to Meesho for {result.run?.business_name}</b>
             <div style={{ marginTop: 4 }}>{result.run?.message}</div>
-            {result.skipped?.length > 0 && <div style={{ marginTop: 4, fontSize: 12.5 }}>Left out: {result.skipped.map((s) => `${s.sku_id} (${s.why})`).join("; ")}</div>}
-          </div>
+            {result.skipped?.length > 0 && <div style={{ marginTop: 4, fontSize: 13 }}>Left out: {result.skipped.map((s) => `${s.sku_id} (${s.why})`).join("; ")}</div>}
+          </Alert>
         ) : (
           <>
-            {!info ? <div style={{ display: "flex", justifyContent: "center", padding: 12 }}><CircularProgress size={20} style={{ color: C.orange }} /></div> : (
+            {!info ? <Loading /> : (
               field("Which business is this price change for?", (
-                <select value={target} onChange={(e) => setTarget(e.target.value)} disabled={!!lockBusiness}
-                  style={{ ...S.inp, fontWeight: 800, borderColor: target ? C.gray200 : C.orange }}>
+                <Select value={target} onChange={(e) => setTarget(e.target.value)} disabled={!!lockBusiness}>
                   {!lockBusiness && <option value="">— choose the business —</option>}
                   {businesses.map((b) => <option key={b.id} value={b.id} disabled={!b.connected}>{b.name}{b.connected ? "" : " (Meesho not connected)"}</option>)}
-                </select>
+                </Select>
               ))
             )}
-            {field("Description", <textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} style={{ ...S.inp, resize: "vertical" }} />)}
+            {field("Description", <Textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} style={{ resize: "vertical" }} />)}
             {field("Why do you want to change the price?", (
-              <select value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} style={S.inp}>
+              <Select value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })}>
                 {(info?.reasons || [{ key: "raw_material_cost_increase", label: "Increase in raw material costs temporarily" }])
                   .map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
-              </select>
+              </Select>
             ))}
             <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
-              {field("Callback number", <input inputMode="numeric" value={form.callback_number} placeholder="10 digits"
-                onChange={(e) => setForm({ ...form, callback_number: e.target.value })} style={S.inp} />)}
-              {field("Email for Meesho's reply", <input type="email" value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })} style={S.inp} />)}
+              {field("Callback number", <Input inputMode="numeric" value={form.callback_number} placeholder="10 digits"
+                onChange={(e) => setForm({ ...form, callback_number: e.target.value })} />)}
+              {field("Email for Meesho's reply", <Input type="email" value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })} />)}
             </div>
             {result && !result.ok && (
-              <div role="alert" style={{ background: C.redLight, border: `1.5px solid ${C.redBorder}`, borderRadius: 12, padding: "10px 14px", color: C.red, fontSize: 13.5, fontWeight: 700 }}>
-                ✕ {result.error || "Meesho refused it."}
-                {result.skipped?.length > 0 && <div style={{ fontWeight: 600, marginTop: 4 }}>Left out: {result.skipped.map((s) => `${s.sku_id} (${s.why})`).join("; ")}</div>}
-              </div>
+              <Alert tone="bad">
+                {result.error || "Meesho refused it."}
+                {result.skipped?.length > 0 && <div style={{ fontWeight: 500, marginTop: 4 }}>Left out: {result.skipped.map((s) => `${s.sku_id} (${s.why})`).join("; ")}</div>}
+              </Alert>
             )}
           </>
         )}
 
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-          <button onClick={onClose} disabled={busy} style={btn("ghost", "md")}>{result?.ok ? "Done" : "Cancel"}</button>
+          <Button onClick={onClose} disabled={busy} >{result?.ok ? "Done" : "Cancel"}</Button>
           {!result?.ok && (
-            <button onClick={go} disabled={!ready || busy} style={{ ...btn("primary", "md"), opacity: !ready || busy ? 0.5 : 1 }}>
-              {busy ? <><CircularProgress size={13} style={{ color: "#fff", marginRight: 6, verticalAlign: "-2px" }} />Uploading & raising the ticket…</>
+            <Button onClick={go} disabled={!ready || busy} variant="primary">
+              {busy ? <><Spinner size={13} />Uploading & raising the ticket…</>
                 : chosen ? `📨 Send to Meesho for ${chosen.name}` : "Choose the business first"}
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -123,17 +120,17 @@ export function PriceTicketLog({ base, refreshKey = 0 }) {
   }, [base, refreshKey]);
   if (!tickets || tickets.length === 0) return null;
   return (
-    <div style={{ ...S.card, padding: 0, overflow: "hidden" }}>
-      <div style={{ padding: "10px 14px", fontWeight: 800, fontSize: 14, borderBottom: `1px solid ${C.gray100}` }}>Price changes sent to Meesho</div>
+    <Card pad={false}>
+      <div style={{ padding: "10px 14px", fontWeight: 600, fontSize: 14, borderBottom: `1px solid ${C.sunken}` }}>Price changes sent to Meesho</div>
       {tickets.map((t) => (
-        <div key={t.id} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.gray100}`, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12.5 }}>
-          <Tag variant={t.status === "OK" ? "green" : t.status === "FAILED" ? "red" : "blue"}>{t.status === "OK" ? (t.ticket ? `Ticket ${t.ticket}` : "Sent") : t.status === "FAILED" ? "Refused" : "Sending"}</Tag>
+        <div key={t.id} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+          <Badge tone={t.status === "OK" ? "good" : t.status === "FAILED" ? "bad" : "info"}>{t.status === "OK" ? (t.ticket ? `Ticket ${t.ticket}` : "Sent") : t.status === "FAILED" ? "Refused" : "Sending"}</Badge>
           <b>{t.business_name}</b>
-          <span style={{ color: C.gray600 }}>{t.what} · {t.rows} rows</span>
-          <span style={{ color: C.gray500, flex: 1, minWidth: 200 }}>{t.status === "OK" ? "" : t.message}</span>
-          <span style={{ color: C.gray400, whiteSpace: "nowrap" }}>{t.at ? new Date(t.at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}{t.by ? ` · ${t.by}` : ""}</span>
+          <span style={{ color: C.ink2 }}>{t.what} · {t.rows} rows</span>
+          <span style={{ color: C.muted, flex: 1, minWidth: 200 }}>{t.status === "OK" ? "" : t.message}</span>
+          <span style={{ color: C.faint, whiteSpace: "nowrap" }}>{t.at ? new Date(t.at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}{t.by ? ` · ${t.by}` : ""}</span>
         </div>
       ))}
-    </div>
+    </Card>
   );
 }

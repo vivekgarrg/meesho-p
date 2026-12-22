@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
+import { C, Card, Loading, R, Table, Td, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { Link } from "react-router-dom";
-import { API, C, S, useIsMobile } from "../../App";
 import { useBusiness } from "../../contexts/BusinessContext";
 import { useCombinedView } from "../../contexts/CombinedViewContext";
 import { useDateFilter } from "../../contexts/DateFilterContext";
@@ -68,13 +69,13 @@ function useFlow(days, period = null) {
   return { ...state, combining, count: combining ? ids.length : 1 };
 }
 
-function Tile({ label, value, sub, tone = C.gray900, accent }) {
+function Tile({ label, value, sub, tone = C.ink, accent }) {
   return (
-    <div style={{ background: C.white, border: `1px solid ${C.border}`, borderTop: `3px solid ${accent || tone}`, borderRadius: 12,
+    <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg,
       padding: "10px 12px", minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
-      <div style={{ fontSize: 11, fontWeight: 800, color: C.gray500, letterSpacing: "0.05em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</div>
-      <div style={{ fontSize: 21, fontWeight: 900, color: tone, lineHeight: 1.15, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div style={{ fontSize: 11.5, color: C.gray500 }}>{sub}</div>}
+      <div style={{ fontSize: 11, fontWeight: 600, color: C.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</div>
+      <div style={{ fontSize: 20, fontWeight: 700, color: tone, lineHeight: 1.15, fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      {sub && <div style={{ fontSize: 12, color: C.muted }}>{sub}</div>}
     </div>
   );
 }
@@ -82,16 +83,16 @@ function Tile({ label, value, sub, tone = C.gray900, accent }) {
 function tilesFor(d, back) {
   const est = d.estimated + d.loss_estimated > 0;
   return [
-    { label: "Orders in", value: d.orders.toLocaleString("en-IN"), accent: C.blue,
+    { label: "Orders in", value: d.orders.toLocaleString("en-IN"), accent: C.info,
       sub: `${d.units} unit${d.units === 1 ? "" : "s"}${d.flipkart_orders ? ` · ${d.flipkart_orders} Flipkart` : ""}${d.cancelled ? ` · ${d.cancelled} cancelled` : ""}` },
-    { label: "Profit from orders", value: inr(d.profit), tone: d.profit >= 0 ? C.green : C.red,
+    { label: "Profit from orders", value: inr(d.profit), tone: d.profit >= 0 ? C.good : C.bad,
       sub: d.unpriced ? `${d.unpriced} not priced yet` : est ? "estimated until paid" : "as paid" },
-    { label: "Returns back", value: d.returns.toLocaleString("en-IN"), accent: C.amber,
+    { label: "Returns back", value: d.returns.toLocaleString("en-IN"), accent: C.warn,
       sub: `${d.customer_returns} customer · ${d.rto} RTO${d.flipkart_returns ? ` · ${d.flipkart_returns} Flipkart` : ""}` },
-    { label: "Loss from returns", value: inr(d.return_loss ? -d.return_loss : 0), tone: d.return_loss > 0 ? C.red : C.gray700, accent: C.red,
+    { label: "Loss from returns", value: inr(d.return_loss ? -d.return_loss : 0), tone: d.return_loss > 0 ? C.bad : C.ink2, accent: C.bad,
       sub: d.loss_unknown ? `${d.loss_unknown} not known yet` : d.loss_estimated ? "estimated until paid" : "as paid" },
-    { label: "Net", value: inr(d.net), tone: d.net >= 0 ? C.green : C.red, sub: "profit less returns" },
-    ...(back ? [{ label: "Returns coming", value: back.total.toLocaleString("en-IN"), accent: C.gray400,
+    { label: "Net", value: inr(d.net), tone: d.net >= 0 ? C.good : C.bad, sub: "profit less returns" },
+    ...(back ? [{ label: "Returns coming", value: back.total.toLocaleString("en-IN"), accent: C.faint,
       sub: back.flipkart ? `${back.meesho} Meesho · ${back.flipkart} Flipkart` : "on their way back" }] : []),
   ];
 }
@@ -103,20 +104,20 @@ export function TodayFlowStrip({ style }) {
   if (error && !data) return null;
   const today = data?.days?.[0];
   return (
-    <div style={{ ...S.card, padding: mobile ? 12 : 14, display: "flex", flexDirection: "column", gap: 10, ...style }}>
+    <Card style={{ ...style, display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-        <b style={{ fontSize: 14, color: C.gray900 }}>Today</b>
-        <span style={{ fontSize: 12, color: C.gray500 }}>
+        <b style={{ fontSize: 14, color: C.ink }}>Today</b>
+        <span style={{ fontSize: 12, color: C.muted }}>
           orders in and returns back{combining ? ` · ${count} businesses` : ""} · Meesho & Flipkart · updates every 5 min
         </span>
-        <Link to="/daily-profit" style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 700, color: C.orange, textDecoration: "none" }}>Day by day →</Link>
+        <Link to="/daily-profit" style={{ marginLeft: "auto", fontSize: 13, fontWeight: 600, color: C.brand, textDecoration: "none" }}>Day by day →</Link>
       </div>
-      {!today ? <div style={{ color: C.gray400, fontSize: 13, padding: 8 }}>Loading…</div> : (
+      {!today ? <Loading /> : (
         <div style={{ display: "grid", gap: 8, gridTemplateColumns: `repeat(auto-fit, minmax(${mobile ? 140 : 150}px, 1fr))` }}>
           {tilesFor(today, data.coming_back).map((t) => <Tile key={t.label} {...t} />)}
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -133,63 +134,63 @@ export function DailyFlowPanel() {
   const chart = [...rows].reverse().map((d) => ({ day: dayName(d.day, data.today), profit: Math.round(d.profit), loss: Math.round(d.return_loss) }));
   const compact = (v) => (Math.abs(v) >= 1000 ? `₹${Math.round(v / 1000)}k` : `₹${Math.round(v)}`);
   return (
-    <div style={{ ...S.card, padding: mobile ? 12 : 18, display: "flex", flexDirection: "column", gap: 12 }}>
+    <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: C.gray900 }}>Day by day — orders in, returns back{combining ? ` · ${count} businesses` : ""}</div>
-          <div style={{ fontSize: 12, color: C.gray500, maxWidth: 760 }}>
+          <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>Day by day — orders in, returns back{combining ? ` · ${count} businesses` : ""}</div>
+          <div style={{ fontSize: 12, color: C.muted, maxWidth: 760 }}>
             Each day's orders (the day they were placed) with the profit they should make, and the returns delivered back that day with what
             they cost. Until the payments come in, profit uses each SKU's price on Meesho now and returns the average of the last 90 days.
           </div>
         </div>
-        <div role="tablist" aria-label="Days" style={{ display: "flex", background: C.gray100, borderRadius: 10, padding: 3, marginLeft: mobile ? 0 : "auto", maxWidth: "100%", overflowX: "auto" }}>
+        <div role="tablist" aria-label="Days" style={{ display: "flex", background: C.sunken, borderRadius: R.md, padding: 3, marginLeft: mobile ? 0 : "auto", maxWidth: "100%", overflowX: "auto" }}>
           {[[7, "7 days"], [14, "14 days"], [30, "30 days"], ...(hasPeriod ? [[0, periodLabel]] : [])].map(([n, l]) => (
             <button key={n} role="tab" aria-selected={days === n} onClick={() => setDays(n)}
-              style={{ border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, fontWeight: 800, cursor: "pointer", fontFamily: "inherit",
-                whiteSpace: "nowrap", background: days === n ? C.white : "transparent", color: days === n ? C.orange : C.gray600 }}>{l}</button>
+              style={{ border: "none", borderRadius: R.md, padding: "6px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer",
+                whiteSpace: "nowrap", background: days === n ? C.surface : "transparent", color: days === n ? C.brand : C.ink2 }}>{l}</button>
           ))}
         </div>
       </div>
-      {error && <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 600 }}>✕ {error}</div>}
-      {!data ? <div style={{ color: C.gray400, fontSize: 13, padding: 20, textAlign: "center" }}>{loading ? "Loading…" : ""}</div> : (
+      {error && <div role="alert" style={{ color: C.bad, fontSize: 13, fontWeight: 500 }}>{error}</div>}
+      {!data ? <div style={{ color: C.faint, fontSize: 13, padding: 20, textAlign: "center" }}>{loading ? "Loading…" : ""}</div> : (
         <>
-          <div style={{ fontSize: 12, fontWeight: 800, color: C.gray500, letterSpacing: "0.05em", textTransform: "uppercase", marginBottom: -4 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: C.muted, marginBottom: -4 }}>
             Totals · {usePeriod ? span : `last ${days} days`}</div>
           <div style={{ display: "grid", gap: 8, gridTemplateColumns: `repeat(auto-fit, minmax(${mobile ? 140 : 160}px, 1fr))` }}>
             {tilesFor(data.totals, null).map((t) => <Tile key={t.label} {...t} />)}
           </div>
           {chart.length > 1 && (
             <AppBarChart dataset={chart} indexKey="day" layout="vertical" height={mobile ? 200 : 240} maxTicks={mobile ? 5 : 10}
-              series={[{ dataKey: "profit", label: "Profit from orders", color: C.green }, { dataKey: "loss", label: "Loss from returns", color: C.red }]}
+              series={[{ dataKey: "profit", label: "Profit from orders", color: C.good }, { dataKey: "loss", label: "Loss from returns", color: C.bad }]}
               valueFormatter={(v) => inr(v)} axisValueFormatter={compact} valueTicks={5} showLegend />
           )}
-          <div className="scroll-x" style={{ border: `1px solid ${C.border}`, borderRadius: 10 }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 680 }}>
+
+            <Table minWidth={680}>
               <thead>
                 <tr>{["Day", "Orders", "Units", "Profit", "Returns", "Customer / RTO", "Return loss", "Net"].map((h, i) => (
-                  <th key={h} style={{ ...S.th, padding: "9px 12px", textAlign: i ? "right" : "left" }}>{h}</th>))}</tr>
+                  <th key={h}>{h}</th>))}</tr>
               </thead>
               <tbody>
                 {rows.map((d) => (
                   <tr key={d.day}>
-                    <td style={{ ...S.td, padding: "9px 12px", fontWeight: 700, whiteSpace: "nowrap" }}>{dayName(d.day, data.today)}</td>
-                    <td style={{ ...S.td, padding: "9px 12px", textAlign: "right" }}>{d.orders}{d.flipkart_orders ? <span style={{ color: C.gray400, fontSize: 11.5 }}> ({d.flipkart_orders} FK)</span> : null}</td>
-                    <td style={{ ...S.td, padding: "9px 12px", textAlign: "right" }}>{d.units}</td>
-                    <td style={{ ...S.td, padding: "9px 12px", textAlign: "right", color: d.profit >= 0 ? C.green : C.red, fontWeight: 700 }}
-                        title={d.unpriced ? `${d.unpriced} order(s) not priced yet` : undefined}>{inr(d.profit)}{d.estimated ? "*" : ""}</td>
-                    <td style={{ ...S.td, padding: "9px 12px", textAlign: "right" }}>{d.returns}</td>
-                    <td style={{ ...S.td, padding: "9px 12px", textAlign: "right", color: C.gray500 }}>{d.customer_returns} / {d.rto}</td>
-                    <td style={{ ...S.td, padding: "9px 12px", textAlign: "right", color: d.return_loss > 0 ? C.red : C.gray500 }}>{inr(d.return_loss ? -d.return_loss : 0)}{d.loss_estimated ? "*" : ""}</td>
-                    <td style={{ ...S.td, padding: "9px 12px", textAlign: "right", fontWeight: 800, color: d.net >= 0 ? C.green : C.red }}>{inr(d.net)}</td>
+                    <Td strong nowrap>{dayName(d.day, data.today)}</Td>
+                    <Td num>{d.orders}{d.flipkart_orders ? <span style={{ color: C.faint, fontSize: 12 }}> ({d.flipkart_orders} FK)</span> : null}</Td>
+                    <Td num>{d.units}</Td>
+                    <Td num strong tone={d.profit >= 0 ? "good" : "bad"}
+                        title={d.unpriced ? `${d.unpriced} order(s) not priced yet` : undefined}>{inr(d.profit)}{d.estimated ? "*" : ""}</Td>
+                    <Td num>{d.returns}</Td>
+                    <Td num muted>{d.customer_returns} / {d.rto}</Td>
+                    <Td num tone={d.return_loss > 0 ? "bad" : undefined}>{inr(d.return_loss ? -d.return_loss : 0)}{d.loss_estimated ? "*" : ""}</Td>
+                    <Td num strong tone={d.net >= 0 ? "good" : "bad"}>{inr(d.net)}</Td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
-          <div style={{ fontSize: 11.5, color: C.gray500 }}>* estimated until Meesho / Flipkart pay it.
+            </Table>
+
+          <div style={{ fontSize: 12, color: C.muted }}>* estimated until Meesho / Flipkart pay it.
             {data.coming_back.total ? ` ${data.coming_back.total} return${data.coming_back.total === 1 ? " is" : "s are"} on the way back.` : ""}</div>
         </>
       )}
-    </div>
+    </Card>
   );
 }

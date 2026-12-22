@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { API, C, S } from "../../App";
+import { C, Input, R } from "../../ui";
+import { API } from "../../lib/apiBase";
+import { S } from "../../legacy";
 import { ImageUrlPreview } from "./ImageUrlPreview";
 
 /**
@@ -100,18 +102,18 @@ export function ParentImageInput({ value, onChange, error }) {
       type="button"
       onClick={() => { setMode(id); onChange(emptyImage()); }}
       style={{
-        padding: "3px 12px", border: "none", borderRadius: 6, fontSize: 11.5, cursor: "pointer", fontFamily: "inherit",
-        fontWeight: mode === id ? 800 : 600,
-        background: mode === id ? C.orange : "transparent", color: mode === id ? "#fff" : C.gray500,
+        padding: "3px 12px", border: "none", borderRadius: R.sm, fontSize: 12, cursor: "pointer",
+        fontWeight: mode === id ? 600 : 500,
+        background: mode === id ? C.brand : "transparent", color: mode === id ? C.onBrand : C.muted,
       }}
-    >{label}</button>
+ >{label}</button>
   );
 
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-        <label style={{ ...S.label, margin: 0 }}>Photo * <span style={{ fontWeight: 400, textTransform: "none" }}>(link or upload)</span></label>
-        <div style={{ display: "inline-flex", gap: 2, background: C.gray100, borderRadius: 8, padding: 2 }}>
+        <label className="ui-field__label" style={{ margin: 0 }}>Photo * <span style={{ fontWeight: 400, textTransform: "none" }}>(link or upload)</span></label>
+        <div style={{ display: "inline-flex", gap: 2, background: C.sunken, borderRadius: R.md, padding: 2 }}>
           {tab("link", "Paste link")}
           {canUpload && tab("upload", "Upload")}
         </div>
@@ -119,12 +121,12 @@ export function ParentImageInput({ value, onChange, error }) {
       <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
         {mode === "link" ? (
           <>
-            <input
+            <Input
               value={value.url}
               onChange={(e) => onChange({ url: e.target.value, file: null })}
               placeholder="https://images.meesho.com/images/products/…"
-              style={{ ...S.inp, flex: 1, fontFamily: "monospace", ...(error ? { borderColor: C.red } : {}) }}
-            />
+ mono style={{ ...(error ? { borderColor: C.bad } : {}), flex: 1 }}
+ />
             <ImageUrlPreview url={value.url} />
           </>
         ) : (
@@ -133,13 +135,13 @@ export function ParentImageInput({ value, onChange, error }) {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={(e) => onChange({ url: "", file: e.target.files?.[0] || null })}
-              style={{ ...S.inp, flex: 1, ...(error ? { borderColor: C.red } : {}) }}
-            />
-            {preview && <img src={preview} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 6, border: `1px solid ${C.gray200}` }} />}
+              style={{ ...S.inp, flex: 1, ...(error ? { borderColor: C.bad } : {}) }}
+ />
+            {preview && <img src={preview} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: R.sm, border: `1px solid ${C.line}` }} />}
           </>
         )}
       </div>
-      {error && <div style={{ fontSize: 10.5, color: C.red, marginTop: 3, fontWeight: 600 }}>{error}</div>}
+      {error && <div style={{ fontSize: 11, color: C.bad, marginTop: 3, fontWeight: 500 }}>{error}</div>}
     </div>
   );
 }

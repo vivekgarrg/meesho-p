@@ -1,18 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PlatformToggle, SkippedPagesNote, PLATFORMS, useLabelPlatform } from "../PlatformToggle";
+import { C, Icon, MONO, R, StatGrid, confirm, fmt, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
+import { PlatformToggle, SkippedPagesNote, PLATFORMS, useLabelPlatform } from "../shared/Platform";
 import {
   Alert, Box, Button, Chip, Collapse, IconButton, LinearProgress,
   Paper, Table, TableBody, TableCell, TableHead, TableRow,
   TextField, Tooltip, Typography,
 } from "@mui/material";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
-import BlockIcon from "@mui/icons-material/Block";
-import UploadFileIcon from "@mui/icons-material/UploadFile";
-import DownloadIcon from "@mui/icons-material/Download";
-import CloseIcon from "@mui/icons-material/Close";
 import Inventory2Icon from "@mui/icons-material/Inventory2";
-import { C, API, fmt, useIsMobile } from "../../App";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 import { ParentSkuCell } from "./ParentLinkInline";
 
@@ -81,50 +76,50 @@ function downloadCroppedPDF(b64, fileName) {
 
 // A courier should be recognisable without reading.
 const COURIER_COLORS = {
-  "valmo":       { bg: "#EEF2FF", fg: "#4338CA" },
-  "ekart":       { bg: "#DBEAFE", fg: "#2874F0" },
-  "shadowfax":   { bg: "#FEF3C7", fg: "#B45309" },
-  "delhivery":   { bg: "#FCE7F3", fg: "#BE185D" },
-  "xpress bees": { bg: "#DBEAFE", fg: "#1D4ED8" },
-  "xpressbees":  { bg: "#DBEAFE", fg: "#1D4ED8" },
-  "ecom express":{ bg: "#D1FAE5", fg: "#047857" },
-  "pocketship":  { bg: "#EDE9FE", fg: "#6D28D9" },
+  "valmo":       { bg: C.infoSoft, fg: C.brand },
+  "ekart":       { bg: C.infoSoft, fg: C.flipkart },
+  "shadowfax":   { bg: C.warnLine, fg: C.warn },
+  "delhivery":   { bg: C.brandSoft, fg: C.bad },
+  "xpress bees": { bg: C.infoSoft, fg: C.info },
+  "xpressbees":  { bg: C.infoSoft, fg: C.info },
+  "ecom express":{ bg: C.goodLine, fg: C.good },
+  "pocketship":  { bg: C.brandSoft, fg: C.brand },
 };
 
 const courierStyle = (name) =>
-  COURIER_COLORS[(name || "").trim().toLowerCase()] || { bg: C.gray100, fg: C.gray600 };
+  COURIER_COLORS[(name || "").trim().toLowerCase()] || { bg: C.sunken, fg: C.ink2 };
 
 const STATUS_STYLE = {
-  DELIVERED: { bg: C.greenLight, fg: C.green },
-  RETURN:    { bg: C.redLight,   fg: C.red },
-  RETURNED:  { bg: C.redLight,   fg: C.red },
-  RTO:       { bg: C.amberLight, fg: C.amber },
-  CANCELLED: { bg: C.gray100,    fg: C.gray500 },
-  PENDING:   { bg: C.gray100,    fg: C.gray400 },
+  DELIVERED: { bg: C.goodSoft, fg: C.good },
+  RETURN:    { bg: C.badSoft,   fg: C.bad },
+  RETURNED:  { bg: C.badSoft,   fg: C.bad },
+  RTO:       { bg: C.warnSoft, fg: C.warn },
+  CANCELLED: { bg: C.sunken,    fg: C.muted },
+  PENDING:   { bg: C.sunken,    fg: C.faint },
 };
 
 function StatusChip({ status }) {
   const raw = (status || "PENDING").toString();
-  const st = STATUS_STYLE[raw.toUpperCase()] || { bg: C.blueLight, fg: C.blue };
+  const st = STATUS_STYLE[raw.toUpperCase()] || { bg: C.infoSoft, fg: C.info };
   const label = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
   return <Chip label={label} size="small"
-    sx={{ height: 20, fontSize: 10, fontWeight: 700, bgcolor: st.bg, color: st.fg }} />;
+    sx={{ height: 20, fontSize: 11, fontWeight: 600, bgcolor: st.bg, color: st.fg }} />;
 }
 
 // ── Shared primitives ────────────────────────────────────────────────────────
 
 /** A number that earns its place: label, value, optional hint. Nothing else. */
-function Stat({ label, value, tone = C.gray800, hint }) {
+function Stat({ label, value, tone = C.ink, hint }) {
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Typography sx={{ fontSize: 10, fontWeight: 700, color: C.gray400, letterSpacing: "0.07em", textTransform: "uppercase" }}>
+      <Typography sx={{ fontSize: 11, fontWeight: 600, color: C.faint }}>
         {label}
       </Typography>
-      <Typography sx={{ fontFamily: "monospace", fontWeight: 800, fontSize: 21, color: tone, lineHeight: 1.15 }}>
+      <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 20, color: tone, lineHeight: 1.15 }}>
         {value}
       </Typography>
       {hint && (
-        <Typography sx={{ fontSize: 11, color: C.gray400, maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <Typography sx={{ fontSize: 11, color: C.faint, maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {hint}
         </Typography>
       )}
@@ -136,23 +131,23 @@ function Stat({ label, value, tone = C.gray800, hint }) {
 function Panel({ title, count, hint, defaultOpen = false, right, children }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", overflow: "hidden" }}>
+    <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, overflow: "hidden" }}>
       <Box onClick={() => setOpen(o => !o)}
         sx={{ px: "16px", py: "12px", display: "flex", alignItems: "center", gap: "10px",
               cursor: "pointer", userSelect: "none", flexWrap: "wrap",
-              "&:hover": { bgcolor: C.gray50 } }}>
-        {open ? <KeyboardArrowUpIcon sx={{ fontSize: 18, color: C.gray400 }} />
-              : <KeyboardArrowDownIcon sx={{ fontSize: 18, color: C.gray400 }} />}
-        <Typography sx={{ fontSize: 13, fontWeight: 700, color: C.gray800 }}>{title}</Typography>
+              "&:hover": { bgcolor: C.subtle } }}>
+        {open ? <Icon name="up" size={20} style={{ color: C.faint }} />
+              : <Icon name="down" size={20} style={{ color: C.faint }} />}
+        <Typography sx={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{title}</Typography>
         {count != null && (
           <Chip label={count} size="small"
-            sx={{ height: 19, fontSize: 11, fontWeight: 700, bgcolor: C.gray100, color: C.gray600 }} />
+            sx={{ height: 19, fontSize: 11, fontWeight: 600, bgcolor: C.sunken, color: C.ink2 }} />
         )}
-        {hint && <Typography sx={{ fontSize: 11, color: C.gray400 }}>{hint}</Typography>}
+        {hint && <Typography sx={{ fontSize: 11, color: C.faint }}>{hint}</Typography>}
         {right && <Box sx={{ ml: "auto" }} onClick={(e) => e.stopPropagation()}>{right}</Box>}
       </Box>
       <Collapse in={open} unmountOnExit>
-        <Box sx={{ borderTop: `1px solid ${C.gray100}` }}>{children}</Box>
+        <Box sx={{ borderTop: `1px solid ${C.sunken}` }}>{children}</Box>
       </Collapse>
     </Paper>
   );
@@ -163,20 +158,20 @@ function Panel({ title, count, hint, defaultOpen = false, right, children }) {
 // the table steps up, and rows get more vertical room so the two-line
 // parent/variant cell doesn't feel crushed.
 const thSx = {
-  fontSize: 12, fontWeight: 700, color: C.gray500, textTransform: "uppercase",
-  letterSpacing: "0.05em", whiteSpace: "nowrap", bgcolor: C.gray50, py: "11px",
+  fontSize: 12, fontWeight: 600, color: C.muted,
+  whiteSpace: "nowrap", bgcolor: C.subtle, py: "11px",
 };
 
 /** Body-cell defaults for the labels table. */
-const tdSx = { fontSize: 14, py: "11px", color: C.gray800 };
+const tdSx = { fontSize: 14, py: "11px", color: C.ink };
 
 function SortTh({ label, field, sort, setSort, align = "left" }) {
   const active = sort === field || sort === `-${field}`;
   const desc = sort === `-${field}`;
   return (
     <TableCell onClick={() => setSort(active && !desc ? `-${field}` : field)}
-      sx={{ ...thSx, textAlign: align, cursor: "pointer", color: active ? C.orange : C.gray400,
-            "&:hover": { color: C.orange } }}>
+      sx={{ ...thSx, textAlign: align, cursor: "pointer", color: active ? C.brand : C.faint,
+            "&:hover": { color: C.brand } }}>
       {label}{active ? (desc ? " ↓" : " ↑") : ""}
     </TableCell>
   );
@@ -229,50 +224,50 @@ function PackPanel({ orders, onToggle, onMarkAll }) {
   };
 
   return (
-    <Paper elevation={0} sx={{ borderRadius: "12px", overflow: "hidden",
-                               border: `1px solid ${done ? C.greenBorder : C.orangeBorder}` }}>
-      <Box sx={{ px: "18px", pt: "16px", pb: "12px", bgcolor: done ? C.greenLight : C.orangeLight }}>
+    <Paper elevation={0} sx={{ borderRadius: R.lg, overflow: "hidden",
+                               border: `1px solid ${done ? C.goodLine : C.brandLine}` }}>
+      <Box sx={{ px: "18px", pt: "16px", pb: "12px", bgcolor: done ? C.goodSoft : C.brandSoft }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", mb: "10px" }}>
-          <Inventory2Icon sx={{ fontSize: 20, color: done ? C.green : C.orange }} />
-          <Typography sx={{ fontSize: 14, fontWeight: 800, color: done ? C.green : C.orange }}>
+          <Inventory2Icon sx={{ fontSize: 20, color: done ? C.good : C.brand }} />
+          <Typography sx={{ fontSize: 14, fontWeight: 600, color: done ? C.good : C.brand }}>
             {done ? "Batch packed" : "Pack this batch"}
           </Typography>
-          <Typography sx={{ fontSize: 24, fontWeight: 800, fontFamily: "monospace", color: done ? C.green : C.gray800, lineHeight: 1 }}>
-            {packed.length}<span style={{ color: C.gray400, fontSize: 16 }}>/{orders.length}</span>
+          <Typography sx={{ fontSize: 24, fontWeight: 600, fontFamily: MONO, color: done ? C.good : C.ink, lineHeight: 1 }}>
+            {packed.length}<span style={{ color: C.faint, fontSize: 16 }}>/{orders.length}</span>
           </Typography>
-          {!done && <Typography sx={{ fontSize: 12, color: C.gray500 }}>{pending.length} left</Typography>}
+          {!done && <Typography sx={{ fontSize: 12, color: C.muted }}>{pending.length} left</Typography>}
           {!done && (
             <Button size="small" onClick={onMarkAll}
-              sx={{ ml: "auto", textTransform: "none", fontWeight: 700, fontSize: 12, color: "#fff",
-                    bgcolor: C.green, px: "14px", "&:hover": { bgcolor: C.green, filter: "brightness(0.94)" } }}>
+              sx={{ ml: "auto", textTransform: "none", fontWeight: 600, fontSize: 12, color: C.onBrand,
+                    bgcolor: C.good, px: "14px", "&:hover": { bgcolor: C.good, filter: "brightness(0.94)" } }}>
               Pack all
             </Button>
           )}
         </Box>
         <LinearProgress variant="determinate" value={pct}
-          sx={{ height: 8, borderRadius: 4, bgcolor: "rgba(0,0,0,0.07)",
-                "& .MuiLinearProgress-bar": { bgcolor: done ? C.green : C.orange, borderRadius: 4 } }} />
+          sx={{ height: 8, borderRadius: R.sm, bgcolor: "rgba(0,0,0,0.07)",
+                "& .MuiLinearProgress-bar": { bgcolor: done ? C.good : C.brand, borderRadius: R.sm } }} />
       </Box>
 
       {!done && (
         <>
-          <Box sx={{ p: "14px 18px", borderBottom: `1px solid ${C.gray100}` }}>
+          <Box sx={{ p: "14px 18px", borderBottom: `1px solid ${C.sunken}` }}>
             <Box sx={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <TextField inputRef={scanRef} autoFocus value={scan}
                 onChange={(e) => setScan(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") submitScan(); }}
                 placeholder="Scan sub-order or AWB, then Enter"
-                sx={{ flex: "1 1 220px", "& input": { fontSize: 16, fontFamily: "monospace", fontWeight: 700, py: "10px" } }} />
+                sx={{ flex: "1 1 220px", "& input": { fontSize: 16, fontFamily: MONO, fontWeight: 600, py: "10px" } }} />
               <Button onClick={submitScan} disabled={!scan.trim()}
-                sx={{ textTransform: "none", fontWeight: 700, fontSize: 14, px: "18px", color: "#fff", bgcolor: C.orange,
-                      "&:hover": { bgcolor: C.orange, filter: "brightness(0.94)" },
-                      "&.Mui-disabled": { bgcolor: C.gray300, color: "#fff" } }}>
+                sx={{ textTransform: "none", fontWeight: 600, fontSize: 14, px: "18px", color: C.onBrand, bgcolor: C.brand,
+                      "&:hover": { bgcolor: C.brand, filter: "brightness(0.94)" },
+                      "&.Mui-disabled": { bgcolor: C.lineStrong, color: C.onBrand } }}>
                 Pack
               </Button>
             </Box>
             {flash && (
-              <Typography sx={{ mt: "8px", fontSize: 12, fontWeight: 700,
-                                color: flash.t === "ok" ? C.green : flash.t === "warn" ? C.amber : C.red }}>
+              <Typography sx={{ mt: "8px", fontSize: 12, fontWeight: 600,
+                                color: flash.t === "ok" ? C.good : flash.t === "warn" ? C.warn : C.bad }}>
                 {flash.t === "ok" ? "✓" : flash.t === "warn" ? "!" : "✕"} {flash.m}
               </Typography>
             )}
@@ -280,25 +275,25 @@ function PackPanel({ orders, onToggle, onMarkAll }) {
 
           <Box sx={{ p: "12px 18px", display: "flex", flexDirection: "column", gap: "10px" }}>
             {groups.map(g => (
-              <Box key={g.sku} sx={{ border: `1px solid ${C.border}`, borderRadius: "10px", overflow: "hidden" }}>
-                <Box sx={{ px: "12px", py: "8px", bgcolor: C.gray50, display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <Typography sx={{ fontSize: 12, fontWeight: 800, fontFamily: "monospace", color: C.gray800, wordBreak: "break-all" }}>
+              <Box key={g.sku} sx={{ border: `1px solid ${C.line}`, borderRadius: R.md, overflow: "hidden" }}>
+                <Box sx={{ px: "12px", py: "8px", bgcolor: C.subtle, display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600, fontFamily: MONO, color: C.ink, wordBreak: "break-all" }}>
                     {g.sku}
                   </Typography>
                   <Chip label={g.orders.length} size="small"
-                    sx={{ height: 18, fontSize: 10, fontWeight: 700, bgcolor: C.orangeLight, color: C.orange }} />
+                    sx={{ height: 18, fontSize: 11, fontWeight: 600, bgcolor: C.brandSoft, color: C.brand }} />
                   <Button size="small" onClick={() => g.orders.forEach(o => onToggle(o.order_id))}
-                    sx={{ ml: "auto", fontSize: 11, textTransform: "none", fontWeight: 700, color: C.green }}>
+                    sx={{ ml: "auto", fontSize: 11, textTransform: "none", fontWeight: 600, color: C.good }}>
                     Pack all {g.orders.length}
                   </Button>
                 </Box>
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: "6px", p: "10px 12px" }}>
                   {g.orders.map(o => (
                     <Button key={o.order_id} onClick={() => onToggle(o.order_id)}
-                      sx={{ textTransform: "none", fontFamily: "monospace", fontSize: 12, fontWeight: 700,
-                            px: "10px", py: "7px", minWidth: 0, borderRadius: "8px",
-                            border: `1px solid ${C.gray300}`, color: C.gray700, bgcolor: "#fff",
-                            "&:hover": { bgcolor: C.greenLight, borderColor: C.greenBorder, color: C.green } }}>
+                      sx={{ textTransform: "none", fontFamily: MONO, fontSize: 12, fontWeight: 600,
+                            px: "10px", py: "7px", minWidth: 0, borderRadius: R.md,
+                            border: `1px solid ${C.lineStrong}`, color: C.ink2, bgcolor: C.surface,
+                            "&:hover": { bgcolor: C.goodSoft, borderColor: C.goodLine, color: C.good } }}>
                       …{String(o.order_id).slice(-8)}{o.qty > 1 ? ` ×${o.qty}` : ""}
                     </Button>
                   ))}
@@ -310,20 +305,20 @@ function PackPanel({ orders, onToggle, onMarkAll }) {
       )}
 
       {packed.length > 0 && (
-        <Box sx={{ borderTop: `1px solid ${C.gray100}` }}>
+        <Box sx={{ borderTop: `1px solid ${C.sunken}` }}>
           <Button onClick={() => setShowDone(v => !v)} fullWidth
-            sx={{ justifyContent: "flex-start", textTransform: "none", fontSize: 12, fontWeight: 700,
-                  color: C.gray500, py: "8px", px: "18px" }}>
+            sx={{ justifyContent: "flex-start", textTransform: "none", fontSize: 12, fontWeight: 600,
+                  color: C.muted, py: "8px", px: "18px" }}>
             {showDone ? "Hide" : "Show"} {packed.length} packed
           </Button>
           <Collapse in={showDone} unmountOnExit>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: "6px", px: "18px", pb: "14px" }}>
               {packed.map(o => (
                 <Button key={o.order_id} onClick={() => onToggle(o.order_id)} title="Tap to un-pack"
-                  sx={{ textTransform: "none", fontFamily: "monospace", fontSize: 11, fontWeight: 700,
-                        px: "9px", py: "5px", minWidth: 0, borderRadius: "8px",
-                        border: `1px solid ${C.greenBorder}`, color: C.green, bgcolor: C.greenLight }}>
-                  ✓ …{String(o.order_id).slice(-8)}
+                  sx={{ textTransform: "none", fontFamily: MONO, fontSize: 11, fontWeight: 600,
+                        px: "9px", py: "5px", minWidth: 0, borderRadius: R.md,
+                        border: `1px solid ${C.goodLine}`, color: C.good, bgcolor: C.goodSoft }}>
+                  …{String(o.order_id).slice(-8)}
                 </Button>
               ))}
             </Box>
@@ -380,19 +375,19 @@ function BatchView({
     <Box sx={{ display: "flex", flexDirection: "column", gap: "14px" }}>
 
       {/* Action bar — batch date, and the single primary action */}
-      <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", p: "14px 16px" }}>
+      <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: "14px 16px" }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
           <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ fontSize: 10, fontWeight: 700, color: C.gray400, letterSpacing: "0.07em", textTransform: "uppercase" }}>
+            <Typography sx={{ fontSize: 11, fontWeight: 600, color: C.faint }}>
               Batch date
             </Typography>
             <Box sx={{ display: "flex", alignItems: "center", gap: "8px", mt: "3px" }}>
               <TextField type="date" size="small" value={batchDate}
                 onChange={(e) => setBatchDate(e.target.value || todayISO())}
-                sx={{ "& input": { fontSize: 13, py: "6px", fontFamily: "monospace" } }} />
+                sx={{ "& input": { fontSize: 13, py: "6px", fontFamily: MONO } }} />
               {back > 0 && (
                 <Chip label={`${back}d back-dated`} size="small"
-                  sx={{ height: 20, fontSize: 10, fontWeight: 700, bgcolor: C.amberLight, color: C.amber }} />
+                  sx={{ height: 20, fontSize: 11, fontWeight: 600, bgcolor: C.warnSoft, color: C.warn }} />
               )}
             </Box>
           </Box>
@@ -400,20 +395,20 @@ function BatchView({
           <Box sx={{ ml: isMobile ? 0 : "auto", display: "flex", gap: "8px", flexWrap: "wrap",
                      width: isMobile ? "100%" : "auto" }}>
             <Button onClick={onPickFile} disabled={loading}
-              sx={{ textTransform: "none", fontWeight: 800, fontSize: 14, px: "22px", py: "10px",
-                    color: "#fff", bgcolor: C.orange, borderRadius: "10px",
-                    boxShadow: "0 3px 12px rgba(109,40,217,0.28)", flex: isMobile ? 1 : "none",
-                    "&:hover": { bgcolor: C.orange, filter: "brightness(0.94)" },
-                    "&.Mui-disabled": { bgcolor: C.gray300, color: "#fff" } }}>
-              <UploadFileIcon sx={{ fontSize: 18, mr: "6px" }} />
+              sx={{ textTransform: "none", fontWeight: 600, fontSize: 14, px: "22px", py: "10px",
+                    color: C.onBrand, bgcolor: C.brand, borderRadius: R.md,
+                    flex: isMobile ? 1 : "none",
+                    "&:hover": { bgcolor: C.brand, filter: "brightness(0.94)" },
+                    "&.Mui-disabled": { bgcolor: C.lineStrong, color: C.onBrand } }}>
+              <Icon name="upload" size={20} style={{ mr: "6px" }} />
               {loading ? "Parsing…" : result ? "Upload another PDF" : "Upload labels PDF"}
             </Button>
             {result?.cropped_pdf_b64 && (
               <Tooltip title="Labels only — the invoice half cropped off, ready to print">
                 <Button onClick={() => downloadCroppedPDF(result.cropped_pdf_b64, fileName)}
-                  sx={{ textTransform: "none", fontWeight: 700, fontSize: 13, color: C.green,
-                        border: `1px solid ${C.greenBorder}`, bgcolor: C.greenLight, borderRadius: "10px", px: "14px" }}>
-                  <DownloadIcon sx={{ fontSize: 17, mr: "5px" }} />Cropped PDF
+                  sx={{ textTransform: "none", fontWeight: 600, fontSize: 13, color: C.good,
+                        border: `1px solid ${C.goodLine}`, bgcolor: C.goodSoft, borderRadius: R.md, px: "14px" }}>
+                  <Icon name="download" size={16} style={{ mr: "5px" }} />Cropped PDF
                 </Button>
               </Tooltip>
             )}
@@ -421,27 +416,27 @@ function BatchView({
         </Box>
       </Paper>
 
-      {error && <Alert severity="error" sx={{ borderRadius: "10px" }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ borderRadius: R.md }}>{error}</Alert>}
 
       {loading && (
-        <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", p: "34px", textAlign: "center" }}>
+        <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: "34px", textAlign: "center" }}>
           <LinearProgress sx={{ mb: "14px", borderRadius: 3 }} />
-          <Typography sx={{ fontSize: 14, fontWeight: 700, color: C.gray700 }}>Reading {fileName}</Typography>
-          <Typography sx={{ fontSize: 12, color: C.gray400, mt: "3px" }}>One label per page — a large batch takes a few seconds</Typography>
+          <Typography sx={{ fontSize: 14, fontWeight: 600, color: C.ink2 }}>Reading {fileName}</Typography>
+          <Typography sx={{ fontSize: 12, color: C.faint, mt: "3px" }}>One label per page — a large batch takes a few seconds</Typography>
         </Paper>
       )}
 
       {/* Empty state — one instruction, one action */}
       {!result && !loading && (
         <Paper elevation={0} onClick={onPickFile}
-          sx={{ border: `2px dashed ${C.gray200}`, borderRadius: "14px", p: "48px 24px",
-                textAlign: "center", cursor: "pointer", bgcolor: C.gray50,
-                "&:hover": { borderColor: C.orange, bgcolor: C.orangeLight } }}>
-          <UploadFileIcon sx={{ fontSize: 40, color: C.gray300 }} />
-          <Typography sx={{ fontSize: 15, fontWeight: 700, color: C.gray700, mt: "8px" }}>
+          sx={{ border: `2px dashed ${C.line}`, borderRadius: R.lg, p: "48px 24px",
+                textAlign: "center", cursor: "pointer", bgcolor: C.subtle,
+                "&:hover": { borderColor: C.brand, bgcolor: C.brandSoft } }}>
+          <Icon name="upload" size={40} style={{ color: C.lineStrong }} />
+          <Typography sx={{ fontSize: 16, fontWeight: 600, color: C.ink2, mt: "8px" }}>
             Upload the {PLATFORMS[platform].label} labels PDF
           </Typography>
-          <Typography sx={{ fontSize: 12, color: C.gray400, mt: "4px" }}>
+          <Typography sx={{ fontSize: 12, color: C.faint, mt: "4px" }}>
             Nothing recorded for {batchDate} yet · {PLATFORMS[platform].label} labels are sorted and cropped on their own
           </Typography>
         </Paper>
@@ -452,8 +447,8 @@ function BatchView({
           <SkippedPagesNote skipped={result.skipped_pages} />
           {/* Only-when-wrong alerts */}
           {blocked.length > 0 && (
-            <Alert severity="error" sx={{ borderRadius: "10px" }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 800, mb: "4px" }}>
+            <Alert severity="error" sx={{ borderRadius: R.md }}>
+              <Typography sx={{ fontSize: 13, fontWeight: 600, mb: "4px" }}>
                 {blocked.length} blocked customer{blocked.length > 1 ? "s" : ""} in this batch — do not ship
               </Typography>
               {blocked.map((b, i) => (
@@ -466,7 +461,7 @@ function BatchView({
             </Alert>
           )}
           {missing > 0 && (
-            <Alert severity="warning" sx={{ borderRadius: "10px", fontSize: 13 }}>
+            <Alert severity="warning" sx={{ borderRadius: R.md, fontSize: 13 }}>
               {missing} of {pages} pages had no readable order — {labels} labels captured.
             </Alert>
           )}
@@ -474,33 +469,33 @@ function BatchView({
           {/* One tray of labels can cover several businesses. Say where they went,
               rather than silently filing another business's parcels here. */}
           {Object.keys(result.per_business || {}).length > 1 && (
-            <Alert severity="info" sx={{ borderRadius: "10px" }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 800, mb: "4px" }}>
+            <Alert severity="info" sx={{ borderRadius: R.md }}>
+              <Typography sx={{ fontSize: 13, fontWeight: 600, mb: "4px" }}>
                 This batch covers {Object.keys(result.per_business).length} businesses
               </Typography>
               {Object.entries(result.per_business).map(([name, n]) => (
-                <Typography key={name} sx={{ fontSize: 12.5 }}>
+                <Typography key={name} sx={{ fontSize: 13 }}>
                   <strong>{name}</strong> — {n} label{n === 1 ? "" : "s"}
                 </Typography>
               ))}
-              <Typography sx={{ fontSize: 11.5, mt: "5px", opacity: 0.85 }}>
+              <Typography sx={{ fontSize: 12, mt: "5px", opacity: 0.85 }}>
                 Each label was filed against the business whose catalogue prices its SKU.
               </Typography>
             </Alert>
           )}
 
           {(result.ambiguous_skus || []).length > 0 && (
-            <Alert severity="warning" sx={{ borderRadius: "10px" }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 800, mb: "4px" }}>
+            <Alert severity="warning" sx={{ borderRadius: R.md }}>
+              <Typography sx={{ fontSize: 13, fontWeight: 600, mb: "4px" }}>
                 {result.ambiguous_skus.length} SKU{result.ambiguous_skus.length > 1 ? "s are" : " is"} priced
                 by more than one business
               </Typography>
               {result.ambiguous_skus.map((a) => (
-                <Typography key={a.sku} sx={{ fontSize: 12.5, fontFamily: "monospace" }}>
+                <Typography key={a.sku} sx={{ fontSize: 13, fontFamily: MONO }}>
                   {a.sku} — {a.businesses.join(" · ")}
                 </Typography>
               ))}
-              <Typography sx={{ fontSize: 11.5, mt: "5px", opacity: 0.85 }}>
+              <Typography sx={{ fontSize: 12, mt: "5px", opacity: 0.85 }}>
                 There's no way to tell which one these belong to, so they were filed under the business
                 you have selected. Rename one side's SKU to split them properly.
               </Typography>
@@ -508,32 +503,32 @@ function BatchView({
           )}
 
           {/* Slim stat strip — facts, not cards competing for attention */}
-          <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", p: "14px 18px" }}>
-            <Box sx={{ display: "flex", gap: "30px", flexWrap: "wrap", alignItems: "flex-start" }}>
-              <Stat label="Labels" value={labels} tone={C.orange} hint={fileName || undefined} />
+          <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: "14px 18px" }}>
+            <StatGrid>
+              <Stat label="Labels" value={labels} hint={fileName || undefined} />
               <Stat label="Products" value={result.total_unique_skus ?? (result.sku_table || []).length} />
               <Stat label="Units" value={units} />
-              {multiQty > 0 && <Stat label="Multi-qty" value={multiQty} tone={C.amber} hint="check before packing" />}
+              {multiQty > 0 && <Stat label="Multi-qty" value={multiQty} hint="check before packing" tone="warn" />}
               <Box sx={{ ml: "auto" }}>
-                <Button size="small" onClick={onReset} sx={{ fontSize: 12, textTransform: "none", color: C.gray500 }}>
+                <Button size="small" onClick={onReset} sx={{ fontSize: 12, textTransform: "none", color: C.muted }}>
                   Clear batch
                 </Button>
               </Box>
-            </Box>
+            </StatGrid>
           </Paper>
 
           {/* Packing lives in its own tab; point at it rather than duplicating it. */}
           {pendingCount + packedCount > 0 && (
             <Paper elevation={0} onClick={onGoPack}
-              sx={{ border: `1px solid ${pendingCount ? C.orangeBorder : C.greenBorder}`, borderRadius: "12px",
-                    p: "14px 18px", cursor: "pointer", bgcolor: pendingCount ? C.orangeLight : C.greenLight,
+              sx={{ border: `1px solid ${pendingCount ? C.brandLine : C.goodLine}`, borderRadius: R.lg,
+                    p: "14px 18px", cursor: "pointer", bgcolor: pendingCount ? C.brandSoft : C.goodSoft,
                     display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap",
                     "&:hover": { filter: "brightness(0.98)" } }}>
-              <Inventory2Icon sx={{ fontSize: 20, color: pendingCount ? C.orange : C.green }} />
-              <Typography sx={{ fontSize: 13, fontWeight: 800, color: pendingCount ? C.orange : C.green }}>
+              <Inventory2Icon sx={{ fontSize: 20, color: pendingCount ? C.brand : C.good }} />
+              <Typography sx={{ fontSize: 13, fontWeight: 600, color: pendingCount ? C.brand : C.good }}>
                 {pendingCount ? `${pendingCount} of ${pendingCount + packedCount} still to pack` : "Everything packed"}
               </Typography>
-              <Typography sx={{ fontSize: 12, color: C.gray500, ml: "auto" }}>
+              <Typography sx={{ fontSize: 12, color: C.muted, ml: "auto" }}>
                 Open the Pack tab →
               </Typography>
             </Paper>
@@ -562,20 +557,20 @@ function BatchView({
                     const nUnits = g.children.reduce((s, r) => s + r.total_qty, 0);
                     const maxQ = g.children.reduce((s, r) => Math.max(s, r.max_qty || 0), 0);
                     return (
-                      <TableRow key={g.parent || g.children[0].sku} sx={{ bgcolor: gi % 2 ? C.gray50 : "#fff" }}>
+                      <TableRow key={g.parent || g.children[0].sku} sx={{ bgcolor: gi % 2 ? C.subtle : C.surface }}>
                         <TableCell sx={tdSx}>
                           {g.parent ? (
                             <>
-                              <Typography sx={{ fontSize: 15, fontWeight: 800, color: C.orange, wordBreak: "break-all", lineHeight: 1.3 }}>
+                              <Typography sx={{ fontSize: 16, fontWeight: 600, color: C.brand, wordBreak: "break-all", lineHeight: 1.3 }}>
                                 {g.parent}
                               </Typography>
                               {/* Children hang off a rule rather than an arrow glyph:
                                   with several variants the arrows read as noise, a
                                   rule reads as one family. */}
-                              <Box sx={{ pl: "11px", ml: "1px", mt: "3px", borderLeft: `2px solid ${C.orangeBorder}` }}>
+                              <Box sx={{ pl: "11px", ml: "1px", mt: "3px", borderLeft: `2px solid ${C.brandLine}` }}>
                                 {g.children.map(ch => (
-                                  <Typography key={ch.sku} sx={{ fontSize: 13, color: C.gray600, fontFamily: "monospace", wordBreak: "break-all", lineHeight: 1.5 }}>
-                                    {ch.sku} <span style={{ color: C.gray400, fontWeight: 700 }}>×{ch.count}</span>
+                                  <Typography key={ch.sku} sx={{ fontSize: 13, color: C.ink2, fontFamily: MONO, wordBreak: "break-all", lineHeight: 1.5 }}>
+                                    {ch.sku} <span style={{ color: C.faint, fontWeight: 600 }}>×{ch.count}</span>
                                   </Typography>
                                 ))}
                               </Box>
@@ -585,17 +580,17 @@ function BatchView({
                               onParentAdded={onParentAdded} />
                           )}
                         </TableCell>
-                        <TableCell sx={{ ...tdSx, textAlign: "right", fontFamily: "monospace", fontWeight: 800, fontSize: 17 }}>{nLabels}</TableCell>
-                        <TableCell sx={{ ...tdSx, textAlign: "right", fontFamily: "monospace", fontSize: 15 }}>{nUnits}</TableCell>
-                        <TableCell sx={{ ...tdSx, textAlign: "right", fontFamily: "monospace", fontSize: 15,
-                                         color: maxQ > 1 ? C.amber : C.gray400, fontWeight: maxQ > 1 ? 800 : 400 }}>
+                        <TableCell sx={{ ...tdSx, textAlign: "right", fontFamily: MONO, fontWeight: 600, fontSize: 16 }}>{nLabels}</TableCell>
+                        <TableCell sx={{ ...tdSx, textAlign: "right", fontFamily: MONO, fontSize: 16 }}>{nUnits}</TableCell>
+                        <TableCell sx={{ ...tdSx, textAlign: "right", fontFamily: MONO, fontSize: 16,
+                                         color: maxQ > 1 ? C.warn : C.faint, fontWeight: maxQ > 1 ? 600 : 400 }}>
                           {maxQ}
                         </TableCell>
                       </TableRow>
                     );
                   })}
                   {skuGroups.length === 0 && (
-                    <TableRow><TableCell colSpan={4} sx={{ textAlign: "center", py: "24px", color: C.gray400, fontSize: 13 }}>
+                    <TableRow><TableCell colSpan={4} sx={{ textAlign: "center", py: "24px", color: C.faint, fontSize: 13 }}>
                       No products match that search.
                     </TableCell></TableRow>
                   )}
@@ -616,17 +611,17 @@ function BatchView({
                 </TableHead>
                 <TableBody>
                   {(result.page_details || []).map((p, i) => (
-                    <TableRow key={`${p.page}-${i}`} sx={{ bgcolor: i % 2 ? C.gray50 : "#fff" }}>
-                      <TableCell sx={{ fontSize: 11, color: C.gray400, fontFamily: "monospace" }}>{p.page}</TableCell>
-                      <TableCell sx={{ fontSize: 10, fontFamily: "monospace", color: C.gray500 }}>{p.order_id || "—"}</TableCell>
-                      <TableCell sx={{ fontSize: 11, fontFamily: "monospace", fontWeight: 700 }}>{p.sku || "—"}</TableCell>
-                      <TableCell sx={{ fontSize: 11, fontFamily: "monospace", fontWeight: 800,
-                                       color: (p.qty || 1) > 1 ? C.amber : C.gray700 }}>{p.qty || 1}</TableCell>
+                    <TableRow key={`${p.page}-${i}`} sx={{ bgcolor: i % 2 ? C.subtle : C.surface }}>
+                      <TableCell sx={{ fontSize: 11, color: C.faint, fontFamily: MONO }}>{p.page}</TableCell>
+                      <TableCell sx={{ fontSize: 11, fontFamily: MONO, color: C.muted }}>{p.order_id || "—"}</TableCell>
+                      <TableCell sx={{ fontSize: 11, fontFamily: MONO, fontWeight: 600 }}>{p.sku || "—"}</TableCell>
+                      <TableCell sx={{ fontSize: 11, fontFamily: MONO, fontWeight: 600,
+                                       color: (p.qty || 1) > 1 ? C.warn : C.ink2 }}>{p.qty || 1}</TableCell>
                       <TableCell sx={{ fontSize: 11 }}>{p.courier || "—"}{p.platform === "flipkart" ? " · Flipkart" : ""}</TableCell>
                       <TableCell sx={{ fontSize: 11, maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {p.customer_name || "—"}
                       </TableCell>
-                      <TableCell sx={{ fontSize: 11, color: C.gray500 }}>{p.customer_city || "—"}</TableCell>
+                      <TableCell sx={{ fontSize: 11, color: C.muted }}>{p.customer_city || "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -647,18 +642,18 @@ function PackView({ batchDate, setBatchDate, orders, fileName, onToggle, onMarkA
     <Box sx={{ display: "flex", flexDirection: "column", gap: "14px" }}>
       {/* Which batch am I packing? Changeable here so a previous day can be
           finished without hopping tabs. */}
-      <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", p: "14px 16px" }}>
+      <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: "14px 16px" }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
           <Box>
-            <Typography sx={{ fontSize: 10, fontWeight: 700, color: C.gray400, letterSpacing: "0.07em", textTransform: "uppercase" }}>
+            <Typography sx={{ fontSize: 11, fontWeight: 600, color: C.faint }}>
               Packing batch
             </Typography>
             <Box sx={{ display: "flex", alignItems: "center", gap: "8px", mt: "3px" }}>
               <TextField type="date" size="small" value={batchDate}
                 onChange={(e) => setBatchDate(e.target.value || todayISO())}
-                sx={{ "& input": { fontSize: 13, py: "6px", fontFamily: "monospace" } }} />
+                sx={{ "& input": { fontSize: 13, py: "6px", fontFamily: MONO } }} />
               {fileName && (
-                <Typography sx={{ fontSize: 11, color: C.gray400, maxWidth: 220, overflow: "hidden",
+                <Typography sx={{ fontSize: 11, color: C.faint, maxWidth: 220, overflow: "hidden",
                                   textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {fileName}
                 </Typography>
@@ -669,18 +664,18 @@ function PackView({ batchDate, setBatchDate, orders, fileName, onToggle, onMarkA
       </Paper>
 
       {orders.length === 0 ? (
-        <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", p: "44px 24px", textAlign: "center" }}>
-          <Inventory2Icon sx={{ fontSize: 38, color: C.gray300 }} />
-          <Typography sx={{ fontSize: 15, fontWeight: 700, color: C.gray700, mt: "8px" }}>
+        <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: "44px 24px", textAlign: "center" }}>
+          <Inventory2Icon sx={{ fontSize: 38, color: C.lineStrong }} />
+          <Typography sx={{ fontSize: 16, fontWeight: 600, color: C.ink2, mt: "8px" }}>
             Nothing to pack for {batchDate}
           </Typography>
-          <Typography sx={{ fontSize: 12, color: C.gray400, mt: "4px" }}>
+          <Typography sx={{ fontSize: 12, color: C.faint, mt: "4px" }}>
             Upload that day's labels PDF first, or pick another date above.
           </Typography>
           <Button onClick={onGoBatch}
-            sx={{ mt: "16px", textTransform: "none", fontWeight: 700, fontSize: 13, color: "#fff",
-                  bgcolor: C.orange, px: "20px", py: "9px", borderRadius: "10px",
-                  "&:hover": { bgcolor: C.orange, filter: "brightness(0.94)" } }}>
+            sx={{ mt: "16px", textTransform: "none", fontWeight: 600, fontSize: 13, color: C.onBrand,
+                  bgcolor: C.brand, px: "20px", py: "9px", borderRadius: R.md,
+                  "&:hover": { bgcolor: C.brand, filter: "brightness(0.94)" } }}>
             Go to Batch
           </Button>
         </Paper>
@@ -742,7 +737,7 @@ function LabelsView({ onViewCustomer, platform }) {
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-      <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", p: "12px 16px" }}>
+      <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: "12px 16px" }}>
         <Box sx={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
           <TextField size="small" value={q} onChange={(e) => setQ(e.target.value)}
             placeholder="Search sub-order, AWB, SKU, customer, pincode"
@@ -752,41 +747,40 @@ function LabelsView({ onViewCustomer, platform }) {
             <option value="">All couriers</option>
             {allCouriers.map(c => <option key={c} value={c}>{c}</option>)}
           </TextField>
-          <Box sx={{ display: "flex", gap: "3px", bgcolor: C.gray100, borderRadius: "8px", p: "3px" }}>
+          <Box sx={{ display: "flex", gap: "3px", bgcolor: C.sunken, borderRadius: R.md, p: "3px" }}>
             {SORTS.map(([id, label]) => (
               <Button key={id} size="small" onClick={() => setSort(id)}
-                sx={{ px: "10px", py: "4px", minWidth: 0, fontSize: 11, textTransform: "none", borderRadius: "6px",
-                      fontWeight: sort === id ? 800 : 500,
-                      bgcolor: sort === id ? "#fff" : "transparent",
-                      color: sort === id ? C.orange : C.gray500,
-                      boxShadow: sort === id ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
-                      "&:hover": { bgcolor: sort === id ? "#fff" : "transparent" } }}>
+                sx={{ px: "10px", py: "4px", minWidth: 0, fontSize: 11, textTransform: "none", borderRadius: R.sm,
+                      fontWeight: sort === id ? 600 : 500,
+                      bgcolor: sort === id ? C.surface : "transparent",
+                      color: sort === id ? C.brand : C.muted,
+                      "&:hover": { bgcolor: sort === id ? C.surface : "transparent" } }}>
                 {label}
               </Button>
             ))}
           </Box>
         </Box>
         <Box sx={{ display: "flex", gap: "16px", mt: "10px", flexWrap: "wrap" }}>
-          <Typography sx={{ fontSize: 12, color: C.gray500 }}>
-            <strong style={{ color: C.gray800 }}>{rows.length}</strong> labels · {periodLabel}
+          <Typography sx={{ fontSize: 12, color: C.muted }}>
+            <strong style={{ color: C.ink }}>{rows.length}</strong> labels · {periodLabel}
           </Typography>
           {noParent > 0 && (
-            <Typography sx={{ fontSize: 12, color: C.amber, fontWeight: 700 }}>
+            <Typography sx={{ fontSize: 12, color: C.warn, fontWeight: 600 }}>
               {noParent} without a parent SKU
             </Typography>
           )}
-          <Typography sx={{ fontSize: 12, color: C.gray400 }}>Tap a row for that customer's history</Typography>
+          <Typography sx={{ fontSize: 12, color: C.faint }}>Tap a row for that customer's history</Typography>
         </Box>
       </Paper>
 
       {loading ? (
         <Box sx={{ p: "36px" }}><LinearProgress /></Box>
       ) : rows.length === 0 ? (
-        <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", p: "40px", textAlign: "center" }}>
-          <Typography sx={{ fontSize: 13, color: C.gray400 }}>No labels for this period or search.</Typography>
+        <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: "40px", textAlign: "center" }}>
+          <Typography sx={{ fontSize: 13, color: C.faint }}>No labels for this period or search.</Typography>
         </Paper>
       ) : (
-        <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", overflow: "hidden" }}>
+        <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, overflow: "hidden" }}>
           <Box sx={{ overflowX: "auto" }}>
             <Table size="small" sx={{ minWidth: 860 }}>
               <TableHead>
@@ -806,40 +800,40 @@ function LabelsView({ onViewCustomer, platform }) {
                   return (
                     <TableRow key={o.order_id} hover
                       onClick={() => onViewCustomer({ name: o.customer_name, pincode: o.customer_pincode, address: o.customer_address })}
-                      sx={{ cursor: "pointer", bgcolor: i % 2 ? C.gray50 : "#fff" }}>
-                      <TableCell sx={{ ...tdSx, fontSize: 13, color: C.gray500, whiteSpace: "nowrap", fontFamily: "monospace" }}>
+                      sx={{ cursor: "pointer", bgcolor: i % 2 ? C.subtle : C.surface }}>
+                      <TableCell sx={{ ...tdSx, fontSize: 13, color: C.muted, whiteSpace: "nowrap", fontFamily: MONO }}>
                         {o.uploaded_date || "—"}
                       </TableCell>
                       <TableCell sx={tdSx}>
                         <Chip label={o.courier_name || "—"} size="small"
-                          sx={{ height: 24, fontSize: 12, fontWeight: 700, bgcolor: cst.bg, color: cst.fg }} />
+                          sx={{ height: 24, fontSize: 12, fontWeight: 600, bgcolor: cst.bg, color: cst.fg }} />
                       </TableCell>
                       <TableCell sx={{ ...tdSx, minWidth: 200 }}>
                         <ParentSkuCell sku={o.sku} parentSku={o.parent_sku} onParentAdded={onParentAdded} />
                       </TableCell>
-                      <TableCell sx={{ ...tdSx, textAlign: "right", fontFamily: "monospace", fontWeight: 800, fontSize: 17,
-                                       color: (o.qty || 1) > 1 ? C.amber : C.gray700 }}>
+                      <TableCell sx={{ ...tdSx, textAlign: "right", fontFamily: MONO, fontWeight: 600, fontSize: 16,
+                                       color: (o.qty || 1) > 1 ? C.warn : C.ink2 }}>
                         {o.qty || 1}
                       </TableCell>
                       <TableCell sx={{ ...tdSx, maxWidth: 180 }}>
-                        <Typography sx={{ fontSize: 14, fontWeight: 700, color: C.gray800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <Typography sx={{ fontSize: 14, fontWeight: 600, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {o.customer_name || "—"}
-                          {o.is_blocked && <Chip label="blocked" size="small" sx={{ ml: "5px", height: 18, fontSize: 10, fontWeight: 700, bgcolor: C.redLight, color: C.red }} />}
+                          {o.is_blocked && <Chip label="blocked" size="small" sx={{ ml: "5px", height: 18, fontSize: 11, fontWeight: 600, bgcolor: C.badSoft, color: C.bad }} />}
                         </Typography>
-                        <Typography sx={{ fontSize: 12, color: C.gray400 }}>
+                        <Typography sx={{ fontSize: 12, color: C.faint }}>
                           {[o.customer_city, o.customer_pincode].filter(Boolean).join(" · ") || "—"}
                         </Typography>
                       </TableCell>
-                      <TableCell sx={{ ...tdSx, fontSize: 12.5, fontFamily: "monospace", color: C.gray500, whiteSpace: "nowrap", lineHeight: 1.5 }}>
+                      <TableCell sx={{ ...tdSx, fontSize: 13, fontFamily: MONO, color: C.muted, whiteSpace: "nowrap", lineHeight: 1.5 }}>
                         …{String(o.order_id).slice(-12)}
                         <br />{o.awb_number || "—"}
                       </TableCell>
                       <TableCell sx={tdSx}>
                         {o.payment_type === "COD"
-                          ? <Chip label="COD" size="small" sx={{ height: 22, fontSize: 11, fontWeight: 700, bgcolor: C.amberLight, color: C.amber }} />
+                          ? <Chip label="COD" size="small" sx={{ height: 22, fontSize: 11, fontWeight: 600, bgcolor: C.warnSoft, color: C.warn }} />
                           : o.payment_type
-                          ? <Chip label="Prepaid" size="small" sx={{ height: 22, fontSize: 11, fontWeight: 700, bgcolor: C.greenLight, color: C.green }} />
-                          : <span style={{ color: C.gray300 }}>—</span>}
+                          ? <Chip label="Prepaid" size="small" sx={{ height: 22, fontSize: 11, fontWeight: 600, bgcolor: C.goodSoft, color: C.good }} />
+                          : <span style={{ color: C.lineStrong }}>—</span>}
                       </TableCell>
                     </TableRow>
                   );
@@ -886,7 +880,7 @@ function CustomersView({ platform }) {
   useEffect(() => { setPage(1); }, [minOrders, sort, q]);
 
   const blockCustomer = async (c) => {
-    if (!window.confirm(`Block ${c.customer_name}?`)) return;
+    if (!(await confirm(`Block ${c.customer_name}?`))) return;
     await fetch(`${API}/blocked-customers/`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -903,28 +897,28 @@ function CustomersView({ platform }) {
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-      <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", p: "12px 16px" }}>
+      <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: "12px 16px" }}>
         <Box sx={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
           <TextField size="small" value={q} onChange={(e) => setQ(e.target.value)}
             placeholder="Search name, address, city, SKU"
             sx={{ flex: "1 1 240px", "& input": { fontSize: 13, py: "7px" } }} />
-          <Box sx={{ display: "flex", gap: "3px", bgcolor: C.gray100, borderRadius: "8px", p: "3px" }}>
+          <Box sx={{ display: "flex", gap: "3px", bgcolor: C.sunken, borderRadius: R.md, p: "3px" }}>
             {[1, 2, 3].map(n => (
               <Button key={n} size="small" onClick={() => setMinOrders(n)}
-                sx={{ px: "10px", py: "4px", minWidth: 0, fontSize: 11, textTransform: "none", borderRadius: "6px",
-                      fontWeight: minOrders === n ? 800 : 500,
-                      bgcolor: minOrders === n ? "#fff" : "transparent",
-                      color: minOrders === n ? C.orange : C.gray500,
-                      "&:hover": { bgcolor: minOrders === n ? "#fff" : "transparent" } }}>
+                sx={{ px: "10px", py: "4px", minWidth: 0, fontSize: 11, textTransform: "none", borderRadius: R.sm,
+                      fontWeight: minOrders === n ? 600 : 500,
+                      bgcolor: minOrders === n ? C.surface : "transparent",
+                      color: minOrders === n ? C.brand : C.muted,
+                      "&:hover": { bgcolor: minOrders === n ? C.surface : "transparent" } }}>
                 {n}+ orders
               </Button>
             ))}
           </Box>
         </Box>
         {data && (
-          <Typography sx={{ fontSize: 12, color: C.gray500, mt: "10px" }}>
-            <strong style={{ color: C.gray800 }}>{data.totals.customers}</strong> customers ·{" "}
-            <strong style={{ color: C.gray800 }}>{data.totals.repeat_customers}</strong> ordered more than once ·
+          <Typography sx={{ fontSize: 12, color: C.muted, mt: "10px" }}>
+            <strong style={{ color: C.ink }}>{data.totals.customers}</strong> customers ·{" "}
+            <strong style={{ color: C.ink }}>{data.totals.repeat_customers}</strong> ordered more than once ·
             matched on name + full address · tap a row for full history
           </Typography>
         )}
@@ -933,11 +927,11 @@ function CustomersView({ platform }) {
       {loading ? (
         <Box sx={{ p: "36px" }}><LinearProgress /></Box>
       ) : rows.length === 0 ? (
-        <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", p: "40px", textAlign: "center" }}>
-          <Typography sx={{ fontSize: 13, color: C.gray400 }}>No customers match these filters.</Typography>
+        <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, p: "40px", textAlign: "center" }}>
+          <Typography sx={{ fontSize: 13, color: C.faint }}>No customers match these filters.</Typography>
         </Paper>
       ) : (
-        <Paper elevation={0} sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", overflow: "hidden" }}>
+        <Paper elevation={0} sx={{ border: `1px solid ${C.line}`, borderRadius: R.lg, overflow: "hidden" }}>
           <Box sx={{ overflowX: "auto" }}>
             <Table size="small" sx={{ minWidth: 840 }}>
               <TableHead>
@@ -961,46 +955,46 @@ function CustomersView({ platform }) {
                   return (
                     <React.Fragment key={key}>
                       <TableRow hover onClick={() => setOpen(isOpen ? null : key)}
-                        sx={{ cursor: "pointer", bgcolor: isOpen ? C.orangeLight : i % 2 ? C.gray50 : "#fff" }}>
-                        <TableCell sx={{ fontSize: 12, fontWeight: 700, color: C.gray800, maxWidth: 180 }}>
-                          {isOpen ? <KeyboardArrowUpIcon sx={{ fontSize: 14, verticalAlign: "-2px" }} />
-                                  : <KeyboardArrowDownIcon sx={{ fontSize: 14, verticalAlign: "-2px" }} />}
+                        sx={{ cursor: "pointer", bgcolor: isOpen ? C.brandSoft : i % 2 ? C.subtle : C.surface }}>
+                        <TableCell sx={{ fontSize: 12, fontWeight: 600, color: C.ink, maxWidth: 180 }}>
+                          {isOpen ? <Icon name="up" size={14} style={{ verticalAlign: "-2px" }} />
+                                  : <Icon name="down" size={14} style={{ verticalAlign: "-2px" }} />}
                           &nbsp;{c.customer_name || "—"}
-                          {c.is_blocked && <Chip label="blocked" size="small" sx={{ ml: "5px", height: 15, fontSize: 8, bgcolor: C.redLight, color: C.red }} />}
+                          {c.is_blocked && <Chip label="blocked" size="small" sx={{ ml: "5px", height: 15, fontSize: 11, bgcolor: C.badSoft, color: C.bad }} />}
                         </TableCell>
-                        <TableCell sx={{ fontSize: 11, color: C.gray500, maxWidth: 240 }}>
+                        <TableCell sx={{ fontSize: 11, color: C.muted, maxWidth: 240 }}>
                           <span style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 230 }}>
                             {(c.customer_address || "").replace(/\s+/g, " ").trim() || "—"}
                           </span>
-                          <span style={{ color: C.gray400 }}>
+                          <span style={{ color: C.faint }}>
                             {[c.customer_city, c.customer_pincode].filter(Boolean).join(" · ") || "no city on label"}
                           </span>
                         </TableCell>
-                        <TableCell sx={{ textAlign: "right", fontFamily: "monospace", fontWeight: 800, fontSize: 14, whiteSpace: "nowrap" }}>
+                        <TableCell sx={{ textAlign: "right", fontFamily: MONO, fontWeight: 600, fontSize: 14, whiteSpace: "nowrap" }}>
                           {c.order_count}
-                          <Typography component="span" sx={{ fontSize: 10, color: C.gray400, ml: "3px" }}>
+                          <Typography component="span" sx={{ fontSize: 11, color: C.faint, ml: "3px" }}>
                             /{c.total_qty}u
                           </Typography>
                         </TableCell>
                         <TableCell sx={{ textAlign: "center", whiteSpace: "nowrap" }}>
-                          {c.delivered > 0 && <Tooltip title="Delivered"><Chip label={c.delivered} size="small" sx={{ height: 17, minWidth: 24, fontSize: 9, mr: "3px", bgcolor: C.greenLight, color: C.green, fontWeight: 700 }} /></Tooltip>}
-                          {c.returned > 0 && <Tooltip title="Returned"><Chip label={c.returned} size="small" sx={{ height: 17, minWidth: 24, fontSize: 9, mr: "3px", bgcolor: C.redLight, color: C.red, fontWeight: 700 }} /></Tooltip>}
-                          {c.rto > 0 && <Tooltip title="RTO"><Chip label={c.rto} size="small" sx={{ height: 17, minWidth: 24, fontSize: 9, mr: "3px", bgcolor: C.amberLight, color: C.amber, fontWeight: 700 }} /></Tooltip>}
-                          {c.pending > 0 && <Tooltip title="Pending"><Chip label={c.pending} size="small" sx={{ height: 17, minWidth: 24, fontSize: 9, bgcolor: C.gray100, color: C.gray500, fontWeight: 700 }} /></Tooltip>}
+                          {c.delivered > 0 && <Tooltip title="Delivered"><Chip label={c.delivered} size="small" sx={{ height: 17, minWidth: 24, fontSize: 11, mr: "3px", bgcolor: C.goodSoft, color: C.good, fontWeight: 600 }} /></Tooltip>}
+                          {c.returned > 0 && <Tooltip title="Returned"><Chip label={c.returned} size="small" sx={{ height: 17, minWidth: 24, fontSize: 11, mr: "3px", bgcolor: C.badSoft, color: C.bad, fontWeight: 600 }} /></Tooltip>}
+                          {c.rto > 0 && <Tooltip title="RTO"><Chip label={c.rto} size="small" sx={{ height: 17, minWidth: 24, fontSize: 11, mr: "3px", bgcolor: C.warnSoft, color: C.warn, fontWeight: 600 }} /></Tooltip>}
+                          {c.pending > 0 && <Tooltip title="Pending"><Chip label={c.pending} size="small" sx={{ height: 17, minWidth: 24, fontSize: 11, bgcolor: C.sunken, color: C.muted, fontWeight: 600 }} /></Tooltip>}
                         </TableCell>
-                        <TableCell sx={{ textAlign: "right", fontFamily: "monospace", fontWeight: 800, fontSize: 12,
-                                         color: rate >= 50 ? C.red : rate > 0 ? C.amber : C.gray300 }}>
+                        <TableCell sx={{ textAlign: "right", fontFamily: MONO, fontWeight: 600, fontSize: 12,
+                                         color: rate >= 50 ? C.bad : rate > 0 ? C.warn : C.lineStrong }}>
                           {bad > 0 ? `${rate}%` : "—"}
                         </TableCell>
-                        <TableCell sx={{ textAlign: "right", fontFamily: "monospace", fontSize: 12 }}>
+                        <TableCell sx={{ textAlign: "right", fontFamily: MONO, fontSize: 12 }}>
                           {fmt(Number(c.net_settlement))}
                         </TableCell>
-                        <TableCell sx={{ fontSize: 11, color: C.gray500, whiteSpace: "nowrap" }}>{c.last_ordered || "—"}</TableCell>
+                        <TableCell sx={{ fontSize: 11, color: C.muted, whiteSpace: "nowrap" }}>{c.last_ordered || "—"}</TableCell>
                         <TableCell>
                           {!c.is_blocked && (
                             <Tooltip title="Block this customer">
                               <IconButton size="small" onClick={(e) => { e.stopPropagation(); blockCustomer(c); }}>
-                                <BlockIcon sx={{ fontSize: 15, color: C.red }} />
+                                <Icon name="block" size={16} style={{ color: C.bad }} />
                               </IconButton>
                             </Tooltip>
                           )}
@@ -1009,13 +1003,13 @@ function CustomersView({ platform }) {
 
                       {isOpen && (
                         <TableRow>
-                          <TableCell colSpan={8} sx={{ bgcolor: C.gray50, p: "14px 18px" }}>
-                            <Typography sx={{ fontSize: 11, fontWeight: 700, color: C.gray500, mb: "8px" }}>
+                          <TableCell colSpan={8} sx={{ bgcolor: C.subtle, p: "14px 18px" }}>
+                            <Typography sx={{ fontSize: 11, fontWeight: 600, color: C.muted, mb: "8px" }}>
                               {c.order_count} order{c.order_count > 1 ? "s" : ""} · {c.total_qty} unit{c.total_qty > 1 ? "s" : ""}
                               {c.first_ordered && ` · ${c.first_ordered} → ${c.last_ordered}`}
                             </Typography>
                             <Box sx={{ overflowX: "auto" }}>
-                              <Table size="small" sx={{ minWidth: 700, bgcolor: "#fff", borderRadius: "8px" }}>
+                              <Table size="small" sx={{ minWidth: 700, bgcolor: C.surface, borderRadius: R.md }}>
                                 <TableHead>
                                   <TableRow>
                                     {["Date", "Sub-order", "Parent / SKU", "Qty", "Status", "Courier", "Settlement"].map(h => (
@@ -1026,22 +1020,22 @@ function CustomersView({ platform }) {
                                 <TableBody>
                                   {c.orders.map(o => (
                                     <TableRow key={o.order_id}>
-                                      <TableCell sx={{ fontSize: 11, whiteSpace: "nowrap", fontFamily: "monospace" }}>
+                                      <TableCell sx={{ fontSize: 11, whiteSpace: "nowrap", fontFamily: MONO }}>
                                         {o.label_date || o.order_date || "—"}
                                       </TableCell>
-                                      <TableCell sx={{ fontSize: 10, fontFamily: "monospace", color: C.gray500 }}>{o.order_id}</TableCell>
+                                      <TableCell sx={{ fontSize: 11, fontFamily: MONO, color: C.muted }}>{o.order_id}</TableCell>
                                       <TableCell sx={{ fontSize: 11 }}>
                                         {o.parent_sku && o.parent_sku !== o.sku ? (
                                           <>
-                                            <strong style={{ color: C.orange }}>{o.parent_sku}</strong><br />
-                                            <span style={{ fontFamily: "monospace", color: C.gray500 }}>↳ {o.sku}</span>
+                                            <strong style={{ color: C.brand }}>{o.parent_sku}</strong><br />
+                                            <span style={{ fontFamily: MONO, color: C.muted }}>↳ {o.sku}</span>
                                           </>
-                                        ) : <span style={{ fontFamily: "monospace" }}>{o.sku || "—"}</span>}
+                                        ) : <span style={{ fontFamily: MONO }}>{o.sku || "—"}</span>}
                                       </TableCell>
-                                      <TableCell sx={{ fontSize: 11, fontFamily: "monospace", fontWeight: 700 }}>{o.qty}</TableCell>
+                                      <TableCell sx={{ fontSize: 11, fontFamily: MONO, fontWeight: 600 }}>{o.qty}</TableCell>
                                       <TableCell><StatusChip status={o.status} /></TableCell>
                                       <TableCell sx={{ fontSize: 11 }}>{o.courier_name || "—"}</TableCell>
-                                      <TableCell sx={{ fontSize: 11, fontFamily: "monospace" }}>{fmt(Number(o.settlement))}</TableCell>
+                                      <TableCell sx={{ fontSize: 11, fontFamily: MONO }}>{fmt(Number(o.settlement))}</TableCell>
                                     </TableRow>
                                   ))}
                                 </TableBody>
@@ -1057,8 +1051,8 @@ function CustomersView({ platform }) {
             </Table>
           </Box>
           {pages > 1 && (
-            <Box sx={{ p: "10px 16px", borderTop: `1px solid ${C.gray100}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <Typography sx={{ fontSize: 11, color: C.gray400 }}>Page {page} of {pages} · {data.total} customers</Typography>
+            <Box sx={{ p: "10px 16px", borderTop: `1px solid ${C.sunken}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <Typography sx={{ fontSize: 11, color: C.faint }}>Page {page} of {pages} · {data.total} customers</Typography>
               <Box sx={{ display: "flex", gap: "6px" }}>
                 <Button size="small" disabled={page === 1} onClick={() => setPage(p => p - 1)} sx={{ fontSize: 11, textTransform: "none" }}>← Prev</Button>
                 <Button size="small" disabled={page >= pages} onClick={() => setPage(p => p + 1)} sx={{ fontSize: 11, textTransform: "none" }}>Next →</Button>
@@ -1099,35 +1093,35 @@ function CustomerHistoryDrawer({ query, onClose, platform }) {
       sx={{ position: "fixed", inset: 0, zIndex: 1300, bgcolor: "rgba(15,23,42,0.45)", display: "flex", justifyContent: "flex-end" }}>
       <Paper onClick={(e) => e.stopPropagation()} elevation={8}
         sx={{ width: { xs: "100%", sm: 580 }, height: "100%", overflowY: "auto", borderRadius: 0 }}>
-        <Box sx={{ p: "18px 20px", borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "flex-start",
-                   gap: "10px", position: "sticky", top: 0, bgcolor: "#fff", zIndex: 1 }}>
+        <Box sx={{ p: "18px 20px", borderBottom: `1px solid ${C.line}`, display: "flex", alignItems: "flex-start",
+                   gap: "10px", position: "sticky", top: 0, bgcolor: C.surface, zIndex: 1 }}>
           <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography sx={{ fontSize: 16, fontWeight: 800, color: C.gray800 }}>
+            <Typography sx={{ fontSize: 16, fontWeight: 600, color: C.ink }}>
               {query.name || `Pincode ${query.pincode}`}
             </Typography>
-            <Typography sx={{ fontSize: 11, color: C.gray400 }}>
+            <Typography sx={{ fontSize: 11, color: C.faint }}>
               {loading ? "Loading history…" : `${orders.length} order${orders.length === 1 ? "" : "s"} on record`}
             </Typography>
           </Box>
-          <IconButton size="small" onClick={onClose}><CloseIcon sx={{ fontSize: 18 }} /></IconButton>
+          <IconButton size="small" onClick={onClose}><Icon name="close" size={20} /></IconButton>
         </Box>
 
         {loading ? (
           <Box sx={{ p: "30px" }}><LinearProgress /></Box>
         ) : orders.length === 0 ? (
-          <Typography sx={{ p: "30px", fontSize: 13, color: C.gray400, textAlign: "center" }}>
+          <Typography sx={{ p: "30px", fontSize: 13, color: C.faint, textAlign: "center" }}>
             No history for this customer.
           </Typography>
         ) : (
           <>
-            <Box sx={{ p: "14px 20px", display: "flex", gap: "24px", flexWrap: "wrap", borderBottom: `1px solid ${C.gray100}` }}>
+            <StatGrid>
               {s.total_orders != null && <Stat label="Orders" value={s.total_orders} />}
               {s.total_items != null && <Stat label="Units" value={s.total_items} />}
-              {s.delivered != null && <Stat label="Delivered" value={s.delivered} tone={C.green} />}
-              {s.rto != null && <Stat label="RTO" value={s.rto} tone={C.amber} />}
-              {s.pending != null && <Stat label="Pending" value={s.pending} tone={C.gray500} />}
+              {s.delivered != null && <Stat label="Delivered" value={s.delivered} tone="good" />}
+              {s.rto != null && <Stat label="RTO" value={s.rto} tone="warn" />}
+              {s.pending != null && <Stat label="Pending" value={s.pending} />}
               {s.total_settlement != null && <Stat label="Settlement" value={fmt(Number(s.total_settlement))} />}
-            </Box>
+            </StatGrid>
             <Box sx={{ overflowX: "auto" }}>
               <Table size="small" sx={{ minWidth: 540 }}>
                 <TableHead>
@@ -1139,18 +1133,18 @@ function CustomerHistoryDrawer({ query, onClose, platform }) {
                 </TableHead>
                 <TableBody>
                   {orders.map((o, i) => (
-                    <TableRow key={o.order_id || i} sx={{ bgcolor: i % 2 ? C.gray50 : "#fff" }}>
-                      <TableCell sx={{ fontSize: 11, fontFamily: "monospace", whiteSpace: "nowrap" }}>
+                    <TableRow key={o.order_id || i} sx={{ bgcolor: i % 2 ? C.subtle : C.surface }}>
+                      <TableCell sx={{ fontSize: 11, fontFamily: MONO, whiteSpace: "nowrap" }}>
                         {o.uploaded_date || o.order_date || "—"}
                       </TableCell>
-                      <TableCell sx={{ fontSize: 11, fontFamily: "monospace", wordBreak: "break-all", maxWidth: 150 }}>
+                      <TableCell sx={{ fontSize: 11, fontFamily: MONO, wordBreak: "break-all", maxWidth: 150 }}>
                         {o.sku || "—"}
                       </TableCell>
-                      <TableCell sx={{ fontSize: 11, fontFamily: "monospace", fontWeight: 700 }}>{o.qty ?? 1}</TableCell>
+                      <TableCell sx={{ fontSize: 11, fontFamily: MONO, fontWeight: 600 }}>{o.qty ?? 1}</TableCell>
                       <TableCell><StatusChip status={o.delivery_status || o.live_order_status || "PENDING"} /></TableCell>
                       <TableCell sx={{ fontSize: 11 }}>{o.courier_name || "—"}</TableCell>
-                      <TableCell sx={{ fontSize: 11, fontFamily: "monospace",
-                                       color: o.is_settled ? (Number(o.settlement_amount) >= 0 ? C.green : C.red) : C.gray300 }}>
+                      <TableCell sx={{ fontSize: 11, fontFamily: MONO,
+                                       color: o.is_settled ? (Number(o.settlement_amount) >= 0 ? C.good : C.bad) : C.lineStrong }}>
                         {o.is_settled ? fmt(Number(o.settlement_amount)) : "—"}
                       </TableCell>
                     </TableRow>
@@ -1272,27 +1266,26 @@ export function LabelsTab() {
       <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
         <Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-            <Typography sx={{ fontSize: 20, fontWeight: 800, color: C.gray800 }}>Labels</Typography>
+            <Typography sx={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Labels</Typography>
             <PlatformToggle platform={platform} onChange={setPlatform} disabled={loading} />
           </Box>
-          <Typography sx={{ fontSize: 12, color: C.gray400, mt: "2px" }}>{SUBTITLE[view]}</Typography>
+          <Typography sx={{ fontSize: 12, color: C.faint, mt: "2px" }}>{SUBTITLE[view]}</Typography>
         </Box>
-        <Box sx={{ display: "flex", gap: "3px", bgcolor: C.gray100, borderRadius: "10px", p: "4px",
+        <Box sx={{ display: "flex", gap: "3px", bgcolor: C.sunken, borderRadius: R.md, p: "4px",
                    width: isMobile ? "100%" : "auto" }}>
           {VIEWS.map(([id, label]) => (
             <Button key={id} onClick={() => setView(id)}
-              sx={{ px: isMobile ? "10px" : "16px", py: "7px", borderRadius: "8px", fontSize: 13, textTransform: "none",
+              sx={{ px: isMobile ? "10px" : "16px", py: "7px", borderRadius: R.md, fontSize: 13, textTransform: "none",
                     flex: isMobile ? 1 : "none", minWidth: 0,
-                    fontWeight: view === id ? 800 : 500,
-                    bgcolor: view === id ? "#fff" : "transparent",
-                    color: view === id ? C.orange : C.gray500,
-                    boxShadow: view === id ? "0 1px 4px rgba(0,0,0,0.1)" : "none",
-                    "&:hover": { bgcolor: view === id ? "#fff" : "transparent" } }}>
+                    fontWeight: view === id ? 600 : 500,
+                    bgcolor: view === id ? C.surface : "transparent",
+                    color: view === id ? C.brand : C.muted,
+                    "&:hover": { bgcolor: view === id ? C.surface : "transparent" } }}>
               {label}
               {id === "pack" && pendingCount > 0 && (
                 <Chip label={pendingCount} size="small"
-                  sx={{ ml: "6px", height: 17, minWidth: 20, fontSize: 9, fontWeight: 800,
-                        bgcolor: C.orange, color: "#fff", "& .MuiChip-label": { px: "5px" } }} />
+                  sx={{ ml: "6px", height: 17, minWidth: 20, fontSize: 11, fontWeight: 600,
+                        bgcolor: C.brand, color: C.onBrand, "& .MuiChip-label": { px: "5px" } }} />
               )}
             </Button>
           ))}
@@ -1309,7 +1302,7 @@ export function LabelsTab() {
           packedCount={packedCount}
           pendingCount={pendingCount}
           onGoPack={() => setView("pack")}
-        />
+ />
       )}
       {view === "pack" && (
         <PackView
@@ -1317,7 +1310,7 @@ export function LabelsTab() {
           orders={packingOrders} fileName={fileName}
           onToggle={togglePack} onMarkAll={markAllPacked}
           onGoBatch={() => setView("batch")}
-        />
+ />
       )}
       {view === "labels" && <LabelsView platform={platform} onViewCustomer={setHistoryQuery} />}
       {view === "customers" && <CustomersView platform={platform} />}

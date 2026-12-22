@@ -1,12 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { API, C, S, btn, Tag, useIsMobile } from "../../App";
-import ExtensionIcon from "@mui/icons-material/Extension";
-import DownloadIcon from "@mui/icons-material/Download";
-import UploadFileIcon from "@mui/icons-material/UploadFile";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
-import { CircularProgress } from "@mui/material";
+import { Badge, Button, C, Card, Icon, Loading, MONO, R, Table, Td, confirm, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
 
 // The download/info endpoints are not business-scoped — the client is the same
 // whichever business you're looking at — so they sit outside the API base.
@@ -23,14 +17,14 @@ function Step({ n, title, children }) {
     <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
       <div style={{
         width: 24, height: 24, borderRadius: "50%", flexShrink: 0,
-        background: C.orangeLight, color: C.orange,
-        border: `1px solid ${C.orangeBorder}`,
+        background: C.brandSoft, color: C.brand,
+        border: `1px solid ${C.brandLine}`,
         display: "flex", alignItems: "center", justifyContent: "center",
-        fontSize: 12, fontWeight: 800,
+        fontSize: 12, fontWeight: 600,
       }}>{n}</div>
       <div style={{ paddingTop: 2 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: C.gray800 }}>{title}</div>
-        {children && <div style={{ fontSize: 12, color: C.gray500, marginTop: 3, lineHeight: 1.6 }}>{children}</div>}
+        <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{title}</div>
+        {children && <div style={{ fontSize: 12, color: C.muted, marginTop: 3, lineHeight: 1.6 }}>{children}</div>}
       </div>
     </div>
   );
@@ -142,7 +136,7 @@ export function ExtensionTab() {
   };
 
   const deleteTemplate = async (row) => {
-    if (!window.confirm(`Delete "${row.name}"? Anyone in this business using it will lose it.`)) return;
+    if (!(await confirm(`Delete "${row.name}"? Anyone in this business using it will lose it.`))) return;
     setBusy(true);
     try {
       const res = await fetch(`${API}/listing-templates/${row.id}/`, { method: "DELETE" });
@@ -161,27 +155,25 @@ export function ExtensionTab() {
       {/* ── Header ── */}
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <ExtensionIcon style={{ color: C.orange, fontSize: 22 }} />
-          <h1 style={{ fontSize: 20, fontWeight: 800, color: C.gray800 }}>Browser Extension</h1>
+          <Icon name="extension" size={24} style={{ color: C.brand }} />
+          <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Browser Extension</h1>
         </div>
-        <p style={{ fontSize: 12, color: C.gray400, marginTop: 4 }}>
+        <p style={{ fontSize: 12, color: C.faint, marginTop: 4 }}>
           Fill Meesho listing forms from saved templates — synced to this account
         </p>
       </div>
 
       {/* ── Download ── */}
-      <div style={{ ...S.card, borderTop: `4px solid ${C.orange}` }}>
+      <Card>
         {loading ? (
-          <div style={{ display: "flex", justifyContent: "center", padding: 30 }}>
-            <CircularProgress style={{ color: C.orange }} />
-          </div>
+          <Loading />
         ) : infoError ? (
           <div style={{
-            padding: "12px 16px", borderRadius: 10,
-            background: C.redLight, border: `1px solid ${C.redBorder}`, color: C.red,
-            fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 8,
+            padding: "12px 16px", borderRadius: R.md,
+            background: C.badSoft, border: `1px solid ${C.badLine}`, color: C.bad,
+            fontSize: 13, fontWeight: 500, display: "flex", alignItems: "center", gap: 8,
           }}>
-            <ErrorOutlineIcon style={{ fontSize: 18 }} />
+            <Icon name="error" size={20} />
             {infoError}
           </div>
         ) : (
@@ -192,29 +184,28 @@ export function ExtensionTab() {
           }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
-                <span style={{ fontSize: 15, fontWeight: 800, color: C.gray800 }}>{info.name}</span>
-                <Tag variant="blue">v{info.version}</Tag>
-                <Tag variant="gray">{fmtBytes(info.size_bytes)}</Tag>
+                <span style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>{info.name}</span>
+                <Badge tone="info">v{info.version}</Badge>
+                <Badge>{fmtBytes(info.size_bytes)}</Badge>
               </div>
-              <p style={{ fontSize: 12, color: C.gray500, lineHeight: 1.6 }}>{info.description}</p>
-              <p style={{ fontSize: 11, color: C.gray400, marginTop: 6 }}>
-                Pre-configured to sync with <strong style={{ fontFamily: "monospace" }}>{info.api_base}</strong> —
+              <p style={{ fontSize: 12, color: C.muted, lineHeight: 1.6 }}>{info.description}</p>
+              <p style={{ fontSize: 11, color: C.faint, marginTop: 6 }}>
+                Pre-configured to sync with <strong >{info.api_base}</strong> —
                 nothing to set up after installing.
               </p>
             </div>
             <a href={EXT_DOWNLOAD} download style={{ textDecoration: "none" }}>
-              <button style={{ ...btn("primary", "lg"), whiteSpace: "nowrap", width: isMobile ? "100%" : undefined }}>
-                <DownloadIcon style={{ fontSize: 18, verticalAlign: "-4px" }} />
+              <Button variant="primary" size="lg" block={isMobile ? true : false}>
+                <Icon name="download" size={20} style={{ verticalAlign: "-4px" }} />
                 &nbsp;Download extension (.zip)
-              </button>
+              </Button>
             </a>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* ── Install steps ── */}
-      <div style={S.card}>
-        <div style={{ ...S.cardTitle, marginBottom: 16 }}>Install it in Chrome, Edge or Brave</div>
+      <Card title="Install it in Chrome, Edge or Brave">
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <Step n={1} title="Unzip the download">
             You'll get a folder called <code>{info?.zip_root || "meesho-lister-extension"}</code>. Keep it
@@ -237,28 +228,28 @@ export function ExtensionTab() {
             <strong> Prefill all</strong>, or apply a saved template in one click.
           </Step>
         </div>
-      </div>
+      </Card>
 
       {/* ── Templates saved on this business ── */}
-      <div style={{ ...S.card, padding: 0, overflow: "hidden" }}>
+      <Card pad={false}>
         <div style={{
-          padding: "14px 20px", borderBottom: `1px solid ${C.border}`,
+          padding: "14px 20px", borderBottom: `1px solid ${C.line}`,
           display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
         }}>
-          <span style={{ ...S.cardTitle, marginBottom: 0 }}>
+          <h3 className="ui-card__title">
             Saved templates {templates.length ? `(${templates.length})` : ""}
-          </span>
+          </h3>
           <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-            <button onClick={exportTemplates} disabled={busy || !templates.length}
-              style={{ ...btn("ghost", "sm"), opacity: busy || !templates.length ? 0.5 : 1 }}>
-              <DownloadIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />
+            <Button onClick={exportTemplates} disabled={busy || !templates.length}
+ size="sm">
+              <Icon name="download" size={16} style={{ verticalAlign: "-3px" }} />
               &nbsp;Export
-            </button>
-            <button onClick={() => fileRef.current?.click()} disabled={busy}
-              style={{ ...btn("ghostOrange", "sm"), opacity: busy ? 0.5 : 1 }}>
-              <UploadFileIcon style={{ fontSize: 15, verticalAlign: "-3px" }} />
+            </Button>
+            <Button onClick={() => fileRef.current?.click()} disabled={busy}
+ variant="soft" size="sm">
+              <Icon name="upload" size={16} style={{ verticalAlign: "-3px" }} />
               &nbsp;Import
-            </button>
+            </Button>
             <input ref={fileRef} type="file" accept="application/json" style={{ display: "none" }}
               onChange={(e) => { importTemplates(e.target.files[0]); e.target.value = ""; }} />
           </div>
@@ -266,13 +257,13 @@ export function ExtensionTab() {
 
         {msg && (
           <div style={{
-            margin: "12px 20px 0", padding: "10px 14px", borderRadius: 10, fontSize: 13, fontWeight: 600,
-            background: msg.type === "success" ? C.greenLight : C.redLight,
-            color: msg.type === "success" ? C.green : C.red,
-            border: `1px solid ${msg.type === "success" ? C.greenBorder : C.redBorder}`,
+            margin: "12px 20px 0", padding: "10px 14px", borderRadius: R.md, fontSize: 13, fontWeight: 500,
+            background: msg.type === "success" ? C.goodSoft : C.badSoft,
+            color: msg.type === "success" ? C.good : C.bad,
+            border: `1px solid ${msg.type === "success" ? C.goodLine : C.badLine}`,
             display: "flex", alignItems: "center", gap: 8,
           }}>
-            {msg.type === "success" ? <CheckCircleIcon style={{ fontSize: 17 }} /> : <ErrorOutlineIcon style={{ fontSize: 17 }} />}
+            {msg.type === "success" ? <Icon name="checkCircle" size={16} /> : <Icon name="error" size={16} />}
             {msg.text}
             <button onClick={() => setMsg(null)}
               style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: "inherit", fontSize: 16 }}>×</button>
@@ -280,56 +271,53 @@ export function ExtensionTab() {
         )}
 
         {tplLoading ? (
-          <div style={{ display: "flex", justifyContent: "center", padding: 34 }}>
-            <CircularProgress style={{ color: C.orange }} />
-          </div>
+          <Loading />
         ) : templates.length === 0 ? (
-          <div style={{ padding: 34, textAlign: "center", color: C.gray400, fontSize: 13 }}>
+          <div style={{ padding: 34, textAlign: "center", color: C.faint, fontSize: 13 }}>
             No templates yet — save one from the extension on a Meesho listing form, or import a
             JSON export here.
           </div>
         ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+
+            <Table>
               <thead>
                 <tr>
                   {["Template", "Fields", "Saved from", "Updated", "By", ""].map((h) => (
-                    <th key={h} style={S.th}>{h}</th>
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {templates.map((t, idx) => (
-                  <tr key={t.id} style={{ background: idx % 2 === 0 ? C.white : C.gray50 }}>
-                    <td style={{ ...S.td, fontWeight: 700, color: C.gray800 }}>{t.name}</td>
-                    <td style={{ ...S.td, fontFamily: "monospace", fontWeight: 700 }}>{t.field_count}</td>
-                    <td style={{ ...S.td, fontSize: 11, color: C.gray500, maxWidth: 240 }}>
+                  <tr key={t.id}>
+                    <Td strong>{t.name}</Td>
+                    <Td strong style={{ fontFamily: MONO }}>{t.field_count}</Td>
+                    <Td muted style={{ maxWidth: 240 }}>
                       <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 230 }}
                         title={t.source_url}>{t.source_url || "—"}</div>
-                    </td>
-                    <td style={{ ...S.td, whiteSpace: "nowrap", fontSize: 12, color: C.gray600 }}>{fmtWhen(t.updated_at)}</td>
-                    <td style={{ ...S.td, fontSize: 12, color: C.gray600 }}>
+                    </Td>
+                    <Td nowrap>{fmtWhen(t.updated_at)}</Td>
+                    <td>
                       {t.updated_by_name || t.created_by_name || "—"}
                     </td>
-                    <td style={S.td}>
+                    <td>
                       <button onClick={() => deleteTemplate(t)} disabled={busy}
                         title="Delete this template"
-                        style={{ background: "none", border: "none", cursor: "pointer", color: C.gray300, padding: 2 }}>
-                        <DeleteOutlineIcon style={{ fontSize: 18 }} />
+                        style={{ background: "none", border: "none", cursor: "pointer", color: C.lineStrong, padding: 2 }}>
+                        <Icon name="trash" size={20} />
                       </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </Table>
+
         )}
-      </div>
+      </Card>
 
       {/* ── What gets stored where ── */}
-      <div style={{ ...S.card, background: C.gray50 }}>
-        <div style={{ ...S.cardTitle, marginBottom: 10 }}>What's stored where</div>
-        <ul style={{ fontSize: 12, color: C.gray600, lineHeight: 1.9, paddingLeft: 18, margin: 0 }}>
+      <Card title="What's stored where" style={{ background: C.subtle }}>
+        <ul style={{ fontSize: 12, color: C.ink2, lineHeight: 1.9, paddingLeft: 18, margin: 0 }}>
           <li><strong>Listing templates</strong> — on this account, against the business selected in the
             extension. Everyone with access to that business can use them.</li>
           <li><strong>Your password</strong> — never stored. The extension exchanges it for a session
@@ -337,7 +325,7 @@ export function ExtensionTab() {
           <li><strong>Image-generation API key</strong> — stays in your browser and goes only to the
             image provider you choose, never to this server.</li>
         </ul>
-      </div>
+      </Card>
     </div>
   );
 }

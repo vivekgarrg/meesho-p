@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { C, fmt, S, Tag } from '../../App'
+import { Badge, C, R, SHADOW, Td, fmt } from "../../ui";
 
 export default function TableData({ mainKey, data, dataKey, color = "amber", profit = false, showTotalData: show, claims }) {
     const [showTotalData, setTotalData] = useState(false);
@@ -20,16 +20,16 @@ export default function TableData({ mainKey, data, dataKey, color = "amber", pro
 
 
     return (
-        <td style={{ ...S.td, textAlign: "right", position: "relative" }} onMouseEnter={handleMouseOver} onMouseLeave={handleMouseLeave}>
+        <Td num style={{ position: "relative" }} onMouseEnter={handleMouseOver} onMouseLeave={handleMouseLeave}>
             <div
                 style={{
                     minWidth: "auto",
                     maxWidth: "500%",
                     height: "auto",
                     padding: "1rem",
-                    border: `1px solid ${C.blueLight}`,
-                    boxShadow: `2px 5px 3px ${C.gray300}`,
-                    borderRadius: "8px",
+                    border: `1px solid ${C.infoSoft}`,
+                    boxShadow: SHADOW.pop,
+                    borderRadius: R.md,
                     position: "absolute",
                     right: "50%",
                     top: "50%",
@@ -41,24 +41,24 @@ export default function TableData({ mainKey, data, dataKey, color = "amber", pro
                     backgroundColor: C.surface,
                     zIndex: 1000,
                 }}>
-                <Tag variant={"a"}> {claimData}</Tag>
-                <Tag variant={"g"}> {capitalKey} : {mainKey ?? 0}</Tag>
-                <Tag variant={"c"}>PACKAGING COST : {fmt(data?.[`${dataKey}_packaging_cost`] ?? 0)}</Tag>
-                <Tag variant={"d"}>PURCHASE COST : {fmt(data?.[`${dataKey}_purchase_cost`] ?? 0)}</Tag>
-                <Tag variant={"f"}>QUANTITY : {data?.[`${dataKey}_quantity`] ?? 0}</Tag>
-                <div style={{ margin: "8px 0px", width: "100%", border: `1px solid ${C.gray300}` }}></div>
+                <Badge tone="brand"> {claimData}</Badge>
+                <Badge tone="good"> {capitalKey} : {mainKey ?? 0}</Badge>
+                <Badge tone="info">PACKAGING COST : {fmt(data?.[`${dataKey}_packaging_cost`] ?? 0)}</Badge>
+                <Badge tone="warn">PURCHASE COST : {fmt(data?.[`${dataKey}_purchase_cost`] ?? 0)}</Badge>
+                <Badge tone="info">QUANTITY : {data?.[`${dataKey}_quantity`] ?? 0}</Badge>
+                <div style={{ margin: "8px 0px", width: "100%", border: `1px solid ${C.lineStrong}` }}></div>
 
-                <Tag variant={profit ? "b" : "e"}>{profitLossKey.toLocaleUpperCase()} : {fmt(data?.[`${dataKey}_${profitLossKey}`] ?? 0)}</Tag>
+                <Badge tone={profit ? "good" : "bad"}>{profitLossKey.toLocaleUpperCase()} : {fmt(data?.[`${dataKey}_${profitLossKey}`] ?? 0)}</Badge>
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
 
-                <Tag variant={mainKey > 0 ? color : "gray"}>{mainKey} {capitalKey}</Tag>
+                <Badge tone={mainKey > 0 ? color : "neutral"}>{mainKey} {capitalKey}</Badge>
                 {mainKey > 0 && (
-                    <span style={{ fontFamily: "monospace", fontSize: 12, color: C?.[color], fontWeight: 600 }}>
+                    <span style={{ fontSize: 12, color: C?.[color], fontWeight: 500 }}>
                         {fmt(data?.[`${dataKey}_${profitLossKey}`])}
                     </span>
                 )}
             </div>
-        </td>
+        </Td>
     )
 }

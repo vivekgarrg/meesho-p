@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { API, C, S } from "../../App";
+import { C, Field, Input, R, Select } from "../../ui";
+import { API } from "../../lib/apiBase";
 
 /**
  * "Which parent SKU is this for?" — choose an existing parent or create one.
@@ -95,48 +96,47 @@ export function ParentPicker({ value, onChange, autoFocus = true }) {
   const finalPreview = previewFinal(v.pricing.item_price, v.pricing.tax_percent, v.pricing.packaging_cost);
   // Only flag a field red once something has been typed into it — a fresh
   // form that is all red reads as an error before anything happened.
-  const red = (k, typed) => (problems[k] && typed ? { borderColor: C.red } : {});
+  const red = (k, typed) => (problems[k] && typed ? { borderColor: C.bad } : {});
 
   const tabBtn = (id, label) => (
     <button key={id} type="button" onClick={() => set({ mode: id })}
-      style={{ border: "none", cursor: "pointer", fontFamily: "inherit", padding: "7px 14px", borderRadius: 8,
-        background: v.mode === id ? C.white : "transparent", color: v.mode === id ? C.gray800 : C.gray500,
-        fontWeight: v.mode === id ? 800 : 600, fontSize: 12.5,
-        boxShadow: v.mode === id ? "0 1px 3px rgba(0,0,0,0.10)" : "none" }}>
+      style={{ border: "none", cursor: "pointer", padding: "7px 14px", borderRadius: R.md,
+        background: v.mode === id ? C.surface : "transparent", color: v.mode === id ? C.ink : C.muted,
+        fontWeight: v.mode === id ? 600 : 500, fontSize: 13 }}>
       {label}
     </button>
   );
 
   return (
     <div>
-      <div style={{ display: "inline-flex", background: C.gray100, borderRadius: 10, padding: 3,
-        border: `1px solid ${C.border}` }}>
+      <div style={{ display: "inline-flex", background: C.sunken, borderRadius: R.md, padding: 3,
+        border: `1px solid ${C.line}` }}>
         {tabBtn("existing", "Choose existing")}
         {tabBtn("new", "Create new")}
       </div>
 
       {v.mode === "existing" ? (
         <div style={{ marginTop: 12 }}>
-          <input autoFocus={autoFocus} value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search parent SKUs…" style={{ ...S.inp, fontSize: 13 }} />
-          <div style={{ marginTop: 8, border: `1px solid ${C.border}`, borderRadius: 8,
+          <Input autoFocus={autoFocus} value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search parent SKUs…" />
+          <div style={{ marginTop: 8, border: `1px solid ${C.line}`, borderRadius: R.md,
             maxHeight: 220, overflowY: "auto" }}>
             {loading && results.length === 0 ? (
-              <div style={{ padding: 12, fontSize: 12, color: C.gray400 }}>Searching…</div>
+              <div style={{ padding: 12, fontSize: 12, color: C.faint }}>Searching…</div>
             ) : results.length === 0 ? (
-              <div style={{ padding: 12, fontSize: 12, color: C.gray400 }}>
+              <div style={{ padding: 12, fontSize: 12, color: C.faint }}>
                 No parent matches. Use "Create new" to add one.
               </div>
             ) : results.map((r) => (
               <div key={r.item_id} onClick={() => set({ picked: r.item_id })}
                 style={{ padding: "8px 11px", cursor: "pointer", display: "flex", alignItems: "center", gap: 8,
-                  borderBottom: `1px solid ${C.gray100}`,
-                  background: v.picked === r.item_id ? C.orangeLight : C.white }}>
-                <span style={{ fontFamily: "monospace", fontWeight: 700, fontSize: 12.5, color: C.gray800,
+                  borderBottom: `1px solid ${C.sunken}`,
+                  background: v.picked === r.item_id ? C.brandSoft : C.surface }}>
+                <span style={{ fontWeight: 600, fontSize: 13, color: C.ink,
                   flex: 1, minWidth: 0, wordBreak: "break-all" }}>
-                  {v.picked === r.item_id ? "✓ " : ""}{r.item_id}
+                  {v.picked === r.item_id ? "" : ""}{r.item_id}
                 </span>
-                <span style={{ fontSize: 11, color: C.gray400, whiteSpace: "nowrap" }}>
+                <span style={{ fontSize: 11, color: C.faint, whiteSpace: "nowrap" }}>
                   {r.sku_count} SKU{r.sku_count === 1 ? "" : "s"} · {r.image_count} photo{r.image_count === 1 ? "" : "s"}
                 </span>
               </div>
@@ -145,31 +145,28 @@ export function ParentPicker({ value, onChange, autoFocus = true }) {
         </div>
       ) : (
         <div style={{ marginTop: 12 }}>
-          <label style={S.label}>New parent SKU id *</label>
-          <input autoFocus={autoFocus} value={v.newId} onChange={(e) => set({ newId: e.target.value })}
-            style={{ ...S.inp, fontFamily: "monospace", fontSize: 13 }} />
+          <label className="ui-field__label">New parent SKU id *</label>
+          <Input autoFocus={autoFocus} value={v.newId} onChange={(e) => set({ newId: e.target.value })}
+ mono />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8, marginTop: 10 }}>
-            <div>
-              <label style={S.label}>Item price (₹) *</label>
-              <input type="text" inputMode="decimal" value={v.pricing.item_price} onChange={setPrice("item_price")}
-                placeholder="e.g. 120" style={{ ...S.inp, fontSize: 13, ...red("item_price", v.pricing.item_price) }} />
-            </div>
-            <div>
-              <label style={S.label}>Tax % *</label>
-              <select value={v.pricing.tax_percent} onChange={setPrice("tax_percent")} style={{ ...S.inp, fontSize: 13 }}>
+            <Field label="Item price (₹)" required>
+              <Input type="text" inputMode="decimal" value={v.pricing.item_price} onChange={setPrice("item_price")}
+                placeholder="e.g. 120" style={red("item_price", v.pricing.item_price)} />
+            </Field>
+            <Field label="Tax %" required>
+              <Select value={v.pricing.tax_percent} onChange={setPrice("tax_percent")}>
                 <option value="">Choose…</option>
                 {GST_SLABS.map((t) => <option key={t} value={t}>{t}%</option>)}
-              </select>
-            </div>
-            <div>
-              <label style={S.label}>Packaging (₹) *</label>
-              <input type="text" inputMode="decimal" value={v.pricing.packaging_cost} onChange={setPrice("packaging_cost")}
-                placeholder="0 if none" style={{ ...S.inp, fontSize: 13, ...red("packaging_cost", v.pricing.packaging_cost) }} />
-            </div>
+              </Select>
+            </Field>
+            <Field label="Packaging (₹)" required>
+              <Input type="text" inputMode="decimal" value={v.pricing.packaging_cost} onChange={setPrice("packaging_cost")}
+                placeholder="0 if none" style={red("packaging_cost", v.pricing.packaging_cost)} />
+            </Field>
           </div>
-          <div style={{ fontSize: 11.5, color: C.gray500, marginTop: 7 }}>
+          <div style={{ fontSize: 12, color: C.muted, marginTop: 7 }}>
             {finalPreview != null && Object.keys(problems).length === 0
-              ? <>Final price: <b style={{ color: C.gray800 }}>₹{finalPreview.toFixed(2)}</b> — every SKU under this parent is costed at this.</>
+              ? <>Final price: <b style={{ color: C.ink }}>₹{finalPreview.toFixed(2)}</b> — every SKU under this parent is costed at this.</>
               : "All fields are required — every SKU under this parent is costed at its price."}
           </div>
         </div>

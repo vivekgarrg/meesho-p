@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { Button, C, Card, Input, Loading, Table } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { createPortal } from "react-dom";
-import { API, C, S, btn } from "../../App";
-import { CircularProgress } from "@mui/material";
 
 /**
  * Packed count per courier for a packing day — what goes out with each
@@ -52,17 +52,17 @@ function SummaryLabel({ data }) {
         <div className="cs-sub"><b>Packing day {fmtDay(data.date)}</b> (12 pm – 12 pm) · {platformName(data.platform)}</div>
         <div className="cs-sub">{data.businesses.map((b) => b.name).join(", ")}</div>
       </div>
-      <table className="cs-table">
+      <Table className="cs-table">
         <thead><tr><th>Courier</th><th className="n">Packed</th><th className="n">Pcs</th></tr></thead>
         <tbody>
           {data.couriers.map((c) => (
             <tr key={c.courier}><td>{c.courier}</td><td className="n">{c.packed}</td><td className="n">{c.pieces}</td></tr>
           ))}
         </tbody>
-      </table>
+      </Table>
       <div className="cs-total">
-        <span style={{ fontSize: 16, fontWeight: 900 }}>TOTAL PACKED</span>
-        <span style={{ fontSize: 40, fontWeight: 900 }}>{data.total.packed}</span>
+        <span style={{ fontSize: 16, fontWeight: 700 }}>TOTAL PACKED</span>
+        <span style={{ fontSize: 40, fontWeight: 700 }}>{data.total.packed}</span>
       </div>
       <div className="cs-foot">{data.total.pieces} pieces · {data.total.dispatched} marked dispatched · printed {nowText()} by {data.printed_by}</div>
     </div>
@@ -77,12 +77,12 @@ function CourierLabel({ data, c }) {
       </div>
       <div className="cs-courier">{c.courier}</div>
       <div className="cs-big">{c.packed}</div>
-      <div style={{ textAlign: "center", fontSize: 15, fontWeight: 800 }}>PARCELS PACKED</div>
+      <div style={{ textAlign: "center", fontSize: 16, fontWeight: 600 }}>PARCELS PACKED</div>
       <div style={{ textAlign: "center", fontSize: 12, marginTop: 4 }}>{c.pieces} pieces · {c.dispatched} dispatched</div>
       {c.by_business.length > 1 && (
-        <table className="cs-table" style={{ marginTop: 10 }}>
+        <Table className="cs-table" style={{ marginTop: 10 }}>
           <tbody>{c.by_business.map((b) => <tr key={b.business}><td>{b.business}</td><td className="n">{b.packed}</td></tr>)}</tbody>
-        </table>
+        </Table>
       )}
       {c.by_business.length === 1 && <div style={{ textAlign: "center", fontSize: 12, marginTop: 6 }}>{c.by_business[0].business}</div>}
       <div className="cs-sign">
@@ -147,47 +147,47 @@ export function CourierSummary({ platform, day, compact }) {
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-          <div style={{ fontSize: compact ? 16 : 18, fontWeight: 900, color: C.gray900 }}>Packed by courier</div>
-          <div style={{ fontSize: 12.5, color: C.gray500 }}>Packing day runs 12 pm to 12 pm · {platformName(platform)}{data?.businesses?.length > 1 ? ` · ${data.businesses.length} businesses` : ""}</div>
+          <div style={{ fontSize: compact ? 16 : 20, fontWeight: 700, color: C.ink }}>Packed by courier</div>
+          <div style={{ fontSize: 13, color: C.muted }}>Packing day runs 12 pm to 12 pm · {platformName(platform)}{data?.businesses?.length > 1 ? ` · ${data.businesses.length} businesses` : ""}</div>
         </div>
-        <input type="date" value={date} max={data?.current_day} onChange={(e) => setDate(e.target.value)} style={{ ...S.inp, width: "auto" }} />
-        <button onClick={load} style={btn("ghost", "sm")}>Refresh</button>
+        <Input type="date" value={date} max={data?.current_day} onChange={(e) => setDate(e.target.value)} style={{ width: "auto" }} />
+        <Button onClick={load} size="sm">Refresh</Button>
       </div>
 
       {loading && !data ? (
-        <div style={{ display: "flex", justifyContent: "center", padding: 40 }}><CircularProgress style={{ color: C.orange }} /></div>
+        <Loading />
       ) : !couriers.length ? (
-        <div style={{ ...S.card, textAlign: "center", padding: 36, color: C.gray400, fontSize: 13 }}>Nothing packed on {fmtDay(date)} yet.</div>
+        <Card style={{ textAlign: "center", padding: 36, color: C.faint, fontSize: 13 }}>Nothing packed on {fmtDay(date)} yet.</Card>
       ) : (
         <>
-          <div style={{ ...S.card, padding: "16px 18px", display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center", borderTop: `3px solid ${C.orange}` }}>
+          <Card style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: C.gray500 }}>Total packed · {fmtDay(data.date)}</div>
-              <div style={{ fontSize: 40, fontWeight: 900, color: C.gray900, lineHeight: 1.1 }}>{data.total.packed}</div>
-              <div style={{ fontSize: 12.5, color: C.gray500 }}>{data.total.pieces} pieces · {data.total.dispatched} dispatched</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>Total packed · {fmtDay(data.date)}</div>
+              <div style={{ fontSize: 40, fontWeight: 700, color: C.ink, lineHeight: 1.1 }}>{data.total.packed}</div>
+              <div style={{ fontSize: 13, color: C.muted }}>{data.total.pieces} pieces · {data.total.dispatched} dispatched</div>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
-              <button onClick={() => print("all")} style={btn("primary", "md")}>🖨 Print all (4×6)</button>
-              <button onClick={() => print("summary")} style={btn("ghost", "md")}>Summary label</button>
-              <button onClick={() => print("couriers")} style={btn("ghost", "md")}>One label per courier</button>
+              <Button icon="printer" onClick={() => print("all")} variant="primary">Print all (4×6)</Button>
+              <Button onClick={() => print("summary")} >Summary label</Button>
+              <Button onClick={() => print("couriers")} >One label per courier</Button>
             </div>
-          </div>
+          </Card>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 230px), 1fr))", gap: 12 }}>
             {couriers.map((c) => (
-              <div key={c.courier} style={{ ...S.card, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ fontSize: 15, fontWeight: 800, color: C.gray800 }}>🚚 {c.courier}</div>
+              <Card key={c.courier} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>{c.courier}</div>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                  <span style={{ fontSize: 34, fontWeight: 900, color: C.gray900, lineHeight: 1 }}>{c.packed}</span>
-                  <span style={{ fontSize: 12.5, color: C.gray500 }}>packed · {c.pieces} pcs</span>
+                  <span style={{ fontSize: 34, fontWeight: 700, color: C.ink, lineHeight: 1 }}>{c.packed}</span>
+                  <span style={{ fontSize: 13, color: C.muted }}>packed · {c.pieces} pcs</span>
                 </div>
-                <div style={{ fontSize: 12, color: C.gray500 }}>
+                <div style={{ fontSize: 12, color: C.muted }}>
                   {c.dispatched} dispatched · scanned {fmtTime(c.first)} – {fmtTime(c.last)}
                 </div>
                 {c.by_business.length > 1 && (
-                  <div style={{ fontSize: 12, color: C.gray600 }}>{c.by_business.map((b) => `${b.business} ${b.packed}`).join(" · ")}</div>
+                  <div style={{ fontSize: 12, color: C.ink2 }}>{c.by_business.map((b) => `${b.business} ${b.packed}`).join(" · ")}</div>
                 )}
-                <button onClick={() => print(`c:${c.courier}`)} style={{ ...btn("ghost", "sm"), alignSelf: "flex-start", marginTop: 4 }}>🖨 Print label</button>
-              </div>
+                <Button icon="printer" onClick={() => print(`c:${c.courier}`)} size="sm" style={{ alignSelf: "flex-start", marginTop: 4 }}>Print label</Button>
+              </Card>
             ))}
           </div>
         </>

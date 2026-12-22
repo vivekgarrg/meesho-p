@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import { API, C, S, btn } from "../../App";
-import { CircularProgress } from "@mui/material";
-import { ago, StatusDot } from "./MeeshoUI";
+import { Button, C, Card, Icon, Input, R, Spinner, StatusDot, Table, Td, Textarea, ago } from "../../ui";
+import { API } from "../../lib/apiBase";
 
 /*
  * Meesho accounts on the Meesho page: the banner when a session breaks, the
@@ -22,18 +21,18 @@ export function SessionAlerts({ businesses, isAdmin, onReconnect }) {
     <div role="alert" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       {broken.map((b) => (
         <div key={b.business_id} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: "12px 16px",
-          borderRadius: 12, background: C.redLight, border: `1.5px solid ${C.redBorder}` }}>
-          <span aria-hidden style={{ fontSize: 20 }}>🔒</span>
+          borderRadius: R.lg, background: C.badSoft, border: `1px solid ${C.badLine}` }}>
+          <Icon name="lock" size={24} />
           <div style={{ flex: 1, minWidth: 220 }}>
-            <div style={{ fontWeight: 800, color: C.red, fontSize: 14 }}>{b.business_name}: the Meesho session has expired</div>
-            <div style={{ fontSize: 12.5, color: "#991B1B", marginTop: 2 }}>
+            <div style={{ fontWeight: 600, color: C.bad, fontSize: 14 }}>{b.business_name}: the Meesho session has expired</div>
+            <div style={{ fontSize: 13, color: C.bad, marginTop: 2 }}>
               Orders, stock and payments for this business aren't updating, and nothing is accepted or linked, until it's logged in again.
               {b.status_message ? <span style={{ opacity: 0.8 }}> ({String(b.status_message).slice(0, 140)})</span> : null}
             </div>
           </div>
           {isAdmin ? (
-            <button onClick={() => onReconnect(b)} style={{ ...btn("primary", "md"), background: C.red, borderColor: C.red, minWidth: 130 }}>Reconnect</button>
-          ) : <span style={{ fontSize: 12.5, fontWeight: 700, color: C.red }}>Ask an admin to reconnect it.</span>}
+            <Button onClick={() => onReconnect(b)} variant="primary" style={{ minWidth: 130 }}>Reconnect</Button>
+          ) : <span style={{ fontSize: 13, fontWeight: 600, color: C.bad }}>Ask an admin to reconnect it.</span>}
         </div>
       ))}
     </div>
@@ -96,96 +95,95 @@ export function ReconnectDialog({ business, onClose, onDone }) {
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="reconnect-title" onClick={() => !busy && !watching && onClose()}
       style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(15,23,42,.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ ...S.card, width: "100%", maxWidth: 480, padding: 0, overflow: "hidden", boxShadow: "0 24px 60px rgba(15,23,42,.3)" }}>
-        <div style={{ padding: "18px 20px 12px", borderBottom: `1px solid ${C.gray100}` }}>
-          <h2 id="reconnect-title" style={{ margin: 0, fontSize: 17, fontWeight: 900 }}>Reconnect {business.business_name}</h2>
-          <p style={{ margin: "4px 0 0", fontSize: 12.5, color: C.gray500 }}>
+      <Card onClick={(e) => e.stopPropagation()} as="div" pad={false} style={{ width: "100%", maxWidth: 480 }}>
+        <div style={{ padding: "18px 20px 12px", borderBottom: `1px solid ${C.sunken}` }}>
+          <h2 id="reconnect-title" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Reconnect {business.business_name}</h2>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: C.muted }}>
             Log in to this business's Meesho supplier account again. The password is saved encrypted, so the sync can log in by itself next time.
           </p>
         </div>
         <div style={{ display: "flex", gap: 4, padding: "12px 20px 0" }}>
           {[["password", "Phone & password"], ["session", "Paste a browser session"]].map(([k, label]) => (
-            <button key={k} type="button" onClick={() => { setMode(k); setError(null); }} disabled={watching}
-              style={{ ...btn(mode === k ? "primary" : "ghost", "sm") }}>{label}</button>
+            <Button key={k} onClick={() => { setMode(k); setError(null); }} disabled={watching}
+ variant={mode === k ? "primary" : "secondary"} size="sm">{label}</Button>
           ))}
         </div>
         <form onSubmit={submit} style={{ padding: "14px 20px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
           {mode === "password" ? (
             <>
-              <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 700, color: C.gray600 }}>
+              <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 13, fontWeight: 600, color: C.ink2 }}>
                 Meesho login phone number
-                <input ref={first} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" disabled={watching}
-                  placeholder={business.phone ? `Saved: ${business.phone} — leave blank to keep` : "10-digit mobile number"} style={S.inp} />
+                <Input ref={first} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" disabled={watching}
+                  placeholder={business.phone ? `Saved: ${business.phone} — leave blank to keep` : "10-digit mobile number"} />
               </label>
-              <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 700, color: C.gray600 }}>
+              <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 13, fontWeight: 600, color: C.ink2 }}>
                 Password
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" disabled={watching}
-                  placeholder={business.has_password ? "Leave blank to try the saved one again" : "The Meesho password"} style={S.inp}
+                <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" disabled={watching}
+                  placeholder={business.has_password ? "Leave blank to try the saved one again" : "The Meesho password"}
                   required={!business.has_password} />
               </label>
             </>
           ) : (
-            <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 700, color: C.gray600 }}>
+            <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 13, fontWeight: 600, color: C.ink2 }}>
               Session from your browser
-              <span style={{ fontWeight: 500, color: C.gray500 }}>
+              <span style={{ fontWeight: 500, color: C.muted }}>
                 For when Meesho blocks the server's login. In Chrome, log in to supplier.meesho.com, open DevTools → Network, right-click any
                 supplier.meesho.com/api/… request → Copy → Copy as cURL, and paste it here.
               </span>
-              <textarea ref={first} value={session} onChange={(e) => setSession(e.target.value)} rows={5} required spellCheck={false} disabled={watching}
-                placeholder="curl 'https://supplier.meesho.com/api/…' -H 'cookie: connect.sid=…'" style={{ ...S.inp, fontFamily: "monospace", fontSize: 12 }} />
+              <Textarea ref={first} value={session} onChange={(e) => setSession(e.target.value)} rows={5} required spellCheck={false} disabled={watching}
+                placeholder="curl 'https://supplier.meesho.com/api/…' -H 'cookie: connect.sid=…'" mono />
             </label>
           )}
 
           {watching && !done && (
-            <div role="status" style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 12px", borderRadius: 10, background: "#EFF6FF", color: "#1E3A8A", fontSize: 13, fontWeight: 700 }}>
-              <CircularProgress size={16} style={{ color: "#2563EB" }} />
+            <div role="status" style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 12px", borderRadius: R.md, background: C.infoSoft, color: C.info, fontSize: 13, fontWeight: 600 }}>
+              <Spinner size={16} />
               {mode === "session" ? "Checking the session with Meesho…" : "Logging in to Meesho…"} {state?.status_message && state.status_message !== "Logging in…" ? `(${state.status_message})` : ""}
             </div>
           )}
-          {error && <div role="alert" style={{ padding: "10px 12px", borderRadius: 10, background: C.redLight, color: C.red, fontSize: 13, fontWeight: 700 }}>{error}</div>}
+          {error && <div role="alert" style={{ padding: "10px 12px", borderRadius: R.md, background: C.badSoft, color: C.bad, fontSize: 13, fontWeight: 600 }}>{error}</div>}
 
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
-            <button type="button" onClick={onClose} disabled={busy} style={btn("ghost", "md")}>{watching ? "Close" : "Cancel"}</button>
-            <button type="submit" disabled={busy || watching} style={{ ...btn("primary", "md"), minWidth: 140, opacity: busy || watching ? 0.6 : 1 }}>
+            <Button onClick={onClose} disabled={busy} >{watching ? "Close" : "Cancel"}</Button>
+            <Button type="submit" disabled={busy || watching} variant="primary" style={{ minWidth: 140 }}>
               {busy ? "Sending…" : mode === "session" ? "Use this session" : "Log in"}
-            </button>
+            </Button>
           </div>
         </form>
-      </div>
+      </Card>
     </div>
   );
 }
 
 /** Every business's Meesho account: connected?, and when each kind of data was last read. */
 export function AccountsHealth({ businesses, isAdmin, onReconnect, compact = false }) {
-  const cell = { ...S.td, whiteSpace: "nowrap" };
   return (
-    <div style={{ overflowX: "auto" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
-        <thead><tr>{["Business", "Meesho account", "Orders", "Inventory", "Payments", ""].map((h) => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
+
+      <Table>
+        <thead><tr>{["Business", "Meesho account", "Orders", "Inventory", "Payments", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>
           {businesses.map((b) => {
             const line = (x) => !x ? "—" : x.status === "FAILED" ? <StatusDot tone="bad">failed · {ago(x.at)}</StatusDot>
               : <StatusDot tone={x.at ? "good" : "neutral"}>{ago(x.at)}</StatusDot>;
             return (
               <tr key={b.business_id}>
-                <td style={{ ...cell, fontWeight: 800 }}>{b.business_name}{b.supplier_name && !compact ? <div style={{ fontSize: 11.5, color: C.gray400, fontWeight: 500 }}>{b.supplier_name}</div> : null}</td>
-                <td style={cell}><StatusDot tone={accountTone(b)}>{accountWord(b)}</StatusDot>{b.phone && !compact ? <div style={{ fontSize: 11.5, color: C.gray400 }}>{b.phone}</div> : null}</td>
-                <td style={cell}>{b.status ? line({ at: b.orders?.at, status: b.orders?.status }) : "—"}</td>
-                <td style={cell}>{b.status ? line(b.inventory) : "—"}</td>
-                <td style={cell}>{b.status ? line(b.payments) : "—"}</td>
-                <td style={{ ...cell, textAlign: "right" }}>
+                <Td strong nowrap>{b.business_name}{b.supplier_name && !compact ? <div style={{ fontSize: 12, color: C.faint, fontWeight: 500 }}>{b.supplier_name}</div> : null}</Td>
+                <Td nowrap><StatusDot tone={accountTone(b)}>{accountWord(b)}</StatusDot>{b.phone && !compact ? <div style={{ fontSize: 12, color: C.faint }}>{b.phone}</div> : null}</Td>
+                <Td nowrap>{b.status ? line({ at: b.orders?.at, status: b.orders?.status }) : "—"}</Td>
+                <Td nowrap>{b.status ? line(b.inventory) : "—"}</Td>
+                <Td nowrap>{b.status ? line(b.payments) : "—"}</Td>
+                <Td num>
                   {isAdmin && b.status && b.status !== "DISABLED" && (
-                    <button onClick={() => onReconnect(b)} style={{ ...btn(b.needs_login ? "primary" : "ghost", "sm"), ...(b.needs_login ? { background: C.red, borderColor: C.red } : {}) }}>
+                    <Button onClick={() => onReconnect(b)} variant={b.needs_login ? "primary" : "secondary"} size="sm" style={b.needs_login ? { background: C.bad, borderColor: C.bad } : {}}>
                       {b.needs_login ? "Reconnect" : "Log in again"}
-                    </button>
+                    </Button>
                   )}
-                </td>
+                </Td>
               </tr>
             );
           })}
         </tbody>
-      </table>
-    </div>
+      </Table>
+
   );
 }

@@ -1,15 +1,14 @@
 import React, { useMemo, useState } from 'react';
+import { C, Card, EmptyState, ErrorState, Loading, MONO, R, fmt } from "../../ui";
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import { fmt } from '../../shared';
 import { useBusiness } from '../../contexts/BusinessContext';
 import { useDateFilter } from '../../contexts/DateFilterContext';
 import { AppBarChart } from '../Charts/AppBarChart';
 import { MissingPriceSkuRow } from '../Tabs/FlipkartProfitTab';
 import { FlipkartSkuReport } from './FlipkartSkuReport';
-import { EmptyState, ErrorNote, FLIPKART_COLOR, useFlipkartApi } from './FlipkartShared';
+import { useFlipkartApi } from "./FlipkartShared";
 
 /*
  * Flipkart SKU P&L analysis — the same page as Meesho's: a profit hero, the
@@ -20,10 +19,9 @@ import { EmptyState, ErrorNote, FLIPKART_COLOR, useFlipkartApi } from './Flipkar
  */
 
 const card = {
-  background: '#fff',
-  border: '1px solid #E8EDF3',
-  borderRadius: '14px',
-  boxShadow: '0 1px 4px rgba(0,0,0,0.05)',
+  background: C.surface,
+  border: `1px solid ${C.line}`,
+  borderRadius: R.lg,
 };
 
 const THRESHOLD_DEFAULT = 50;
@@ -99,18 +97,16 @@ export function FlipkartSkuAnalysis({ parts }) {
 
   if (loading && !data) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
-        <CircularProgress sx={{ color: FLIPKART_COLOR }} />
-      </Box>
+      <Loading />
     );
   }
-  if (error) return <ErrorNote message={error} />;
+  if (error) return <ErrorState message={error} />;
   if (!data) return null;
   if (!data.has_data) {
     return (
-      <EmptyState title={`No Flipkart SKUs for ${activeBusiness?.name || 'this business'} in ${label}`}>
+      <Card><EmptyState icon="cart" title={`No Flipkart SKUs for ${activeBusiness?.name || 'this business'} in ${label}`}>
         Upload the Flipkart Settlement Report and Orders report from Upload Data — or pick a different period — to analyse SKUs.
-      </EmptyState>
+      </EmptyState></Card>
     );
   }
 
@@ -142,9 +138,9 @@ export function FlipkartSkuAnalysis({ parts }) {
       {/* Header + view chips */}
       <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
         <Box>
-          <Typography sx={{ fontWeight: 900, fontSize: 26, color: '#0F172A', lineHeight: 1.1 }}>SKU P&L Analysis</Typography>
-          <Typography sx={{ fontSize: 13, color: '#94A3B8', mt: 0.5 }}>
-            Flipkart settled orders · <strong style={{ color: '#475569' }}>{label}</strong>
+          <Typography sx={{ fontWeight: 700, fontSize: 24, color: C.ink, lineHeight: 1.1 }}>SKU P&L Analysis</Typography>
+          <Typography sx={{ fontSize: 13, color: C.faint, mt: 0.5 }}>
+            Flipkart settled orders · <strong style={{ color: C.ink2 }}>{label}</strong>
           </Typography>
         </Box>
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
@@ -156,13 +152,13 @@ export function FlipkartSkuAnalysis({ parts }) {
                 onClick={() => setView(v.id)}
                 sx={{
                   display: 'flex', alignItems: 'center', gap: 0.75, px: 1.75, py: 0.875,
-                  bgcolor: active ? v.activeBg : v.idleBg, border: `1.5px solid ${active ? v.activeBg : v.idleBorder}`,
-                  borderRadius: '10px', cursor: 'pointer', transition: 'all 0.15s', '&:hover': { boxShadow: '0 2px 8px rgba(0,0,0,0.1)' },
+                  bgcolor: active ? v.activeBg : v.idleBg, border: `1px solid ${active ? v.activeBg : v.idleBorder}`,
+                  borderRadius: R.md, cursor: 'pointer', '&:hover': { boxShadow: '0 2px 8px rgba(0,0,0,0.1)' },
                 }}
-              >
-                <Typography sx={{ fontSize: 13, fontWeight: 700, color: active ? v.activeText : v.idleText }}>{v.label}</Typography>
-                <Box sx={{ minWidth: 22, height: 22, borderRadius: '6px', bgcolor: active ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Typography sx={{ fontSize: 11, fontWeight: 800, color: active ? v.activeText : v.idleText }}>{v.count}</Typography>
+ >
+                <Typography sx={{ fontSize: 13, fontWeight: 600, color: active ? v.activeText : v.idleText }}>{v.label}</Typography>
+                <Box sx={{ minWidth: 22, height: 22, borderRadius: R.sm, bgcolor: active ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Typography sx={{ fontSize: 11, fontWeight: 600, color: active ? v.activeText : v.idleText }}>{v.count}</Typography>
                 </Box>
               </Box>
             );
@@ -172,23 +168,23 @@ export function FlipkartSkuAnalysis({ parts }) {
 
       {/* Group by */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Typography sx={{ fontSize: 12, fontWeight: 700, color: '#94A3B8' }}>Group by:</Typography>
-        <Box sx={{ display: 'inline-flex', bgcolor: '#F1F5F9', borderRadius: '10px', p: '3px', border: '1px solid #E2E8F0' }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 600, color: C.faint }}>Group by:</Typography>
+        <Box sx={{ display: 'inline-flex', bgcolor: C.sunken, borderRadius: R.md, p: '3px', border: `1px solid ${C.line}` }}>
           {[{ id: 'sku', label: 'SKU' }, { id: 'parent', label: 'Parent SKU' }].map((g) => {
             const active = groupBy === g.id;
             return (
               <Box
                 key={g.id}
                 onClick={() => { setGroupBy(g.id); setDrillParent(null); setView('all'); }}
-                sx={{ px: 1.75, py: 0.625, borderRadius: '8px', cursor: 'pointer', bgcolor: active ? '#fff' : 'transparent', boxShadow: active ? '0 1px 3px rgba(0,0,0,0.12)' : 'none' }}
-              >
-                <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: active ? '#0F172A' : '#64748B' }}>{g.label}</Typography>
+                sx={{ px: 1.75, py: 0.625, borderRadius: R.md, cursor: 'pointer', bgcolor: active ? C.surface : 'transparent' }}
+ >
+                <Typography sx={{ fontSize: 13, fontWeight: 600, color: active ? C.ink : C.muted }}>{g.label}</Typography>
               </Box>
             );
           })}
         </Box>
         {groupBy === 'parent' && (
-          <Typography sx={{ fontSize: 11.5, color: '#94A3B8' }}>
+          <Typography sx={{ fontSize: 12, color: C.faint }}>
             {groupedData.length} parent group{groupedData.length === 1 ? '' : 's'} · SKUs with no parent show as their own group
           </Typography>
         )}
@@ -196,12 +192,12 @@ export function FlipkartSkuAnalysis({ parts }) {
 
       {/* SKUs that need a price (or a parent) before they count */}
       {unpriced.length > 0 && (
-        <Box sx={{ ...card, p: 2, border: '1px solid #FDE68A', bgcolor: '#FFFBEB' }}>
-          <Typography sx={{ fontSize: 14, fontWeight: 700, color: '#92400E', mb: 0.5 }}>
+        <Box sx={{ ...card, p: 2, border: `1px solid ${C.warnLine}`, bgcolor: C.warnSoft }}>
+          <Typography sx={{ fontSize: 14, fontWeight: 600, color: C.warn, mb: 0.5 }}>
             {unpriced.length} SKU{unpriced.length === 1 ? '' : 's'} left out of profit — no price
             {data.missing_price_count ? ` (${data.missing_price_count} orders)` : ''}
           </Typography>
-          <Typography sx={{ fontSize: 12, color: '#78350F', mb: 1.25 }}>
+          <Typography sx={{ fontSize: 12, color: C.warn, mb: 1.25 }}>
             Add a price, or link the SKU to a parent to use that parent's — the analysis updates straight away, no re-upload.
           </Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
@@ -210,16 +206,16 @@ export function FlipkartSkuAnalysis({ parts }) {
         </Box>
       )}
       {unsettled.length > 0 && (
-        <Typography sx={{ fontSize: 12, color: '#94A3B8' }}>
+        <Typography sx={{ fontSize: 12, color: C.faint }}>
           {unsettled.length} SKU{unsettled.length === 1 ? ' has' : 's have'} orders that haven't been paid yet, so {unsettled.length === 1 ? 'it isn\'t' : 'they aren\'t'} in the analysis: {unsettled.slice(0, 6).map((r) => r.sku_id).join(', ')}{unsettled.length > 6 ? '…' : ''}
         </Typography>
       )}
 
       {allData.length === 0 ? (
         <Box sx={{ ...card, textAlign: 'center', py: 8 }}>
-          <Typography sx={{ fontSize: 44, mb: 1.5 }}>📭</Typography>
-          <Typography sx={{ fontWeight: 800, fontSize: 20, mb: 0.5, color: '#0F172A' }}>No priced, settled orders for {label}</Typography>
-          <Typography sx={{ color: '#94A3B8' }}>Add prices above, or try All time or another month.</Typography>
+          <Typography sx={{ fontSize: 44, mb: 1.5 }}></Typography>
+          <Typography sx={{ fontWeight: 600, fontSize: 20, mb: 0.5, color: C.ink }}>No priced, settled orders for {label}</Typography>
+          <Typography sx={{ color: C.faint }}>Add prices above, or try All time or another month.</Typography>
         </Box>
       ) : (
         <>
@@ -227,10 +223,10 @@ export function FlipkartSkuAnalysis({ parts }) {
 
           {!drillParent && chartData.length > 0 && (
             <Box sx={{ ...card, p: 2.5 }}>
-              <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 0.25 }}>
+              <Typography sx={{ fontWeight: 600, fontSize: 16, mb: 0.25 }}>
                 Top {chartData.length} {groupBy === 'parent' ? 'Parent Groups' : 'SKUs'} by Absolute Impact
               </Typography>
-              <Typography sx={{ fontSize: 12, color: '#94A3B8', mb: 1.5 }}>
+              <Typography sx={{ fontSize: 12, color: C.faint, mb: 1.5 }}>
                 Click a bar to {groupBy === 'parent' ? "see that group's SKUs" : "open that SKU's orders"} · Green = profit, Red = loss
               </Typography>
               <AppBarChart
@@ -244,7 +240,7 @@ export function FlipkartSkuAnalysis({ parts }) {
                   const row = bar?.data ?? activeData.find((s) => s.sku_id === key);
                   if (row) open(row);
                 }}
-              />
+ />
             </Box>
           )}
 
@@ -254,18 +250,18 @@ export function FlipkartSkuAnalysis({ parts }) {
 
           {drillParent && (
             <Box sx={{ ...card, overflow: 'hidden' }}>
-              <Box sx={{ px: 2.5, py: 1.75, borderBottom: '1px solid #E8EDF3', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Button size="small" onClick={() => setDrillParent(null)} sx={{ textTransform: 'none', fontWeight: 700, minWidth: 0, px: 1 }}>
+              <Box sx={{ px: 2.5, py: 1.75, borderBottom: `1px solid ${C.line}`, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <Button size="small" onClick={() => setDrillParent(null)} sx={{ textTransform: 'none', fontWeight: 600, minWidth: 0, px: 1 }}>
                   ← Back
                 </Button>
                 <Box>
-                  <Typography sx={{ fontWeight: 700, fontSize: 15 }}>
+                  <Typography sx={{ fontWeight: 600, fontSize: 16 }}>
                     {drillRows.length} SKU{drillRows.length === 1 ? '' : 's'}
-                    <Typography component="span" sx={{ fontSize: 13, fontWeight: 400, color: '#94A3B8', ml: 1 }}>
-                      under <Box component="span" sx={{ fontFamily: 'monospace', fontWeight: 700, color: '#0F172A' }}>{drillParent}</Box>
+                    <Typography component="span" sx={{ fontSize: 13, fontWeight: 400, color: C.faint, ml: 1 }}>
+                      under <Box component="span" sx={{ fontFamily: MONO, fontWeight: 600, color: C.ink }}>{drillParent}</Box>
                     </Typography>
                   </Typography>
-                  <Typography sx={{ fontSize: 12, color: '#94A3B8', mt: 0.25 }}>Click any row to see its orders and payments</Typography>
+                  <Typography sx={{ fontSize: 12, color: C.faint, mt: 0.25 }}>Click any row to see its orders and payments</Typography>
                 </Box>
               </Box>
               <SKUDataTable data={drillRows} onRowClick={setSelSku} />
@@ -274,14 +270,14 @@ export function FlipkartSkuAnalysis({ parts }) {
 
           {!drillParent && view !== 'low-margin' && (
             <Box sx={{ ...card, overflow: 'hidden' }}>
-              <Box sx={{ px: 2.5, py: 1.75, borderBottom: '1px solid #E8EDF3' }}>
-                <Typography sx={{ fontWeight: 700, fontSize: 15 }}>
+              <Box sx={{ px: 2.5, py: 1.75, borderBottom: `1px solid ${C.line}` }}>
+                <Typography sx={{ fontWeight: 600, fontSize: 16 }}>
                   {viewData.length} {groupBy === 'parent' ? `parent group${viewData.length === 1 ? '' : 's'}` : 'SKUs'}
-                  <Typography component="span" sx={{ fontSize: 13, fontWeight: 400, color: '#94A3B8', ml: 1 }}>
+                  <Typography component="span" sx={{ fontSize: 13, fontWeight: 400, color: C.faint, ml: 1 }}>
                     {view === 'profit' ? '— profitable' : view === 'loss' ? '— in loss' : '— all'}
                   </Typography>
                 </Typography>
-                <Typography sx={{ fontSize: 12, color: '#94A3B8', mt: 0.25 }}>
+                <Typography sx={{ fontSize: 12, color: C.faint, mt: 0.25 }}>
                   {groupBy === 'parent' ? "Click any row to see that parent's SKUs" : 'Click any row to see its orders and payments'}
                 </Typography>
               </Box>

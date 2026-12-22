@@ -7,7 +7,8 @@
  *   allTargets, confirmListing, sendSheet, saveBlob — the same steps for Bulk Listing's own buttons.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { API, C, S, btn } from "../../App";
+import { Button, C, Card, Input, R, confirm } from "../../ui";
+import { API } from "../../lib/apiBase";
 
 const box = { position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 1000,
   display: "flex", alignItems: "center", justifyContent: "center", padding: 16 };
@@ -47,58 +48,58 @@ export function MeeshoCategoryDialog({ photos, onCancel, onConfirm, busy, error 
   const row = (c) => (
     <button key={c.id} onClick={() => setPicked(c)}
       style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 10px", border: "none",
-        borderRadius: 8, cursor: "pointer", background: picked?.id === c.id ? "#FFF7ED" : "transparent",
-        boxShadow: picked?.id === c.id ? `inset 0 0 0 2px ${C.orange}` : "none" }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: C.gray800 }}>{c.name}</div>
-      <div style={{ fontSize: 11.5, color: C.gray500 }}>{c.path}</div>
+        borderRadius: R.md, cursor: "pointer", background: picked?.id === c.id ? C.warnSoft : "transparent",
+        boxShadow: picked?.id === c.id ? `inset 0 0 0 2px ${C.brand}` : "none" }}>
+      <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{c.name}</div>
+      <div style={{ fontSize: 12, color: C.muted }}>{c.path}</div>
     </button>
   );
 
   return (
     <div style={box} role="dialog" aria-modal="true" aria-label="Choose the Meesho category">
-      <div style={{ ...S.card, width: "min(620px, 100%)", maxHeight: "90vh", display: "flex", flexDirection: "column", padding: 18 }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: C.gray800 }}>Which Meesho category?</div>
-        <div style={{ fontSize: 12, color: C.gray500, marginTop: 3 }}>
+      <Card style={{ width: "min(620px, 100%)", maxHeight: "90vh", display: "flex", flexDirection: "column" }}>
+        <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>Which Meesho category?</div>
+        <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
           The {photos} photo{photos === 1 ? "" : "s"} go to Meesho's bulk catalog upload
           {data?.account ? <> on <b>{data.account}</b>'s account</> : null}, and Meesho makes its sheet for this
           category with them in it — one listing per photo. It opens in Bulk Listing to fill in.
         </div>
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search — e.g. bottle, puja thali, kurti"
-          style={{ ...S.inp, marginTop: 12 }} />
+        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search — e.g. bottle, puja thali, kurti"
+ style={{ marginTop: 12 }} />
         <div style={{ overflowY: "auto", marginTop: 8, minHeight: 180, flex: 1 }}>
-          {loadError && <div style={{ color: C.red, fontSize: 12.5, fontWeight: 700 }}>{loadError}</div>}
-          {!loadError && !data && <div style={{ fontSize: 12.5, color: C.gray500 }}>Loading Meesho's categories…</div>}
+          {loadError && <div style={{ color: C.bad, fontSize: 13, fontWeight: 600 }}>{loadError}</div>}
+          {!loadError && !data && <div style={{ fontSize: 13, color: C.muted }}>Loading Meesho's categories…</div>}
           {data && !data.categories?.length && (
-            <div style={{ fontSize: 12.5, color: C.gray500 }}>
+            <div style={{ fontSize: 13, color: C.muted }}>
               {data.refreshing ? "Reading Meesho's categories — a few seconds…"
                 : `Meesho's categories couldn't be read${data.error ? ` — ${data.error}` : ""}. `}
-              {!data.refreshing && <button onClick={() => load("POST")} style={btn("ghost", "sm")}>Read again</button>}
+              {!data.refreshing && <Button onClick={() => load("POST")} size="sm">Read again</Button>}
             </div>
           )}
           {shown === null && data?.yours?.length > 0 && (
             <>
-              <div style={{ fontSize: 11, fontWeight: 800, color: C.gray400, textTransform: "uppercase", margin: "6px 10px" }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, margin: "6px 10px" }}>
                 Categories you list in
               </div>
               {data.yours.map(row)}
             </>
           )}
           {shown === null && data?.categories?.length > 0 && !data?.yours?.length && (
-            <div style={{ fontSize: 12.5, color: C.gray500, padding: 10 }}>Type to find the category.</div>
+            <div style={{ fontSize: 13, color: C.muted, padding: 10 }}>Type to find the category.</div>
           )}
           {shown !== null && (shown.length ? shown.map(row)
-            : <div style={{ fontSize: 12.5, color: C.gray500, padding: 10 }}>No category matches “{q}”.</div>)}
+            : <div style={{ fontSize: 13, color: C.muted, padding: 10 }}>No category matches “{q}”.</div>)}
         </div>
-        {error && <div style={{ color: C.red, fontSize: 12.5, fontWeight: 700, marginTop: 8 }}>{error}</div>}
+        {error && <div style={{ color: C.bad, fontSize: 13, fontWeight: 600, marginTop: 8 }}>{error}</div>}
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12, alignItems: "center" }}>
-          {picked && <div style={{ fontSize: 12, color: C.gray600, flex: 1 }}>→ <b>{picked.path}</b></div>}
-          <button onClick={onCancel} style={btn("ghost", "sm")} disabled={busy}>Not now</button>
-          <button onClick={() => picked && onConfirm(picked)} disabled={!picked || busy}
-            style={{ ...btn("primary", "sm"), ...(!picked || busy ? { opacity: 0.5, cursor: "not-allowed" } : {}) }}>
+          {picked && <div style={{ fontSize: 12, color: C.ink2, flex: 1 }}>→ <b>{picked.path}</b></div>}
+          <Button onClick={onCancel} size="sm" disabled={busy}>Not now</Button>
+          <Button onClick={() => picked && onConfirm(picked)} disabled={!picked || busy}
+ variant="primary" size="sm" style={!picked || busy ? { opacity: 0.5, cursor: "not-allowed" } : {}}>
             {busy ? "Sending…" : "Upload photos to Meesho"}
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -113,8 +114,8 @@ export async function allTargets() {
 }
 
 /** Listing on Meesho is public — always asked, naming each business. */
-export function confirmListing(targets, listings, categoryLabel, out = []) {
-  return window.confirm(`List ${listings} listing${listings === 1 ? "" : "s"} on Meesho${categoryLabel ? ` in ${categoryLabel}` : ""} for ${targets.length} business${targets.length === 1 ? "" : "es"}: ${targets.map((t) => t.business).join(", ")}?`
+export async function confirmListing(targets, listings, categoryLabel, out = []) {
+  return await confirm(`List ${listings} listing${listings === 1 ? "" : "s"} on Meesho${categoryLabel ? ` in ${categoryLabel}` : ""} for ${targets.length} business${targets.length === 1 ? "" : "es"}: ${targets.map((t) => t.business).join(", ")}?`
     + (out.length ? `\n\nNot sent to (Meesho not logged in): ${out.map((t) => t.business).join(", ")}` : ""));
 }
 
@@ -147,7 +148,7 @@ export async function downloadFrom(path, fallbackName) {
   saveBlob(await r.blob(), name);
 }
 
-const TONE = { QUEUED: C.gray500, UPLOADING: C.amber, UPLOADED: C.green, FAILED: C.red };
+const TONE = { QUEUED: C.muted, UPLOADING: C.warn, UPLOADED: C.good, FAILED: C.bad };
 
 export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings, canSubmit = true }) {
   const [targets, setTargets] = useState([]);
@@ -213,20 +214,20 @@ export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings, canS
   const off = { opacity: 0.5, cursor: "not-allowed" };
 
   return (
-    <div style={{ ...S.card, padding: 14, borderLeft: `4px solid ${C.orange}` }}>
+    <Card>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: C.gray800, marginRight: "auto" }}>Submit to Meesho</div>
-        <button onClick={download} disabled={downloading} style={btn("secondary", "sm")}>
+        <div style={{ fontSize: 14, fontWeight: 600, color: C.ink, marginRight: "auto" }}>Submit to Meesho</div>
+        <Button onClick={download} disabled={downloading} size="sm">
           {downloading ? "Downloading…" : "Download sheet"}
-        </button>
+        </Button>
         {canSubmit && left.length > 0 && (
-          <button onClick={() => submit(left, targets.filter((t) => !t.connected && !sentTo.has(t.business_id)))} disabled={busy}
-            style={{ ...btn("primary", "sm"), ...(busy ? off : {}) }}>
+          <Button onClick={() => submit(left, targets.filter((t) => !t.connected && !sentTo.has(t.business_id)))} disabled={busy}
+ variant="primary" size="sm" style={busy ? off : {}}>
             {busy ? "Sending…" : `Upload to all ${left.length} business${left.length === 1 ? "" : "es"}`}
-          </button>
+          </Button>
         )}
       </div>
-      <div style={{ fontSize: 12, color: C.gray500, marginTop: 2 }}>
+      <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
         {canSubmit ? "Upload it to every business at once, or tick some" : "An admin can list this sheet"}{categoryLabel ? <> — <b>{categoryLabel}</b></> : null}. Each gets it on its own Meesho account.
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
@@ -234,38 +235,38 @@ export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings, canS
           const done = sentTo.has(t.business_id);
           return (
             <label key={t.account_id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px",
-              border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 12.5, fontWeight: 700,
-              color: done || !t.connected ? C.gray400 : C.gray800, cursor: done || !t.connected ? "default" : "pointer" }}>
+              border: `1px solid ${C.line}`, borderRadius: R.md, fontSize: 13, fontWeight: 600,
+              color: done || !t.connected ? C.faint : C.ink, cursor: done || !t.connected ? "default" : "pointer" }}>
               <input type="checkbox" disabled={!canSubmit || done || !t.connected} checked={ticked.has(t.account_id)}
                 onChange={() => toggle(t.account_id)} />
               {t.business}
-              {done && <span style={{ fontWeight: 600 }}>· sent</span>}
-              {!t.connected && <span style={{ fontWeight: 600 }}>· Meesho not logged in</span>}
+              {done && <span style={{ fontWeight: 500 }}>· sent</span>}
+              {!t.connected && <span style={{ fontWeight: 500 }}>· Meesho not logged in</span>}
             </label>
           );
         })}
-        {!targets.length && <div style={{ fontSize: 12, color: C.gray500 }}>No business with Meesho connected.</div>}
+        {!targets.length && <div style={{ fontSize: 12, color: C.muted }}>No business with Meesho connected.</div>}
       </div>
-      {err && <div style={{ color: C.red, fontSize: 12.5, fontWeight: 700, marginTop: 8 }}>{err}</div>}
+      {err && <div style={{ color: C.bad, fontSize: 13, fontWeight: 600, marginTop: 8 }}>{err}</div>}
       {canSubmit && ticked.size > 0 && (
-        <button onClick={() => submit(targets.filter((t) => ticked.has(t.account_id)))} disabled={busy}
-          style={{ ...btn("secondary", "sm"), marginTop: 10, ...(busy ? off : {}) }}>
+        <Button onClick={() => submit(targets.filter((t) => ticked.has(t.account_id)))} disabled={busy}
+ size="sm" style={{ ...(busy ? off : {}), marginTop: 10 }}>
           {busy ? "Sending…" : `Upload to the ${ticked.size} ticked`}
-        </button>
+        </Button>
       )}
       {subs.length > 0 && (
         <div style={{ marginTop: 12, display: "grid", gap: 6 }}>
           {subs.map((s) => (
-            <div key={s.id} style={{ display: "flex", gap: 8, alignItems: "baseline", fontSize: 12.5 }}>
-              <span style={{ fontWeight: 800, color: C.gray800, minWidth: 110 }}>{s.business}</span>
-              <span style={{ fontWeight: 800, color: TONE[s.status] || C.gray500 }}>
+            <div key={s.id} style={{ display: "flex", gap: 8, alignItems: "baseline", fontSize: 13 }}>
+              <span style={{ fontWeight: 600, color: C.ink, minWidth: 110 }}>{s.business}</span>
+              <span style={{ fontWeight: 600, color: TONE[s.status] || C.muted }}>
                 {s.status === "UPLOADED" ? "✓ Uploaded" : s.status === "FAILED" ? "✕ Failed" : s.status === "UPLOADING" ? "Sending…" : "Waiting…"}
               </span>
-              <span style={{ color: C.gray500 }}>{s.meesho_status ? `Meesho: ${s.meesho_status}` : s.message}</span>
+              <span style={{ color: C.muted }}>{s.meesho_status ? `Meesho: ${s.meesho_status}` : s.message}</span>
             </div>
           ))}
         </div>
       )}
-    </div>
+    </Card>
   );
 }

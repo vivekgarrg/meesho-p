@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { C, Icon, MONO, fmt } from "../../ui";
+import { API } from "../../lib/apiBase";
 import {
   Box, Card, CardContent, Chip, Paper,
   TextField, Typography, InputAdornment, ToggleButton, ToggleButtonGroup,
 } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
-import SearchIcon from "@mui/icons-material/Search";
-import { API, C, fmt } from "../../App";
 import { PAGE_SIZE as pageSize } from "../../lib/helper";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 
@@ -14,12 +14,12 @@ const PAGE_SIZE = pageSize;
 // ── Summary card ──────────────────────────────────────────────────────────────
 function SummaryCard({ title, count, value, valueLabel, color }) {
   return (
-    <Card variant="outlined" sx={{ flex: "1 1 240px", borderTop: `3px solid ${color}` }}>
+    <Card variant="outlined" sx={{ flex: "1 1 240px" }}>
       <CardContent>
-        <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", textTransform: "uppercase", letterSpacing: "0.07em", display: "block", mb: 1 }}>
+        <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary", display: "block", mb: 1 }}>
           {title}
         </Typography>
-        <Typography sx={{ fontSize: 40, fontWeight: 800, fontFamily: "monospace", color, lineHeight: 1 }}>
+        <Typography sx={{ fontSize: 40, fontWeight: 600, fontFamily: MONO, color, lineHeight: 1 }}>
           {(count ?? 0).toLocaleString()}
         </Typography>
         <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.75 }}>
@@ -34,12 +34,12 @@ function SummaryCard({ title, count, value, valueLabel, color }) {
 const ORDER_COLS = [
   {
     field: "order_date", headerName: "Date", width: 110,
-    renderCell: ({ value }) => <Typography sx={{ fontSize: 12, color: C.gray500 }}>{value}</Typography>,
+    renderCell: ({ value }) => <Typography sx={{ fontSize: 12, color: C.muted }}>{value}</Typography>,
   },
   {
     field: "sub_order_no", headerName: "Sub Order No", width: 160,
     renderCell: ({ value }) => (
-      <Typography sx={{ fontFamily: "monospace", fontSize: 11, color: C.blue, fontWeight: 600, bgcolor: C.blueLight, px: 0.75, py: 0.25, borderRadius: 1 }}>
+      <Typography sx={{ fontFamily: MONO, fontSize: 11, color: C.info, fontWeight: 500, bgcolor: C.infoSoft, px: 0.75, py: 0.25, borderRadius: 1 }}>
         {value}
       </Typography>
     ),
@@ -47,33 +47,33 @@ const ORDER_COLS = [
   {
     field: "sku", headerName: "SKU", width: 120,
     renderCell: ({ value }) => value ? (
-      <Chip label={value} size="small" sx={{ fontFamily: "monospace", fontSize: 11, fontWeight: 600, bgcolor: C.orangeLight, color: C.orange }} />
-    ) : <Typography sx={{ color: C.gray300 }}>—</Typography>,
+      <Chip label={value} size="small" sx={{ fontFamily: MONO, fontSize: 11, fontWeight: 500, bgcolor: C.brandSoft, color: C.brand }} />
+    ) : <Typography sx={{ color: C.lineStrong }}>—</Typography>,
   },
   {
     field: "product_name", headerName: "Product", flex: 1, minWidth: 160,
-    renderCell: ({ value }) => <Typography variant="body2" noWrap sx={{ color: C.gray600, fontSize: 12 }}>{value || "—"}</Typography>,
+    renderCell: ({ value }) => <Typography variant="body2" noWrap sx={{ color: C.ink2, fontSize: 12 }}>{value || "—"}</Typography>,
   },
   {
     field: "reason_for_credit_entry", headerName: "Status", width: 130,
     renderCell: ({ value }) => (
       <Chip label={value || "—"} size="small"
         sx={{
-          fontWeight: 600, fontSize: 11,
-          bgcolor: value === "DELIVERED" ? "#D1FAE5" : value === "SHIPPED" ? "#DBEAFE" : "#FEE2E2",
-          color:   value === "DELIVERED" ? "#065F46" : value === "SHIPPED" ? "#1E40AF" : "#991B1B",
+          fontWeight: 500, fontSize: 11,
+          bgcolor: value === "DELIVERED" ? C.goodLine : value === "SHIPPED" ? C.infoSoft : C.badSoft,
+          color:   value === "DELIVERED" ? C.good : value === "SHIPPED" ? C.info : C.bad,
         }} />
     ),
   },
   {
     field: "supplier_discounted_price", headerName: "Order Value", width: 120, type: "number",
     renderCell: ({ value }) => (
-      <Typography sx={{ fontFamily: "monospace", fontWeight: 600, color: "warning.main", fontSize: 13 }}>{fmt(value)}</Typography>
+      <Typography sx={{ fontFamily: MONO, fontWeight: 500, color: "warning.main", fontSize: 13 }}>{fmt(value)}</Typography>
     ),
   },
   {
     field: "customer_state", headerName: "State", width: 110,
-    renderCell: ({ value }) => <Typography sx={{ fontSize: 12, color: C.gray500 }}>{value || "—"}</Typography>,
+    renderCell: ({ value }) => <Typography sx={{ fontSize: 12, color: C.muted }}>{value || "—"}</Typography>,
   },
 ];
 
@@ -86,7 +86,7 @@ const PAYMENT_COLS = [
   {
     field: "sub_order_no", headerName: "Sub Order No", width: 160,
     renderCell: ({ value }) => (
-      <Typography sx={{ fontFamily: "monospace", fontSize: 11, color: C.blue, fontWeight: 600, bgcolor: C.blueLight, px: 0.75, py: 0.25, borderRadius: 1 }}>
+      <Typography sx={{ fontFamily: MONO, fontSize: 11, color: C.info, fontWeight: 500, bgcolor: C.infoSoft, px: 0.75, py: 0.25, borderRadius: 1 }}>
         {value}
       </Typography>
     ),
@@ -94,27 +94,27 @@ const PAYMENT_COLS = [
   {
     field: "supplier_sku", headerName: "SKU", width: 120,
     renderCell: ({ value }) => value ? (
-      <Chip label={value} size="small" sx={{ fontFamily: "monospace", fontSize: 11, fontWeight: 600, bgcolor: C.orangeLight, color: C.orange }} />
-    ) : <Typography sx={{ color: C.gray300 }}>—</Typography>,
+      <Chip label={value} size="small" sx={{ fontFamily: MONO, fontSize: 11, fontWeight: 500, bgcolor: C.brandSoft, color: C.brand }} />
+    ) : <Typography sx={{ color: C.lineStrong }}>—</Typography>,
   },
   {
     field: "product_name", headerName: "Product", flex: 1, minWidth: 160,
-    renderCell: ({ value }) => <Typography variant="body2" noWrap sx={{ color: C.gray600, fontSize: 12 }}>{value || "—"}</Typography>,
+    renderCell: ({ value }) => <Typography variant="body2" noWrap sx={{ color: C.ink2, fontSize: 12 }}>{value || "—"}</Typography>,
   },
   {
     field: "live_order_status", headerName: "Status", width: 130,
-    renderCell: ({ value }) => <Chip label={value || "—"} size="small" sx={{ fontWeight: 600, fontSize: 11 }} />,
+    renderCell: ({ value }) => <Chip label={value || "—"} size="small" sx={{ fontWeight: 500, fontSize: 11 }} />,
   },
   {
     field: "final_settlement_amount", headerName: "Settlement", width: 120, type: "number",
     renderCell: ({ value }) => {
       const n = Number(value || 0);
-      return <Typography sx={{ fontFamily: "monospace", fontWeight: 700, fontSize: 13, color: n < 0 ? C.red : C.green }}>{fmt(n)}</Typography>;
+      return <Typography sx={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: n < 0 ? C.bad : C.good }}>{fmt(n)}</Typography>;
     },
   },
   {
     field: "total_sale_amount", headerName: "Sale Amount", width: 120, type: "number",
-    renderCell: ({ value }) => <Typography sx={{ fontFamily: "monospace", fontSize: 13 }}>{fmt(value)}</Typography>,
+    renderCell: ({ value }) => <Typography sx={{ fontFamily: MONO, fontSize: 13 }}>{fmt(value)}</Typography>,
   },
 ];
 
@@ -148,10 +148,10 @@ export function MismatchTab() {
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
       {/* Header */}
       <Box>
-        <Typography variant="h6" sx={{ fontWeight: 800, color: C.gray800, mb: 0.5 }}>
+        <Typography variant="h6" sx={{ fontWeight: 600, color: C.ink, mb: 0.5 }}>
           Payment ↔ Order Mismatch
         </Typography>
-        <Typography variant="body2" sx={{ color: C.gray400 }}>
+        <Typography variant="body2" sx={{ color: C.faint }}>
           Identify gaps: orders with no payment record, and payments with no matching order.
         </Typography>
       </Box>
@@ -160,17 +160,17 @@ export function MismatchTab() {
       {data && (
         <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
           <SummaryCard
-            title="Orders Without Payment" color={C.red}
+            title="Orders Without Payment" color={C.bad}
             count={data.orders_no_payment?.count}
             value={data.orders_no_payment?.total_value}
             valueLabel="At-risk value"
-          />
+ />
           <SummaryCard
-            title="Payments Without Order" color={C.amber}
+            title="Payments Without Order" color={C.warn}
             count={data.payments_no_order?.count}
             value={data.payments_no_order?.total_settlement}
             valueLabel="Settlement amount"
-          />
+ />
         </Box>
       )}
 
@@ -193,17 +193,17 @@ export function MismatchTab() {
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
-                <SearchIcon fontSize="small" sx={{ color: "text.disabled" }} />
+                <Icon name="search" size={18} style={{ color: "text.disabled" }} />
               </InputAdornment>
             ),
           }}
-        />
+ />
       </Box>
 
       {/* DataGrid */}
       <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
-        <Box sx={{ p: "10px 20px 8px", borderBottom: `1px solid ${C.border}` }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, color: C.gray800 }}>
+        <Box sx={{ p: "10px 20px 8px", borderBottom: `1px solid ${C.line}` }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: C.ink }}>
             {view === "orders" ? "Orders without Payment" : "Payments without Order"}
             {" — "}{filterLabel}
             {data ? ` — ${data.total.toLocaleString()} total` : ""}
@@ -224,13 +224,13 @@ export function MismatchTab() {
           disableRowSelectionOnClick
           sx={{
             border: 0,
-            borderTop: `1px solid ${C.border}`,
-            "& .MuiDataGrid-columnHeaders": { bgcolor: C.gray50 },
+            borderTop: `1px solid ${C.line}`,
+            "& .MuiDataGrid-columnHeaders": { bgcolor: C.subtle },
             "& .MuiDataGrid-cell": { alignItems: "center" },
             "& .MuiDataGrid-overlayWrapper": { minHeight: 120 },
           }}
           localeText={{ noRowsLabel: "No mismatches found for this period" }}
-        />
+ />
       </Paper>
     </Box>
   );

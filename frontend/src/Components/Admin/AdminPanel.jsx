@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { C, S, btn, SectionHeader, Tag, useIsMobile } from "../../App";
+import { Alert, Badge, Button, C, Card, Field, Icon, Input, R, SectionTitle, Select, Table, Td, Th, confirm, useIsMobile } from "../../ui";
+import { btn } from "../../legacy";
 import { NAV_GROUPS, ALWAYS_VISIBLE_PATHS, ALL_PERMISSIONS } from "../../navConfig";
 
 // The rows an access rule can switch: one per permission — a group whose pages
@@ -28,9 +29,9 @@ function fmtDateTime(iso) {
 // Small labelled read-only attribute tile used in the user detail panel.
 function AttrTile({ label, children }) {
   return (
-    <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 12px" }}>
-      <div style={{ fontSize: 10, fontWeight: 700, color: C.gray400, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 3 }}>{label}</div>
-      <div style={{ fontSize: 13, color: C.gray800, fontWeight: 600 }}>{children}</div>
+    <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md, padding: "8px 12px" }}>
+      <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: 3 }}>{label}</div>
+      <div style={{ fontSize: 13, color: C.ink, fontWeight: 500 }}>{children}</div>
     </div>
   );
 }
@@ -87,15 +88,14 @@ function UserDetailPanel({ user, businesses, onSaved, notify }) {
     finally { setSavingBiz(false); }
   };
 
-  const fld = { ...S.inp, fontSize: 13 };
 
   return (
-    <div style={{ background: C.gray50, border: `1px solid ${C.border}`, borderRadius: 10, padding: 16, margin: "4px 0 8px" }}>
+    <div style={{ background: C.subtle, border: `1px solid ${C.line}`, borderRadius: R.md, padding: 16, margin: "4px 0 8px" }}>
       {/* Attribute tiles */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 16 }}>
         <AttrTile label="User ID">#{user.id}</AttrTile>
-        <AttrTile label="Role"><Tag variant={isAdmin ? "orange" : "blue"}>{user.role}</Tag></AttrTile>
-        <AttrTile label="Status"><Tag variant={user.is_active !== false ? "green" : "red"}>{user.is_active !== false ? "Active" : "Suspended"}</Tag></AttrTile>
+        <AttrTile label="Role"><Badge tone={isAdmin ? "brand" : "info"}>{user.role}</Badge></AttrTile>
+        <AttrTile label="Status"><Badge tone={user.is_active !== false ? "good" : "bad"}>{user.is_active !== false ? "Active" : "Suspended"}</Badge></AttrTile>
         <AttrTile label="Joined">{fmtDateTime(user.date_joined)}</AttrTile>
         <AttrTile label="Last sign-in">{user.last_login ? fmtDateTime(user.last_login) : "Never"}</AttrTile>
         <AttrTile label="Businesses">{isAdmin ? "All (admin)" : (user.business_ids || []).length}</AttrTile>
@@ -103,46 +103,44 @@ function UserDetailPanel({ user, businesses, onSaved, notify }) {
 
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 16 }}>
         {/* Editable profile */}
-        <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: 14 }}>
+        <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md, padding: 14 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: C.gray700, textTransform: "uppercase", letterSpacing: "0.05em" }}>Profile</span>
-            <button onClick={saveProfile} disabled={!profileDirty || savingProfile}
-              style={{ ...btn("primary", "sm"), opacity: profileDirty ? 1 : 0.45 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>Profile</span>
+            <Button onClick={saveProfile} disabled={!profileDirty || savingProfile}
+ variant="primary" size="sm">
               {savingProfile ? "Saving…" : "Save profile"}
-            </button>
+            </Button>
           </div>
-          <label style={{ ...S.label, fontSize: 10 }}>Email</label>
-          <input style={{ ...fld, marginBottom: 8 }} type="email" placeholder="email@example.com"
+          <label className="ui-field__label">Email</label>
+          <Input style={{ marginBottom: 8 }} type="email" placeholder="email@example.com"
             value={profile.email} onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))} />
           <div style={{ display: "flex", gap: 8 }}>
-            <div style={{ flex: 1 }}>
-              <label style={{ ...S.label, fontSize: 10 }}>First name</label>
-              <input style={fld} value={profile.first_name} onChange={(e) => setProfile((p) => ({ ...p, first_name: e.target.value }))} />
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={{ ...S.label, fontSize: 10 }}>Last name</label>
-              <input style={fld} value={profile.last_name} onChange={(e) => setProfile((p) => ({ ...p, last_name: e.target.value }))} />
-            </div>
+            <Field label="First name" style={{ flex: 1 }}>
+              <Input value={profile.first_name} onChange={(e) => setProfile((p) => ({ ...p, first_name: e.target.value }))} />
+            </Field>
+            <Field label="Last name" style={{ flex: 1 }}>
+              <Input value={profile.last_name} onChange={(e) => setProfile((p) => ({ ...p, last_name: e.target.value }))} />
+            </Field>
           </div>
         </div>
 
         {/* Businesses management */}
-        <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, padding: 14 }}>
+        <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md, padding: 14 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: C.gray700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Businesses {!isAdmin && bizSel.size > 0 && <span style={{ color: C.blue }}>· {bizSel.size}</span>}
+            <span style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>
+              Businesses {!isAdmin && bizSel.size > 0 && <span style={{ color: C.info }}>· {bizSel.size}</span>}
             </span>
             {!isAdmin && (
-              <button onClick={saveBiz} disabled={!bizDirty || savingBiz}
-                style={{ ...btn("secondary", "sm"), opacity: bizDirty ? 1 : 0.45 }}>
+              <Button onClick={saveBiz} disabled={!bizDirty || savingBiz}
+ size="sm">
                 {savingBiz ? "Saving…" : "Save businesses"}
-              </button>
+              </Button>
             )}
           </div>
           {isAdmin ? (
-            <p style={{ fontSize: 12, color: C.gray500 }}>Super admins can access <strong>every business</strong> — no assignment needed.</p>
+            <p style={{ fontSize: 12, color: C.muted }}>Super admins can access <strong>every business</strong> — no assignment needed.</p>
           ) : businesses.length === 0 ? (
-            <p style={{ fontSize: 12, color: C.gray400 }}>No businesses exist yet.</p>
+            <p style={{ fontSize: 12, color: C.faint }}>No businesses exist yet.</p>
           ) : (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, maxHeight: 150, overflowY: "auto" }}>
               {businesses.map((b) => {
@@ -150,9 +148,9 @@ function UserDetailPanel({ user, businesses, onSaved, notify }) {
                 return (
                   <label key={b.id} style={{
                     display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer",
-                    fontSize: 12, fontWeight: 600, padding: "4px 10px", borderRadius: 16,
-                    border: `1px solid ${on ? C.blue : C.gray200}`,
-                    background: on ? C.blueLight : C.white, color: on ? C.blue : C.gray600,
+                    fontSize: 12, fontWeight: 500, padding: "4px 10px", borderRadius: R.lg,
+                    border: `1px solid ${on ? C.info : C.line}`,
+                    background: on ? C.infoSoft : C.surface, color: on ? C.info : C.ink2,
                   }}>
                     <input type="checkbox" checked={on} onChange={() => toggleBiz(b.id)} />
                     {b.name}
@@ -171,14 +169,9 @@ function Banner({ error, notice }) {
   if (!error && !notice) return null;
   const isErr = !!error;
   return (
-    <div style={{
-      fontSize: 13, marginBottom: 14, padding: "9px 13px", borderRadius: 8,
-      color: isErr ? C.red : C.green,
-      background: isErr ? C.redLight : C.greenLight,
-      border: `1px solid ${isErr ? C.redBorder : C.greenBorder}`,
-    }}>
+    <Alert tone={isErr ? "bad" : "good"} style={{ marginBottom: 14 }}>
       {error || notice}
-    </div>
+    </Alert>
   );
 }
 
@@ -257,7 +250,7 @@ function BusinessesSection({ users, onChanged, notify }) {
   };
 
   const handleRemoveMember = async (m) => {
-    if (!window.confirm(`Remove ${m.user.username} from ${selected.name}?`)) return;
+    if (!(await confirm(`Remove ${m.user.username} from ${selected.name}?`))) return;
     try {
       await removeMember(selected.id, m.id);
       notify({ notice: "Member removed." });
@@ -278,87 +271,86 @@ function BusinessesSection({ users, onChanged, notify }) {
       {/* minWidth: 0 — without it a grid item sizes to its content's
           min-content width, so the table inside widens the whole page
           instead of scrolling within its own wrapper. */}
-      <div style={{ ...S.card, minWidth: 0 }}>
-        <SectionHeader title="Businesses" count={businesses.length} />
+      <Card style={{ minWidth: 0 }}>
+        <SectionTitle count={businesses.length}>Businesses</SectionTitle>
         <form onSubmit={handleCreate} style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-          <input style={{ ...S.inp, flex: 1 }} placeholder="New business name"
+          <Input style={{ flex: 1 }} placeholder="New business name"
             value={newName} onChange={(e) => setNewName(e.target.value)} />
-          <button type="submit" disabled={busy} style={btn("primary", "md")}>+ Add</button>
+          <Button icon="add" type="submit" disabled={busy} variant="primary">Add</Button>
         </form>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+
+          <Table>
             <thead>
               <tr>
-                <th style={S.th}>Name</th>
-                <th style={S.th}>Status</th>
-                <th style={{ ...S.th, textAlign: "right" }}>Actions</th>
+                <th>Name</th>
+                <th>Status</th>
+                <Th num>Actions</Th>
               </tr>
             </thead>
             <tbody>
               {businesses.map((b) => (
                 <tr key={b.id}
-                  style={{ background: selected?.id === b.id ? C.orangeLight : C.white, cursor: "pointer" }}
+ style={{ background: selected?.id === b.id ? C.brandSoft : C.surface, cursor: "pointer" }}
                   onClick={() => loadMembers(b)}>
-                  <td style={S.td}><strong>{b.name}</strong></td>
-                  <td style={S.td}>
-                    <Tag variant={b.is_active ? "green" : "gray"}>{b.is_active ? "Active" : "Inactive"}</Tag>
+                  <td><strong>{b.name}</strong></td>
+                  <td>
+                    <Badge tone={b.is_active ? "good" : "neutral"}>{b.is_active ? "Active" : "Inactive"}</Badge>
                   </td>
-                  <td style={{ ...S.td, textAlign: "right", whiteSpace: "nowrap" }}>
-                    <button onClick={(e) => { e.stopPropagation(); handleRename(b); }} style={{ ...btn("ghost", "sm"), marginRight: 6 }}>Rename</button>
-                    <button onClick={(e) => { e.stopPropagation(); handleToggleActive(b); }} style={btn(b.is_active ? "danger" : "success", "sm")}>
+                  <Td num>
+                    <Button onClick={(e) => { e.stopPropagation(); handleRename(b); }} size="sm" style={{ marginRight: 6 }}>Rename</Button>
+                    <Button onClick={(e) => { e.stopPropagation(); handleToggleActive(b); }} variant={b.is_active ? "danger" : "primary"} size="sm">
                       {b.is_active ? "Deactivate" : "Activate"}
-                    </button>
-                  </td>
+                    </Button>
+                  </Td>
                 </tr>
               ))}
               {businesses.length === 0 && (
-                <tr><td colSpan={3} style={{ ...S.td, textAlign: "center", padding: 30, color: C.gray400 }}>No businesses yet</td></tr>
+                <tr><Td colSpan={3} muted style={{ textAlign: "center" }}>No businesses yet</Td></tr>
               )}
             </tbody>
-          </table>
-        </div>
-      </div>
+          </Table>
+
+      </Card>
 
       {selected && (
-        <div style={S.card}>
-          <SectionHeader title={`Members · ${selected.name}`} count={members.length}
-            actions={<button onClick={() => setSelected(null)} style={btn("ghost", "sm")}>Close</button>} />
+        <Card>
+          <SectionTitle count={members.length} actions={<button onClick={() => setSelected(null)} style={btn("ghost", "sm")}>Close</button>}>{`Members · ${selected.name}`}</SectionTitle>
           <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-            <select style={{ ...S.inp, flex: 1 }} value={addUserId} onChange={(e) => setAddUserId(e.target.value)}>
+            <Select style={{ flex: 1 }} value={addUserId} onChange={(e) => setAddUserId(e.target.value)}>
               <option value="">Select user to add…</option>
               {assignable.map((u) => (
                 <option key={u.id} value={u.id}>{u.username} ({u.role === "super_admin" ? "admin" : "user"})</option>
               ))}
-            </select>
-            <button onClick={handleAddMember} disabled={!addUserId} style={btn("secondary", "md")}>Add member</button>
+            </Select>
+            <Button onClick={handleAddMember} disabled={!addUserId} >Add member</Button>
           </div>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <Table>
             <thead>
               <tr>
-                <th style={S.th}>User</th>
-                <th style={S.th}>Role</th>
-                <th style={{ ...S.th, textAlign: "right" }}></th>
+                <th>User</th>
+                <th>Role</th>
+                <Th num></Th>
               </tr>
             </thead>
             <tbody>
               {members.map((m) => (
                 <tr key={m.id}>
-                  <td style={S.td}>{m.user.username}</td>
-                  <td style={S.td}><Tag variant={m.user.role === "super_admin" ? "orange" : "blue"}>{m.user.role}</Tag></td>
-                  <td style={{ ...S.td, textAlign: "right" }}>
-                    <button onClick={() => handleRemoveMember(m)} style={btn("danger", "sm")}>Remove</button>
-                  </td>
+                  <td>{m.user.username}</td>
+                  <td><Badge tone={m.user.role === "super_admin" ? "brand" : "info"}>{m.user.role}</Badge></td>
+                  <Td num>
+                    <Button onClick={() => handleRemoveMember(m)} variant="danger" size="sm">Remove</Button>
+                  </Td>
                 </tr>
               ))}
               {members.length === 0 && (
-                <tr><td colSpan={3} style={{ ...S.td, textAlign: "center", padding: 20, color: C.gray400 }}>No members</td></tr>
+                <tr><Td colSpan={3} muted style={{ textAlign: "center" }}>No members</Td></tr>
               )}
             </tbody>
-          </table>
-          <p style={{ fontSize: 11, color: C.gray400, marginTop: 10 }}>
+          </Table>
+          <p style={{ fontSize: 11, color: C.faint, marginTop: 10 }}>
             Super admins can access every business regardless of membership.
           </p>
-        </div>
+        </Card>
       )}
     </div>
   );
@@ -424,7 +416,7 @@ function UsersSection({ businesses, onChanged, notify, currentUserId }) {
 
   const handleToggleRole = async (u) => {
     const newRole = u.role === "super_admin" ? "business_user" : "super_admin";
-    if (!window.confirm(`Change ${u.username}'s role to ${newRole}?`)) return;
+    if (!(await confirm(`Change ${u.username}'s role to ${newRole}?`))) return;
     try {
       await updateUser(u.id, { role: newRole });
       notify({ notice: "Role updated." });
@@ -434,7 +426,7 @@ function UsersSection({ businesses, onChanged, notify, currentUserId }) {
   };
 
   const handleDelete = async (u) => {
-    if (!window.confirm(`Delete user ${u.username}? This cannot be undone.`)) return;
+    if (!(await confirm(`Delete user ${u.username}? This cannot be undone.`))) return;
     try {
       await deleteUser(u.id);
       notify({ notice: "User deleted." });
@@ -446,9 +438,9 @@ function UsersSection({ businesses, onChanged, notify, currentUserId }) {
   const handleToggleActive = async (u) => {
     const suspend = u.is_active !== false;
     const verb = suspend ? "Suspend" : "Reactivate";
-    if (suspend && !window.confirm(
+    if (suspend && !(await confirm(
       `Suspend ${u.username}? They will be signed out immediately and cannot log in until reactivated.`
-    )) return;
+    ))) return;
     try {
       await updateUser(u.id, { is_active: !suspend });
       notify({ notice: `${u.username} ${suspend ? "suspended" : "reactivated"}.` });
@@ -458,30 +450,30 @@ function UsersSection({ businesses, onChanged, notify, currentUserId }) {
   };
 
   return (
-    <div style={S.card}>
-      <SectionHeader title="Users" count={users.length} />
+    <Card>
+      <SectionTitle count={users.length}>Users</SectionTitle>
       <form onSubmit={handleCreate} style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <input style={{ ...S.inp, flex: "1 1 160px" }} placeholder="Username"
+          <Input style={{ flex: "1 1 160px" }} placeholder="Username"
             value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))} />
-          <input style={{ ...S.inp, flex: "1 1 160px" }} type="password" placeholder="Password"
+          <Input style={{ flex: "1 1 160px" }} type="password" placeholder="Password"
             value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
-          <select style={{ ...S.inp, flex: "0 0 160px" }} value={form.role}
+          <Select style={{ flex: "0 0 160px" }} value={form.role}
             onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
             <option value="business_user">Business user</option>
             <option value="super_admin">Super admin</option>
-          </select>
-          <button type="submit" disabled={busy} style={btn("primary", "md")}>+ Create user</button>
+          </Select>
+          <Button icon="add" type="submit" disabled={busy} variant="primary">Create user</Button>
         </div>
 
         {/* Assign businesses at creation (business users only — admins see all). */}
         {form.role === "business_user" && (
-          <div style={{ marginTop: 10, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", background: C.gray50 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: C.gray600, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
-              Assign businesses to manage {assignBiz.size > 0 && <span style={{ color: C.blue }}>· {assignBiz.size} selected</span>}
+          <div style={{ marginTop: 10, border: `1px solid ${C.line}`, borderRadius: R.md, padding: "10px 12px", background: C.subtle }}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: C.ink2, marginBottom: 8 }}>
+              Assign businesses to manage {assignBiz.size > 0 && <span style={{ color: C.info }}>· {assignBiz.size} selected</span>}
             </div>
             {businesses.length === 0 ? (
-              <span style={{ fontSize: 12, color: C.gray400 }}>No businesses yet — create one first, or assign later.</span>
+              <span style={{ fontSize: 12, color: C.faint }}>No businesses yet — create one first, or assign later.</span>
             ) : (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 {businesses.map((b) => {
@@ -489,9 +481,9 @@ function UsersSection({ businesses, onChanged, notify, currentUserId }) {
                   return (
                     <label key={b.id} style={{
                       display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer",
-                      fontSize: 12, fontWeight: 600, padding: "4px 10px", borderRadius: 16,
-                      border: `1px solid ${on ? C.blue : C.gray200}`,
-                      background: on ? C.blueLight : C.white, color: on ? C.blue : C.gray600,
+                      fontSize: 12, fontWeight: 500, padding: "4px 10px", borderRadius: R.lg,
+                      border: `1px solid ${on ? C.info : C.line}`,
+                      background: on ? C.infoSoft : C.surface, color: on ? C.info : C.ink2,
                     }}>
                       <input type="checkbox" checked={on} onChange={() => toggleAssignBiz(b.id)} />
                       {b.name}
@@ -503,15 +495,15 @@ function UsersSection({ businesses, onChanged, notify, currentUserId }) {
           </div>
         )}
       </form>
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+
+        <Table>
           <thead>
             <tr>
-              <th style={S.th}>Username</th>
-              <th style={S.th}>Role</th>
-              <th style={S.th}>Status</th>
-              <th style={S.th}>Businesses</th>
-              <th style={{ ...S.th, textAlign: "right" }}>Actions</th>
+              <th>Username</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Businesses</th>
+              <Th num>Actions</Th>
             </tr>
           </thead>
           <tbody>
@@ -521,44 +513,44 @@ function UsersSection({ businesses, onChanged, notify, currentUserId }) {
               const expanded = expandedId === u.id;
               return (
               <React.Fragment key={u.id}>
-              <tr style={{ opacity: active ? 1 : 0.6, background: expanded ? C.orangeLight : undefined }}>
-                <td style={S.td}>
+              <tr style={{ opacity: active ? 1 : 0.6, background: expanded ? C.brandSoft : undefined }}>
+                <td>
                   <button onClick={() => setExpandedId(expanded ? null : u.id)}
-                    style={{ background: "none", border: "none", cursor: "pointer", color: C.gray400, fontSize: 11, marginRight: 6, padding: 0 }}
-                    title={expanded ? "Collapse" : "Show details"}>{expanded ? "▼" : "▶"}</button>
+                    style={{ background: "none", border: "none", cursor: "pointer", color: C.faint, fontSize: 11, marginRight: 6, padding: 0 }}
+                    title={expanded ? "Collapse" : "Show details"}>{<Icon name={expanded ? "down" : "right"} size={16} />}</button>
                   <strong>{u.username}</strong>
-                  {isSelf && <span style={{ marginLeft: 6, fontSize: 10, color: C.gray400 }}>(you)</span>}
+                  {isSelf && <span style={{ marginLeft: 6, fontSize: 11, color: C.faint }}>(you)</span>}
                 </td>
-                <td style={S.td}><Tag variant={u.role === "super_admin" ? "orange" : "blue"}>{u.role}</Tag></td>
-                <td style={S.td}><Tag variant={active ? "green" : "red"}>{active ? "Active" : "Suspended"}</Tag></td>
-                <td style={S.td}>
+                <td><Badge tone={u.role === "super_admin" ? "brand" : "info"}>{u.role}</Badge></td>
+                <td><Badge tone={active ? "good" : "bad"}>{active ? "Active" : "Suspended"}</Badge></td>
+                <td>
                   {u.role === "super_admin"
-                    ? <span style={{ fontSize: 12, color: C.gray400 }}>all</span>
+                    ? <span style={{ fontSize: 12, color: C.faint }}>all</span>
                     : (u.business_ids || []).length
-                      ? (u.business_ids || []).map((id) => <span key={id} style={{ marginRight: 4 }}><Tag variant="gray">{bizName[id] || `#${id}`}</Tag></span>)
-                      : <span style={{ fontSize: 12, color: C.gray400 }}>—</span>}
+                      ? (u.business_ids || []).map((id) => <span key={id} style={{ marginRight: 4 }}><Badge>{bizName[id] || `#${id}`}</Badge></span>)
+                      : <span style={{ fontSize: 12, color: C.faint }}>—</span>}
                 </td>
-                <td style={{ ...S.td, textAlign: "right", whiteSpace: "nowrap" }}>
-                  <button onClick={() => setExpandedId(expanded ? null : u.id)}
-                    style={{ ...btn(expanded ? "secondary" : "ghost", "sm"), marginRight: 6 }}>
+                <Td num>
+                  <Button onClick={() => setExpandedId(expanded ? null : u.id)}
+ variant={expanded ? "secondary" : "secondary"} size="sm" style={{ marginRight: 6 }}>
                     {expanded ? "Close" : "Manage"}
-                  </button>
-                  <button onClick={() => handleResetPassword(u)} style={{ ...btn("ghost", "sm"), marginRight: 6 }}>Reset PW</button>
-                  <button onClick={() => handleToggleRole(u)} style={{ ...btn("ghost", "sm"), marginRight: 6 }}>
+                  </Button>
+                  <Button onClick={() => handleResetPassword(u)} size="sm" style={{ marginRight: 6 }}>Reset PW</Button>
+                  <Button onClick={() => handleToggleRole(u)} size="sm" style={{ marginRight: 6 }}>
                     {u.role === "super_admin" ? "Make user" : "Make admin"}
-                  </button>
-                  <button onClick={() => handleToggleActive(u)} disabled={isSelf}
-                    style={{ ...btn(active ? "ghost" : "success", "sm"), marginRight: 6, opacity: isSelf ? 0.4 : 1 }}
+                  </Button>
+                  <Button onClick={() => handleToggleActive(u)} disabled={isSelf}
+ variant={active ? "secondary" : "primary"} size="sm" style={{ marginRight: 6 }}
                     title={isSelf ? "You cannot suspend your own account" : undefined}>
                     {active ? "Suspend" : "Activate"}
-                  </button>
-                  <button onClick={() => handleDelete(u)} disabled={isSelf}
-                    style={{ ...btn("danger", "sm"), opacity: isSelf ? 0.4 : 1 }}>Delete</button>
-                </td>
+                  </Button>
+                  <Button onClick={() => handleDelete(u)} disabled={isSelf}
+ variant="danger" size="sm">Delete</Button>
+                </Td>
               </tr>
               {expanded && (
                 <tr>
-                  <td colSpan={5} style={{ padding: "0 8px", background: C.white }}>
+                  <td colSpan={5}>
                     <UserDetailPanel user={u} businesses={businesses}
                       notify={notify}
                       onSaved={async () => { await load(); onChanged(); }} />
@@ -569,9 +561,9 @@ function UsersSection({ businesses, onChanged, notify, currentUserId }) {
               );
             })}
           </tbody>
-        </table>
-      </div>
-    </div>
+        </Table>
+
+    </Card>
   );
 }
 
@@ -604,23 +596,23 @@ function TargetRow({ label, sub, configured, count, active, onClick }) {
       onClick={onClick}
       style={{
         display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left",
-        padding: "9px 11px", borderRadius: 9, cursor: "pointer", minWidth: 0,
-        border: `1px solid ${active ? C.orange : C.border}`,
-        background: active ? C.orangeLight : C.white,
-        fontFamily: "inherit", marginBottom: 6,
+        padding: "9px 11px", borderRadius: R.md, cursor: "pointer", minWidth: 0,
+        border: `1px solid ${active ? C.brand : C.line}`,
+        background: active ? C.brandSoft : C.surface,
+        marginBottom: 6,
       }}
-    >
+ >
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{
-          display: "block", fontSize: 13, fontWeight: 700,
-          color: active ? C.orange : C.gray800,
+          display: "block", fontSize: 13, fontWeight: 600,
+          color: active ? C.brand : C.ink,
           overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
         }}>
           {label}
         </span>
         {sub && (
           <span style={{
-            display: "block", fontSize: 11, color: C.gray400, marginTop: 1,
+            display: "block", fontSize: 11, color: C.faint, marginTop: 1,
             overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
           }}>
             {sub}
@@ -628,8 +620,8 @@ function TargetRow({ label, sub, configured, count, active, onClick }) {
         )}
       </span>
       {configured
-        ? <Tag color="orange">{count} areas</Tag>
-        : <span style={{ fontSize: 10, color: C.gray400, fontWeight: 700, flexShrink: 0 }}>INHERITS</span>}
+        ? <Badge color="orange">{count} areas</Badge>
+        : <span style={{ fontSize: 11, color: C.faint, fontWeight: 600, flexShrink: 0 }}>INHERITS</span>}
     </button>
   );
 }
@@ -732,7 +724,7 @@ function AccessSection({ notify }) {
   }, [data, scope, query]);
 
   if (!data) {
-    return <div style={{ ...S.card, fontSize: 13, color: C.gray500 }}>Loading access rules…</div>;
+    return <Card style={{ fontSize: 13, color: C.muted }}>Loading access rules…</Card>;
   }
 
   const restrictedBusinesses = data.businesses.filter((b) => b.configured).length;
@@ -742,12 +734,9 @@ function AccessSection({ notify }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
 
       {/* Scope picker + what's configured right now */}
-      <div style={S.card}>
-        <SectionHeader
-          title="Access Control"
-          count={data.global.configured ? "custom default" : "open by default"}
-        />
-        <p style={{ fontSize: 12, color: C.gray500, marginBottom: 14, lineHeight: 1.6 }}>
+      <Card>
+        <SectionTitle count={data.global.configured ? "custom default" : "open by default"}>Access Control</SectionTitle>
+        <p style={{ fontSize: 12, color: C.muted, marginBottom: 14, lineHeight: 1.6 }}>
           Choose which areas of the app each business and each user can reach.
           The most specific rule wins: <strong>a user's own rule</strong> beats
           <strong> their business's rule</strong>, which beats
@@ -763,33 +752,30 @@ function AccessSection({ notify }) {
                 : sc.id === "user" ? restrictedUsers
                   : null;
             return (
-              <button
+              <Button
                 key={sc.id}
                 onClick={() => { setScope(sc.id); setTargetId(null); setQuery(""); }}
                 title={sc.hint}
-                style={{
-                  ...btn(active ? "primary" : "ghost", "md"),
-                  display: "flex", alignItems: "center", gap: 7,
-                }}
-              >
+ variant={active ? "primary" : "secondary"}
+ >
                 {sc.label}
                 {badge ? (
                   <span style={{
-                    fontSize: 10, fontWeight: 800, padding: "1px 6px", borderRadius: 99,
-                    background: active ? "rgba(255,255,255,0.25)" : C.orangeLight,
-                    color: active ? "#fff" : C.orange,
+                    fontSize: 11, fontWeight: 600, padding: "1px 6px", borderRadius: R.full,
+                    background: active ? "rgba(255,255,255,0.25)" : C.brandSoft,
+                    color: active ? C.onBrand : C.brand,
                   }}>
                     {badge} restricted
                   </span>
                 ) : null}
-              </button>
+              </Button>
             );
           })}
         </div>
-        <p style={{ fontSize: 11.5, color: C.gray400, marginTop: 10 }}>
+        <p style={{ fontSize: 12, color: C.faint, marginTop: 10 }}>
           {SCOPES.find((sc) => sc.id === scope)?.hint}
         </p>
-      </div>
+      </Card>
 
       <div style={{
         display: "grid",
@@ -798,19 +784,19 @@ function AccessSection({ notify }) {
       }}>
         {/* Target picker */}
         {scope !== "global" && (
-          <div style={{ ...S.card, minWidth: 0 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: C.gray600, letterSpacing: "0.07em", textTransform: "uppercase", marginBottom: 10 }}>
+          <Card style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: C.ink2, marginBottom: 10 }}>
               {scope === "business" ? "Select a business" : "Select a user"}
             </div>
-            <input
+            <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={scope === "business" ? "Search businesses…" : "Search users…"}
-              style={{ ...S.inp, marginBottom: 10, fontSize: 12 }}
-            />
+ size="sm" style={{ marginBottom: 10 }}
+ />
             <div style={{ maxHeight: 420, overflowY: "auto", margin: "0 -2px", padding: "0 2px" }}>
               {targets.length === 0 && (
-                <p style={{ fontSize: 12, color: C.gray400 }}>Nothing matches that search.</p>
+                <p style={{ fontSize: 12, color: C.faint }}>Nothing matches that search.</p>
               )}
               {targets.map((t) => (
                 <TargetRow
@@ -830,21 +816,21 @@ function AccessSection({ notify }) {
                   count={(t.visible_paths || []).length}
                   active={t.id === targetId}
                   onClick={() => setTargetId(t.id)}
-                />
+ />
               ))}
             </div>
-          </div>
+          </Card>
         )}
 
         {/* Area matrix */}
-        <div style={{ ...S.card, minWidth: 0 }}>
+        <Card style={{ minWidth: 0 }}>
           {targetIsSuperAdmin ? (
             <div style={{ padding: "26px 4px", textAlign: "center" }}>
-              <div style={{ fontSize: 26, marginBottom: 8 }}>🛡️</div>
-              <p style={{ fontSize: 14, fontWeight: 700, color: C.gray800, marginBottom: 6 }}>
+              <Icon name="shield" size={28} style={{ marginBottom: 8, marginInline: "auto" }} />
+              <p style={{ fontSize: 14, fontWeight: 600, color: C.ink, marginBottom: 6 }}>
                 {targetLabel} is a super admin
               </p>
-              <p style={{ fontSize: 12.5, color: C.gray500, lineHeight: 1.6, maxWidth: 380, margin: "0 auto" }}>
+              <p style={{ fontSize: 13, color: C.muted, lineHeight: 1.6, maxWidth: 380, margin: "0 auto" }}>
                 Super admins are never restricted — they manage these rules, so limiting
                 one could lock them out of the screen needed to undo it. To restrict this
                 person, change their role to Business User under <strong>Users</strong> first.
@@ -852,35 +838,31 @@ function AccessSection({ notify }) {
             </div>
           ) : needsTarget ? (
             <div style={{ padding: "26px 4px", textAlign: "center" }}>
-              <div style={{ fontSize: 26, marginBottom: 8 }}>{scope === "business" ? "🏢" : "👤"}</div>
-              <p style={{ fontSize: 13, color: C.gray500 }}>
+              <div style={{ fontSize: 24, marginBottom: 8 }}>{scope === "business" ? "" : ""}</div>
+              <p style={{ fontSize: 13, color: C.muted }}>
                 Pick {scope === "business" ? "a business" : "a user"} to set what they can see.
               </p>
             </div>
           ) : (
             <>
-              <SectionHeader
-                title={`Areas for ${targetLabel}`}
-                count={`${selected.size}/${ALL_NAV_PATHS.length}`}
-                actions={
+              <SectionTitle count={`${selected.size}/${ALL_NAV_PATHS.length}`} actions={
                   <button
                     onClick={() => save([...selected])}
                     disabled={busy || !dirty}
                     style={btn(dirty ? "primary" : "ghost", "sm")}
-                  >
+ >
                     {busy ? "Saving…" : dirty ? "Save changes" : "Saved"}
                   </button>
-                }
-              />
+                }>{`Areas for ${targetLabel}`}</SectionTitle>
 
               {/* Where this target's access comes from right now */}
               <div style={{
                 display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
-                padding: "8px 11px", borderRadius: 9, marginBottom: 12,
-                background: currentRule?.configured ? C.orangeLight : C.gray50,
-                border: `1px solid ${currentRule?.configured ? C.orangeBorder : C.border}`,
+                padding: "8px 11px", borderRadius: R.md, marginBottom: 12,
+                background: currentRule?.configured ? C.brandSoft : C.subtle,
+                border: `1px solid ${currentRule?.configured ? C.brandLine : C.line}`,
               }}>
-                <span style={{ fontSize: 12, color: C.gray700, fontWeight: 600 }}>
+                <span style={{ fontSize: 12, color: C.ink2, fontWeight: 500 }}>
                   {currentRule?.configured
                     ? `Custom rule active — ${(currentRule.visible_paths || []).length} area(s).`
                     : scope === "global"
@@ -890,37 +872,37 @@ function AccessSection({ notify }) {
                         : "No rule — this user follows their business, then the default."}
                 </span>
                 {currentRule?.configured && (
-                  <button
-                    onClick={() => {
-                      if (!window.confirm(
+                  <Button
+                    onClick={async () => {
+                      if (!(await confirm(
                         scope === "global"
                           ? "Clear the default so everyone sees every area again?"
                           : `Clear this rule? ${targetLabel} will fall back to the next level.`
-                      )) return;
+                      ))) return;
                       save([]);
                     }}
                     disabled={busy}
-                    style={{ ...btn("ghost", "sm"), padding: "3px 10px" }}
-                  >
+ size="sm"
+ >
                     Clear rule
-                  </button>
+                  </Button>
                 )}
               </div>
 
               {/* Presets */}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: C.gray400, alignSelf: "center", marginRight: 2 }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: C.faint, alignSelf: "center", marginRight: 2 }}>
                   QUICK SET
                 </span>
                 {PRESETS.map((preset) => (
-                  <button key={preset.label} onClick={() => apply(preset.paths())}
-                    style={{ ...btn("ghost", "sm"), padding: "3px 10px" }}>
+                  <Button key={preset.label} onClick={() => apply(preset.paths())}
+ size="sm">
                     {preset.label}
-                  </button>
+                  </Button>
                 ))}
-                <button onClick={() => apply([])} style={{ ...btn("ghost", "sm"), padding: "3px 10px" }}>
+                <Button onClick={() => apply([])} size="sm">
                   Clear all
-                </button>
+                </Button>
               </div>
 
               <div style={{
@@ -933,16 +915,16 @@ function AccessSection({ notify }) {
                   const paths = rows.map((i) => i.path);
                   const onCount = paths.filter((p) => selected.has(p)).length;
                   return (
-                    <div key={group.label} style={{ border: `1px solid ${C.border}`, borderRadius: 10, padding: "11px 13px", minWidth: 0 }}>
+                    <div key={group.label} style={{ border: `1px solid ${C.line}`, borderRadius: R.md, padding: "11px 13px", minWidth: 0 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 9 }}>
                         <span style={{ width: 8, height: 8, borderRadius: "50%", background: group.color, flexShrink: 0 }} />
-                        <span style={{ fontSize: 11, fontWeight: 800, color: C.gray600, letterSpacing: "0.07em", textTransform: "uppercase", flex: 1, minWidth: 0 }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: C.ink2, flex: 1, minWidth: 0 }}>
                           {group.label}
                         </span>
                         <button
                           onClick={() => toggleGroup(group)}
-                          style={{ background: "none", border: "none", cursor: "pointer", fontSize: 10, fontWeight: 800, color: C.gray400, fontFamily: "inherit", padding: 0 }}
-                        >
+                          style={{ background: "none", border: "none", cursor: "pointer", fontSize: 11, fontWeight: 600, color: C.faint, padding: 0 }}
+ >
                           {onCount === paths.length ? "NONE" : "ALL"}
                         </button>
                       </div>
@@ -955,20 +937,20 @@ function AccessSection({ notify }) {
                               title={locked ? "Only super admins can reach this, and they are never restricted" : undefined}
                               style={{
                                 display: "flex", alignItems: "center", gap: 9, minWidth: 0,
-                                fontSize: 13, color: C.gray700, cursor: "pointer",
-                                padding: "3px 5px", borderRadius: 7,
+                                fontSize: 13, color: C.ink2, cursor: "pointer",
+                                padding: "3px 5px", borderRadius: R.sm,
                               }}
-                            >
+ >
                               <input
                                 type="checkbox"
                                 checked={selected.has(item.path)}
                                 onChange={() => toggle(item.path)}
-                              />
+ />
                               <span style={{ fontSize: 14, width: 18, textAlign: "center", flexShrink: 0 }}>{item.icon}</span>
                               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                 {item.label}
                               </span>
-                              {locked && <span style={{ fontSize: 10, color: C.gray400, flexShrink: 0 }}>🔒</span>}
+                              {locked && <Icon name="lock" size={15} style={{ color: C.faint }} />}
                             </label>
                           );
                         })}
@@ -978,14 +960,14 @@ function AccessSection({ notify }) {
                 })}
               </div>
 
-              <p style={{ fontSize: 11.5, color: C.gray400, marginTop: 14, lineHeight: 1.6 }}>
+              <p style={{ fontSize: 12, color: C.faint, marginTop: 14, lineHeight: 1.6 }}>
                 Unchecking everything and saving clears the rule rather than hiding
                 everything — use it to hand access back to the level above.
                 Rules apply to business users; super admins are never restricted.
               </p>
             </>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );
@@ -1021,22 +1003,22 @@ export default function AdminPanel() {
 
   if (!isSuperAdmin) {
     return (
-      <div style={{ ...S.card, maxWidth: 480 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 700, color: C.gray800, marginBottom: 8 }}>Admin Panel</h2>
-        <p style={{ fontSize: 13, color: C.gray500 }}>You need super-admin access to view this page.</p>
-      </div>
+      <Card style={{ maxWidth: 480 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 600, color: C.ink, marginBottom: 8 }}>Admin Panel</h2>
+        <p style={{ fontSize: 13, color: C.muted }}>You need super-admin access to view this page.</p>
+      </Card>
     );
   }
 
   const TabBtn = ({ id, label }) => (
-    <button onClick={() => setTab(id)}
-      style={{ ...btn(tab === id ? "primary" : "ghost", "md") }}>{label}</button>
+    <Button onClick={() => setTab(id)}
+ variant={tab === id ? "primary" : "secondary"}>{label}</Button>
   );
 
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18, flexWrap: "wrap" }}>
-        <h1 style={{ fontSize: 20, fontWeight: 800, color: C.gray900 }}>Admin Panel</h1>
+        <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Admin Panel</h1>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <TabBtn id="businesses" label="Businesses & Members" />
           <TabBtn id="users" label="Users" />

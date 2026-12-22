@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Badge, Button, C, Card, EmptyState, ErrorState, Loading, R, Table, Td, fmt } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { useNavigate } from 'react-router-dom';
-import CircularProgress from '@mui/material/CircularProgress';
-import { API, C, S, fmt } from '../../shared';
 import { useBusiness } from '../../contexts/BusinessContext';
 import { useDateFilter } from '../../contexts/DateFilterContext';
 import { AppBarChart } from '../Charts/AppBarChart';
 import { AppLineChart } from '../Charts/AppLineChart';
 import { AppPieChart } from '../Charts/AppPieChart';
 import { FlipkartDeepDive } from './FlipkartDeepDive';
-import { EmptyState, ErrorNote, FLIPKART_COLOR, HIDDEN_AMOUNT, ORDER_STATUS_META, useFlipkartApi } from './FlipkartShared';
+import { HIDDEN_AMOUNT, ORDER_STATUS_META, useFlipkartApi } from "./FlipkartShared";
 
 /*
  * Flipkart overview — laid out exactly like the Meesho one: an Overview tab (net
@@ -70,18 +70,18 @@ function metricsOf(d, days) {
 }
 
 function ReasonList({ rows, empty }) {
-  if (!rows.length) return <p style={{ fontSize: 12, color: C.gray400 }}>{empty}</p>;
+  if (!rows.length) return <p style={{ fontSize: 12, color: C.faint }}>{empty}</p>;
   const max = Math.max(...rows.map((r) => r.count));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {rows.map((r) => (
         <div key={r.reason}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
-            <span style={{ color: C.gray700, overflowWrap: 'anywhere' }}>{r.reason}</span>
-            <span style={{ fontFamily: 'monospace', fontWeight: 700, color: C.gray600 }}>{r.count}</span>
+            <span style={{ color: C.ink2, overflowWrap: 'anywhere' }}>{r.reason}</span>
+            <span style={{ fontWeight: 600, color: C.ink2 }}>{r.count}</span>
           </div>
-          <div style={{ height: 5, borderRadius: 3, background: C.gray100 }}>
-            <div style={{ height: 5, borderRadius: 3, width: `${(r.count / max) * 100}%`, background: C.gray400 }} />
+          <div style={{ height: 5, borderRadius: 3, background: C.sunken }}>
+            <div style={{ height: 5, borderRadius: 3, width: `${(r.count / max) * 100}%`, background: C.faint }} />
           </div>
         </div>
       ))}
@@ -121,26 +121,19 @@ export function FlipkartOverviewPanel({ parts }) {
 
   if (loading && !data) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}>
-        <CircularProgress style={{ color: FLIPKART_COLOR }} />
-      </div>
+      <Loading />
     );
   }
-  if (error) return <ErrorNote message={error} />;
+  if (error) return <ErrorState message={error} />;
   if (!data) return null;
   if (!data.has_data) {
     return (
-      <EmptyState title={`No Flipkart data for ${businessName} yet`}>
-        Upload the Flipkart Settlement Report and the Orders report from Upload Data and the Flipkart overview for {businessName} appears here.
-        <br />
-        <button
-          type="button"
-          onClick={() => navigate('/upload')}
-          style={{ marginTop: 16, padding: '9px 20px', borderRadius: 10, border: 'none', background: FLIPKART_COLOR, color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
-        >
-          Go to Upload Data
-        </button>
-      </EmptyState>
+      <Card>
+        <EmptyState icon="cart" title={`No Flipkart data for ${businessName} yet`}
+          action={<Button variant="primary" onClick={() => navigate('/upload')}>Go to Upload data</Button>}>
+          Upload the Settlement Report and the Orders report, and {businessName}'s Flipkart overview appears here.
+        </EmptyState>
+      </Card>
     );
   }
 
@@ -158,33 +151,33 @@ export function FlipkartOverviewPanel({ parts }) {
 
   // ── Deductions: what came off the sale on the way to the bank ─────────────
   const deductions = [
-    { label: 'Marketplace fee', value: pay.marketplace_fee, color: '#D97706' },
-    { label: 'Taxes (GST on sale)', value: pay.taxes, color: '#64748B' },
-    { label: 'GST on marketplace fees', value: pay.gst_on_mp_fees, color: '#64748B' },
-    { label: 'TCS', value: pay.tcs, color: '#64748B' },
-    { label: 'TDS', value: pay.tds, color: '#64748B' },
-    { label: 'Protection fund', value: pay.protection_fund, color: '#D97706' },
-    { label: 'Refunds', value: pay.refund, color: C.red },
-    { label: 'Offer adjustments', value: pay.offer_adjustments, color: C.red },
+    { label: 'Marketplace fee', value: pay.marketplace_fee, color: C.warn },
+    { label: 'Taxes (GST on sale)', value: pay.taxes, color: C.muted },
+    { label: 'GST on marketplace fees', value: pay.gst_on_mp_fees, color: C.muted },
+    { label: 'TCS', value: pay.tcs, color: C.muted },
+    { label: 'TDS', value: pay.tds, color: C.muted },
+    { label: 'Protection fund', value: pay.protection_fund, color: C.warn },
+    { label: 'Refunds', value: pay.refund, color: C.bad },
+    { label: 'Offer adjustments', value: pay.offer_adjustments, color: C.bad },
   ].filter((d) => Math.abs(Number(d.value || 0)) > 0.005);
   const deductPie = deductions.map((d) => ({ label: d.label, value: Math.abs(Number(d.value)) }));
 
   const settlementRows = [
-    { icon: '✅', label: 'Delivered', count: delivered.count, gross: delivered.gross, cost: -Number(delivered.cost || 0), net: delivered.net, rate: pctOf(delivered.count, nTotal), netColor: C.green },
-    { icon: '↩', label: 'Returned', count: returned.count, gross: returned.gross, cost: -Number(returned.cost || 0), net: returned.net, rate: pctOf(returned.count, nTotal), netColor: returned.net >= 0 ? C.gray600 : C.red },
+    { icon: "checkCircle", label: 'Delivered', count: delivered.count, gross: delivered.gross, cost: -Number(delivered.cost || 0), net: delivered.net, rate: pctOf(delivered.count, nTotal), netColor: C.good },
+    { icon: "returns", label: 'Returned', count: returned.count, gross: returned.gross, cost: -Number(returned.cost || 0), net: returned.net, rate: pctOf(returned.count, nTotal), netColor: returned.net >= 0 ? C.ink2 : C.bad },
   ];
 
   // ── Insights data ─────────────────────────────────────────────────────────
   const statusPie = orders.by_status.map((s) => ({
     id: s.status, label: (ORDER_STATUS_META[s.status] || {}).label || s.status, value: s.count,
-    color: (ORDER_STATUS_META[s.status] || {}).color || C.gray400,
+    color: (ORDER_STATUS_META[s.status] || {}).color || C.faint,
   }));
   const moneySplit = [
-    { label: 'Net profit', value: Math.max(net, 0), color: C.green },
-    { label: 'Cost of goods', value: Math.abs(Number(totals.total_cost || 0)), color: C.blue },
-    { label: 'Marketplace fee', value: Math.abs(Number(pay.marketplace_fee || 0)), color: C.amber },
-    { label: 'Taxes & TCS/TDS', value: Math.abs(Number(pay.taxes || 0)) + Math.abs(Number(pay.tcs || 0)) + Math.abs(Number(pay.tds || 0)) + Math.abs(Number(pay.gst_on_mp_fees || 0)), color: C.gray400 },
-    { label: 'Ads, fines & other', value: Math.abs(Math.min(Number(other.total || 0), 0)), color: C.orange },
+    { label: 'Net profit', value: Math.max(net, 0), color: C.good },
+    { label: 'Cost of goods', value: Math.abs(Number(totals.total_cost || 0)), color: C.info },
+    { label: 'Marketplace fee', value: Math.abs(Number(pay.marketplace_fee || 0)), color: C.warn },
+    { label: 'Taxes & TCS/TDS', value: Math.abs(Number(pay.taxes || 0)) + Math.abs(Number(pay.tcs || 0)) + Math.abs(Number(pay.tds || 0)) + Math.abs(Number(pay.gst_on_mp_fees || 0)), color: C.faint },
+    { label: 'Ads, fines & other', value: Math.abs(Math.min(Number(other.total || 0), 0)), color: C.brand },
   ].filter((d) => d.value > 0.01);
   const outcomeBars = (summary.status_breakdown || []).filter((r) => r.count > 0).map((r) => ({ status: r.status, net: r.net }));
   const winners = summary.top_profit_skus || [];
@@ -228,11 +221,11 @@ export function FlipkartOverviewPanel({ parts }) {
       type="button"
       onClick={() => setSubTab(key)}
       style={{
-        background: 'none', border: 'none', borderBottom: `3px solid ${subTab === key ? C.orange : 'transparent'}`,
-        padding: '10px 18px', fontSize: 13, fontWeight: subTab === key ? 800 : 600,
-        color: subTab === key ? C.gray800 : C.gray500, cursor: 'pointer', marginBottom: -1,
+        background: 'none', border: 'none', borderBottom: `3px solid ${subTab === key ? C.brand : 'transparent'}`,
+        padding: '10px 18px', fontSize: 13, fontWeight: subTab === key ? 600 : 500,
+        color: subTab === key ? C.ink : C.muted, cursor: 'pointer', marginBottom: -1,
       }}
-    >
+ >
       {label}
     </button>
   );
@@ -240,11 +233,11 @@ export function FlipkartOverviewPanel({ parts }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div>
-        <h2 style={{ fontSize: 18, fontWeight: 800, color: C.gray800, marginBottom: 4 }}>Flipkart overview — {businessName}</h2>
-        <p style={{ fontSize: 12, color: C.gray400 }}>{periodLabel} · each business shows only its own Flipkart settlements and orders.</p>
+        <h2 style={{ fontSize: 20, fontWeight: 600, color: C.ink, marginBottom: 4 }}>Flipkart overview — {businessName}</h2>
+        <p style={{ fontSize: 12, color: C.faint }}>{periodLabel} · each business shows only its own Flipkart settlements and orders.</p>
       </div>
 
-      <div style={{ display: 'flex', gap: 6, borderBottom: '1px solid #E2E8F0' }}>
+      <div style={{ display: 'flex', gap: 6, borderBottom: `1px solid ${C.line}` }}>
         {tabBtn('overview', '📊 Overview')}
         {tabBtn('insights', '📈 Insights & Charts')}
         {tabBtn('deep', '🔎 Fees, SLA & Fines')}
@@ -255,50 +248,50 @@ export function FlipkartOverviewPanel({ parts }) {
         <div
           style={{
             ...T.card,
-            background: `linear-gradient(135deg, ${!showPnl ? '#F8FAFC' : pos ? '#ECFDF5' : '#FFF1F2'} 0%, #fff 65%)`,
-            border: `1.5px solid ${!showPnl ? C.gray200 : pos ? C.greenBorder : C.redBorder}`,
+            background: `linear-gradient(135deg, ${!showPnl ? C.subtle : pos ? C.goodSoft : C.badSoft} 0%, #fff 65%)`,
+            border: `1px solid ${!showPnl ? C.line : pos ? C.goodLine : C.badLine}`,
             display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 24, padding: '24px 28px',
           }}
-        >
+ >
           <div>
-            <p style={{ fontSize: 11, fontWeight: 700, color: C.gray400, letterSpacing: '0.12em', marginBottom: 8, textTransform: 'uppercase' }}>
+            <p style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: 8 }}>
               Net P&L — {periodLabel}
               <button
                 type="button"
                 onClick={() => setShowPnl((v) => !v)}
                 title={showPnl ? 'Hide profit & loss' : 'Show profit & loss'}
                 aria-label={showPnl ? 'Hide profit and loss' : 'Show profit and loss'}
-                style={{ marginLeft: 8, verticalAlign: 'middle', cursor: 'pointer', border: `1px solid ${C.gray200}`, background: '#fff', borderRadius: 8, padding: '2px 8px', fontSize: 14, lineHeight: 1.4 }}
-              >
-                {showPnl ? '🙈' : '👁'}
+                style={{ marginLeft: 8, verticalAlign: 'middle', cursor: 'pointer', border: `1px solid ${C.line}`, background: C.surface, borderRadius: R.md, padding: '2px 8px', fontSize: 14, lineHeight: 1.4 }}
+ >
+                {showPnl ? "" : ""}
               </button>
             </p>
-            <p style={{ fontSize: 48, fontWeight: 900, fontFamily: 'monospace', color: !showPnl ? C.gray300 : pos ? C.green : C.red, lineHeight: 1, letterSpacing: '-0.03em' }}>
+            <p style={{ fontSize: 48, fontWeight: 700, color: !showPnl ? C.lineStrong : pos ? C.good : C.bad, lineHeight: 1 }}>
               {showPnl ? `${pos ? '+' : ''}${fmt(net)}` : HIDDEN_AMOUNT}
             </p>
             <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
               {showPnl && (
-                <span style={{ background: pos ? C.greenLight : C.redLight, color: pos ? C.green : C.red, border: `1px solid ${pos ? C.greenBorder : C.redBorder}`, fontSize: 11, fontWeight: 700, padding: '3px 12px', borderRadius: 20 }}>
-                  {pos ? '✅ Profitable' : '❌ In Loss'}
-                </span>
+                <Badge tone={pos ? "good" : "bad"}>
+                  {pos ? "Profitable" : "In Loss"}
+                </Badge>
               )}
-              <span style={{ background: '#F8FAFC', color: C.gray600, border: '1px solid #E2E8F0', fontSize: 11, fontWeight: 600, padding: '3px 12px', borderRadius: 20 }}>
+              <Badge>
                 {count(nTotal)} settled items
-              </span>
-              <span style={{ background: '#FFF7ED', color: C.amber, border: '1px solid #FDE68A', fontSize: 11, fontWeight: 600, padding: '3px 12px', borderRadius: 20 }}>
+              </Badge>
+              <Badge tone="warn">
                 {other.count} ads / fines / other
-              </span>
+              </Badge>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap' }}>
             {[
-              { label: 'Gross Sales', value: fmt(sales), color: C.gray800 },
-              { label: 'Net Settlement', value: fmt(pay.settlement_value), color: C.green },
-              { label: 'Order Net P&L', value: showPnl ? fmt(orderNet) : HIDDEN_AMOUNT, color: !showPnl ? C.gray300 : orderNet >= 0 ? C.green : C.red },
+              { label: 'Gross Sales', value: fmt(sales), color: C.ink },
+              { label: 'Net Settlement', value: fmt(pay.settlement_value), color: C.good },
+              { label: 'Order Net P&L', value: showPnl ? fmt(orderNet) : HIDDEN_AMOUNT, color: !showPnl ? C.lineStrong : orderNet >= 0 ? C.good : C.bad },
             ].map(({ label, value, color }) => (
               <div key={label} style={{ textAlign: 'right' }}>
-                <p style={{ fontSize: 10, fontWeight: 700, color: C.gray400, letterSpacing: '0.07em', textTransform: 'uppercase', marginBottom: 5 }}>{label}</p>
-                <p style={{ fontSize: 22, fontWeight: 800, fontFamily: 'monospace', color }}>{value}</p>
+                <p style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: 5 }}>{label}</p>
+                <p style={{ fontSize: 24, fontWeight: 600, color }}>{value}</p>
               </div>
             ))}
           </div>
@@ -306,20 +299,20 @@ export function FlipkartOverviewPanel({ parts }) {
       )}
 
       {summary.missing_price_count > 0 && (
-        <div style={{ ...S.card, background: C.redLight, border: `1.5px solid ${C.redBorder}`, padding: '14px 20px' }}>
-          <p style={{ fontSize: 13, fontWeight: 700, color: C.red, marginBottom: 4 }}>
-            ⚠ {summary.missing_price_count} settled item(s) left out of profit — {summary.missing_price_skus.length} SKU(s) have no price
+        <Card tone="bad">
+          <p style={{ fontSize: 13, fontWeight: 600, color: C.bad, marginBottom: 4 }}>
+            {summary.missing_price_count} settled item(s) left out of profit — {summary.missing_price_skus.length} SKU(s) have no price
           </p>
-          <p style={{ fontSize: 12, color: C.gray600 }}>
+          <p style={{ fontSize: 12, color: C.ink2 }}>
             {summary.missing_price_skus.slice(0, 8).join(', ')}
             {summary.missing_price_skus.length > 8 && ` and ${summary.missing_price_skus.length - 8} more`}. Add a price, or link each to a parent, in{' '}
             <button type="button" onClick={() => navigate('/sku-analysis?platform=flipkart')}
-              style={{ border: 'none', background: 'none', padding: 0, color: C.blue, fontWeight: 700, cursor: 'pointer', fontSize: 12 }}>
+              style={{ border: 'none', background: 'none', padding: 0, color: C.info, fontWeight: 600, cursor: 'pointer', fontSize: 12 }}>
               SKU Analysis
             </button>
             .
           </p>
-        </div>
+        </Card>
       )}
 
       {subTab === 'overview' && (
@@ -329,45 +322,45 @@ export function FlipkartOverviewPanel({ parts }) {
           {/* Outcome cards */}
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
             <OutcomeCard
-              icon="✅" label="DELIVERED" count={delivered.count} rate={pctOf(delivered.count, nTotal)} rateColor={C.green}
-              netLabel="Net Profit" net={Number(delivered.net || 0)} netColor={delivered.net > 0 ? C.green : C.red}
+              icon="checkCircle" label="DELIVERED" count={delivered.count} rate={pctOf(delivered.count, nTotal)} rateColor={C.good}
+              netLabel="Net Profit" net={Number(delivered.net || 0)} netColor={delivered.net > 0 ? C.good : C.bad}
               onClick={() => navigate('/payments?platform=flipkart')}
               subStats={[
                 { label: 'Gross settlement', value: fmt(delivered.gross) },
-                { label: 'Item cost', value: fmt(delivered.cost), color: C.red },
+                { label: 'Item cost', value: fmt(delivered.cost), color: C.bad },
               ]}
-            />
+ />
             <OutcomeCard
-              icon="↩" label="RETURNED" count={returned.count} rate={pctOf(returned.count, nTotal)} rateColor={returned.net >= 0 ? C.gray600 : C.red}
-              netLabel="Net Profit" net={Number(returned.net || 0)} netColor={returned.net > 0 ? C.green : C.red}
+              icon="returns" label="RETURNED" count={returned.count} rate={pctOf(returned.count, nTotal)} rateColor={returned.net >= 0 ? C.ink2 : C.bad}
+              netLabel="Net Profit" net={Number(returned.net || 0)} netColor={returned.net > 0 ? C.good : C.bad}
               onClick={() => navigate('/payments?platform=flipkart')}
               subStats={[
                 { label: 'Gross settlement', value: fmt(returned.gross) },
-                { label: 'Item cost', value: fmt(returned.cost), color: C.red },
+                { label: 'Item cost', value: fmt(returned.cost), color: C.bad },
               ]}
-            />
+ />
           </div>
 
           {/* Profit formula + order P&L */}
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
             <SectionCard title="Profit Formula" style={{ flex: '1 1 340px', minWidth: 0 }}>
-              <p style={{ fontSize: 11, color: C.gray400, marginBottom: 14, lineHeight: 1.7 }}>
+              <p style={{ fontSize: 11, color: C.faint, marginBottom: 14, lineHeight: 1.7 }}>
                 Marketplace fees, taxes and offers are already taken off inside Flipkart's settlement — not subtracted again here.
               </p>
-              <FormulaStep sign="+" label="Net Settlement" value={totals.gross_payout} color={C.green} note="bank settlement of the order items we have a price for" />
-              <FormulaStep sign="-" label="Cost of goods" value={totals.total_cost} color={C.red} note="item price, GST and packaging from the SKU pricing table" />
-              <FormulaStep sign="=" label="Order Net P&L" value={orderNet} color={orderNet >= 0 ? C.green : C.red} bold divider />
+              <FormulaStep sign="+" label="Net Settlement" value={totals.gross_payout} color={C.good} note="bank settlement of the order items we have a price for" />
+              <FormulaStep sign="-" label="Cost of goods" value={totals.total_cost} color={C.bad} note="item price, GST and packaging from the SKU pricing table" />
+              <FormulaStep sign="=" label="Order Net P&L" value={orderNet} color={orderNet >= 0 ? C.good : C.bad} bold divider />
               {other.by_category.map((c) => (
-                <FormulaStep key={c.category} sign={c.total < 0 ? '−' : '+'} label={c.label} value={c.total} color={c.total < 0 ? C.orange : C.green} note={`${c.count} settlement line(s)`} />
+                <FormulaStep key={c.category} sign={c.total < 0 ? '−' : '+'} label={c.label} value={c.total} color={c.total < 0 ? C.brand : C.good} note={`${c.count} settlement line(s)`} />
               ))}
-              <FormulaStep sign="=" label="NET P&L (Final)" value={net} color={pos ? C.green : C.red} bold divider />
+              <FormulaStep sign="=" label="NET P&L (Final)" value={net} color={pos ? C.good : C.bad} bold divider />
             </SectionCard>
 
             <div style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
               <SectionCard title="Order P&L Breakdown">
-                <StatRow label={`✅ Delivered (${delivered.count})`} value={fmt(delivered.net)} color={C.green} sub="settlement − item cost" />
-                <StatRow label={`↩ Returned (${returned.count}) · ${pctOf(returned.count, nTotal)}%`} value={fmt(returned.net)} color={returned.net >= 0 ? C.gray600 : C.red} sub="what the return cost after the refund" />
-                <StatRow label={`⊘ Ads, fines & other · ${other.count} lines`} value={fmt(other.total)} color={other.total >= 0 ? C.gray600 : C.red} sub="settlement-report charges outside any order" />
+                <StatRow label={`✅ Delivered (${delivered.count})`} value={fmt(delivered.net)} color={C.good} sub="settlement − item cost" />
+                <StatRow label={`↩ Returned (${returned.count}) · ${pctOf(returned.count, nTotal)}%`} value={fmt(returned.net)} color={returned.net >= 0 ? C.ink2 : C.bad} sub="what the return cost after the refund" />
+                <StatRow label={`⊘ Ads, fines & other · ${other.count} lines`} value={fmt(other.total)} color={other.total >= 0 ? C.ink2 : C.bad} sub="settlement-report charges outside any order" />
               </SectionCard>
             </div>
           </div>
@@ -377,21 +370,21 @@ export function FlipkartOverviewPanel({ parts }) {
             <SettlementTable
               rows={settlementRows}
               total={{ count: delivered.count + returned.count, gross: delivered.gross + returned.gross, cost: -(Number(delivered.cost || 0) + Number(returned.cost || 0)), net: orderNet }}
-            />
+ />
           </SectionCard>
 
           {/* Deductions */}
           {deductions.length > 0 && (
             <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
               <SectionCard title="Flipkart Deductions" style={{ flex: '1 1 380px', minWidth: 0 }}>
-                <button type="button" onClick={() => goDeep('fees')} style={{ float: 'right', border: 'none', background: 'none', color: C.blue, fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
+                <button type="button" onClick={() => goDeep('fees')} style={{ float: 'right', border: 'none', background: 'none', color: C.info, fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>
                   Fee analysis →
                 </button>
-                <p style={{ fontSize: 11, color: C.gray400, marginBottom: 10 }}>
+                <p style={{ fontSize: 11, color: C.faint, marginBottom: 10 }}>
                   What came off {fmt(sales)} of sales on the way to {fmt(pay.settlement_value)} in the bank.
                 </p>
                 {deductions.map((d) => (
-                  <DeductionRow key={d.label} label={d.label} value={d.value} pct={sales > 0 ? ((Math.abs(Number(d.value)) / sales) * 100).toFixed(1) : undefined} color={Number(d.value) < 0 ? C.red : C.gray800} />
+                  <DeductionRow key={d.label} label={d.label} value={d.value} pct={sales > 0 ? ((Math.abs(Number(d.value)) / sales) * 100).toFixed(1) : undefined} color={Number(d.value) < 0 ? C.bad : C.ink} />
                 ))}
               </SectionCard>
               <SectionCard title="Deduction Split" style={{ flex: '0 0 340px' }}>
@@ -405,18 +398,18 @@ export function FlipkartOverviewPanel({ parts }) {
             <>
               <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
                 <div style={{ display: 'contents' }} onClick={() => goDeep('fees')}>
-                  <KPICard style={{ cursor: 'pointer' }} label="Marketplace fee" value={fmt(Math.abs(Number(pay.marketplace_fee || 0)))} color={C.red} icon="🏷️"
+                  <KPICard style={{ cursor: 'pointer' }} label="Marketplace fee" value={fmt(Math.abs(Number(pay.marketplace_fee || 0)))} color={C.bad} icon="tag"
                     sub={`${pctOf(Math.abs(Number(pay.marketplace_fee || 0)) + Math.abs(Number(pay.gst_on_mp_fees || 0)), sales)}% of sales · see why →`} />
                 </div>
-                <KPICard label="Order items" value={count(orders.total_items)} accent={FLIPKART_COLOR} icon="🛍️" sub={`${count(orders.total_units)} units`} />
-                <KPICard label="Cancelled" value={count(orders.cancelled)} color={C.gray600} icon="🚫" sub={`${orders.cancel_rate_pct}% of orders`} />
-                <KPICard label="Delivered, not paid yet" value={count(orders.delivered_unsettled)} color={orders.delivered_unsettled ? C.amber : undefined} icon="⏳" sub="No settlement row yet" />
-                <KPICard label="Returned after payout" value={count(orders.returned_after_settlement)} color={orders.returned_after_settlement ? C.red : undefined} icon="↩" sub="Clawback due" />
+                <KPICard label="Order items" value={count(orders.total_items)} accent={C.flipkart} icon="cart" sub={`${count(orders.total_units)} units`} />
+                <KPICard label="Cancelled" value={count(orders.cancelled)} color={C.ink2} icon="block" sub={`${orders.cancel_rate_pct}% of orders`} />
+                <KPICard label="Delivered, not paid yet" value={count(orders.delivered_unsettled)} color={orders.delivered_unsettled ? C.warn : undefined} icon="hourglass" sub="No settlement row yet" />
+                <KPICard label="Returned after payout" value={count(orders.returned_after_settlement)} color={orders.returned_after_settlement ? C.bad : undefined} icon="returns" sub="Clawback due" />
                 <div style={{ display: 'contents' }} onClick={() => goDeep('sla')}>
-                  <KPICard style={{ cursor: 'pointer' }} label="SLA breaches" value={count(orders.dispatch_sla_breached + orders.delivery_sla_breached)} color={C.amber} icon="⏱" sub={`${orders.dispatch_sla_breached} dispatch · ${orders.delivery_sla_breached} delivery · see details →`} />
+                  <KPICard style={{ cursor: 'pointer' }} label="SLA breaches" value={count(orders.dispatch_sla_breached + orders.delivery_sla_breached)} color={C.warn} icon="clock" sub={`${orders.dispatch_sla_breached} dispatch · ${orders.delivery_sla_breached} delivery · see details →`} />
                 </div>
                 <div style={{ display: 'contents' }} onClick={() => goDeep('fines')}>
-                  <KPICard style={{ cursor: 'pointer' }} label="Ads, fines & other" value={fmt(other.total)} color={other.total < 0 ? C.red : C.green} icon="💸" sub={`${other.count} line(s) · see every line →`} />
+                  <KPICard style={{ cursor: 'pointer' }} label="Ads, fines & other" value={fmt(other.total)} color={other.total < 0 ? C.bad : C.good} icon="rupee" sub={`${other.count} line(s) · see every line →`} />
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
@@ -437,19 +430,19 @@ export function FlipkartOverviewPanel({ parts }) {
           {/* Daily settlement activity — same as the Meesho Overview */}
           {timelineData.length > 0 && (
             <SectionCard title="Daily Settlement Activity">
-              <p style={{ fontSize: 11, color: C.gray400, marginBottom: 10 }}>
+              <p style={{ fontSize: 11, color: C.faint, marginBottom: 10 }}>
                 Settlements per day vs orders placed. Gap = pending settlement.
               </p>
               <AppLineChart
                 dataset={timelineData}
                 indexKey="date"
                 series={[
-                  { dataKey: 'settlements', label: 'Settlements', color: C.green },
-                  { dataKey: 'orders', label: 'Orders Placed', color: FLIPKART_COLOR },
+                  { dataKey: 'settlements', label: 'Settlements', color: C.good },
+                  { dataKey: 'orders', label: 'Orders Placed', color: C.flipkart },
                 ]}
                 maxTicks={15}
                 height={230}
-              />
+ />
             </SectionCard>
           )}
 
@@ -458,12 +451,12 @@ export function FlipkartOverviewPanel({ parts }) {
             <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
               {orderStatusBars.length > 0 && (
                 <SectionCard title="Orders by Lifecycle Status" style={{ flex: '1 1 300px', minWidth: 0 }}>
-                  <AppBarChart dataset={orderStatusBars} indexKey="status" series={[{ dataKey: 'count', label: 'Orders', color: FLIPKART_COLOR }]} height={200} />
+                  <AppBarChart dataset={orderStatusBars} indexKey="status" series={[{ dataKey: 'count', label: 'Orders', color: C.flipkart }]} height={200} />
                 </SectionCard>
               )}
               {paymentStatusBars.length > 0 && (
                 <SectionCard title="Payments by Settlement Status" style={{ flex: '1 1 300px', minWidth: 0 }}>
-                  <AppBarChart dataset={paymentStatusBars} indexKey="status" series={[{ dataKey: 'count', label: 'Payments', color: FLIPKART_COLOR }]} height={200} />
+                  <AppBarChart dataset={paymentStatusBars} indexKey="status" series={[{ dataKey: 'count', label: 'Payments', color: C.flipkart }]} height={200} />
                 </SectionCard>
               )}
             </div>
@@ -477,48 +470,48 @@ export function FlipkartOverviewPanel({ parts }) {
         <>
           <SectionCard title="Percentage Insights">
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 18 }}>
-              <KPICard label="ROI" value={fmtPct(cur.roi)} color={cur.roi == null ? C.gray800 : cur.roi >= 0 ? C.green : C.red} icon="📈" sub="net profit ÷ cost of goods" />
-              <KPICard label="Return %" value={fmtPct(cur.returnPct)} color={C.red} icon="↩" sub={`${count(orders.returned)} returned items`} />
-              <KPICard label="Cancelled %" value={fmtPct(cur.cancelPct)} color={C.gray600} icon="🚫" sub={`${count(orders.cancelled)} cancelled`} />
-              <KPICard label="Orders vs last period" value={prevM ? <Delta cur={cur.items} prev={prevM.items} /> : '—'} icon="📦"
+              <KPICard label="ROI" value={fmtPct(cur.roi)} color={cur.roi == null ? C.ink : cur.roi >= 0 ? C.good : C.bad} icon="trendUp" sub="net profit ÷ cost of goods" />
+              <KPICard label="Return %" value={fmtPct(cur.returnPct)} color={C.bad} icon="returns" sub={`${count(orders.returned)} returned items`} />
+              <KPICard label="Cancelled %" value={fmtPct(cur.cancelPct)} color={C.ink2} icon="block" sub={`${count(orders.cancelled)} cancelled`} />
+              <KPICard label="Orders vs last period" value={prevM ? <Delta cur={cur.items} prev={prevM.items} /> : '—'} icon="inventory"
                 sub={prevM ? `${fmtNum(prevM.items)} → ${fmtNum(cur.items)} items` : prevRange ? 'no earlier data' : 'select a month to compare'} />
-              <KPICard label="Avg orders / day" value={fmtNum(cur.ordersPerDay)} icon="🗓️" sub={`over ${cur.days} day${cur.days === 1 ? '' : 's'}`} />
-              <KPICard label="Avg profit / day" value={fmt(cur.profitPerDay)} color={cur.profitPerDay >= 0 ? C.green : C.red} icon="💰" sub={cur.profitPerOrder == null ? undefined : `${fmt(cur.profitPerOrder)} per order`} />
+              <KPICard label="Avg orders / day" value={fmtNum(cur.ordersPerDay)} icon="calendar" sub={`over ${cur.days} day${cur.days === 1 ? '' : 's'}`} />
+              <KPICard label="Avg profit / day" value={fmt(cur.profitPerDay)} color={cur.profitPerDay >= 0 ? C.good : C.bad} icon="rupee" sub={cur.profitPerOrder == null ? undefined : `${fmt(cur.profitPerOrder)} per order`} />
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+
+              <Table>
                 <thead>
                   <tr>
                     {['Metric', 'This period', prevM ? 'Previous' : 'Previous', 'Change'].map((h, i) => (
-                      <th key={h + i} style={{ ...T.label, textAlign: i === 0 ? 'left' : 'right', padding: '6px 10px', borderBottom: '1px solid #E2E8F0' }}>{h}</th>
+                      <th key={h + i} style={T.label}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {compareRows.map((r) => (
-                    <tr key={r.label} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                      <td style={{ padding: '8px 10px', color: C.gray500 }}>{r.label}</td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: C.gray800 }}>{r.f(r.cur)}</td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', color: C.gray500 }}>{prevM ? r.f(r.prev) : '—'}</td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right' }}><Delta cur={r.cur} prev={r.prev} mode={r.mode} goodWhenDown={r.down} /></td>
+                    <tr key={r.label}>
+                      <Td muted>{r.label}</Td>
+                      <Td num strong>{r.f(r.cur)}</Td>
+                      <Td num muted>{prevM ? r.f(r.prev) : '—'}</Td>
+                      <Td num><Delta cur={r.cur} prev={r.prev} mode={r.mode} goodWhenDown={r.down} /></Td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </Table>
+
           </SectionCard>
 
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
             <SectionCard title="Outcome Rates" style={{ flex: '1 1 340px' }}>
-              <RateBar label="✅ Delivered" pct={Number(pctOf(orders.delivered, orders.total_items))} count={orders.delivered} color={C.green} />
-              <RateBar label="↩ Returned" pct={Number(orders.return_rate_pct || 0)} count={orders.returned} color={C.red} />
-              <RateBar label="🚫 Cancelled" pct={Number(orders.cancel_rate_pct || 0)} count={orders.cancelled} color={C.gray400} />
+              <RateBar label="Delivered" pct={Number(pctOf(orders.delivered, orders.total_items))} count={orders.delivered} color={C.good} />
+              <RateBar label="Returned" pct={Number(orders.return_rate_pct || 0)} count={orders.returned} color={C.bad} />
+              <RateBar label="Cancelled" pct={Number(orders.cancel_rate_pct || 0)} count={orders.cancelled} color={C.faint} />
             </SectionCard>
             <SectionCard title="Order Items by Status" style={{ flex: '0 0 320px' }}>
               <AppPieChart data={statusPie} height={210} showLegend />
             </SectionCard>
             <SectionCard title="Where the Money Goes" style={{ flex: '1 1 340px' }}>
-              {moneySplit.length ? <AppPieChart data={moneySplit} height={230} showLegend valueFormatter={fmt} /> : <p style={{ fontSize: 12, color: C.gray400 }}>No data.</p>}
+              {moneySplit.length ? <AppPieChart data={moneySplit} height={230} showLegend valueFormatter={fmt} /> : <p style={{ fontSize: 12, color: C.faint }}>No data.</p>}
             </SectionCard>
           </div>
 
@@ -533,17 +526,17 @@ export function FlipkartOverviewPanel({ parts }) {
                 <AppLineChart
                   dataset={summary.monthly_trend}
                   indexKey="month"
-                  series={[{ dataKey: 'gross', label: 'Settlement', color: C.blue }, { dataKey: 'net', label: 'Net P&L', color: C.green }]}
+                  series={[{ dataKey: 'gross', label: 'Settlement', color: C.info }, { dataKey: 'net', label: 'Net P&L', color: C.good }]}
                   valueFormatter={fmt}
                   height={220}
-                />
+ />
               </SectionCard>
             )}
           </div>
 
           {daily.length > 1 && (
             <SectionCard title="Orders per Day">
-              <AppBarChart dataset={daily} indexKey="day" series={[{ dataKey: 'count', label: 'Orders', color: FLIPKART_COLOR }]} height={220} maxTicks={14} />
+              <AppBarChart dataset={daily} indexKey="day" series={[{ dataKey: 'count', label: 'Orders', color: C.flipkart }]} height={220} maxTicks={14} />
             </SectionCard>
           )}
 
@@ -558,7 +551,7 @@ export function FlipkartOverviewPanel({ parts }) {
                 margin={{ top: 10, right: 30, bottom: 30, left: 180 }}
                 valueFormatter={fmt}
                 height={Math.max(160, tornado.length * 28)}
-              />
+ />
             </SectionCard>
           )}
         </>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { API, C, fmt } from "../../App";
+import { C, Icon, MONO, fmt } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { PAGE_SIZE as pageSize } from "../../lib/helper";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 
@@ -14,7 +15,6 @@ import {
   Typography,
 } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
-import SearchIcon from "@mui/icons-material/Search";
 
 const PAGE_SIZE = pageSize;
 
@@ -73,7 +73,7 @@ export function UnsettledOrdersTab() {
       headerName: "Order Date",
       width: 110,
       renderCell: ({ value }) => (
-        <Typography variant="body2" sx={{ color: C.gray600, fontSize: 12, whiteSpace: "nowrap" }}>{value}</Typography>
+        <Typography variant="body2" sx={{ color: C.ink2, fontSize: 12, whiteSpace: "nowrap" }}>{value}</Typography>
       ),
     },
     {
@@ -81,7 +81,7 @@ export function UnsettledOrdersTab() {
       headerName: "Sub Order No",
       width: 160,
       renderCell: ({ value }) => (
-        <Typography sx={{ fontFamily: "monospace", fontSize: 11, color: C.blue, fontWeight: 600, bgcolor: C.blueLight, px: 0.75, py: 0.25, borderRadius: 1 }}>
+        <Typography sx={{ fontFamily: MONO, fontSize: 11, color: C.info, fontWeight: 500, bgcolor: C.infoSoft, px: 0.75, py: 0.25, borderRadius: 1 }}>
           {value}
         </Typography>
       ),
@@ -94,8 +94,8 @@ export function UnsettledOrdersTab() {
         <Chip
           label={value}
           size="small"
-          sx={{ fontFamily: "monospace", fontSize: 11, fontWeight: 600, bgcolor: C.orangeLight, color: C.orange, border: `1px solid ${C.orangeBorder}` }}
-        />
+          sx={{ fontFamily: MONO, fontSize: 11, fontWeight: 500, bgcolor: C.brandSoft, color: C.brand, border: `1px solid ${C.brandLine}` }}
+ />
       ),
     },
     {
@@ -123,7 +123,7 @@ export function UnsettledOrdersTab() {
       width: 65,
       type: "number",
       renderCell: ({ value }) => (
-        <Typography sx={{ fontFamily: "monospace", fontWeight: 600, fontSize: 13 }}>{value}</Typography>
+        <Typography sx={{ fontFamily: MONO, fontWeight: 500, fontSize: 13 }}>{value}</Typography>
       ),
     },
     {
@@ -132,7 +132,7 @@ export function UnsettledOrdersTab() {
       width: 120,
       type: "number",
       renderCell: ({ value }) => (
-        <Typography sx={{ fontFamily: "monospace", fontWeight: 600, color: "warning.main", fontSize: 13 }}>
+        <Typography sx={{ fontFamily: MONO, fontWeight: 500, color: "warning.main", fontSize: 13 }}>
           {fmt(value)}
         </Typography>
       ),
@@ -146,8 +146,8 @@ export function UnsettledOrdersTab() {
           label={value || "—"}
           color={STATUS_CHIP_COLOR[value] || "default"}
           size="small"
-          sx={{ fontWeight: 600, fontSize: 11 }}
-        />
+          sx={{ fontWeight: 500, fontSize: 11 }}
+ />
       ),
     },
     {
@@ -155,7 +155,7 @@ export function UnsettledOrdersTab() {
       headerName: "State",
       width: 110,
       renderCell: ({ value }) => (
-        <Typography variant="body2" sx={{ color: C.gray500, fontSize: 12 }}>{value || "—"}</Typography>
+        <Typography variant="body2" sx={{ color: C.muted, fontSize: 12 }}>{value || "—"}</Typography>
       ),
     },
   ];
@@ -165,10 +165,10 @@ export function UnsettledOrdersTab() {
 
       {/* Header */}
       <Box>
-        <Typography variant="h6" sx={{ fontWeight: 800, color: C.gray800, mb: 0.5 }}>
+        <Typography variant="h6" sx={{ fontWeight: 600, color: C.ink, mb: 0.5 }}>
           Unsettled Orders
         </Typography>
-        <Typography variant="body2" sx={{ color: C.gray400 }}>
+        <Typography variant="body2" sx={{ color: C.faint }}>
           Orders placed but not yet settled by Meesho — no payment record found.
         </Typography>
       </Box>
@@ -180,15 +180,14 @@ export function UnsettledOrdersTab() {
             variant="outlined"
             sx={{
               background: "linear-gradient(135deg, #FEF2F2 0%, #FFFFFF 60%)",
-              borderTop: "3px solid",
               borderTopColor: "error.main",
             }}
-          >
+ >
             <CardContent>
-              <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", textTransform: "uppercase", letterSpacing: "0.08em", display: "block", mb: 1 }}>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary", display: "block", mb: 1 }}>
                 Unsettled Orders — {filterLabel.toUpperCase()}
               </Typography>
-              <Typography sx={{ fontSize: 48, fontWeight: 800, fontFamily: "monospace", color: "error.main", lineHeight: 1 }}>
+              <Typography sx={{ fontSize: 48, fontWeight: 600, fontFamily: MONO, color: "error.main", lineHeight: 1 }}>
                 {data.total.toLocaleString()}
               </Typography>
               <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.75 }}>
@@ -197,12 +196,12 @@ export function UnsettledOrdersTab() {
             </CardContent>
           </Card>
 
-          <Card variant="outlined" sx={{ borderTop: "3px solid", borderTopColor: "warning.main" }}>
+          <Card variant="outlined" sx={{ borderTopColor: "warning.main" }}>
             <CardContent>
-              <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", textTransform: "uppercase", letterSpacing: "0.08em", display: "block", mb: 1 }}>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary", display: "block", mb: 1 }}>
                 At-Risk Order Value
               </Typography>
-              <Typography sx={{ fontSize: 36, fontWeight: 800, fontFamily: "monospace", color: "warning.main", lineHeight: 1 }}>
+              <Typography sx={{ fontSize: 36, fontWeight: 600, fontFamily: MONO, color: "warning.main", lineHeight: 1 }}>
                 {fmt(data.total_value)}
               </Typography>
               <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.75 }}>
@@ -216,7 +215,7 @@ export function UnsettledOrdersTab() {
       {/* DataGrid card */}
       <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
         <Box sx={{ p: "14px 20px 10px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1.5 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, color: C.gray800 }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: C.ink }}>
             Unsettled Orders{data ? ` — ${data.total.toLocaleString()} total` : ""}
           </Typography>
           <TextField
@@ -228,11 +227,11 @@ export function UnsettledOrdersTab() {
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchIcon fontSize="small" sx={{ color: "text.disabled" }} />
+                  <Icon name="search" size={18} style={{ color: "text.disabled" }} />
                 </InputAdornment>
               ),
             }}
-          />
+ />
         </Box>
 
         <DataGrid
@@ -251,8 +250,8 @@ export function UnsettledOrdersTab() {
           disableRowSelectionOnClick
           sx={{
             border: 0,
-            borderTop: `1px solid ${C.border}`,
-            "& .MuiDataGrid-columnHeaders": { bgcolor: C.gray50 },
+            borderTop: `1px solid ${C.line}`,
+            "& .MuiDataGrid-columnHeaders": { bgcolor: C.subtle },
             "& .MuiDataGrid-cell": { alignItems: "center" },
             "& .MuiDataGrid-overlayWrapper": { minHeight: 120 },
           }}
@@ -261,7 +260,7 @@ export function UnsettledOrdersTab() {
               ? "No orders matching search"
               : "No unsettled orders for this period",
           }}
-        />
+ />
       </Paper>
     </Box>
   );

@@ -1,4 +1,5 @@
 import React from "react";
+import { C, Icon, R } from "../../ui";
 import {
   Box,
   Button,
@@ -11,8 +12,6 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
-import { C } from "../../App";
 
 // ── Helpers (re-exported so tabs can import from one place) ───────────────────
 export function fmtMonth(ym) {
@@ -75,21 +74,19 @@ export function FilterBar({
         gap: 1.5,
         flexWrap: "wrap",
         borderRadius: 2,
-        background: "#fff",
+        background: C.surface,
       }}
-    >
+ >
       {/* Icon + label */}
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mr: 0.5 }}>
-        <CalendarTodayIcon sx={{ fontSize: 15, color: "text.secondary" }} />
+        <Icon name="calendar" size={16} style={{ color: "text.secondary" }} />
         <Typography
           variant="caption"
           sx={{
-            fontWeight: 700,
+            fontWeight: 600,
             color: "text.secondary",
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
           }}
-        >
+ >
           Period
         </Typography>
       </Box>
@@ -101,8 +98,8 @@ export function FilterBar({
         color="primary"
         disableElevation
         onClick={() => { setMode("all"); onApply({}); }}
-        sx={{ textTransform: "none", fontWeight: mode === "all" ? 700 : 500, borderRadius: 20, minWidth: 80 }}
-      >
+        sx={{ textTransform: "none", fontWeight: mode === "all" ? 600 : 500, borderRadius: R.full, minWidth: 80 }}
+ >
         All Time
       </Button>
 
@@ -120,12 +117,12 @@ export function FilterBar({
             onApply(monthToRange(m));
           }}
           sx={{
-            bgcolor: mode === "month" ? "#F5F3FF" : undefined,
+            bgcolor: mode === "month" ? C.brandSoft : undefined,
             "& .MuiOutlinedInput-notchedOutline": {
-              borderColor: mode === "month" ? C.orange : undefined,
+              borderColor: mode === "month" ? C.brand : undefined,
             },
           }}
-        >
+ >
           <MenuItem value=""><em>Select month…</em></MenuItem>
           {months.map((m) => (
             <MenuItem key={m} value={m} sx={{ fontSize: 13 }}>
@@ -141,8 +138,8 @@ export function FilterBar({
           color="primary"
           size="small"
           onDelete={handleClear}
-          sx={{ borderRadius: 20 }}
-        />
+          sx={{ borderRadius: R.full }}
+ />
       )}
 
       {/* Divider — "1px", not MUI's `width: 1`, which means 100% and rendered
@@ -150,7 +147,7 @@ export function FilterBar({
       <Box sx={{ width: "1px", height: 28, bgcolor: "divider", flexShrink: 0 }} />
 
       {/* Custom range */}
-      <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary" }}>
+      <Typography variant="caption" sx={{ fontWeight: 500, color: "text.secondary" }}>
         Custom:
       </Typography>
       <TextField
@@ -160,7 +157,7 @@ export function FilterBar({
         onChange={(e) => setCustomFrom(e.target.value)}
         sx={{ width: 150 }}
         InputLabelProps={{ shrink: true }}
-      />
+ />
       <Typography variant="body2" sx={{ color: "text.disabled" }}>→</Typography>
       <TextField
         type="date"
@@ -169,7 +166,7 @@ export function FilterBar({
         onChange={(e) => setCustomTo(e.target.value)}
         sx={{ width: 150 }}
         InputLabelProps={{ shrink: true }}
-      />
+ />
       <Button
         size="small"
         variant={mode === "custom" ? "contained" : "outlined"}
@@ -180,8 +177,8 @@ export function FilterBar({
           setMode("custom");
           onApply({ date_from: customFrom, date_to: customTo });
         }}
-        sx={{ textTransform: "none", borderRadius: 20 }}
-      >
+        sx={{ textTransform: "none", borderRadius: R.full }}
+ >
         Apply
       </Button>
 
@@ -191,8 +188,8 @@ export function FilterBar({
           color="primary"
           size="small"
           onDelete={handleClear}
-          sx={{ borderRadius: 20 }}
-        />
+          sx={{ borderRadius: R.full }}
+ />
       )}
     </Paper>
   );

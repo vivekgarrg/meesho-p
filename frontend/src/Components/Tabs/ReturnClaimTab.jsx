@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { Alert, Badge, Button, C, Card, Icon, Input, MONO, R, Select, Spinner, Textarea, toast, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
 import { useSearchParams } from "react-router-dom";
-import { API, C, S, btn, Tag, useIsMobile } from "../../App";
-import { CircularProgress } from "@mui/material";
 import { Photo } from "./OrderScanTab";
 import { readCodes } from "../../lib/readCodes";
 
@@ -131,13 +131,13 @@ const postJson = (path, body) => api(path, { method: "POST", headers: { "Content
 function Field({ label, required, children, check, hint }) {
   return (
     <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-      <span style={{ fontSize: 12.5, fontWeight: 800, color: C.gray600 }}>{label}{required ? <span style={{ color: C.red }}> *</span> : null}</span>
+      <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>{label}{required ? <span style={{ color: C.bad }}> *</span> : null}</span>
       {children}
-      {hint && <span style={{ fontSize: 11.5, color: C.gray500 }}>{hint}</span>}
-      {check?.busy && <span style={{ fontSize: 12, color: C.gray500 }}>Checking with Meesho…</span>}
+      {hint && <span style={{ fontSize: 12, color: C.muted }}>{hint}</span>}
+      {check?.busy && <span style={{ fontSize: 12, color: C.muted }}>Checking with Meesho…</span>}
       {check && !check.busy && (check.ok
-        ? <span style={{ fontSize: 12, fontWeight: 700, color: "#15803D" }}>✓ Meesho accepts it</span>
-        : <span style={{ fontSize: 12, fontWeight: 700, color: C.red }}>✕ {check.message || "Meesho didn't accept it"}</span>)}
+        ? <span style={{ fontSize: 12, fontWeight: 600, color: C.good }}>Meesho accepts it</span>
+        : <span style={{ fontSize: 12, fontWeight: 600, color: C.bad }}>{check.message || "Meesho didn't accept it"}</span>)}
     </label>
   );
 }
@@ -149,32 +149,32 @@ function Slot({ slot, state, onPick, onRetry, isMobile, up }) {
   const st = state || {};
   const failed = st.status === "error" || up?.state === "error";
   const done = up?.state === "done";
-  const tone = done ? C.green : failed ? C.red : st.file ? C.orange : C.gray300;
+  const tone = done ? C.good : failed ? C.bad : st.file ? C.brand : C.lineStrong;
   return (
-    <div style={{ border: `2px ${st.file ? "solid" : "dashed"} ${tone}`, borderRadius: 14, padding: 10, display: "flex", gap: 10,
-      alignItems: "center", background: C.white, minWidth: 0 }}>
+    <div style={{ border: `2px ${st.file ? "solid" : "dashed"} ${tone}`, borderRadius: R.lg, padding: 10, display: "flex", gap: 10,
+      alignItems: "center", background: C.surface, minWidth: 0 }}>
       <button type="button" onClick={() => input.current?.click()} aria-label={`${st.file ? "Change" : "Add"} ${s.label}`}
-        style={{ width: isMobile ? 64 : 72, height: isMobile ? 64 : 72, flexShrink: 0, borderRadius: 10, border: `1px solid ${C.gray200}`,
-          background: C.gray50, cursor: "pointer", overflow: "hidden", padding: 0, fontSize: 26 }}>
+        style={{ width: isMobile ? 64 : 72, height: isMobile ? 64 : 72, flexShrink: 0, borderRadius: R.md, border: `1px solid ${C.line}`,
+          background: C.subtle, cursor: "pointer", overflow: "hidden", padding: 0, fontSize: 24 }}>
         {st.preview && slot !== "video" ? <img src={st.preview} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           : slot === "video" ? "🎬" : "📷"}
       </button>
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontWeight: 800, fontSize: 14, color: C.gray900 }}>{s.label} <span style={{ color: C.red }}>*</span></div>
-        <div style={{ fontSize: 12, color: C.gray500 }}>{st.file ? `${st.file.name} · ${mb(st.file.size)}` : s.hint}</div>
-        {st.stage && <div style={{ fontSize: 12, fontWeight: 700, color: C.gray600, marginTop: 2 }}>{st.stage}</div>}
+        <div style={{ fontWeight: 600, fontSize: 14, color: C.ink }}>{s.label} <span style={{ color: C.bad }}>*</span></div>
+        <div style={{ fontSize: 12, color: C.muted }}>{st.file ? `${st.file.name} · ${mb(st.file.size)}` : s.hint}</div>
+        {st.stage && <div style={{ fontSize: 12, fontWeight: 600, color: C.ink2, marginTop: 2 }}>{st.stage}</div>}
         {up?.state === "sending" && (
           <>
-            <div style={{ fontSize: 12, fontWeight: 700, color: C.gray600, marginTop: 2 }}>Sending to the server… {Math.round(up.progress * 100)}% — you can fill in the rest</div>
-            <div style={{ height: 6, borderRadius: 99, background: C.gray100, overflow: "hidden", marginTop: 4 }}>
-              <div style={{ height: "100%", width: `${Math.round(up.progress * 100)}%`, background: C.orange, transition: "width .2s" }} />
+            <div style={{ fontSize: 12, fontWeight: 600, color: C.ink2, marginTop: 2 }}>Sending to the server… {Math.round(up.progress * 100)}% — you can fill in the rest</div>
+            <div style={{ height: 6, borderRadius: R.full, background: C.sunken, overflow: "hidden", marginTop: 4 }}>
+              <div style={{ height: "100%", width: `${Math.round(up.progress * 100)}%`, background: C.brand }} />
             </div>
           </>
         )}
-        {done && <div style={{ fontSize: 12, fontWeight: 800, color: "#15803D" }}>✓ On the server — sent to Meesho with the claim</div>}
+        {done && <div style={{ fontSize: 12, fontWeight: 600, color: C.good }}>On the server — sent to Meesho with the claim</div>}
         {failed && (
-          <div style={{ fontSize: 12, fontWeight: 700, color: C.red }}>✕ {st.error || up?.error}{" "}
-            <button type="button" onClick={onRetry} style={{ ...btn("ghost", "sm"), padding: "1px 8px" }}>Try again</button></div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: C.bad }}>{st.error || up?.error}{" "}
+            <Button onClick={onRetry} size="sm">Try again</Button></div>
         )}
       </div>
       <input ref={input} type="file" accept={s.accept} capture={slot === "video" ? undefined : "environment"} hidden
@@ -225,7 +225,7 @@ export function ReturnClaimTab() {
   }, [inFlight, loadClaims]);
   const retry = async (c) => {
     const r = await postJson(`${c.id}/retry/`, {});
-    if (!r.ok) window.alert(r.data.error || "Couldn't queue it again.");
+    if (!r.ok) toast(r.data.error || "Couldn't queue it again.", "bad");
     loadClaims();
   };
 
@@ -388,59 +388,57 @@ export function ReturnClaimTab() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const card = { ...S.card, padding: isMobile ? 12 : 16, display: "flex", flexDirection: "column", gap: 12 };
   const grid = { display: "grid", gap: 10, gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))" };
-  const inp = { ...S.inp, minHeight: 44, fontSize: 15, width: "100%", boxSizing: "border-box" };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 980 }}>
       <div>
-        <h1 style={{ fontSize: 22, fontWeight: 900, color: C.gray900, margin: 0 }}>Raise return claim</h1>
-        <p style={{ fontSize: 13, color: C.gray500, margin: "4px 0 0" }}>
+        <h1 style={{ fontSize: 24, fontWeight: 700, color: C.ink, margin: 0 }}>Raise return claim</h1>
+        <p style={{ fontSize: 13, color: C.muted, margin: "4px 0 0" }}>
           Photograph the return's waybill — the return and its business are found from it, and the claim is raised on that business's Meesho account.
         </p>
       </div>
 
       {queuedNote && (
-        <div role="status" style={{ background: C.greenLight, border: `1.5px solid ${C.greenBorder}`, borderRadius: 12, padding: "10px 14px", color: "#166534",
-          fontSize: 13.5, fontWeight: 700, display: "flex", gap: 8, alignItems: "center" }}>
-          <span style={{ flex: 1 }}>✓ {queuedNote}</span>
-          <button onClick={() => setQueuedNote(null)} aria-label="Dismiss" style={{ ...btn("ghost", "sm"), padding: "2px 8px" }}>✕</button>
+        <div role="status" style={{ background: C.goodSoft, border: `1px solid ${C.goodLine}`, borderRadius: R.lg, padding: "10px 14px", color: C.good,
+          fontSize: 13, fontWeight: 600, display: "flex", gap: 8, alignItems: "center" }}>
+          <span style={{ flex: 1 }}>{queuedNote}</span>
+          <Button onClick={() => setQueuedNote(null)} aria-label="Dismiss" size="sm">✕</Button>
         </div>
       )}
       {pendingUploads().length > 0 && (
-        <div role="status" style={{ background: "#EFF6FF", border: "1.5px solid #BFDBFE", borderRadius: 12, padding: "8px 14px", color: "#1E3A8A", fontSize: 13, fontWeight: 700 }}>
-          ⏫ Sending {pendingUploads().length} file{pendingUploads().length === 1 ? "" : "s"} to the server
+        <Alert tone="info">
+          Sending {pendingUploads().length} file{pendingUploads().length === 1 ? "" : "s"} to the server
           ({Math.round(pendingUploads().reduce((n, u) => n + u.progress * u.size, 0) / Math.max(1, pendingUploads().reduce((n, u) => n + u.size, 0)) * 100)}%)
           — keep this page open; carry on with the next return.
-        </div>
+        </Alert>
       )}
 
       {/* 1 · The return */}
-      <div style={card}>
-        <div style={{ fontWeight: 900, fontSize: 15 }}>1 · The return</div>
+      <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ fontWeight: 700, fontSize: 16 }}>1 · The return</div>
         <Slot slot="waybill" state={slots.waybill} up={live.get(slots.waybill?.uploadId)} isMobile={isMobile} onPick={(f) => pick("waybill", f)} onRetry={() => slots.waybill?.ready && upload("waybill", slots.waybill.ready)} />
         <form onSubmit={(e) => { e.preventDefault(); find(code); }} style={{ display: "flex", gap: 8 }}>
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="…or type the AWB / sub-order / packet id"
-            aria-label="AWB, sub-order or packet id" style={{ ...inp, fontFamily: "monospace", flex: 1 }} />
-          <button type="submit" disabled={finding || !code.trim()} style={{ ...btn("primary", "md"), minWidth: 90 }}>
-            {finding ? <CircularProgress size={16} style={{ color: "#fff" }} /> : "Find"}
-          </button>
+          <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="…or type the AWB / sub-order / packet id"
+            aria-label="AWB, sub-order or packet id" mono style={{ flex: 1 }} />
+          <Button type="submit" disabled={finding || !code.trim()} variant="primary" style={{ minWidth: 90 }}>
+            {finding ? <Spinner size={16} /> : "Find"}
+          </Button>
         </form>
-        {findMsg && <div role="status" style={{ fontSize: 13, fontWeight: 700, color: findMsg.ok ? "#15803D" : C.red }}>{findMsg.ok ? "✓ " : "✕ "}{findMsg.text}</div>}
+        {findMsg && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: findMsg.ok ? C.good : C.bad }}>{findMsg.ok ? "" : ""}{findMsg.text}</div>}
         {ret && (
-          <div style={{ display: "flex", gap: 12, alignItems: "flex-start", background: C.gray50, borderRadius: 12, padding: 10 }}>
+          <div style={{ display: "flex", gap: 12, alignItems: "flex-start", background: C.subtle, borderRadius: R.lg, padding: 10 }}>
             <Photo url={ret.image_url} fallback={ret.image_fallback_url} size={64} />
-            <div style={{ minWidth: 0, flex: 1, fontSize: 13, color: C.gray700, display: "flex", flexDirection: "column", gap: 2 }}>
-              <div><Tag variant="blue">{ret.business_name}</Tag>{" "}{ret.type_of_return && <Tag variant={/rto/i.test(ret.type_of_return) ? "red" : "amber"}>{ret.type_of_return}</Tag>}</div>
-              <b style={{ fontFamily: "monospace", color: C.gray900, wordBreak: "break-all" }}>{ret.sku}{ret.variation ? ` · ${ret.variation}` : ""} ×{ret.qty || 1}</b>
+            <div style={{ minWidth: 0, flex: 1, fontSize: 13, color: C.ink2, display: "flex", flexDirection: "column", gap: 2 }}>
+              <div><Badge tone="info">{ret.business_name}</Badge>{" "}{ret.type_of_return && <Badge tone={/rto/i.test(ret.type_of_return) ? "bad" : "warn"}>{ret.type_of_return}</Badge>}</div>
+              <b style={{ fontFamily: MONO, color: C.ink, wordBreak: "break-all" }}>{ret.sku}{ret.variation ? ` · ${ret.variation}` : ""} ×{ret.qty || 1}</b>
               {ret.product_name && <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ret.product_name}</span>}
               <span>{[ret.courier, ret.delivered_date && `delivered ${ret.delivered_date}`].filter(Boolean).join(" · ")}</span>
-              {ret.return_reason && <span style={{ color: C.gray500 }}>{ret.return_reason}{ret.detailed_return_reason ? ` — ${ret.detailed_return_reason}` : ""}</span>}
-              {!ret.connected && <span style={{ color: C.red, fontWeight: 700 }}>✕ {ret.business_name}'s Meesho account isn't connected — connect it under Meesho → Settings.</span>}
+              {ret.return_reason && <span style={{ color: C.muted }}>{ret.return_reason}{ret.detailed_return_reason ? ` — ${ret.detailed_return_reason}` : ""}</span>}
+              {!ret.connected && <span style={{ color: C.bad, fontWeight: 600 }}>{ret.business_name}'s Meesho account isn't connected — connect it under Meesho → Settings.</span>}
               {ret.duplicate && (
-                <span role="alert" style={{ color: "#fff", background: C.red, borderRadius: 8, padding: "6px 10px", fontWeight: 800, marginTop: 4 }}>
-                  ⛔ Duplicate — {ret.duplicate.why} To raise it again, tick "Raise anyway" below and say why.</span>
+                <span role="alert" style={{ color: C.onBrand, background: C.bad, borderRadius: R.md, padding: "6px 10px", fontWeight: 600, marginTop: 4 }}>
+                  Duplicate — {ret.duplicate.why} To raise it again, tick "Raise anyway" below and say why.</span>
               )}
             </div>
           </div>
@@ -448,18 +446,18 @@ export function ReturnClaimTab() {
         {ret && (
           <div style={grid}>
             <Field label="Sub order number" required check={checks.sub_order_number}>
-              <input value={info.sub_order_number} onChange={(e) => setInfo({ ...info, sub_order_number: e.target.value.trim() })} style={{ ...inp, fontFamily: "monospace" }} />
+              <Input value={info.sub_order_number} onChange={(e) => setInfo({ ...info, sub_order_number: e.target.value.trim() })} mono />
             </Field>
             <Field label="AWB number" required check={checks.awb_number}>
-              <input value={info.awb_number} onChange={(e) => setInfo({ ...info, awb_number: e.target.value.trim().toUpperCase() })} style={{ ...inp, fontFamily: "monospace" }} />
+              <Input value={info.awb_number} onChange={(e) => setInfo({ ...info, awb_number: e.target.value.trim().toUpperCase() })} mono />
             </Field>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* 2 · Photos and video */}
-      <div style={card}>
-        <div style={{ fontWeight: 900, fontSize: 15 }}>2 · Photos and the unpacking video</div>
+      <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ fontWeight: 700, fontSize: 16 }}>2 · Photos and the unpacking video</div>
         <div style={grid}>
           {["packet", "product", "video"].map((slot) => (
             <Slot key={slot} slot={slot} state={slots[slot]} up={live.get(slots[slot]?.uploadId)} isMobile={isMobile} onPick={(f) => pick(slot, f)}
@@ -467,122 +465,121 @@ export function ReturnClaimTab() {
           ))}
         </div>
         <Field label="Packet ID" required check={checks.barcode_id} hint="Read off the packet's barcode photo — correct it if it's wrong">
-          <input value={packet} onChange={(e) => setPacket(e.target.value.trim().toUpperCase())} placeholder="e.g. RMSP035065945" style={{ ...inp, fontFamily: "monospace" }} />
+          <Input value={packet} onChange={(e) => setPacket(e.target.value.trim().toUpperCase())} placeholder="e.g. RMSP035065945" mono />
         </Field>
-        {!business && Object.keys(slots).length > 0 && <div style={{ fontSize: 12.5, color: C.gray500 }}>They're sent to Meesho once the return is found.</div>}
-      </div>
+        {!business && Object.keys(slots).length > 0 && <div style={{ fontSize: 13, color: C.muted }}>They're sent to Meesho once the return is found.</div>}
+      </Card>
 
       {/* 3 · The claim */}
-      <div style={card}>
-        <div style={{ fontWeight: 900, fontSize: 15 }}>3 · The claim</div>
-        {!ret ? <div style={{ fontSize: 13, color: C.gray500 }}>Find the return first.</div> : optsErr ? (
-          <div style={{ fontSize: 13, color: C.red, fontWeight: 700 }}>✕ {optsErr}</div>
-        ) : !opts ? <CircularProgress size={20} style={{ color: C.orange }} /> : (
+      <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ fontWeight: 700, fontSize: 16 }}>3 · The claim</div>
+        {!ret ? <div style={{ fontSize: 13, color: C.muted }}>Find the return first.</div> : optsErr ? (
+          <div style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>{optsErr}</div>
+        ) : !opts ? <Spinner size={20} /> : (
           <>
             <Field label="What is the claim for?" required>
-              <select value={sub} onChange={(e) => { setSub(e.target.value); setChecks({}); }} style={{ ...inp, fontWeight: 800, borderColor: sub ? C.gray200 : C.orange }}>
+              <Select value={sub} onChange={(e) => { setSub(e.target.value); setChecks({}); }} style={{ minHeight: 44, width: "100%" }}>
                 <option value="">— choose —</option>
                 {opts.sub_categories.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-              </select>
+              </Select>
             </Field>
-            {sub && !fields && <CircularProgress size={20} style={{ color: C.orange }} />}
+            {sub && !fields && <Spinner size={20} />}
             {fields && (
               <div style={grid}>
                 {fields.filter((f) => f.info).map((f) => <Note key={f.key} html={f.label} />)}
                 {fields.filter((f) => !AUTO_KEYS.has(f.key) && !f.info).map((f) => (
                   <Field key={f.key} label={f.label} required={f.required} hint={f.hint}>
                     {f.type === "drop_down" ? (
-                      <select value={values[f.key] || ""} onChange={(e) => {
+                      <Select value={values[f.key] || ""} onChange={(e) => {
                         const o = f.options.find((x) => x.value === e.target.value);
                         setValues({ ...values, [f.key]: e.target.value }); setLabels({ ...labels, [f.key]: o?.label || e.target.value });
-                      }} style={{ ...inp, borderColor: values[f.key] ? C.gray200 : C.orange }}>
+                      }} style={{ minHeight: 44, width: "100%" }}>
                         <option value="">— choose —</option>
                         {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                      </select>
+                      </Select>
                     ) : FILE_TYPES.includes(f.type) ? (
                       <ExtraFiles business={business} ids={extraFiles[f.key] || []} live={live}
                         onChange={(ids) => setExtraFiles((x) => ({ ...x, [f.key]: ids }))} hint={f.key === "attachments" && ret?.pod_url ? "The return's proof of delivery is attached here by itself." : ""} />
                     ) : f.type === "text_area" ? (
-                      <textarea rows={3} value={values[f.key] || ""} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} style={{ ...inp, resize: "vertical" }} />
+                      <Textarea rows={3} value={values[f.key] || ""} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} style={{ minHeight: 44, resize: "vertical" }} />
                     ) : (
-                      <input value={values[f.key] || ""} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} style={inp} />
+                      <Input value={values[f.key] || ""} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
                     )}
                   </Field>
                 ))}
               </div>
             )}
             <Field label="Description" required>
-              <textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="What's wrong with this return — e.g. 2 of 3 items missing"
-                style={{ ...inp, resize: "vertical" }} />
+              <Textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="What's wrong with this return — e.g. 2 of 3 items missing"
+ style={{ minHeight: 44, resize: "vertical" }} />
             </Field>
             <div style={grid}>
               <Field label="Callback number" required>
-                <input inputMode="numeric" value={contact.callback} onChange={(e) => setContact({ ...contact, callback: e.target.value })} placeholder="10 digits" style={inp} />
+                <Input inputMode="numeric" value={contact.callback} onChange={(e) => setContact({ ...contact, callback: e.target.value })} placeholder="10 digits" />
               </Field>
               <Field label="Email for Meesho's reply" required>
-                <input type="email" value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} style={inp} />
+                <Input type="email" value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} />
               </Field>
             </div>
           </>
         )}
-      </div>
+      </Card>
 
       {result && !result.ok && (
-        <div role="alert" style={{ background: C.redLight, border: `2px solid ${C.redBorder}`, borderRadius: 14, padding: 14, color: C.red, fontWeight: 700 }}>
-          ✕ {result.error}
-        </div>
+        <Alert tone="bad">
+          {result.error}
+        </Alert>
       )}
 
       {!result?.ok && ret && (
-        <div style={{ position: isMobile ? "sticky" : "static", bottom: 0, background: isMobile ? C.gray50 : "transparent",
+        <div style={{ position: isMobile ? "sticky" : "static", bottom: 0, background: isMobile ? C.subtle : "transparent",
           padding: isMobile ? "8px 0 calc(8px + env(safe-area-inset-bottom))" : 0, display: "flex", flexDirection: "column", gap: 6 }}>
-          {missing.length > 0 && fields && <div style={{ fontSize: 12.5, color: C.gray600 }}>Still needed: {missing.join(", ")}</div>}
-          {busyUploads && <div style={{ fontSize: 12.5, color: C.gray600 }}>Reading the photos…</div>}
-          {failedUpload && <div style={{ fontSize: 12.5, color: C.red, fontWeight: 700 }}>A file didn't get through — press Try again on it.</div>}
+          {missing.length > 0 && fields && <div style={{ fontSize: 13, color: C.ink2 }}>Still needed: {missing.join(", ")}</div>}
+          {busyUploads && <div style={{ fontSize: 13, color: C.ink2 }}>Reading the photos…</div>}
+          {failedUpload && <div style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>A file didn't get through — press Try again on it.</div>}
           {(duplicate || flagged.length > 0) && (
-            <div style={{ border: `1.5px solid ${force.on ? C.red : C.gray200}`, background: force.on ? C.redLight : C.white, borderRadius: 12,
+            <div style={{ border: `1px solid ${force.on ? C.bad : C.line}`, background: force.on ? C.badSoft : C.surface, borderRadius: R.lg,
               padding: "8px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13.5, fontWeight: 800, color: force.on ? C.red : C.gray700, cursor: "pointer" }}>
+              <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, fontWeight: 600, color: force.on ? C.bad : C.ink2, cursor: "pointer" }}>
                 <input type="checkbox" checked={force.on} onChange={(e) => setForce((f) => ({ ...f, on: e.target.checked }))} style={{ width: 18, height: 18 }} />
                 Raise anyway — {duplicate ? "a claim already exists for this return" : "Meesho flagged a field"}
               </label>
               {force.on && (
-                <input value={force.reason} onChange={(e) => setForce((f) => ({ ...f, reason: e.target.value }))} autoFocus
-                  placeholder="Why raise it again? (kept with the claim)" aria-label="Why raise it again"
-                  style={{ ...inp, borderColor: forcing ? C.gray200 : C.red }} />
+                <Input value={force.reason} onChange={(e) => setForce((f) => ({ ...f, reason: e.target.value }))} autoFocus
+                  placeholder="Why raise it again? (kept with the claim)" aria-label="Why raise it again" />
               )}
-              {force.on && <span style={{ fontSize: 12, color: C.gray600 }}>Meesho may still refuse a second ticket for the same issue.</span>}
+              {force.on && <span style={{ fontSize: 12, color: C.ink2 }}>Meesho may still refuse a second ticket for the same issue.</span>}
             </div>
           )}
-          {flagged.length > 0 && <div style={{ fontSize: 12.5, color: C.red, fontWeight: 700 }}>Meesho won't take it yet: {flagged.map((c) => c.message).filter(Boolean).join(" ")}</div>}
-          <button onClick={raise} disabled={!ready} style={{ ...btn("primary", "lg"), minHeight: 52, fontSize: 16, opacity: ready ? 1 : 0.5 }}>
-            {sending ? <><CircularProgress size={16} style={{ color: "#fff", marginRight: 8, verticalAlign: "-3px" }} />Queuing the claim…</>
+          {flagged.length > 0 && <div style={{ fontSize: 13, color: C.bad, fontWeight: 600 }}>Meesho won't take it yet: {flagged.map((c) => c.message).filter(Boolean).join(" ")}</div>}
+          <Button onClick={raise} disabled={!ready} variant="primary" size="lg">
+            {sending ? <><Spinner size={16} />Queuing the claim…</>
               : forcing && (duplicate || flagged.length) ? `⚠ Raise anyway on ${ret.business_name}'s Meesho` : `📨 Raise claim on ${ret.business_name}'s Meesho`}
-          </button>
+          </Button>
         </div>
       )}
 
       {claims.length > 0 && (
-        <div style={{ ...S.card, padding: 0, overflow: "hidden" }}>
-          <div style={{ padding: "10px 14px", fontWeight: 800, fontSize: 14, borderBottom: `1px solid ${C.gray100}` }}>Claims</div>
+        <Card pad={false}>
+          <div style={{ padding: "10px 14px", fontWeight: 600, fontSize: 14, borderBottom: `1px solid ${C.sunken}` }}>Claims</div>
           {claims.slice(0, 50).map((c) => (
-            <div key={c.id} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.gray100}`, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12.5,
-              background: c.status === "FAILED" ? C.redLight : C.white }}>
-              <Tag variant={{ OK: "green", FAILED: "red", RETRYING: "amber" }[c.status] || "blue"}>
+            <div key={c.id} style={{ padding: "8px 14px", borderBottom: `1px solid ${C.sunken}`, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13,
+              background: c.status === "FAILED" ? C.badSoft : C.surface }}>
+              <Badge tone={{ OK: "good", FAILED: "bad", RETRYING: "warn" }[c.status] || "info"}>
                 {{ OK: c.ticket ? `✓ Ticket ${c.ticket}` : "✓ Raised", FAILED: "✕ Failed", QUEUED: "Queued", WORKING: "Raising…",
                   RETRYING: `Retrying (try ${c.attempts + 1})`, SENDING: "Sending" }[c.status] || c.status}
-              </Tag>
+              </Badge>
               <b>{c.business_name}</b>
-              <span style={{ fontFamily: "monospace" }}>{c.sub_order_no}</span>
-              <span style={{ color: C.gray600 }}>{c.sub_category}</span>
-              {c.pod_attached && <Tag variant="gray">POD attached</Tag>}
-              {c.forced && <span title={c.force_reason}><Tag variant="amber">Raised anyway</Tag></span>}
-              {c.status !== "OK" && c.message && <span style={{ color: c.status === "FAILED" ? C.red : C.gray600, flexBasis: "100%" }}>{c.message}</span>}
-              {c.status === "FAILED" && <button onClick={() => retry(c)} style={{ ...btn("ghostOrange", "sm"), padding: "2px 10px" }}>↻ Retry</button>}
-              <span style={{ color: C.gray400, marginLeft: "auto" }}>{new Date(c.at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}{c.by ? ` · ${c.by}` : ""}</span>
+              <span style={{ fontFamily: MONO }}>{c.sub_order_no}</span>
+              <span style={{ color: C.ink2 }}>{c.sub_category}</span>
+              {c.pod_attached && <Badge>POD attached</Badge>}
+              {c.forced && <span title={c.force_reason}><Badge tone="warn">Raised anyway</Badge></span>}
+              {c.status !== "OK" && c.message && <span style={{ color: c.status === "FAILED" ? C.bad : C.ink2, flexBasis: "100%" }}>{c.message}</span>}
+              {c.status === "FAILED" && <Button icon="refresh" onClick={() => retry(c)} variant="soft" size="sm">Retry</Button>}
+              <span style={{ color: C.faint, marginLeft: "auto" }}>{new Date(c.at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}{c.by ? ` · ${c.by}` : ""}</span>
             </div>
           ))}
-        </div>
+        </Card>
       )}
     </div>
   );
@@ -598,12 +595,12 @@ function Note({ html }) {
   const img = [...doc.querySelectorAll("img")].map((i) => i.getAttribute("src") || "").find((u) => /^https:\/\/images\.meesho\.com\//.test(u));
   if (!text && !img) return null;
   return (
-    <div style={{ gridColumn: "1 / -1", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 10, padding: "8px 12px",
-      fontSize: 12.5, color: "#1E3A8A", display: "flex", gap: 10, alignItems: "flex-start" }}>
-      <span aria-hidden>ℹ️</span>
+    <div style={{ gridColumn: "1 / -1", background: C.infoSoft, border: `1px solid ${C.infoLine}`, borderRadius: R.md, padding: "8px 12px",
+      fontSize: 13, color: C.info, display: "flex", gap: 10, alignItems: "flex-start" }}>
+      <Icon name="info" size={18} />
       <div style={{ minWidth: 0 }}>
         {text}
-        {img && <img src={img} alt="Sample from Meesho" style={{ display: "block", maxWidth: 220, width: "100%", borderRadius: 8, marginTop: 6 }} />}
+        {img && <img src={img} alt="Sample from Meesho" style={{ display: "block", maxWidth: 220, width: "100%", borderRadius: R.md, marginTop: 6 }} />}
       </div>
     </div>
   );
@@ -629,15 +626,15 @@ function ExtraFiles({ business, ids, onChange, live, hint }) {
   const failed = ids.filter((id) => live.get(id)?.state === "error").length;
   return (
     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-      <label style={{ ...btn("ghost", "sm"), cursor: "pointer", minHeight: 36, display: "inline-flex", alignItems: "center" }}>
-        ＋ Add photos
+      <label className="ui-btn ui-btn--secondary ui-btn--sm">
+        Add photos
         <input type="file" accept="image/*" multiple hidden onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) add(f); }} />
       </label>
-      {ids.length > 0 && <span style={{ fontSize: 12.5, color: failed ? C.red : "#15803D", fontWeight: 700 }}>
+      {ids.length > 0 && <span style={{ fontSize: 13, color: failed ? C.bad : C.good, fontWeight: 600 }}>
         {ids.length} photo{ids.length === 1 ? "" : "s"}{sending ? ` · ${sending} sending` : ""}{failed ? ` · ${failed} failed` : ""}</span>}
-      {ids.length > 0 && <button type="button" onClick={() => onChange([])} style={{ ...btn("ghost", "sm"), padding: "2px 8px" }}>Clear</button>}
-      {hint && <span style={{ fontSize: 12, color: C.gray500 }}>📎 {hint}</span>}
-      {err && <span style={{ fontSize: 12, color: C.red }}>{err}</span>}
+      {ids.length > 0 && <Button onClick={() => onChange([])} size="sm">Clear</Button>}
+      {hint && <span style={{ fontSize: 12, color: C.muted }}>{hint}</span>}
+      {err && <span style={{ fontSize: 12, color: C.bad }}>{err}</span>}
     </div>
   );
 }

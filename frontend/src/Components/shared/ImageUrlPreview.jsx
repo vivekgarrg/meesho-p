@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { C } from "../../App";
+import { C, Icon, R } from "../../ui";
 
 /**
  * A live thumbnail preview for a pasted image URL — used anywhere a
@@ -15,17 +15,15 @@ export function ImageUrlPreview({ url, size = 52 }) {
 
   return (
     <div style={{
-      width: size, height: size, borderRadius: 8, flexShrink: 0, overflow: "hidden",
-      border: `1px solid ${C.gray200}`, background: C.white,
+      width: size, height: size, borderRadius: R.md, flexShrink: 0, overflow: "hidden",
+      border: `1px solid ${C.line}`, background: C.surface,
       display: "flex", alignItems: "center", justifyContent: "center",
     }}>
       {trimmed && !broken ? (
         <img src={trimmed} alt="Preview" onError={() => setBroken(true)}
           style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       ) : (
-        <span style={{ fontSize: size * 0.35, color: C.gray300 }} title={trimmed ? "Couldn't load this URL" : "No URL yet"}>
-          📷
-        </span>
+        <Icon name="camera" size={18} style={{ color: C.lineStrong }} />
       )}
     </div>
   );
@@ -41,19 +39,10 @@ export function ImageUrlThumb({ url, size = 28 }) {
   if (trimmed && !broken) {
     return (
       <img src={trimmed} alt="" onError={() => setBroken(true)}
-        style={{ width: size, height: size, borderRadius: size * 0.22, objectFit: "cover", border: `1px solid ${C.gray200}`, flexShrink: 0 }} />
+        style={{ width: size, height: size, borderRadius: size * 0.22, objectFit: "cover", border: `1px solid ${C.line}`, flexShrink: 0 }} />
     );
   }
   return (
-    <span
-      title={trimmed ? "Image URL didn't load" : "No photo added yet"}
-      style={{
-        width: size, height: size, borderRadius: size * 0.22, flexShrink: 0,
-        background: C.gray100, color: C.gray400, border: `1px solid ${C.gray200}`,
-        display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5,
-      }}
-    >
-      📷
-    </span>
+    <Icon name="camera" size={18} style={{ color: C.faint }} />
   );
 }

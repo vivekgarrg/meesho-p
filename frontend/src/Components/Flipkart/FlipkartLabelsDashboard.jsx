@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { API, C, S, btn, useIsMobile } from "../../App";
+import { Badge, Button, C, Card, R, Stat, StatGrid, useIsMobile } from "../../ui";
+import { API } from "../../lib/apiBase";
 
 /*
  * Overview → Flipkart → Labels: every Flipkart labels run — automatic, by hand,
@@ -8,12 +9,12 @@ import { API, C, S, btn, useIsMobile } from "../../App";
  * Server: flipkart_auto.label_runs_view / reprint_view.
  */
 
-const BLUE = "#2874F0";
+const BLUE = C.flipkart;
 const STATUS = {
-  OK: { label: "Printed", color: "#15803D", bg: "#DCFCE7" },
-  PARTIAL: { label: "Partly printed", color: "#B45309", bg: "#FEF3C7" },
-  EMPTY: { label: "Nothing to print", color: C.gray600, bg: C.gray100 },
-  FAILED: { label: "Failed", color: C.red, bg: "#FEE2E2" },
+  OK: { label: "Printed", color: C.good, bg: C.goodSoft },
+  PARTIAL: { label: "Partly printed", color: C.warn, bg: C.warnLine },
+  EMPTY: { label: "Nothing to print", color: C.ink2, bg: C.sunken },
+  FAILED: { label: "Failed", color: C.bad, bg: C.badSoft },
 };
 const at = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 const kindOf = (r) => (r.kind === "reprint" ? "Reprint" : r.kind === "rtd" ? (r.trigger === "AUTO" ? "RTD on scan" : "RTD by hand")
@@ -30,16 +31,6 @@ async function pdfUrl(fileId, download) {
   const res = await fetch(`${API}/meesho-orders/label-files/${fileId}/pdf/${download ? "?download=1" : ""}`);
   if (!res.ok) throw new Error("Couldn't open that labels file.");
   return URL.createObjectURL(await res.blob());
-}
-
-function Tile({ label, value, sub, color = C.gray900 }) {
-  return (
-    <div style={{ ...S.card, padding: "12px 14px", minWidth: 0, borderTop: `4px solid ${color}` }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: C.gray600 }}>{label}</div>
-      <div style={{ fontSize: 26, fontWeight: 900, color: C.gray900, fontVariantNumeric: "tabular-nums", lineHeight: 1.2 }}>{value}</div>
-      {sub && <div style={{ fontSize: 11.5, color: C.gray500 }}>{sub}</div>}
-    </div>
-  );
 }
 
 export function FlipkartLabelsDashboard() {
@@ -84,88 +75,88 @@ export function FlipkartLabelsDashboard() {
     load();
   };
 
-  if (!d) return err ? <div role="alert" style={{ ...S.card, color: C.red, fontWeight: 700 }}>✕ {err}</div>
-    : <div style={{ padding: 40, textAlign: "center", color: C.gray400 }}>Loading the labels history…</div>;
+  if (!d) return err ? <Card role="alert" style={{ color: C.bad, fontWeight: 600 }}>{err}</Card>
+    : <div style={{ padding: 40, textAlign: "center", color: C.faint }}>Loading the labels history…</div>;
   const t = d.totals, td = d.today;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 260px", fontSize: 13, color: C.gray500 }}>
+        <div style={{ flex: "1 1 260px", fontSize: 13, color: C.muted }}>
           Every Flipkart labels run — automatic, by hand, reprints — and its PDF, kept to print or download again.
         </div>
-        <div role="tablist" aria-label="Period" style={{ display: "flex", gap: 3, padding: 3, borderRadius: 10, background: C.gray100 }}>
+        <div role="tablist" aria-label="Period" style={{ display: "flex", gap: 3, padding: 3, borderRadius: R.md, background: C.sunken }}>
           {[7, 30, 90].map((n) => (
             <button key={n} role="tab" aria-selected={days === n} onClick={() => setDays(n)}
-              style={{ border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, fontWeight: 800, cursor: "pointer", fontFamily: "inherit",
-                background: days === n ? BLUE : "transparent", color: days === n ? "#fff" : C.gray600 }}>{n} days</button>
+              style={{ border: "none", borderRadius: R.md, padding: "6px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer",
+                background: days === n ? BLUE : "transparent", color: days === n ? C.onBrand : C.ink2 }}>{n} days</button>
           ))}
         </div>
-        <a href="/business-profile?section=flipkart&part=automation" style={{ fontSize: 12.5, fontWeight: 800, color: BLUE }}>Automation settings →</a>
+        <a href="/business-profile?section=flipkart&part=automation" style={{ fontSize: 13, fontWeight: 600, color: BLUE }}>Automation settings →</a>
       </div>
 
-      <div style={{ display: "grid", gap: 10, gridTemplateColumns: mobile ? "repeat(2, minmax(0, 1fr))" : "repeat(5, minmax(0, 1fr))" }}>
-        <Tile label="Printed today" value={td.printed} sub={`${td.runs} run${td.runs === 1 ? "" : "s"} today`} color={BLUE} />
-        <Tile label="Marked RTD today" value={td.rtd} color="#15803D" />
-        <Tile label={`Printed · ${days} days`} value={t.printed} sub={`${t.runs} runs · ${t.accepted} accepted`} color={BLUE} />
-        <Tile label={`Marked RTD · ${days} days`} value={t.rtd} color="#15803D" />
-        <Tile label="Not printed / failed" value={`${t.not_printed} · ${t.failed}`} sub="orders left · runs failed" color={t.failed || t.not_printed ? C.red : C.gray300} />
-      </div>
+      <StatGrid>
+        <Stat label="Printed today" value={td.printed} sub={`${td.runs} run${td.runs === 1 ? "" : "s"} today`} tone={BLUE} />
+        <Stat label="Marked RTD today" value={td.rtd} tone="good" />
+        <Stat label={`Printed · ${days} days`} value={t.printed} sub={`${t.runs} runs · ${t.accepted} accepted`} tone={BLUE} />
+        <Stat label={`Marked RTD · ${days} days`} value={t.rtd} tone="good" />
+        <Stat label="Not printed / failed" value={`${t.not_printed} · ${t.failed}`} sub="orders left · runs failed" tone={t.failed || t.not_printed ? "bad" : undefined} />
+      </StatGrid>
 
       {d.businesses.length > 0 && (
-        <section style={{ ...S.card, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ fontWeight: 900, fontSize: 14, color: C.gray900 }}>Reprint</div>
-          <div style={{ fontSize: 12.5, color: C.gray500 }}>
+        <Card style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ fontWeight: 700, fontSize: 14, color: C.ink }}>Reprint</div>
+          <div style={{ fontSize: 13, color: C.muted }}>
             The labels of every order already printed and waiting to be marked Ready to Dispatch, again — as Seller Hub's Reprint.
             The PDF is kept below. Nothing is marked RTD.
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {d.businesses.map((b) => (
-              <button key={b.business} onClick={() => reprint(b)} disabled={!b.connected || !!busy} title={b.connected ? "" : "Not connected — log in under Business Settings → Flipkart setup"}
-                style={{ ...btn("ghost", "sm"), opacity: b.connected ? 1 : 0.5 }}>
+              <Button key={b.business} onClick={() => reprint(b)} disabled={!b.connected || !!busy} title={b.connected ? "" : "Not connected — log in under Business Settings → Flipkart setup"}
+ size="sm">
                 {busy === `r${b.business}` ? "Reprinting…" : `🖨 Reprint · ${b.business_name}`}{b.connected ? "" : " (not connected)"}
-              </button>
+              </Button>
             ))}
           </div>
-        </section>
+        </Card>
       )}
-      {note && <div role="status" style={{ fontSize: 13, fontWeight: 700, color: note.ok ? "#15803D" : C.red }}>{note.ok ? "✓ " : "✕ "}{note.text}</div>}
+      {note && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad }}>{note.ok ? "" : ""}{note.text}</div>}
 
-      <section style={{ ...S.card, padding: 0, overflow: "hidden" }}>
-        <div style={{ padding: "12px 14px", fontWeight: 900, fontSize: 14, color: C.gray900, borderBottom: `1px solid ${C.gray100}` }}>
+      <Card pad={false}>
+        <div style={{ padding: "12px 14px", fontWeight: 700, fontSize: 14, color: C.ink, borderBottom: `1px solid ${C.sunken}` }}>
           Labels history · {d.runs.length} run{d.runs.length === 1 ? "" : "s"} in {days} days
         </div>
         {d.runs.length === 0 ? (
-          <div style={{ padding: 22, fontSize: 13, color: C.gray500 }}>
+          <div style={{ padding: 22, fontSize: 13, color: C.muted }}>
             No Flipkart labels runs yet. They run at the label times under Automation settings, or by Run now / the one-order test there.
           </div>
         ) : d.runs.map((r) => {
           const st = STATUS[r.status] || STATUS.OK;
           const isOpen = open === r.id;
           return (
-            <div key={r.id} style={{ borderTop: `1px solid ${C.gray100}`, padding: mobile ? "10px 12px" : "10px 14px", display: "flex", flexDirection: "column", gap: 6 }}>
+            <div key={r.id} style={{ borderTop: `1px solid ${C.sunken}`, padding: mobile ? "10px 12px" : "10px 14px", display: "flex", flexDirection: "column", gap: 6 }}>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <span style={{ fontWeight: 900, fontSize: 13.5, color: C.gray900, minWidth: 120 }}>{at(r.started_at)}</span>
-                <span style={{ fontSize: 13, fontWeight: 700, color: C.gray700 }}>{r.business_name}</span>
-                <span style={{ fontSize: 11.5, fontWeight: 800, color: C.gray600, background: C.gray100, borderRadius: 999, padding: "2px 8px" }}>{kindOf(r)}</span>
-                <span style={{ fontSize: 11.5, fontWeight: 800, color: st.color, background: st.bg, borderRadius: 999, padding: "2px 8px" }}>{st.label}</span>
-                <span style={{ fontSize: 12.5, color: C.gray600, flex: "1 1 200px" }}>
+                <span style={{ fontWeight: 700, fontSize: 13, color: C.ink, minWidth: 120 }}>{at(r.started_at)}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>{r.business_name}</span>
+                <Badge>{kindOf(r)}</Badge>
+                <span style={{ fontSize: 12, fontWeight: 600, color: st.color, background: st.bg, borderRadius: R.full, padding: "2px 8px" }}>{st.label}</span>
+                <span style={{ fontSize: 13, color: C.ink2, flex: "1 1 200px" }}>
                   {r.kind === "reprint" ? `${r.printed} reprinted` : r.kind === "rtd" ? `${r.rtd} marked RTD — packed at the scan desk`
                     : `${r.accepted} accepted · ${r.printed} printed · ${r.rtd} marked RTD`}
-                  {r.not_printed ? <b style={{ color: C.red }}> · {r.not_printed} not printed</b> : null}
+                  {r.not_printed ? <b style={{ color: C.bad }}> · {r.not_printed} not printed</b> : null}
                 </span>
                 {r.file && (
                   <span style={{ display: "flex", gap: 6 }}>
-                    <button onClick={() => print(r.file.id)} disabled={!!busy} style={btn("primary", "sm")}>{busy === `p${r.file.id}` ? "Opening…" : "🖨 Print"}</button>
-                    <button onClick={() => download(r.file.id, r.file.name)} disabled={!!busy} style={btn("ghost", "sm")}>⬇ Download</button>
+                    <Button icon="printer" onClick={() => print(r.file.id)} disabled={!!busy} variant="primary" size="sm">{busy === `p${r.file.id}` ? "Opening…" : "Print"}</Button>
+                    <Button icon="download" onClick={() => download(r.file.id, r.file.name)} disabled={!!busy} size="sm">Download</Button>
                   </span>
                 )}
                 <button onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen}
-                  style={{ border: "none", background: "none", color: BLUE, fontWeight: 800, fontSize: 12, cursor: "pointer", padding: 0 }}>{isOpen ? "Less" : "Details"}</button>
+                  style={{ border: "none", background: "none", color: BLUE, fontWeight: 600, fontSize: 12, cursor: "pointer", padding: 0 }}>{isOpen ? "Less" : "Details"}</button>
               </div>
-              {r.error && <div style={{ fontSize: 12.5, color: C.red }}>✕ {r.error}</div>}
+              {r.error && <div style={{ fontSize: 13, color: C.bad }}>{r.error}</div>}
               {isOpen && (
-                <div style={{ fontSize: 12.5, color: C.gray600, background: C.gray50, borderRadius: 8, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 3 }}>
+                <div style={{ fontSize: 13, color: C.ink2, background: C.subtle, borderRadius: R.md, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 3 }}>
                   {(r.steps || []).map((s, i) => <div key={i}>• {s}</div>)}
                   {r.file && <div>PDF: {r.file.labels} labels · {r.file.pages} pages{r.file.sorted ? " · sorted by parent SKU" : " · not sorted"} — also under <a href="/label-items" style={{ color: BLUE }}>Labels Downloaded</a></div>}
                   <div>Took {r.finished_at ? Math.max(1, Math.round((new Date(r.finished_at) - new Date(r.started_at)) / 1000)) : "—"} s</div>
@@ -174,7 +165,7 @@ export function FlipkartLabelsDashboard() {
             </div>
           );
         })}
-      </section>
+      </Card>
     </div>
   );
 }

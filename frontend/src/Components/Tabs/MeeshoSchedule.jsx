@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { API, C, S, btn } from "../../App";
-import { Panel, StatusDot, ago } from "./MeeshoUI";
+import { Button, C, Card, Input, Select, StatusDot, ago } from "../../ui";
+import { API } from "../../lib/apiBase";
 
 /*
  * Meesho → Settings → Sync schedule: how often each kind of data is read from
@@ -73,56 +73,56 @@ export function SyncScheduleCard({ isAdmin }) {
     }
     if (x.every) {
       return (
-        <select value={value} onChange={(e) => setDraft({ ...draft, [x.f]: Number(e.target.value) })} style={{ ...S.inp, width: "auto", padding: "6px 10px" }}>
+        <Select value={value} onChange={(e) => setDraft({ ...draft, [x.f]: Number(e.target.value) })} size="sm">
           {[...new Set([...x.every, value])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{mins(m)}</option>)}
-        </select>
+        </Select>
       );
     }
     if (x.window) {
       return (
-        <select value={value} onChange={(e) => setDraft({ ...draft, [x.f]: e.target.value })} style={{ ...S.inp, width: "auto", padding: "6px 10px" }}>
+        <Select value={value} onChange={(e) => setDraft({ ...draft, [x.f]: e.target.value })} size="sm">
           {s.returns_windows.map((w) => <option key={w} value={w}>{WINDOWS[w] || w}</option>)}
-        </select>
+        </Select>
       );
     }
     const bad = value === "" || Number(value) < lim.min || Number(value) > lim.max;
     return (
-      <input type="number" min={lim.min} max={lim.max} value={value} onChange={(e) => setDraft({ ...draft, [x.f]: e.target.value })}
-        aria-invalid={bad} title={`${lim.min}–${lim.max}`} style={{ ...S.inp, width: 96, padding: "6px 10px", borderColor: bad ? C.red : undefined }} />
+      <Input type="number" min={lim.min} max={lim.max} value={value} onChange={(e) => setDraft({ ...draft, [x.f]: e.target.value })}
+        aria-invalid={bad} title={`${lim.min}–${lim.max}`} size="sm" style={{ width: 96 }} />
     );
   };
 
   return (
-    <Panel title="Sync schedule" subtitle="How often each kind of data is read from Meesho, and how much each time. Reading more often means more requests to Meesho — it answers bursts with “too many requests”." pad={false}
-      action={isAdmin && changed.length > 0 && (
+    <Card title="Sync schedule" desc="How often each kind of data is read from Meesho, and how much each time. Reading more often means more requests to Meesho — it answers bursts with “too many requests”." pad={false}
+      actions={isAdmin && changed.length > 0 && (
         <div style={{ display: "flex", gap: 8 }}>
-          <button onClick={() => setDraft(s)} style={btn("ghost", "sm")}>Undo</button>
-          <button onClick={save} disabled={busy} style={btn("primary", "sm")}>{busy ? "Saving…" : `Save ${changed.length} change${changed.length === 1 ? "" : "s"}`}</button>
+          <Button onClick={() => setDraft(s)} size="sm">Undo</Button>
+          <Button onClick={save} disabled={busy} variant="primary" size="sm">{busy ? "Saving…" : `Save ${changed.length} change${changed.length === 1 ? "" : "s"}`}</Button>
         </div>
       )}>
-      {msg && <div role="status" style={{ padding: "0 16px 8px", fontSize: 12.5, fontWeight: 700, color: msg.ok ? C.green : C.red }}>{msg.text}</div>}
+      {msg && <div role="status" style={{ padding: "0 16px 8px", fontSize: 13, fontWeight: 600, color: msg.ok ? C.good : C.bad }}>{msg.text}</div>}
       <div>
         {ROWS.map((row, i) => (
           <div key={row.key} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16, padding: "14px 16px",
-            borderTop: `1px solid ${C.gray100}`, background: i % 2 ? C.gray50 : "transparent" }}>
+            borderTop: `1px solid ${C.sunken}`, background: i % 2 ? C.subtle : "transparent" }}>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: 13.5, color: C.gray900 }}>{row.title}</div>
-              <div style={{ fontSize: 12, color: C.gray500, marginTop: 2 }}>{row.what}</div>
+              <div style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>{row.title}</div>
+              <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{row.what}</div>
               <div style={{ marginTop: 6 }}><StatusDot tone={s.last_read[row.last] ? "good" : "neutral"}>last read {ago(s.last_read[row.last])}</StatusDot></div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {row.fields.map((x) => (
-                <label key={x.f} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12.5, color: C.gray600, fontWeight: 700 }}>
+                <label key={x.f} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13, color: C.ink2, fontWeight: 600 }}>
                   <span style={{ minWidth: 150 }}>{x.label}</span>
                   {control(x)}
-                  {x.number && isAdmin && <span style={{ fontWeight: 500, color: C.gray400 }}>{s.limits[x.f].min}–{s.limits[x.f].max}</span>}
-                  {x.hint && <span style={{ flexBasis: "100%", fontWeight: 500, color: C.gray400, fontSize: 11.5 }}>{x.hint}</span>}
+                  {x.number && isAdmin && <span style={{ fontWeight: 500, color: C.faint }}>{s.limits[x.f].min}–{s.limits[x.f].max}</span>}
+                  {x.hint && <span style={{ flexBasis: "100%", fontWeight: 500, color: C.faint, fontSize: 12 }}>{x.hint}</span>}
                 </label>
               ))}
             </div>
           </div>
         ))}
       </div>
-    </Panel>
+    </Card>
   );
 }
