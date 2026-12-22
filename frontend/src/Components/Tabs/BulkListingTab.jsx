@@ -12,7 +12,7 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { CircularProgress } from "@mui/material";
 import { BulkListingBatchesPanel } from "./BulkListingBatchesPanel";
 import { useSearchParams } from "react-router-dom";
-import { SubmitToMeesho } from "../shared/MeeshoCatalog";
+import { SubmitToMeesho, allTargets, confirmListing, downloadFrom, saveBlob, sendSheet } from "../shared/MeeshoCatalog";
 import {
   ParentPicker, emptyParentChoice, parentChoiceLabel, parentChoicePayload, parentChoiceReady, suggestParentId,
 } from "../shared/ParentPicker";
@@ -1264,6 +1264,7 @@ export function BulkListingTab() {
   const [generatedBatch, setGeneratedBatch] = useState(null);
   const [catalogLook, setCatalogLook] = useState(0);      // bumped to start following it again (Try again)
   const [catalogRetrying, setCatalogRetrying] = useState(false);
+  const { isSuperAdmin } = useAuth();                     // listing on Meesho is an admin's
 
   useEffect(() => {
     if (!catalogId) return undefined;
@@ -1272,7 +1273,7 @@ export function BulkListingTab() {
     const look = () => fetch(`${API}/meesho-catalog/${catalogId}/`).then((r) => r.json()).then((d) => {
       if (stop || !d?.id) return;
       setCatalog(d);
-      if (d.status === "PREFILLING") timer = setTimeout(look, 3000);
+      if (d.status === "PREFILLING") timer = setTimeout(look, 1500);
     }).catch(() => { if (!stop) timer = setTimeout(look, 8000); });
     setPlatform("meesho");
     setMode("prefilled");
@@ -2007,7 +2008,8 @@ export function BulkListingTab() {
     }
   };
 
-  const generate = async () => {
+  // toAll: the sheet goes straight to every business's Meesho instead of being downloaded (it can be, after).
+  const generate = async ({ toAll = false } = {}) => {
     setMsg(null);
     if (!spec || !source) {
       setMsg({ type: "error", text: "Pick a template first." });
@@ -2081,6 +2083,23 @@ export function BulkListingTab() {
 
     setBusy(true);
     try {
+      let targets = [];
+      if (toAll) {
+        // Asked before anything is made: generating adds these SKUs to the catalogue.
+        let t;
+        try {
+          t = await allTargets();
+        } catch (e) {
+          setMsg({ type: "error", text: `Couldn't read the businesses — ${e.message}. Nothing was generated.` });
+          return;
+        }
+        if (!t.ready.length) {
+          setMsg({ type: "error", text: "No business is logged in to Meesho — connect one on Meesho → Sync first. Nothing was generated." });
+          return;
+        }
+        if (!confirmListing(t.ready, rows.length, catalog?.category_label, t.out)) return;
+        targets = t.ready;
+      }
       const res = await fetch(`${API}/bulk-listing/generate/`, { method: "POST", body: fd });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
@@ -2091,17 +2110,17 @@ export function BulkListingTab() {
       // Content-Disposition) — never a hardcoded name, so re-downloads and
       // fresh generations are named consistently with what's in the panel.
       const filename = res.headers.get("X-Filename") || "bulk-listing.xlsx";
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      if (!toAll) saveBlob(await res.blob(), filename);
       setBatchesRefreshKey((k) => k + 1);
       const batchId = res.headers.get("X-Batch-Id");
+      let sendError = "";
+      if (toAll) {
+        try {
+          await sendSheet(Number(batchId), targets.map((t) => t.account_id), catalog.sscat_id);
+        } catch (e) {
+          sendError = e.message;
+        }
+      }
       if (batchId && catalog?.id) {
         fetch(`${API}/meesho-catalog/${catalog.id}/batch/`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batch_id: batchId }),
@@ -2110,9 +2129,10 @@ export function BulkListingTab() {
       }
       const parentId = res.headers.get("X-Parent-Id");
       const parentNew = res.headers.get("X-Parent-Created") === "1";
-      setMsg({
+      if (sendError) setMsg({ type: "error", text: `The sheet was made and saved, but not sent to Meesho — ${sendError}. Use “Upload to all” at the top to send it.` });
+      else setMsg({
         type: "success",
-        text: `Sheet downloaded — ready to upload on Meesho. ${rows.length} SKU${rows.length === 1 ? "" : "s"} linked to `
+        text: `${toAll ? `Sheet going to ${targets.length} business${targets.length === 1 ? "" : "es"} on Meesho — follow it at the top.` : "Sheet downloaded — ready to upload on Meesho."} ${rows.length} SKU${rows.length === 1 ? "" : "s"} linked to `
           + `${parentNew ? "new parent " : ""}"${parentId}" and priced like it. It's also saved in the panel on the right.`,
       });
       // The parent now exists either way — a second generation for the same
@@ -2158,12 +2178,19 @@ export function BulkListingTab() {
                 {catalogRetrying ? "Asking…" : "Try again"}
               </button>
             )}
+            {catalog.status === "READY" && (
+              <button style={{ ...btn("secondary", "sm"), marginLeft: "auto", flexShrink: 0 }}
+                onClick={() => downloadFrom(`/meesho-catalog/${catalog.id}/sheet/`, "meesho-sheet.xlsx")
+                  .catch((e) => setMsg({ type: "error", text: e.message }))}>
+                Download Meesho's sheet
+              </button>
+            )}
           </div>
         </div>
       )}
       {generatedBatch && catalog && (
         <SubmitToMeesho batchId={generatedBatch.id} sscatId={catalog.sscat_id}
-          categoryLabel={catalog.category_label} listings={generatedBatch.listings} />
+          categoryLabel={catalog.category_label} listings={generatedBatch.listings} canSubmit={isSuperAdmin} />
       )}
 
       {/* Platform only. Where the photos come from is Meesho's own choice and
@@ -2858,12 +2885,19 @@ export function BulkListingTab() {
                     </span>
                   )}
                 </div>
-                <button onClick={generate} disabled={busy || rowCount === 0}
-                  style={{ ...btn("primary", "lg"), marginLeft: "auto" }}>
-                  {busy
-                    ? "Generating…"
-                    : <><DownloadIcon style={{ fontSize: 17, verticalAlign: "-3px" }} />&nbsp;Generate &amp; download sheet</>}
-                </button>
+                <div style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button onClick={() => generate()} disabled={busy || rowCount === 0}
+                    style={catalog && isSuperAdmin ? btn("secondary", "md") : btn("primary", "lg")}>
+                    {busy
+                      ? "Generating…"
+                      : <><DownloadIcon style={{ fontSize: 17, verticalAlign: "-3px" }} />&nbsp;Generate &amp; download sheet</>}
+                  </button>
+                  {catalog && isSuperAdmin && (
+                    <button onClick={() => generate({ toAll: true })} disabled={busy || rowCount === 0} style={btn("primary", "md")}>
+                      <UploadFileIcon style={{ fontSize: 17, verticalAlign: "-3px" }} />&nbsp;Generate &amp; upload to all businesses
+                    </button>
+                  )}
+                </div>
               </div>
             </>
           )}

@@ -2,8 +2,9 @@
  * Meesho catalog upload, shared by the Quadrant Cropper and Bulk Listing:
  *   MeeshoCategoryDialog — the Meesho category the cropped photos are listed in (Meesho's own list, read
  *                          on the catalog account), then the photos go to Meesho for its prefilled sheet.
- *   SubmitToMeesho       — a generated sheet sent to every business ticked, each on its own Meesho, and
- *                          what Meesho says of it after.
+ *   SubmitToMeesho       — a generated sheet sent to every business (or the ones ticked), each on its own
+ *                          Meesho, what Meesho says of it after, and the sheet to download.
+ *   allTargets, confirmListing, sendSheet, saveBlob — the same steps for Bulk Listing's own buttons.
  */
 import React, { useEffect, useMemo, useState } from "react";
 import { API, C, S, btn } from "../../App";
@@ -102,21 +103,65 @@ export function MeeshoCategoryDialog({ photos, onCancel, onConfirm, busy, error 
   );
 }
 
+/** Every business with Meesho, as {ready: logged in, out: not}. */
+export async function allTargets() {
+  const r = await fetch(`${API}/meesho-catalog/targets/`);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+  const all = d.results || [];
+  return { all, ready: all.filter((t) => t.connected), out: all.filter((t) => !t.connected) };
+}
+
+/** Listing on Meesho is public — always asked, naming each business. */
+export function confirmListing(targets, listings, categoryLabel, out = []) {
+  return window.confirm(`List ${listings} listing${listings === 1 ? "" : "s"} on Meesho${categoryLabel ? ` in ${categoryLabel}` : ""} for ${targets.length} business${targets.length === 1 ? "" : "es"}: ${targets.map((t) => t.business).join(", ")}?`
+    + (out.length ? `\n\nNot sent to (Meesho not logged in): ${out.map((t) => t.business).join(", ")}` : ""));
+}
+
+export async function sendSheet(batchId, accountIds, sscatId) {
+  const r = await fetch(`${API}/meesho-catalog/submit/`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ batch_id: batchId, account_ids: accountIds, ...(sscatId ? { sscat_id: sscatId } : {}) }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+  return d;
+}
+
+export function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/** A file of ours fetched (with the login) and saved under the name the server gives it. */
+export async function downloadFrom(path, fallbackName) {
+  const r = await fetch(`${API}${path}`);
+  if (!r.ok) throw new Error(`couldn't download the sheet (HTTP ${r.status})`);
+  const name = (r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || fallbackName;
+  saveBlob(await r.blob(), name);
+}
+
 const TONE = { QUEUED: C.gray500, UPLOADING: C.amber, UPLOADED: C.green, FAILED: C.red };
 
-export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings }) {
+export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings, canSubmit = true }) {
   const [targets, setTargets] = useState([]);
   const [ticked, setTicked] = useState(new Set());
   const [subs, setSubs] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [err, setErr] = useState("");
 
   const loadSubs = () => fetch(`${API}/meesho-catalog/submit/?batch_id=${batchId}`)
     .then((r) => r.json()).then((d) => setSubs(d.results || [])).catch(() => {});
 
   useEffect(() => {
-    fetch(`${API}/meesho-catalog/targets/`).then((r) => r.json())
-      .then((d) => setTargets(d.results || [])).catch(() => {});
+    allTargets().then((t) => setTargets(t.all)).catch(() => {});
     loadSubs();
   }, [batchId]);
   // Meesho's check of a sheet takes a while — keep the statuses current while any is still going.
@@ -124,7 +169,8 @@ export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings }) {
     const going = subs.some((s) => s.status === "QUEUED" || s.status === "UPLOADING"
       || (s.status === "UPLOADED" && !/pass|live|success|complete|done|fail|reject|error/i.test(s.meesho_status || "")));
     if (!going) return undefined;
-    const t = setTimeout(loadSubs, 10000);
+    const sending = subs.some((s) => s.status === "QUEUED" || s.status === "UPLOADING");
+    const t = setTimeout(loadSubs, sending ? 2500 : 10000);
     return () => clearTimeout(t);
   }, [subs]);
 
@@ -135,20 +181,15 @@ export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings }) {
     return next;
   });
 
-  const submit = async () => {
-    const chosen = targets.filter((t) => ticked.has(t.account_id));
-    if (!chosen.length) return;
-    const names = chosen.map((t) => t.business).join(", ");
-    if (!window.confirm(`List these ${listings} listing${listings === 1 ? "" : "s"} on Meesho${categoryLabel ? ` in ${categoryLabel}` : ""} for: ${names}?`)) return;
+  // Every business logged in to Meesho this sheet hasn't gone to yet.
+  const left = targets.filter((t) => t.connected && !sentTo.has(t.business_id));
+
+  const submit = async (chosen, out = []) => {
+    if (!chosen.length || !confirmListing(chosen, listings, categoryLabel, out)) return;
     setBusy(true);
     setErr("");
     try {
-      const r = await fetch(`${API}/meesho-catalog/submit/`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ batch_id: batchId, account_ids: [...ticked], ...(sscatId ? { sscat_id: sscatId } : {}) }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+      await sendSheet(batchId, chosen.map((t) => t.account_id), sscatId);
       setTicked(new Set());
       loadSubs();
     } catch (e) {
@@ -158,11 +199,35 @@ export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings }) {
     }
   };
 
+  const download = async () => {
+    setDownloading(true);
+    setErr("");
+    try {
+      await downloadFrom(`/bulk-listing/batches/${batchId}/download/`, "bulk-listing.xlsx");
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setDownloading(false);
+    }
+  };
+  const off = { opacity: 0.5, cursor: "not-allowed" };
+
   return (
     <div style={{ ...S.card, padding: 14, borderLeft: `4px solid ${C.orange}` }}>
-      <div style={{ fontSize: 14, fontWeight: 800, color: C.gray800 }}>Submit to Meesho</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: C.gray800, marginRight: "auto" }}>Submit to Meesho</div>
+        <button onClick={download} disabled={downloading} style={btn("secondary", "sm")}>
+          {downloading ? "Downloading…" : "Download sheet"}
+        </button>
+        {canSubmit && left.length > 0 && (
+          <button onClick={() => submit(left, targets.filter((t) => !t.connected && !sentTo.has(t.business_id)))} disabled={busy}
+            style={{ ...btn("primary", "sm"), ...(busy ? off : {}) }}>
+            {busy ? "Sending…" : `Upload to all ${left.length} business${left.length === 1 ? "" : "es"}`}
+          </button>
+        )}
+      </div>
       <div style={{ fontSize: 12, color: C.gray500, marginTop: 2 }}>
-        Tick the businesses to list this sheet in{categoryLabel ? <> — <b>{categoryLabel}</b></> : null}. Each gets it on its own Meesho account.
+        {canSubmit ? "Upload it to every business at once, or tick some" : "An admin can list this sheet"}{categoryLabel ? <> — <b>{categoryLabel}</b></> : null}. Each gets it on its own Meesho account.
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
         {targets.map((t) => {
@@ -171,7 +236,7 @@ export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings }) {
             <label key={t.account_id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px",
               border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 12.5, fontWeight: 700,
               color: done || !t.connected ? C.gray400 : C.gray800, cursor: done || !t.connected ? "default" : "pointer" }}>
-              <input type="checkbox" disabled={done || !t.connected} checked={ticked.has(t.account_id)}
+              <input type="checkbox" disabled={!canSubmit || done || !t.connected} checked={ticked.has(t.account_id)}
                 onChange={() => toggle(t.account_id)} />
               {t.business}
               {done && <span style={{ fontWeight: 600 }}>· sent</span>}
@@ -182,10 +247,12 @@ export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings }) {
         {!targets.length && <div style={{ fontSize: 12, color: C.gray500 }}>No business with Meesho connected.</div>}
       </div>
       {err && <div style={{ color: C.red, fontSize: 12.5, fontWeight: 700, marginTop: 8 }}>{err}</div>}
-      <button onClick={submit} disabled={!ticked.size || busy}
-        style={{ ...btn("primary", "sm"), marginTop: 10, ...(!ticked.size || busy ? { opacity: 0.5, cursor: "not-allowed" } : {}) }}>
-        {busy ? "Sending…" : `Submit to ${ticked.size || ""} business${ticked.size === 1 ? "" : "es"}`}
-      </button>
+      {canSubmit && ticked.size > 0 && (
+        <button onClick={() => submit(targets.filter((t) => ticked.has(t.account_id)))} disabled={busy}
+          style={{ ...btn("secondary", "sm"), marginTop: 10, ...(busy ? off : {}) }}>
+          {busy ? "Sending…" : `Upload to the ${ticked.size} ticked`}
+        </button>
+      )}
       {subs.length > 0 && (
         <div style={{ marginTop: 12, display: "grid", gap: 6 }}>
           {subs.map((s) => (

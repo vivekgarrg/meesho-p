@@ -426,8 +426,8 @@ export function QuadrantCropperTab() {
   const collectCrops = async (onlyJobs) => {
     const crops = [];
     for (const job of onlyJobs || jobs) {
-      for (const [quadIndex, quad] of job.quads.entries()) {
-        const blob = await canvasToBlob(quad.canvas, job.mime);
+      const blobs = await Promise.all(job.quads.map((quad) => canvasToBlob(quad.canvas, job.mime)));
+      for (const [quadIndex, blob] of blobs.entries()) {
         if (blob) crops.push({ jobId: job.id, quadIndex, blob, mime: job.mime, ext: extFor(job.mime) });
       }
     }
@@ -547,7 +547,7 @@ export function QuadrantCropperTab() {
     });
     const putOk = new Set();
     const reasons = [];
-    await runPool(toPut, 3, async ({ r, crop }) => {
+    await runPool(toPut, 6, async ({ r, crop }) => {
       try {
         const put = await fetch(r.put_url, {
           method: "PUT", headers: { "Content-Type": crop.mime }, body: crop.blob,

@@ -46,12 +46,13 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     stub_request(:post, PREFETCH).to_return(json(data: { supplier: { name: "Rudam", email: "seller@example.com" } }))
   end
 
-  test "photos go to Meesho one by one, Meesho's prefilled sheet for the category is made and kept" do
+  test "photos go to Meesho, each with its own link kept in order, Meesho's prefilled sheet for the category is made and kept" do
     stub_request(:get, PHOTO).to_return(status: 200, body: "jpgbytes")
     stub_request(:get, PHOTO2).to_return(status: 200, body: "pngbytes")
-    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages")
-      .to_return(json(data: { url: "https://upload.meeshosupplyassets.com/cataloging/1/Bottle-1.jpg" }),
-                 json(data: { url: "https://upload.meeshosupplyassets.com/cataloging/2/Bottle-2.png" }))
+    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return do |req|
+      n = req.body[/Bottle-(\d)/, 1]                                   # the photos go side by side, in any order
+      json(data: { url: "https://upload.meeshosupplyassets.com/cataloging/#{n}/Bottle-#{n}.#{n == '1' ? 'jpg' : 'png'}" })
+    end
     stub_request(:post, "#{M}/bulkCatalogUpload/initiatePrefillRequest").to_return(json(request_id: ASKED, total: 2, success: 2))
     stub_request(:post, "#{M}/bulkCatalogUpload/generatePrefillTemplate").to_return(json(success: true))
     stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData")
@@ -62,9 +63,7 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     run = account.runs.create!(kind: "CATALOG", trigger: "MANUAL")
 
     job.perform(account.id, run.id, "prefill", up.id)
-    assert_equal "RUNNING", run.reload.status                         # not finished while Meesho makes the sheet
-    assert_equal "poll", MeeshoCatalogJob.jobs.last["args"][2]
-    drain
+    assert_empty MeeshoCatalogJob.jobs                                # made within the first looks: no other run needed
 
     up.reload
     assert_equal "READY", up.status, up.message
@@ -244,11 +243,11 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     stub_request(:get, PHOTO).to_return(status: 200, body: "jpg")
     stub_request(:get, PHOTO2).to_return(status: 200, body: "png")
     stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages")
-      .to_return({ status: 502, body: "Bad gateway" }, json(data: { url: "https://u/1.jpg" }), json(data: { url: "https://u/2.png" }))
+      .to_return({ status: 502, body: "Bad gateway" }).then.to_return { |req| json(data: { url: "https://u/#{req.body[/Bottle-\d\.\w+/]}" }) }
     stub_request(:post, %r{#{M}/bulkCatalogUpload/}).to_return(json({}))
     up = upload_row
     job.perform(account.id, nil, "prefill", up.id)
-    assert_equal ["https://u/1.jpg", "https://u/2.png"], up.reload.meesho_images, up.message
+    assert_equal ["https://u/Bottle-1.jpg", "https://u/Bottle-2.png"], up.reload.meesho_images, up.message
   end
 
   def submission(name = "ZZ-1.xlsx")
@@ -345,6 +344,63 @@ class MeeshoCatalogJobTest < ActiveSupport::TestCase
     drain
     assert_equal "FAILED", up.reload.status
     assert_match(/HTTP 400.*Invalid sscat.*\[fetchPrefillPollingData\]/, up.message)
+  end
+
+  test "a sheet Meesho is slow over is followed by booked runs after the first looks, the sync run still going" do
+    stub_request(:post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData").to_return(json(data: { status: "IN_PROGRESS" }))
+    up = upload_row(meesho_images: ["https://u/1.jpg", "https://u/2.jpg"])
+    run = account.runs.create!(kind: "CATALOG", trigger: "MANUAL")
+    job.perform(account.id, run.id, "poll", up.id, 0)
+    assert_equal ["RUNNING", "PREFILLING"], [run.reload.status, up.reload.status]
+    assert_equal ["poll", up.id, MeeshoCatalogJob::QUICK_LOOKS], MeeshoCatalogJob.jobs.last["args"][2, 3]
+    assert_requested :post, "#{M}/bulkCatalogUpload/fetchPrefillPollingData", times: MeeshoCatalogJob::QUICK_LOOKS
+  end
+
+  test "photos go several at a time, never more than PARALLEL" do
+    urls = (1..12).map { |i| "https://img.example.com/rudam/p#{i}.jpg" }
+    stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
+    lock, now, most = Mutex.new, 0, 0
+    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return do |req|
+      lock.synchronize { most = [most, now += 1].max }
+      Kernel.sleep 0.02
+      lock.synchronize { now -= 1 }
+      json(data: { url: "https://u/#{req.body[/p\d+\.jpg/]}" })
+    end
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/}).to_return(json({}))
+    up = upload_row(image_urls: urls)
+    job.perform(account.id, nil, "prefill", up.id)
+    assert_equal (1..12).map { |i| "https://u/p#{i}.jpg" }, up.reload.meesho_images
+    assert_operator most, :<=, MeeshoCatalogJob::PARALLEL
+    assert_operator most, :>, 1
+  end
+
+  test "a session that lapsed mid-photos is logged in again once, and only the photos left are sent" do
+    stub_request(:get, /img.example.com/).to_return(status: 200, body: "b")
+    logins = 0
+    good = MeeshoClient.new(account, cookies: { "connect.sid" => "new" })
+    was = MeeshoLoginJob.method(:login!)
+    MeeshoLoginJob.define_singleton_method(:login!) { |_a| logins += 1; good }
+    img = stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return do |req|
+      req.headers["Cookie"].to_s.include?("=new") ? json(data: { url: "https://u/#{req.body[/Bottle-\d/]}" }) : { status: 401, body: "" }
+    end
+    stub_request(:post, %r{#{M}/bulkCatalogUpload/}).to_return(json({}))
+    up = upload_row
+    job.perform(account.id, nil, "prefill", up.id)
+    assert_equal ["https://u/Bottle-1", "https://u/Bottle-2"], up.reload.meesho_images, up.message
+    assert_equal 1, logins
+    assert_requested img, at_least_times: 3
+  ensure
+    MeeshoLoginJob.define_singleton_method(:login!, was)
+  end
+
+  test "a photo that fails keeps the links of those that made it" do
+    stub_request(:get, PHOTO).to_return(status: 200, body: "jpg")
+    stub_request(:get, PHOTO2).to_return(status: 404)
+    stub_request(:post, "#{M}/singleCatalogUpload/uploadSingleCatalogImages").to_return(json(data: { url: "https://u/1.jpg" }))
+    up = upload_row
+    job.perform(account.id, nil, "prefill", up.id)
+    assert_equal "FAILED", up.reload.status
+    assert_equal "https://u/1.jpg", up.meesho_images[0]
   end
 
   test "catalog work runs on its own queue" do

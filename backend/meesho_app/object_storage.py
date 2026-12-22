@@ -14,6 +14,7 @@ type, and expires.
 """
 
 import re
+import threading
 
 from django.conf import settings
 
@@ -86,20 +87,31 @@ def is_ready():
     return bool(getattr(settings, "OBJECT_STORAGE_READY", False)) and credential_problem() is None
 
 
+_clients = {}
+_clients_lock = threading.Lock()
+
+
 def _client():
+    """The storage client, made once and kept (making one takes far longer than signing a url with it, and it
+    keeps its connections open). A client is safe to share between threads; making one isn't, hence the lock."""
     if not is_ready():
         raise StorageNotConfigured("Object storage is not configured on this server.")
     import boto3
     from botocore.config import Config
 
-    return boto3.client(
-        "s3",
-        endpoint_url=settings.S3_ENDPOINT_URL or None,
-        aws_access_key_id=settings.S3_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.S3_SECRET_ACCESS_KEY,
-        region_name=settings.S3_REGION,
-        config=Config(signature_version="s3v4"),
-    )
+    key = (boto3.client, settings.S3_ENDPOINT_URL, settings.S3_ACCESS_KEY_ID, settings.S3_SECRET_ACCESS_KEY, settings.S3_REGION)
+    with _clients_lock:
+        if key not in _clients:
+            _clients.clear()
+            _clients[key] = boto3.client(
+                "s3",
+                endpoint_url=settings.S3_ENDPOINT_URL or None,
+                aws_access_key_id=settings.S3_ACCESS_KEY_ID,
+                aws_secret_access_key=settings.S3_SECRET_ACCESS_KEY,
+                region_name=settings.S3_REGION,
+                config=Config(signature_version="s3v4"),
+            )
+        return _clients[key]
 
 
 def public_url(key):

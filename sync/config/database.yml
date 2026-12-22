@@ -4,7 +4,7 @@ default: &default
   adapter: trilogy
   encoding: utf8mb4
   # Sidekiq's threads (config/sidekiq.yml) plus the catalog capsule's (initializers/sidekiq.rb), with room.
-  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 8 } %>
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 12 } %>
   # Same fallbacks as the Django settings (meesho_project/settings.py), so both
   # apps always open the same database.
   host: <%= ENV.fetch("DB_HOST") { "localhost" } == "localhost" ? "127.0.0.1" : ENV["DB_HOST"] %>

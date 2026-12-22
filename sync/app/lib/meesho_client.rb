@@ -75,6 +75,25 @@ class MeeshoClient
                         extra: headers.merge("content-type" => "multipart/form-data; boundary=#{boundary}"))
   end
 
+  # The calls made in the block (by this thread) share one connection, as a browser's do — a new one for
+  # every call spends more on its handshake than a small call takes.
+  def self.keep_open
+    return yield if Thread.current[:meesho_kept]
+    kept = Thread.current[:meesho_kept] = {}
+    begin
+      yield
+    ensure
+      Thread.current[:meesho_kept] = nil
+      drop(kept)
+    end
+  end
+
+  def self.drop(kept)
+    kept&.delete(:http)&.finish
+  rescue IOError
+    nil
+  end
+
   def self.multipart(fields, boundary)
     body = +"".b
     fields.each do |name, value|
@@ -108,16 +127,33 @@ class MeeshoClient
     req["cookie"] = @cookies.map { |k, v| "#{k}=#{v}" }.join("; ") if @cookies.present?
     req.body = body.to_json if body
     req.body = form.last if form
+    kept = Thread.current[:meesho_kept]
+    http = (kept && kept[:http]) || connection(uri)
+    http.read_timeout = timeout
+    if kept
+      kept[:http] = http
+      http.start unless http.started?
+    end
+    res = http.request(req)
+    fresh = parse_set_cookies(res)
+    # A new hash rather than a changed one: photo uploads share this client across threads.
+    @cookies = @cookies.merge(fresh)
+    Result.new(status: res.code.to_i, body: parse_body(res), cookies: fresh)
+  rescue Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNREFUSED, OpenSSL::SSL::SSLError => e
+    self.class.drop(kept)
+    raise RequestError, "Could not reach Meesho: #{e.class.name.demodulize}"
+  rescue EOFError, IOError, Errno::ECONNRESET, Errno::EPIPE => e
+    raise unless kept            # a kept connection Meesho closed meanwhile: the next call opens a new one
+    self.class.drop(kept)
+    raise RequestError, "Could not reach Meesho: #{e.class.name.demodulize}"
+  end
+
+  def connection(uri)
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = uri.scheme == "https"
     http.open_timeout = TIMEOUT
-    http.read_timeout = timeout
-    res = http.request(req)
-    fresh = parse_set_cookies(res)
-    @cookies.merge!(fresh)
-    Result.new(status: res.code.to_i, body: parse_body(res), cookies: fresh)
-  rescue Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNREFUSED, OpenSSL::SSL::SSLError => e
-    raise RequestError, "Could not reach Meesho: #{e.class.name.demodulize}"
+    http.keep_alive_timeout = 5
+    http
   end
 
   def headers(extra)

@@ -21,6 +21,7 @@ Nothing about the bucket lives here — see object_storage.py.
 import re
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 
 from django.conf import settings
@@ -413,6 +414,12 @@ def listing_images_confirm(request, business_id):
             continue
 
     images = {img.pk: img for img in ListingImage.objects.filter(business=business, pk__in=ids)}
+    # Every photo looked for in the bucket at once — one after another took seconds for a big batch.
+    keys = [img.key for img in images.values() if img.status != ListingImage.STATUS_UPLOADED]
+    sizes = {}
+    if keys:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            sizes = dict(zip(keys, pool.map(_size_or_error, keys)))
     confirmed, failed = [], []
     for pk in ids:
         img = images.get(pk)
@@ -422,9 +429,9 @@ def listing_images_confirm(request, business_id):
         if img.status == ListingImage.STATUS_UPLOADED:
             confirmed.append(pk)
             continue
-        try:
-            size = object_storage.object_size(img.key)
-        except Exception as exc:
+        size = sizes.get(img.key)
+        if isinstance(size, Exception):
+            exc = size
             # Name what storage actually said. "Could not reach storage" for a
             # rejected key reads as a network blip and gets retried forever.
             code = getattr(exc, "response", {}).get("Error", {}).get("Code") if hasattr(exc, "response") else None
@@ -453,6 +460,13 @@ def listing_images_confirm(request, business_id):
         set_default_parent_image(ParentItemPrice.objects.get(pk=parent_id))
 
     return Response({"confirmed": confirmed, "failed": failed})
+
+
+def _size_or_error(key):
+    try:
+        return object_storage.object_size(key)
+    except Exception as exc:
+        return exc
 
 
 def set_default_parent_image(parent):

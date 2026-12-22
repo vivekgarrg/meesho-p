@@ -30,14 +30,16 @@ class MeeshoCatalogJob
   LIST = "#{BASE}/bulkCatalogUpload/fetchBulkCatalogsListV2"
   VERSION = "1.0.5"                        # the cataloging panel's, as it sends it
 
-  GAP = 0.15                               # between photo uploads to Meesho — never a burst
-  CHUNK = 20                               # photos per run; the next run carries on (a worker thread isn't held)
-  DOWNLOADS = 4                            # our photos fetched from R2 this many at a time
-  # Meesho's sheet looked for again after these many seconds (quick at first, it's often made in seconds),
-  # then every 10 s — about six minutes in all. A run is queued for each look: no thread sleeps meanwhile.
-  POLL_DELAYS = [3, 3, 4, 5, 5].freeze
+  PARALLEL = 5                             # photos on their way at once (R2 → Meesho), as a browser tab would
+  CHUNK = 60                               # photos per run; the next run carries on (a worker thread isn't held)
+  # Meesho's sheet, often made in seconds, is looked for every 2 s for the first half minute by the run
+  # itself — a run booked for later starts up to ~10 s late (Sidekiq reads its schedule every 5 s or so).
+  # After that a run is booked for each look, every 10 s: about six minutes in all.
+  QUICK_EVERY = 2
+  QUICK_LOOKS = 15
   POLL_EVERY = 10
-  POLL_TIMES = 40
+  POLL_TIMES = 48
+  RETRY_WAITS = [2, 5].freeze              # a call Meesho answered with a temporary problem: asked again after these
   STATUS_EVERY = 180                       # Meesho's check of an uploaded sheet, read every 3 minutes…
   STATUS_TIMES = 20                        # …for an hour
   UPLOAD_WAIT = 120                        # seconds Meesho is given to answer a sheet's upload
@@ -49,7 +51,7 @@ class MeeshoCatalogJob
   EMAIL = /\A[^@\s"]+@[^@\s"]+\.[a-z]{2,}\z/i
 
   STEPS = %w[categories prefill poll upload status].freeze
-  # A photo upload Meesho answered like this is asked once more, after a moment.
+  # A photo upload Meesho answered like this is asked again, after a moment.
   TEMPORARY = /HTTP (5\d\d|429|408)|Could not reach Meesho|timeout|temporar|try again|something went wrong/i
 
   # Meesho's polling answer while the sheet asked for has no status yet.
@@ -64,7 +66,7 @@ class MeeshoCatalogJob
     return unless @account
     @run&.start!
     @client = @account.cookies.present? ? MeeshoClient.new(@account) : MeeshoLoginJob.login!(@account)
-    message = send("do_#{step}", record_id, attempt.to_i)
+    message = MeeshoClient.keep_open { send("do_#{step}", record_id, attempt.to_i) }
     @run&.finish!(true, message) unless message == :continues
   rescue Problem, MeeshoClient::AuthError, MeeshoClient::RequestError, SecretBox::NotConfigured => e
     failed(step, record_id, e.message)
@@ -104,12 +106,7 @@ class MeeshoCatalogJob
     links = Array(up.meesho_images).dup
     todo = (0...total).reject { |i| links[i].present? }.first(CHUNK)
     unless todo.empty?
-      photos = download_photos(up.image_urls, todo)
-      todo.each_with_index do |i, n|
-        sleep GAP if n.positive?
-        links[i] = upload_photo(photos[i], up.image_urls[i], i)
-        up.update!(meesho_images: links, message: "Photos uploaded to Meesho: #{links.count(&:present?)} of #{total}…")
-      end
+      send_photos(up, links, todo)
       if links.count(&:present?) < total
         self.class.perform_async(@account.id, @run&.id, "prefill", up.id, 0)
         return :continues
@@ -130,14 +127,39 @@ class MeeshoCatalogJob
     call(:post, GENERATE, body: { supplier_id: sid, sub_sub_category_id: up.sscat_id, scale_id: 1,
                                   request_id: request_id, source: "EXTERNAL", wdrp_enabled: true })
     up.update!(message: "Meesho is making the sheet…", template_url: old.to_s)  # the old link, never taken
-    self.class.perform_in(POLL_DELAYS[0], @account.id, @run&.id, "poll", up.id, 0)
-    :continues
+    sleep QUICK_EVERY
+    look_for_sheet(up, 0)
   end
 
   def do_poll(upload_id, attempt)
     up = MeeshoCatalogUpload.find(upload_id)
     return "Already #{up.status.downcase}." unless up.status == "PREFILLING"
     return "Superseded — Try again started it afresh." if superseded?(up)
+    look_for_sheet(up, attempt)
+  end
+
+  def look_for_sheet(up, attempt)
+    until (url = made_sheet(up))
+      attempt += 1
+      raise Problem, "Meesho hadn't made the sheet after six minutes — Try again." if attempt >= POLL_TIMES
+      up.update!(message: "Meesho is making the sheet… (#{attempt})")
+      if attempt >= QUICK_LOOKS
+        self.class.perform_in(POLL_EVERY, @account.id, @run&.id, "poll", up.id, attempt)
+        return :continues
+      end
+      sleep QUICK_EVERY
+    end
+
+    data = fetch(url, limit: 30 * 1024 * 1024)
+    n = Array(up.meesho_images).size
+    up.update!(status: "READY", template_url: url, template_file: data,
+               message: "Meesho's sheet is ready — #{n} photo#{'s' unless n == 1}.")
+    acknowledge(up)                          # after it's kept: Bulk Listing opens it without waiting for this
+    up.message
+  end
+
+  # The link of the sheet asked for, once Meesho has made it; nil while it hasn't.
+  def made_sheet(up)
     sid = @account.supplier_id.to_i
     body = begin
       call(:post, POLL, body: { supplier_id: sid, sscat_id: up.sscat_id }).body
@@ -149,20 +171,8 @@ class MeeshoCatalogJob
     end
     url = sheet_url(body)
     url = nil if url.present? && url == up.template_url
-    unless url
-      raise Problem, "Meesho couldn't make the sheet — #{said(body) || 'it reported a failure'}" if failed_body?(body)
-      raise Problem, "Meesho hadn't made the sheet after six minutes — Try again." if attempt + 1 >= POLL_TIMES
-      up.update!(message: "Meesho is making the sheet… (#{attempt + 1})")
-      self.class.perform_in(POLL_DELAYS.fetch(attempt + 1, POLL_EVERY), @account.id, @run&.id, "poll", up.id, attempt + 1)
-      return :continues
-    end
-
-    data = fetch(url, limit: 30 * 1024 * 1024)
-    acknowledge(up)
-    n = Array(up.meesho_images).size
-    up.update!(status: "READY", template_url: url, template_file: data,
-               message: "Meesho's sheet is ready — #{n} photo#{'s' unless n == 1}.")
-    up.message
+    raise Problem, "Meesho couldn't make the sheet — #{said(body) || 'it reported a failure'}" if !url && failed_body?(body)
+    url
   end
 
   # Try again queues a new run for the upload; a step of an earlier run still waiting (the worker was busy)
@@ -175,22 +185,60 @@ class MeeshoCatalogJob
 
   def acknowledge(up)
     call(:post, ACK, body: { supplier_id: @account.supplier_id.to_i, sscat_id: up.sscat_id })
-  rescue MeeshoClient::RequestError => e
+  rescue MeeshoClient::RequestError, MeeshoClient::AuthError => e
     Sidekiq.logger.warn("MeeshoCatalogJob #{@account.id}: acknowledging the sheet: #{e.message}")
   end
 
-  # Our photos (R2) for these rows, DOWNLOADS at a time — they're ours, not Meesho's, so in parallel.
-  def download_photos(urls, rows)
-    out = {}
-    rows.each_slice(DOWNLOADS) do |slice|
-      threads = slice.map do |i|
-        t = Thread.new { fetch(urls[i], limit: MAX_PHOTO) }
-        t.report_on_exception = false          # its error is raised below, where it's joined
-        [i, t]
+  # These photos of ours (R2) to Meesho, PARALLEL at a time; each one's link is kept as it comes, so a run
+  # that fails part-way doesn't send them again. A session that lapsed is logged in again once — here, not in
+  # the threads (five would each log in, and they don't touch the database).
+  def send_photos(up, links, todo)
+    relogged = false
+    begin
+      each_photo_sent(up.image_urls, todo.reject { |i| links[i].present? }) do |sent|
+        sent.each { |i, link| links[i] = link }
+        up.update!(meesho_images: links, message: "Photos uploaded to Meesho: #{links.count(&:present?)} of #{up.image_urls.size}…")
       end
-      threads.each { |i, t| out[i] = t.value }
+    rescue MeeshoClient::AuthError
+      raise if relogged
+      relogged = true
+      @client = MeeshoLoginJob.login!(@account)
+      retry
     end
-    out
+  end
+
+  # Yields [[row, link], …] as photos arrive; raises the first problem once the ones on their way are in.
+  def each_photo_sent(urls, rows)
+    waiting = Queue.new
+    rows.each { |i| waiting << i }
+    done = Queue.new
+    threads = Array.new([PARALLEL, rows.size].min) do
+      Thread.new do
+        MeeshoClient.keep_open do
+          while (i = (waiting.pop(true) rescue nil))
+            done << [i, upload_photo(fetch(urls[i], limit: MAX_PHOTO), urls[i], i)]
+          end
+        end
+      rescue StandardError => e
+        waiting.clear                          # no new ones once one has failed
+        done << e
+      ensure
+        done << :over
+      end
+    end
+    going = threads.size
+    problem = nil
+    while going.positive?
+      batch = [done.pop]
+      batch << done.pop until done.empty?
+      going -= batch.count(:over)
+      problem ||= batch.find { |x| x.is_a?(StandardError) }
+      sent = batch.grep(Array)
+      yield sent if sent.any?
+    end
+    raise problem if problem
+  ensure
+    threads&.each(&:kill)                      # the worker is stopping, or keeping a link failed
   end
 
   # One photo of ours to Meesho, as the panel uploads it: its link on Meesho.
@@ -198,7 +246,7 @@ class MeeshoCatalogJob
     name = File.basename(URI(url).path).presence || "photo-#{i + 1}.jpg"
     type = { ".png" => "image/png", ".webp" => "image/webp" }.fetch(File.extname(name).downcase, "image/jpeg")
     body = with_retry do
-      call(:form, IMAGE, fields: [["file", { filename: name, content_type: type, data: data }], ["data", "undefined"]]).body
+      call(:form, IMAGE, relogin: false, fields: [["file", { filename: name, content_type: type, data: data }], ["data", "undefined"]]).body
     end
     strings(body).find { |s| s.match?(%r{\Ahttps?://\S+\z}) } ||
       raise(Problem, "Meesho took photo #{i + 1} but gave no link for it — #{said(body) || 'no answer'}")
@@ -294,7 +342,7 @@ class MeeshoCatalogJob
       "referer" => "#{MeeshoClient::BASE}/panel/v3/new/cataloging/#{@account.supplier_identifier}/catalogs/bulk/add" }
   end
 
-  def call(kind, path, params: {}, body: {}, fields: [], timeout: MeeshoClient::TIMEOUT)
+  def call(kind, path, params: {}, body: {}, fields: [], timeout: MeeshoClient::TIMEOUT, relogin: true)
     attempt = lambda do
       case kind
       when :get then @client.get(path, params: params, headers: headers)
@@ -305,6 +353,7 @@ class MeeshoCatalogJob
     begin
       attempt.call
     rescue MeeshoClient::AuthError
+      raise unless relogin
       @client = MeeshoLoginJob.login!(@account)
       attempt.call
     end
@@ -315,11 +364,15 @@ class MeeshoCatalogJob
   end
 
   def with_retry
-    yield
-  rescue MeeshoClient::RequestError => e
-    raise unless e.message.match?(TEMPORARY)
-    sleep 5
-    yield
+    tries = 0
+    begin
+      yield
+    rescue MeeshoClient::RequestError => e
+      raise unless e.message.match?(TEMPORARY) && tries < RETRY_WAITS.size
+      sleep RETRY_WAITS[tries]
+      tries += 1
+      retry
+    end
   end
 
   # The address the account logs in to Meesho with — the panel sends it as the uploader. Read from the
