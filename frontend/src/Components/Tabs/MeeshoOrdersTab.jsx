@@ -468,7 +468,7 @@ export function MeeshoOrdersTab({ status = "pending" }) {
           {status === "ready_to_ship" && <Pick label="Label" options={LABEL_FILTERS} value={labelFilter} onChange={setLabelFilter} rows={byBiz} />}
           {["pending", "ready_to_ship"].includes(status) && <Pick label="Due date" options={SLA_FILTERS} value={slaFilter} onChange={setSlaFilter} rows={byBiz} />}
           {showLink && <Pick label="Packet link" options={LINK_FILTERS} value={linkFilter} onChange={setLinkFilter} rows={byBiz} />}
-          {filtered && <Button variant="ghost" onClick={clear}>Clear filters</Button>}
+          {filtered && <Button variant="quiet" onClick={clear}>Clear filters</Button>}
         </Toolbar>
 
         {rows.length === 0 ? (

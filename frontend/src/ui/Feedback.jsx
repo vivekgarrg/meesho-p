@@ -90,7 +90,7 @@ export function SplitBar({ parts, height = 8, legend = false, format = (v) => v.
   );
 }
 
-/** Horizontal bars: label, bar, value. rows: [{ key?, label, value, tone?, color?, tooltip?, parts? }] — `parts` splits the bar, as in SplitBar. */
+/** Horizontal bars: label, bar, value. rows: [{ key?, label, value, tone?, color?, tooltip?, sub?, parts? }] — `parts` splits the bar, as in SplitBar. */
 export function BarList({ rows, tone = "info", color, format = (v) => (v ?? 0).toLocaleString("en-IN"), onRow }) {
   const max = Math.max(1, ...rows.map((r) => r.value || 0));
   return (
@@ -99,7 +99,7 @@ export function BarList({ rows, tone = "info", color, format = (v) => (v ?? 0).t
         const Tag = onRow ? "button" : "div";
         return (
           <Tag key={r.key || r.label} role={onRow ? undefined : "listitem"} type={onRow ? "button" : undefined} className="ui-bars__row" onClick={onRow ? () => onRow(r) : undefined} title={r.tooltip || `${r.label}: ${format(r.value)}`}>
-            <span className="ui-bars__label">{r.label}</span>
+            <span className="ui-bars__label">{r.label}{r.sub && <small>{r.sub}</small>}</span>
             {r.parts ? <span style={{ width: `${Math.max(r.value ? 2 : 0, (100 * (r.value || 0)) / max)}%` }}><SplitBar parts={r.parts} /></span> : <span className="ui-meter" style={{ height: 8 }}><i className={r.color || color ? undefined : `ui-meter--${r.tone || tone}`} style={{ width: `${Math.max(r.value ? 2 : 0, (100 * (r.value || 0)) / max)}%`, background: r.color || color || undefined }} /></span>}
             <span className="ui-bars__value">{format(r.value)}</span>
           </Tag>

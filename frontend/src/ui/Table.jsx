@@ -37,7 +37,7 @@ export function Td({ num = false, muted = false, strong = false, nowrap = false,
 }
 
 /** The one row of a table with nothing in it. */
-export function EmptyRow({ colSpan, children = "Nothing here yet.", ...rest }) {
+export function EmptyRow({ cols, colSpan = cols, children = "Nothing here yet.", ...rest }) {
   return <tr className="ui-table__empty"><td colSpan={colSpan}><EmptyState compact {...rest}>{children}</EmptyState></td></tr>;
 }
 
@@ -94,10 +94,10 @@ export function SelectionBar({ count, note, onClear, disabled, children }) {
 }
 
 /** Photo, SKU and name — how a product looks in any list. */
-export function ProductCell({ src, sku, name, meta, size = 40, onImage, zoom = false }) {
+export function ProductCell({ src, sku, name, meta, size = 40, onImage, zoom = false, noImage = false }) {
   return (
     <div className="ui-product">
-      <Thumb src={src} size={size} onClick={onImage} zoom={zoom} />
+      {!noImage && <Thumb src={src} size={size} onClick={onImage} zoom={zoom} />}
       <div className="ui-product__text">
         {sku && <span className="ui-product__sku">{sku}</span>}
         {name && <span className="ui-product__name">{name}</span>}
@@ -114,7 +114,7 @@ export function ProductCell({ src, sku, name, meta, size = 40, onImage, zoom = f
 export function Columns({ cols, rows, empty = "Nothing in this period.", rowKey, onRow, rowActive, sort, onSort, ...rest }) {
   return (
     <Table {...rest}>
-      <thead><tr>{cols.map((c, i) => <Th key={i} num={c.num} sort={sort && c.sort === sort.by ? sort.dir : undefined} onSort={c.sort && onSort ? () => onSort(c.sort) : undefined} style={c.width ? { width: c.width } : undefined}>{c.label}</Th>)}</tr></thead>
+      <thead><tr>{cols.map((c, i) => <Th key={i} num={c.num} sort={sort && c.sort === sort.by ? sort.dir : undefined} onSort={c.sort && onSort ? () => onSort(c.sort) : undefined} style={c.width ? { width: c.width, minWidth: c.width } : undefined}>{c.label}</Th>)}</tr></thead>
       <tbody>
         {rows.length === 0 && <EmptyRow cols={cols.length}>{empty}</EmptyRow>}
         {rows.map((r, ri) => (

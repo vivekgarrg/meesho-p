@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Button, C, Input, MONO, R, Select } from "../../ui";
+import { Alert, Button, C, Code, Field, Input, Loading, Modal, Segmented, Select, Stack } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { ParentImageInput, emptyImage, imageFields, imageProblem, uploadParentImage } from "../shared/ParentImagePicker";
 
@@ -95,80 +95,46 @@ export function ParentLinkInline({ sku, currentParent, onDone }) {
     finally { setBusy(false); }
   };
 
-  if (!open) {
-    const relink = !!currentParent;
-    return (
-      <Button variant="quiet" size="sm" onClick={(e) => { e.stopPropagation(); setOpen(true); }} style={{ minWidth: 0 }}>
-        {relink ? "change parent" : "link to parent"}
-      </Button>
-    );
-  }
-
   return (
-    <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", flexDirection: "column", gap: "5px", marginTop: "3px", padding: "7px", borderRadius: R.md, background: C.subtle, border: `1px solid ${C.line}` }}>
-      <div style={{ display: "flex", gap: "4px" }}>
-        {["link", "create"].map((m) => (
-          <Button key={m} variant="quiet" size="sm" onClick={() => { setMode(m); setErr(""); }} style={{ minWidth: 0 }}>
-            {m === "link" ? "Existing" : "New"}
-          </Button>
-        ))}
-      </div>
-
-      {mode === "link" ? (
-        parents === null ? (
-          <div style={{ fontSize: 11, color: C.faint }}>Loading parents…</div>
-        ) : (
-          <Select value={choice} onChange={(e) => setChoice(e.target.value)} style={{ minWidth: 170 }}>
-            <option value="">Pick a parent…</option>
-            {parents.map((p) => <option key={p} value={p}>{p}</option>)}
-          </Select>
-        )
-      ) : (
-        <Input value={name} placeholder="New parent name" autoFocus onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setOpen(false); }} onChange={(e) => setName(e.target.value)} style={{ minWidth: 170 }} />
+    <>
+      <Button variant="quiet" size="sm" icon="link" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>{currentParent ? "Change parent" : "Link to a parent"}</Button>
+      {open && (
+        <Modal title={`Parent of ${sku}`} desc="A SKU takes its price from its parent." onClose={() => { setOpen(false); setErr(""); }} busy={busy}
+          footer={<>
+            <Button onClick={() => { setOpen(false); setErr(""); }} disabled={busy}>Cancel</Button>
+            <Button variant="primary" onClick={save} loading={busy}>{mode === "link" ? "Link" : "Create and link"}</Button>
+          </>}>
+          <Stack>
+            <Segmented label="Parent" value={mode} onChange={(m) => { setMode(m); setErr(""); }} options={[{ value: "link", label: "One I have" }, { value: "create", label: "A new one" }]} />
+            {mode === "link" ? (parents === null ? <Loading /> : (
+              <Field label="Parent">
+                <Select value={choice} onChange={(e) => setChoice(e.target.value)}>
+                  <option value="">Pick a parent…</option>
+                  {parents.map((p) => <option key={p} value={p}>{p}</option>)}
+                </Select>
+              </Field>
+            )) : (
+              <>
+                <Field label="Name"><Input value={name} autoFocus onKeyDown={(e) => { if (e.key === "Enter") save(); }} onChange={(e) => setName(e.target.value)} /></Field>
+                <ParentImageInput value={img} onChange={(v) => { setImg(v); setErr(""); }} />
+              </>
+            )}
+            {err && <Alert tone="bad">{err}</Alert>}
+          </Stack>
+        </Modal>
       )}
-      {mode === "create" && (
-        <div style={{ minWidth: 230 }}>
-          <ParentImageInput value={img} onChange={(v) => { setImg(v); setErr(""); }} />
-        </div>
-      )}
-
-      <div style={{ display: "flex", gap: "4px", alignItems: "center" }}>
-        <Button variant="quiet" size="sm" onClick={save} disabled={busy} style={{ minWidth: 0 }}>
-          {busy ? "…" : mode === "link" ? "Link" : "Create"}
-        </Button>
-        <Button variant="quiet" size="sm" onClick={() => { setOpen(false); setErr(""); }} style={{ minWidth: 0 }}>
-          Cancel
-        </Button>
-      </div>
-      {err && <div style={{ fontSize: 11, color: C.bad }}>{err}</div>}
-    </div>
+    </>
   );
 }
 
-/** Parent above, variant indented below — the two levels must never blur. */
+/** The parent, and the SKU under it, with the button that links them. */
 export function ParentSkuCell({ sku, parentSku, onParentAdded }) {
   const linked = parentSku && parentSku !== sku;
   return (
     <div style={{ minWidth: 0 }}>
-      {linked ? (
-        <>
-          <div style={{ fontSize: 14, fontWeight: 600, color: C.brand, wordBreak: "break-all", lineHeight: 1.3 }}>
-            {parentSku}
-          </div>
-          <div style={{ fontSize: 13, color: C.ink2, fontFamily: MONO, wordBreak: "break-all", lineHeight: 1.35, paddingLeft: "10px", borderLeft: `2px solid ${C.brandLine}`, marginLeft: "1px", marginTop: "2px" }}>
-            {sku || "—"}
-          </div>
-        </>
-      ) : (
-        <div style={{ fontSize: 14, fontWeight: 600, color: C.ink, fontFamily: MONO, wordBreak: "break-all", lineHeight: 1.3 }}>
-          {sku || "—"}
-        </div>
-      )}
-      {sku && (
-        <div style={{ marginTop: "4px" }}>
-          <ParentLinkInline sku={sku} currentParent={linked ? parentSku : null} onDone={onParentAdded} />
-        </div>
-      )}
+      {linked && <div style={{ fontWeight: 600, color: C.ink, overflowWrap: "anywhere" }}>{parentSku}</div>}
+      <Code wrap muted={linked}>{sku || "—"}</Code>
+      {sku && <div style={{ marginTop: 2, marginLeft: -8 }}><ParentLinkInline sku={sku} currentParent={linked ? parentSku : null} onDone={onParentAdded} /></div>}
     </div>
   );
 }

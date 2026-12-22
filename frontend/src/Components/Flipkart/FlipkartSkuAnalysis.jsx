@@ -3,7 +3,7 @@ import { Alert, Button, Card, Code, Count, EmptyState, ErrorState, PageSkeleton,
 import { useBusiness } from '../../contexts/BusinessContext';
 import { useDateFilter } from '../../contexts/DateFilterContext';
 import { AppBarChart } from '../Charts/AppBarChart';
-import { MissingPriceSkuRow } from '../Tabs/FlipkartProfitTab';
+import { MissingPriceSkuRow } from "./FlipkartSkuPayments";
 import { FlipkartSkuReport } from './FlipkartSkuReport';
 import { useFlipkartApi } from "./FlipkartShared";
 import { ImpactCard, SkuViews } from "../shared/SkuReport";

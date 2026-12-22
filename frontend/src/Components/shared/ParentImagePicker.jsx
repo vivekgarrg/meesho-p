@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { C, Input, R } from "../../ui";
+import { Field, Input, Row, Segmented, Stack, Thumb } from "../../ui";
 import { API } from "../../lib/apiBase";
-import { S } from "../../legacy";
 import { ImageUrlPreview } from "./ImageUrlPreview";
 
 /**
@@ -97,51 +96,25 @@ export function ParentImageInput({ value, onChange, error }) {
   const preview = useMemo(() => (value.file ? URL.createObjectURL(value.file) : ""), [value.file]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
-  const tab = (id, label) => (
-    <button
-      type="button"
-      onClick={() => { setMode(id); onChange(emptyImage()); }}
-      style={{
-        padding: "3px 12px", border: "none", borderRadius: R.sm, fontSize: 12, cursor: "pointer",
-        fontWeight: mode === id ? 600 : 500,
-        background: mode === id ? C.brand : "transparent", color: mode === id ? C.onBrand : C.muted,
-      }}
- >{label}</button>
-  );
-
+  const pick = (id) => { setMode(id); onChange(emptyImage()); };
   return (
-    <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-        <label className="ui-field__label" style={{ margin: 0 }}>Photo * <span style={{ fontWeight: 400, textTransform: "none" }}>(link or upload)</span></label>
-        <div style={{ display: "inline-flex", gap: 2, background: C.sunken, borderRadius: R.md, padding: 2 }}>
-          {tab("link", "Paste link")}
-          {canUpload && tab("upload", "Upload")}
-        </div>
-      </div>
-      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-        {mode === "link" ? (
-          <>
-            <Input
-              value={value.url}
-              onChange={(e) => onChange({ url: e.target.value, file: null })}
-              placeholder="https://images.meesho.com/images/products/…"
- mono style={{ ...(error ? { borderColor: C.bad } : {}), flex: 1 }}
- />
-            <ImageUrlPreview url={value.url} />
-          </>
-        ) : (
-          <>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => onChange({ url: "", file: e.target.files?.[0] || null })}
-              style={{ ...S.inp, flex: 1, ...(error ? { borderColor: C.bad } : {}) }}
- />
-            {preview && <img src={preview} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: R.sm, border: `1px solid ${C.line}` }} />}
-          </>
-        )}
-      </div>
-      {error && <div style={{ fontSize: 11, color: C.bad, marginTop: 3, fontWeight: 500 }}>{error}</div>}
-    </div>
+    <Field label="Photo" error={error} hint={canUpload ? "Paste a link, or upload a picture." : "Paste a link to its picture."}>
+      <Stack gap={8}>
+        {canUpload && <Segmented size="sm" label="Photo from" value={mode} onChange={pick} options={[{ value: "link", label: "Paste a link" }, { value: "upload", label: "Upload" }]} />}
+        <Row gap={10} wrap={false}>
+          {mode === "link" ? (
+            <>
+              <Input value={value.url} onChange={(e) => onChange({ url: e.target.value, file: null })} placeholder="https://images.meesho.com/images/products/…" invalid={!!error} style={{ flex: 1 }} />
+              <ImageUrlPreview url={value.url} />
+            </>
+          ) : (
+            <>
+              <Input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => onChange({ url: "", file: e.target.files?.[0] || null })} style={{ flex: 1 }} />
+              {preview && <Thumb src={preview} size={44} />}
+            </>
+          )}
+        </Row>
+      </Stack>
+    </Field>
   );
 }

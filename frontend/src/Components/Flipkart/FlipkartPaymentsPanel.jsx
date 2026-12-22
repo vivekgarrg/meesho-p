@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
-  Badge, C, Card, EmptyState, ErrorState, FilterChips, Icon, Loading, MONO, OrderStatus, Pagination, Row, SearchInput, Stack, Stat,
-  StatGrid, Table, Td, Th, fmt,
+  Badge, Button, Card, Code, Columns, Count, EmptyRow, EmptyState, ErrorState, FilterChips, Icon, OrderStatus, PageSkeleton, Pagination,
+  ProductCell, Row, SearchInput, Stack, Stat, StatGrid, StatusDot, Table, Td, Th, Toolbar, dayLabel, fmt, num, words,
 } from "../../ui";
 import { useBusiness } from '../../contexts/BusinessContext';
 import { useDateFilter } from '../../contexts/DateFilterContext';
@@ -16,59 +16,39 @@ const STATUS_FILTERS = [
 ];
 
 const EXCLUDED_NOTE = {
-  missing_price: 'no price set — left out of profit',
-  non_loss_return: 'returned, not a loss — left out of profit',
-  cancelled: 'cancelled before delivery — no cost, nothing settled',
+  missing_price: "No price set, so it's left out of profit.",
+  non_loss_return: "Returned and not a loss, so it's left out of profit.",
+  cancelled: "Cancelled before delivery. No cost, and nothing settled.",
 };
+const neft = (r) => <Code muted title={r.neft_id}>{(r.neft_id || "").slice(-10) || "—"}</Code>;
 
-
+/** One item of an order, and every payment line Flipkart settled for it. */
 function ItemBlock({ item }) {
+  const back = (r) => r.return_type && r.return_type !== "NA";
   return (
-    <div style={{ padding: '10px 20px 14px 52px', borderBottom: `1px solid ${C.sunken}` }}>
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'baseline', marginBottom: 8 }}>
-        <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 600, color: C.ink }}>{item.sku || '(no SKU)'}</span>
-        <span style={{ fontSize: 11, color: C.faint }}>item {item.order_item_id}</span>
-        <span style={{ fontSize: 11, color: C.muted }}>qty {item.quantity}</span>
+    <Stack gap={8}>
+      <Row gap={10}>
+        <Code>{item.sku || "(no SKU)"}</Code>
         {item.order_report_status && <OrderStatus status={item.order_report_status} />}
-        {item.is_return && <span style={{ fontSize: 11, color: C.bad }}>{item.return_type}</span>}
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 18, fontSize: 12 }}>
-          <span>settled <Signed value={item.settlement} /></span>
-          <span style={{ color: C.muted }}>cost <span style={{ color: item.cost ? C.bad : C.lineStrong }}>{item.cost ? `−${fmt(item.cost)}` : '—'}</span></span>
-          <span>profit <Signed value={item.net_profit} /></span>
-        </span>
-      </div>
-      {item.excluded_reason && (
-        <p style={{ fontSize: 11, color: C.faint, fontStyle: 'italic', marginBottom: 6 }}>{EXCLUDED_NOTE[item.excluded_reason]}</p>
-      )}
-
-        <Table minWidth={900}>
-          <thead>
-            <tr>
-              <Th>Payment date</Th><Th>NEFT</Th><Th>Type</Th><Th num>Sale</Th><Th num>Offer</Th><Th num>Mkt fee</Th><Th num>Taxes</Th><Th num>Refund</Th><Th num>TCS</Th><Th num>TDS</Th><Th num>Settlement</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {item.rows.map((r, i) => (
-              <tr key={`${r.neft_id}-${i}`} style={{ background: C.infoSoft }}>
-                <Td muted>{r.payment_date || '—'}</Td>
-                <Td muted title={r.neft_id}>{(r.neft_id || '').slice(-10)}</Td>
-                <Td tone={r.return_type && r.return_type !== 'NA' ? "bad" : undefined}>
-                  {r.return_type && r.return_type !== 'NA' ? r.return_type : 'Sale'}
-                </Td>
-                <Td num>{fmt(r.sale_amount)}</Td>
-                <Td num>{fmt(r.total_offer_amount)}</Td>
-                <Td num tone="warn">{fmt(r.marketplace_fee)}</Td>
-                <Td num>{fmt(r.taxes)}</Td>
-                <Td num tone={r.refund < 0 ? "bad" : undefined}>{fmt(r.refund)}</Td>
-                <Td num muted>{fmt(r.tcs)}</Td>
-                <Td num muted>{fmt(r.tds)}</Td>
-                <Td num><Signed value={r.settlement_value} /></Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-
-    </div>
+        {item.is_return && <StatusDot tone="bad">{words(item.return_type)}</StatusDot>}
+        <span className="ui-muted ui-small">{item.quantity} unit{item.quantity === 1 ? "" : "s"}, item {item.order_item_id}</span>
+        <span className="ui-small" style={{ marginLeft: "auto" }}>Paid <Signed value={item.settlement} />, cost {item.cost ? fmt(item.cost) : "—"}, profit <Signed value={item.net_profit} /></span>
+      </Row>
+      {item.excluded_reason && <span className="ui-muted ui-small">{EXCLUDED_NOTE[item.excluded_reason]}</span>}
+      <Columns dense minWidth={900} rows={item.rows} rowKey={(r, i) => `${r.neft_id}-${i}`} cols={[
+        { label: "Paid on", nowrap: true, render: (r) => dayLabel(r.payment_date) },
+        { label: "NEFT", render: neft },
+        { label: "Type", tone: (r) => (back(r) ? "bad" : undefined), render: (r) => (back(r) ? words(r.return_type) : "Sale") },
+        { label: "Sale", num: true, render: (r) => fmt(r.sale_amount) },
+        { label: "Offer", num: true, render: (r) => fmt(r.total_offer_amount) },
+        { label: "Flipkart's fee", num: true, render: (r) => fmt(r.marketplace_fee) },
+        { label: "Taxes", num: true, render: (r) => fmt(r.taxes) },
+        { label: "Refund", num: true, tone: (r) => (r.refund < 0 ? "bad" : undefined), render: (r) => fmt(r.refund) },
+        { label: "TCS", num: true, muted: true, render: (r) => fmt(r.tcs) },
+        { label: "TDS", num: true, muted: true, render: (r) => fmt(r.tds) },
+        { label: "Payment", num: true, render: (r) => <Signed value={r.settlement_value} /> },
+      ]} />
+    </Stack>
   );
 }
 
@@ -77,32 +57,15 @@ function OtherCharges() {
   const { data, loading } = useFlipkartApi('/flipkart-other-charges/', { page, page_size: CHARGES_PAGE_SIZE });
   if (!data || (data.total === 0 && !loading)) return null;
   return (
-    <Card
-      title="Ads, fines & other settlement charges"
-      desc={`${data.summary.count} line(s) in the settlement reports · total ${fmt(data.summary.total)} — taken off profit in the overview`}
-      style={{ padding: 0, overflow: 'hidden' }}
- >
-
-        <Table>
-          <thead>
-            <tr>
-              <Th>Payment date</Th><Th>Type</Th><Th>Reference</Th><Th>Details</Th><Th>NEFT</Th><Th num>Amount</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.results.map((r) => (
-              <tr key={r.id}>
-                <Td muted>{r.payment_date || '—'}</Td>
-                <Td>{r.category_label}</Td>
-                <Td muted style={{ fontFamily: MONO }}>{r.reference_id || '—'}</Td>
-                <Td muted>{r.description || '—'}</Td>
-                <Td muted title={r.neft_id}>{(r.neft_id || '').slice(-10)}</Td>
-                <Td num><Signed value={r.amount} /></Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-
+    <Card pad={false} title={<>Ads, fines and other charges <Count>{num(data.summary.count)}</Count></>} desc={`${fmt(data.summary.total)} in all, taken off profit on the Overview.`}>
+      <Columns rows={data.results} rowKey={(r) => r.id} cols={[
+        { label: "Date", nowrap: true, render: (r) => dayLabel(r.payment_date) },
+        { label: "Type", render: (r) => r.category_label },
+        { label: "Reference", render: (r) => <Code muted>{r.reference_id || "—"}</Code> },
+        { label: "Details", muted: true, render: (r) => r.description || "—" },
+        { label: "NEFT", render: neft },
+        { label: "Amount", num: true, render: (r) => <Signed value={r.amount} /> },
+      ]} />
       <Pagination page={page} pageSize={CHARGES_PAGE_SIZE} total={data.total} onChange={setPage} />
     </Card>
   );
@@ -117,7 +80,7 @@ export function FlipkartPaymentsPanel() {
   const [open, setOpen] = useState(new Set());
   const q = useDebounced(search);
 
-  const { data, loading, error } = useFlipkartApi('/flipkart-payments/grouped/', {
+  const { data, loading, error, reload } = useFlipkartApi('/flipkart-payments/grouped/', {
     status, search: q, page, page_size: PAGE_SIZE,
   });
 
@@ -129,105 +92,62 @@ export function FlipkartPaymentsPanel() {
     });
   const reset = (fn) => (v) => { fn(v); setPage(1); setOpen(new Set()); };
 
-  if (error) return <ErrorState message={error} />;
-  if (!data) {
-    return (
-      <Loading />
-    );
-  }
+  if (error) return <Card><ErrorState title="Flipkart payments didn't load" message={error} onRetry={reload} /></Card>;
+  if (!data) return <PageSkeleton />;
 
   const { kpi, groups, total } = data;
-  const noData = kpi.total_groups === 0 && !status && !q;
-  if (noData) {
+  if (kpi.total_groups === 0 && !status && !q) {
     return (
-      <Card><EmptyState icon="cart" title={`No Flipkart payments for ${activeBusiness?.name || 'this business'} in ${periodLabel}`}>
-        Upload the Flipkart Settlement Report from Upload Data{range.date_from ? ', or pick a different period' : ''}.
+      <Card><EmptyState icon="payments" title={`No Flipkart payments for ${activeBusiness?.name || "this business"} in ${periodLabel}`} action={<Button to="/upload" size="sm">Upload data</Button>}>
+        Upload Flipkart's settlement report{range.date_from ? ", or pick another period" : ""}.
       </EmptyState></Card>
     );
   }
+  const count = Object.fromEntries(kpi.by_status.map((s) => [s.status, s.count]));
+  const pick = reset(setStatus);
 
   return (
-    <Stack gap={16}>
-
-      <StatGrid>
-        <Stat label="Orders" value={kpi.total_groups.toLocaleString('en-IN')} sub={periodLabel} />
-        <Stat label="Net settlement" value={fmt(kpi.total_settlement)} sub="after fees, taxes & refunds" tone={kpi.total_settlement >= 0 ? "good" : "bad"} />
-        <Stat label="Cost of goods" value={fmt(kpi.total_cost)} tone="bad" />
-        <Stat label="Profit" value={fmt(kpi.total_profit)} sub={kpi.missing_price_orders ? `${kpi.missing_price_orders} order(s) have no SKU price` : 'before ads & fines'} tone={kpi.total_profit >= 0 ? "good" : "bad"} />
-        {kpi.by_status.map((s) => {
-          const m = GROUP_STATUS_META[s.status] || { label: s.status };
-          return <Stat key={s.status} label={m.label} value={s.count} sub={`${fmt(s.settlement)} settled`} tone={m.tone === "neutral" ? undefined : m.tone} />;
-        })}
+    <Stack>
+      <StatGrid min={165}>
+        <Stat label="Orders" value={num(kpi.total_groups)} sub={periodLabel} />
+        <Stat label="Net payment" value={fmt(kpi.total_settlement)} sub="After fees, taxes and refunds" tone={kpi.total_settlement >= 0 ? undefined : "bad"} />
+        <Stat label="Cost of goods" value={fmt(kpi.total_cost)} />
+        <Stat label="Profit" value={fmt(kpi.total_profit)} sub={kpi.missing_price_orders ? `${kpi.missing_price_orders} orders have no SKU price` : "Before ads and fines"} tone={kpi.total_profit >= 0 ? "good" : "bad"} />
+        {kpi.by_status.map((s) => (
+          <Stat key={s.status} label={GROUP_STATUS_META[s.status]?.label || words(s.status)} value={num(s.count)} sub={`${fmt(s.settlement)} paid`}
+            active={status === s.status} onClick={() => pick(status === s.status ? "" : s.status)} />
+        ))}
       </StatGrid>
 
-      <Row gap={10}>
-        <FilterChips options={STATUS_FILTERS} value={status} onChange={reset(setStatus)} />
-        <div style={{ marginLeft: 'auto' }}>
-          <SearchInput value={search} onChange={reset(setSearch)} placeholder="Order id / SKU / product…" />
-        </div>
-      </Row>
-
-      <Card pad={false} style={{ opacity: loading ? 0.6 : 1 }}>
-
-          <Table>
-            <thead>
-              <tr>
-                <Th aria-label="Actions" /><Th>Order ID</Th><Th>Status</Th><Th>SKU / product</Th><Th>Order date</Th><Th num>Settlement</Th><Th num>Cost</Th><Th num>Profit</Th><Th num>Items</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {groups.length === 0 && (
-                <tr>
-                  <Td colSpan={9} muted style={{ textAlign: 'center' }}>
-                    No payments match these filters.
-                  </Td>
-                </tr>
-              )}
-              {groups.map((g, idx) => {
-                const isOpen = open.has(g.order_id);
-                return (
-                  <React.Fragment key={g.order_id}>
-                    <tr
-                      onClick={() => toggle(g.order_id)}
- style={{ cursor: 'pointer' }}
- >
-                      <Td style={{ width: 36, color: C.brand, textAlign: 'center' }}>{<Icon name={isOpen ? "down" : "right"} size={16} />}</Td>
-                      <Td>
-                        <Badge tone="info">
-                          {g.order_id}
-                        </Badge>
-                      </Td>
-                      <Td><Badge tone={GROUP_STATUS_META[g.status]?.tone}>{GROUP_STATUS_META[g.status]?.label || g.status}</Badge></Td>
-                      <Td style={{ maxWidth: 240 }}>
-                        <Badge tone="brand">
-                          {g.sku || '—'}
-                        </Badge>
-                        {g.item_count > 1 && <span style={{ marginLeft: 6, fontSize: 11, color: C.faint }}>+{g.item_count - 1} more</span>}
-                        <div style={{ fontSize: 11, color: C.ink2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 3 }} title={g.product_title}>
-                          {g.product_title || ''}
-                        </div>
-                      </Td>
-                      <Td nowrap muted>{g.order_date || '—'}</Td>
-                      <Td num><Signed value={g.settlement} /></Td>
-                      <Td num tone={g.cost ? "bad" : undefined}>{g.cost ? `−${fmt(g.cost)}` : '—'}</Td>
-                      <Td num>
-                        {g.net_profit === null ? <span style={{ fontSize: 11, color: C.warn }}>no price</span> : <Signed value={g.net_profit} />}
-                      </Td>
-                      <Td num muted>{g.item_count}</Td>
-                    </tr>
-                    {isOpen && (
-                      <tr>
-                        <Td colSpan={9} style={{ background: C.infoSoft }}>
-                          {g.items.map((item) => <ItemBlock key={item.order_item_id} item={item} />)}
-                        </Td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                );
-              })}
-            </tbody>
-          </Table>
-
+      <Card pad={false} style={{ opacity: loading ? 0.6 : 1 }} title={<>Payments by order <Count>{num(total)}</Count></>} desc="Open an order for its items and each payment line.">
+        <Toolbar inCard>
+          <SearchInput value={search} onChange={reset(setSearch)} placeholder="Order, SKU or product" aria-label="Search payments" />
+          <FilterChips label="Status" options={STATUS_FILTERS.map((o) => ({ ...o, count: count[o.value] }))} value={status} onChange={pick} />
+        </Toolbar>
+        <Table>
+          <thead><tr><Th>Order</Th><Th>Status</Th><Th>Product</Th><Th>Ordered</Th><Th num>Items</Th><Th num>Payment</Th><Th num>Cost</Th><Th num>Profit</Th></tr></thead>
+          <tbody>
+            {groups.length === 0 && <EmptyRow cols={8}>No payment matches these filters.</EmptyRow>}
+            {groups.map((g) => {
+              const isOpen = open.has(g.order_id);
+              return (
+                <React.Fragment key={g.order_id}>
+                  <tr onClick={() => toggle(g.order_id)} aria-expanded={isOpen} className={isOpen ? "is-click is-open" : "is-click"}>
+                    <Td nowrap><Row gap={8} wrap={false}><Icon name={isOpen ? "down" : "right"} size={18} /><Code>{g.order_id}</Code></Row></Td>
+                    <Td nowrap><Badge tone={GROUP_STATUS_META[g.status]?.tone}>{GROUP_STATUS_META[g.status]?.label || words(g.status)}</Badge></Td>
+                    <Td><ProductCell noImage sku={<>{g.sku || "—"}{g.item_count > 1 ? ` and ${g.item_count - 1} more` : ""}</>} name={g.product_title} /></Td>
+                    <Td nowrap>{dayLabel(g.order_date)}</Td>
+                    <Td num>{g.item_count}</Td>
+                    <Td num><Signed value={g.settlement} /></Td>
+                    <Td num>{g.cost ? fmt(g.cost) : "—"}</Td>
+                    <Td num>{g.net_profit === null ? <StatusDot tone="warn">No price</StatusDot> : <Signed value={g.net_profit} />}</Td>
+                  </tr>
+                  {isOpen && <tr className="is-sub"><Td colSpan={8}><Stack>{g.items.map((item) => <ItemBlock key={item.order_item_id} item={item} />)}</Stack></Td></tr>}
+                </React.Fragment>
+              );
+            })}
+          </tbody>
+        </Table>
         <Pagination page={page} pageSize={PAGE_SIZE} total={total} onChange={(p) => { setPage(p); setOpen(new Set()); }} />
       </Card>
 

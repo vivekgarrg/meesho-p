@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Button, C, Card, Icon, Input, Loading, R, Row, SHADOW, Stack, Stat, StatGrid, confirm, toast, useIsMobile } from "../../ui";
+import {
+  Alert, Badge, BarList, Button, C, Card, Code, EmptyRow, ErrorState, FilterChips, Icon, List, ListRow, Modal, PageSkeleton, Row,
+  SearchInput, Segmented, SplitBar, Stack, Stat, StatGrid, Switch, Table, Td, Th, Thumb, Toolbar, confirm, num, toast,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 import { ParentLinkButton } from "./ParentLink";
 
@@ -21,15 +24,14 @@ import { ParentLinkButton } from "./ParentLink";
  */
 
 const STATUS = {
-  over: { label: "Over limit", fg: C.bad, bg: C.badSoft },
-  high: { label: "High", fg: C.warn, bg: C.warnLine },
-  ok: { label: "OK", fg: C.good, bg: C.goodSoft },
-  few: { label: "Too few orders", fg: C.muted, bg: C.sunken },
-  paused: { label: "Paused", fg: C.onBrand, bg: C.ink2 },
+  over: { label: "Over limit", tone: "bad" },
+  high: { label: "High", tone: "warn" },
+  ok: { label: "Fine", tone: "good" },
+  few: { label: "Too few orders", tone: "neutral" },
+  paused: { label: "Paused", tone: "neutral", icon: "pause" },
 };
 const FILTERS = [["all", "All"], ["over", "Over limit"], ["high", "High"], ["paused", "Paused"]];
 const fmtDay = (iso) => new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-const n = (v) => Number(v || 0).toLocaleString("en-IN");
 
 async function post(path, body) {
   const r = await fetch(`${API}/meesho-orders/return-analysis/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -40,19 +42,11 @@ async function post(path, body) {
 
 function Flag({ status }) {
   const s = STATUS[status] || STATUS.ok;
-  return <span style={{ display: "inline-block", fontSize: 12, fontWeight: 600, color: s.fg, background: s.bg, padding: "3px 10px", borderRadius: R.full, whiteSpace: "nowrap" }}>{s.label}</span>;
+  return <Badge tone={s.tone} icon={s.icon}>{s.label}</Badge>;
 }
 
-/** Returned of delivered, as one bar: kept (green) and returned (red). */
-function Bar({ e }) {
-  if (!e.orders) return <div style={{ height: 8, borderRadius: R.sm, background: C.sunken }} />;
-  return (
-    <div style={{ display: "flex", height: 8, borderRadius: R.sm, overflow: "hidden", background: C.sunken }} role="img" aria-label={`${e.returns} returned of ${e.orders} delivered`}>
-      <span style={{ width: `${(100 * e.delivered) / e.orders}%`, background: C.goodLine }} />
-      <span style={{ width: `${(100 * e.returns) / e.orders}%`, background: C.bad }} />
-    </div>
-  );
-}
+/** Kept and returned, of everything delivered, as one bar. */
+const Kept = ({ e }) => <SplitBar parts={[{ label: "Kept", value: e.delivered, color: C.lineStrong }, { label: "Returned", value: e.returns, color: C.bad }]} />;
 
 /** What can be done beside a row's flag: Pause / Resume, or Link to parent. */
 function Action({ e, d, onDone, parentPaused, onChoose }) {
@@ -60,15 +54,14 @@ function Action({ e, d, onDone, parentPaused, onChoose }) {
   if (e.level === "unlinked") {
     return d.can_link.includes(e.business)
       ? <ParentLinkButton compact businessId={e.business} businessName={e.business_name} sku={e.key} onLinked={onDone} />
-      : <span style={{ fontSize: 12, color: C.faint }}>No parent</span>;
+      : <span className="ui-muted ui-small">No parent</span>;
   }
   if (!d.can_pause) return null;
-  if (e.level === "sku" && parentPaused) return <span style={{ fontSize: 12, color: C.faint }}>Paused with product</span>;
+  if (e.level === "sku" && parentPaused) return <span className="ui-muted ui-small">Paused with product</span>;
   // Several SKUs: choose which — one SKU, some, or the whole product.
   if (e.level === "parent" && !e.paused && onChoose && (e.skus?.length > 1 || e.paused_skus > 0)) {
     return (
-      <Button icon="pause" onClick={(ev) => { ev.stopPropagation(); onChoose(e); }}
- variant={e.status === "over" ? "danger" : "secondary"} size="sm">Pause…</Button>
+      <Button icon="pause" onClick={(ev) => { ev.stopPropagation(); onChoose(e); }} size="sm">Pause…</Button>
     );
   }
   const what = e.level === "sku" ? `SKU ${e.key}` : `${e.key}${e.skus?.length > 1 ? ` and its ${e.skus.length} SKUs` : ""}`;
@@ -83,65 +76,38 @@ function Action({ e, d, onDone, parentPaused, onChoose }) {
     } catch (err) { toast(err.message, "bad"); } finally { setBusy(false); }
   };
   return (
-    <Button icon="play" onClick={act} disabled={busy}
- variant={e.paused ? "secondary" : e.status === "over" ? "danger" : "secondary"} size="sm">
-      {busy ? "…" : e.paused ? "Resume" : "Pause"}
-    </Button>
+    <Button icon={e.paused ? "play" : "pause"} onClick={act} loading={busy} size="sm">{e.paused ? "Resume" : "Pause"}</Button>
   );
 }
 
-/** One product (or SKU) row: picture, name, returned of delivered, return %, flag, and the action beside the flag. */
-function SkuRow({ e, d, onDone, mobile, open, onToggle, sub = false, parentPaused = false, onChoose }) {
+/** One product (or SKU): picture, name, returned of delivered, return rate, flag, and what can be done about it. */
+function SkuRow({ e, d, onDone, open, onToggle, sub = false, parentPaused = false, onChoose }) {
   const canOpen = !sub && e.skus?.length > 0;
-  const rateColor = e.status === "over" ? C.bad : e.status === "high" ? C.warn : C.ink;
   return (
-    <div onClick={canOpen ? onToggle : undefined} role={canOpen ? "button" : undefined} aria-expanded={canOpen ? open : undefined}
-      style={{ display: "grid", alignItems: "center", gap: mobile ? 8 : 14, cursor: canOpen ? "pointer" : "default",
-        gridTemplateColumns: mobile ? "minmax(0, 1fr) auto" : "minmax(0, 2.2fr) minmax(0, 1.6fr) 70px auto",
-        padding: sub ? (mobile ? "8px 10px 8px 22px" : "8px 14px 8px 48px") : "10px 14px",
-        background: sub ? C.subtle : open ? C.brandSoft : C.surface, borderTop: `1px solid ${C.sunken}` }}>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
-        {!sub && e.image && <img src={e.image} alt="" loading="lazy" style={{ width: 42, height: 42, borderRadius: R.md, objectFit: "cover", flexShrink: 0 }} />}
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: sub ? 600 : 700, fontSize: sub ? 13 : 14, color: C.ink, wordBreak: "break-word" }}>
-            {canOpen && <span aria-hidden style={{ color: C.faint, marginRight: 6 }}>{<Icon name={open ? "down" : "right"} size={16} />}</span>}{e.key}
+    <tr onClick={canOpen ? onToggle : undefined} aria-expanded={canOpen ? open : undefined} className={[canOpen && "is-click", open && "is-open", sub && "is-sub"].filter(Boolean).join(" ")}>
+      <Td>
+        <Row gap={10} wrap={false}>
+          {canOpen ? <Icon name={open ? "down" : "right"} size={18} /> : <span style={{ width: 18, flexShrink: 0 }} />}
+          {!sub && <Thumb src={e.image} size={40} />}
+          <div style={{ minWidth: 0 }}>
+            <div style={{ overflowWrap: "anywhere", fontWeight: sub ? 400 : 500 }}>{sub ? <Code wrap>{e.key}</Code> : e.key}</div>
+            {!sub && (
+              <div className="ui-muted ui-small">
+                {e.level === "unlinked" ? "SKU without a parent" : `${e.skus.length} SKU${e.skus.length === 1 ? "" : "s"}`}
+                {e.paused_skus > 0 && `, ${e.paused_skus} paused`}{d.businesses.length > 1 ? ` · ${e.business_name}` : ""}
+              </div>
+            )}
           </div>
-          <div style={{ fontSize: 12, color: C.muted }}>
-            {sub ? "SKU" : e.level === "unlinked" ? "SKU without a parent" : `${e.skus.length} SKU${e.skus.length === 1 ? "" : "s"}`}
-            {!sub && e.paused_skus > 0 && <b style={{ color: C.ink2 }}> · {e.paused_skus} of {e.skus.length} paused</b>}
-            {d.businesses.length > 1 && !sub ? ` · ${e.business_name}` : ""}
-          </div>
-        </div>
-      </div>
-      {mobile ? (
-        <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: 20, fontWeight: 700, color: rateColor, fontVariantNumeric: "tabular-nums" }}>{e.rate == null ? "—" : `${e.rate}%`}</div>
-        </div>
-      ) : (
-        <div style={{ minWidth: 0 }}>
-          <Bar e={e} />
-          <div style={{ fontSize: 12, color: C.ink2, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-            <b>{n(e.returns)}</b> returned of <b>{n(e.orders)}</b> delivered{e.rto ? <span style={{ color: C.faint }}> · {n(e.rto)} RTO</span> : null}
-          </div>
-        </div>
-      )}
-      {mobile ? (
-        <Stack gap={6} style={{ gridColumn: "1 / -1" }}>
-          <Bar e={e} />
-          <Row gap={8} style={{ justifyContent: "space-between" }}>
-            <span style={{ fontSize: 12, color: C.ink2 }}><b>{n(e.returns)}</b> returned of <b>{n(e.orders)}</b> delivered{e.rto ? ` · ${n(e.rto)} RTO` : ""}</span>
-            <span style={{ display: "flex", gap: 8, alignItems: "center" }}><Flag status={e.status} /><Action e={e} d={d} onDone={onDone} parentPaused={parentPaused} onChoose={onChoose} /></span>
-          </Row>
-        </Stack>
-      ) : (
-        <>
-          <div style={{ fontSize: 20, fontWeight: 700, color: rateColor, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{e.rate == null ? "—" : `${e.rate}%`}</div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "flex-end", minWidth: 210 }}>
-            <Flag status={e.status} /><Action e={e} d={d} onDone={onDone} parentPaused={parentPaused} onChoose={onChoose} />
-          </div>
-        </>
-      )}
-    </div>
+        </Row>
+      </Td>
+      <Td style={{ minWidth: 200 }}>
+        <Kept e={e} />
+        <div className="ui-muted ui-small" style={{ marginTop: 4 }}>{num(e.returns)} of {num(e.orders)} delivered{e.rto ? `, ${num(e.rto)} RTO` : ""}</div>
+      </Td>
+      <Td num strong tone={e.status === "over" ? "bad" : e.status === "high" ? "warn" : undefined}>{e.rate == null ? "—" : `${e.rate}%`}</Td>
+      <Td nowrap><Flag status={e.status} /></Td>
+      <Td nowrap num><Action e={e} d={d} onDone={onDone} parentPaused={parentPaused} onChoose={onChoose} /></Td>
+    </tr>
   );
 }
 
@@ -153,11 +119,6 @@ function SkuRow({ e, d, onDone, mobile, open, onToggle, sub = false, parentPause
 function PauseChooser({ e, d, onDone, onClose }) {
   const [busy, setBusy] = useState(null);
   const [err, setErr] = useState(null);
-  useEffect(() => {
-    const onKey = (ev) => { if (ev.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
   const why = (x) => (x.rate != null ? `${x.rate}% returned (${x.returns} of ${x.orders} delivered)` : "");
   const send = async (id, body) => {
     setBusy(id); setErr(null);
@@ -170,41 +131,22 @@ function PauseChooser({ e, d, onDone, onClose }) {
     onClose();
   };
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Pause SKUs of ${e.key}`} onClick={onClose}
-      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(15,23,42,.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <Card onClick={(ev) => ev.stopPropagation()} as="div" pad={false} style={{ width: "100%", maxWidth: 560, maxHeight: "88vh", display: "flex", flexDirection: "column" }}>
-        <div style={{ padding: "16px 18px 10px" }}>
-          <div style={{ fontSize: 16, fontWeight: 700, color: C.ink, wordBreak: "break-word" }}>Pause {e.key}</div>
-          <div style={{ fontSize: 13, color: C.muted, marginTop: 3, lineHeight: 1.5 }}>
-            Pause only the SKUs that come back too often — the product and its other SKUs stay on the Listing Hub. Nothing changes on Meesho.
-          </div>
-        </div>
-        <div style={{ overflowY: "auto", borderTop: `1px solid ${C.sunken}` }}>
-          {e.skus.map((x) => (
-            <div key={x.key} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 10, alignItems: "center", padding: "10px 18px",
-              borderBottom: `1px solid ${C.sunken}`, background: x.paused ? C.subtle : C.surface }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: 13, color: C.ink, wordBreak: "break-all" }}>{x.key}</div>
-                <Row gap={8} style={{ fontSize: 12, color: C.ink2, marginTop: 2 }}>
-                  <Flag status={x.status} />
-                  {x.orders ? <span><b>{x.rate}%</b> · {n(x.returns)} returned of {n(x.orders)} delivered</span> : <span style={{ color: C.faint }}>no orders in this period</span>}
-                </Row>
-              </div>
-              <Button icon="play" disabled={!!busy} onClick={() => send(x.key, { sku: x.key, paused: !x.paused, note: why(x) })}
- variant={x.paused ? "secondary" : x.status === "over" ? "danger" : "secondary"} size="sm" style={{ minWidth: 116 }}>
-                {busy === x.key ? "…" : x.paused ? "Resume SKU" : "Pause SKU"}
-              </Button>
-            </div>
-          ))}
-        </div>
-        {err && <div role="alert" style={{ padding: "8px 18px", color: C.bad, fontWeight: 600, fontSize: 13 }}>{err}</div>}
-        <div style={{ padding: "12px 18px", display: "flex", gap: 8, justifyContent: "space-between", flexWrap: "wrap", borderTop: `1px solid ${C.sunken}` }}>
-          <Button onClick={whole} disabled={!!busy} variant="danger" size="sm">
-            {busy === "whole" ? "…" : `⏸ Pause whole product (${e.skus.length} SKUs)`}</Button>
-          <Button onClick={onClose} variant="primary" size="sm">Done</Button>
-        </div>
-      </Card>
-    </div>
+    <Modal title={`Pause ${e.key}`} desc="Pause only the SKUs that come back too often. The product and its other SKUs stay on the Listing Hub, and nothing changes on Meesho."
+      onClose={onClose} pad={false}
+      footer={<>
+        <Button icon="pause" onClick={whole} disabled={!!busy} variant="danger">{busy === "whole" ? "Pausing…" : `Pause all ${e.skus.length} SKUs`}</Button>
+        <Button onClick={onClose} variant="primary">Done</Button>
+      </>}>
+      {err && <div className="ui-pad"><Alert tone="bad">{err}</Alert></div>}
+      <List>
+        {e.skus.map((x) => (
+          <ListRow key={x.key} title={<><Code wrap>{x.key}</Code> <Flag status={x.status} /></>}
+            sub={x.orders ? `${x.rate}% returned, ${num(x.returns)} of ${num(x.orders)} delivered` : "No orders in this period"}
+            actions={<Button icon={x.paused ? "play" : "pause"} disabled={!!busy} loading={busy === x.key} size="sm" onClick={() => send(x.key, { sku: x.key, paused: !x.paused, note: why(x) })}>
+              {x.paused ? "Resume" : "Pause"}</Button>} />
+        ))}
+      </List>
+    </Modal>
   );
 }
 
@@ -218,29 +160,13 @@ function AutoPause({ d, onChange }) {
     try { await post("auto/", { on: !on }); onChange(); } catch (e) { toast(e.message, "bad"); } finally { setBusy(false); }
   };
   return (
-    <Card style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
-      <div style={{ minWidth: 0, flex: "1 1 260px" }}>
-        <div style={{ fontWeight: 700, fontSize: 14, color: C.ink }}>Auto-pause is {on ? "ON" : "OFF"}</div>
-        <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
-          {on ? `Every morning at 7 am, products over ${r.return_pct}% (with ${r.min_orders}+ delivered) are paused by themselves.`
-            : "Nothing is paused by itself. Pause a product yourself with the button beside its flag."}
-        </div>
-      </div>
-      {d.can_pause && (
-        <button role="switch" aria-checked={on} onClick={flip} disabled={busy}
-          style={{ display: "inline-flex", alignItems: "center", gap: 10, border: "none", background: "none", cursor: "pointer", fontWeight: 600, fontSize: 13, color: C.ink2 }}>
-          <span aria-hidden style={{ width: 44, height: 24, borderRadius: R.full, background: on ? C.bad : C.lineStrong, position: "relative" }}>
-            <span style={{ position: "absolute", top: 3, left: on ? 23 : 3, width: 18, height: 18, borderRadius: R.full, background: C.surface, boxShadow: SHADOW.pop }} />
-          </span>
-          {busy ? "Saving…" : on ? "Turn off" : "Turn on"}
-        </button>
-      )}
-    </Card>
+    <Card title="Pause by itself" desc={on ? `Every morning at 7 am, products over ${r.return_pct}% returned (with ${r.min_orders} or more delivered) are paused.`
+      : "Off. Nothing is paused unless someone presses Pause below."}
+      actions={d.can_pause ? <Switch checked={on} onChange={flip} disabled={busy} label={busy ? "Saving…" : on ? "On" : "Off"} /> : <Badge tone={on ? "good" : "neutral"}>{on ? "On" : "Off"}</Badge>} />
   );
 }
 
 export function MeeshoReturnAnalysis() {
-  const mobile = useIsMobile();
   const [days, setDays] = useState(30);
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
@@ -278,94 +204,57 @@ export function MeeshoReturnAnalysis() {
       && (!needle || e.key.toLowerCase().includes(needle) || e.skus.some((s) => s.key.toLowerCase().includes(needle))));
   }, [d, filter, q]);
 
-  if (!d) {
-    return err
-      ? <Card role="alert" style={{ color: C.bad, fontWeight: 600 }}>{err} <Button onClick={load} size="sm" style={{ marginLeft: 8 }}>Try again</Button></Card>
-      : <Loading />;
-  }
+  if (!d) return err ? <Card><ErrorState title="The returns didn't load" message={err} onRetry={load} /></Card> : <PageSkeleton />;
   const t = d.totals;
   const r = d.rules;
-  const maxReason = Math.max(1, ...d.reasons.map((x) => x.count));
-  const seg = (on) => ({ border: "none", cursor: "pointer", padding: "8px 14px", borderRadius: R.md, minHeight: 38, fontSize: 13,
-    fontWeight: on ? 700 : 600, background: on ? C.surface : "transparent", color: on ? C.ink : C.ink2 });
+  const choice = choosing && d.products.find((x) => x.level === "parent" && x.business === choosing.business && x.key === choosing.key);
 
   return (
-    <Stack gap={16} style={{ opacity: loading ? 0.6 : 1, maxWidth: 1200, minWidth: 0 }}>
-      {/* Period + what it covers */}
-      <Row gap={10} style={{ justifyContent: "space-between" }}>
-        <div style={{ fontSize: 13, color: C.ink2, minWidth: 0, flex: "1 1 280px", lineHeight: 1.5 }}>
-          Orders placed <b>{fmtDay(d.from)} – {fmtDay(d.to)}</b>{d.businesses.length > 1 ? ` · ${d.businesses.length} businesses` : ""}.
-          <span style={{ color: C.faint }}> The last {d.settle_days} days are left out — customers can still return those.</span>
-        </div>
-        <div role="tablist" aria-label="Period" style={{ display: "flex", gap: 4, padding: 4, background: C.sunken, borderRadius: R.lg }}>
-          {[30, 60, 90].map((x) => <button key={x} role="tab" aria-selected={days === x} onClick={() => setDays(x)} style={seg(days === x)}>{x} days</button>)}
-        </div>
-      </Row>
+    <Stack style={{ opacity: loading ? 0.6 : 1 }}>
+      <Toolbar>
+        <Segmented label="Period" value={days} onChange={setDays} options={[30, 60, 90].map((x) => ({ value: x, label: `${x} days` }))} />
+        <span className="ui-muted ui-small">
+          Orders placed {fmtDay(d.from)} to {fmtDay(d.to)}{d.businesses.length > 1 ? `, ${d.businesses.length} businesses` : ""}. The last {d.settle_days} days are left out, as customers can still return those.
+        </span>
+      </Toolbar>
+      {err && <Alert tone="bad">{err}</Alert>}
 
-      {err && <div role="alert" style={{ color: C.bad, fontWeight: 600, fontSize: 13 }}>{err}</div>}
-
-      {/* The four numbers */}
-      <StatGrid>
-        <Stat label="Delivered to customers" value={n(t.orders)} sub={`of ${n(t.shipped)} shipped`} tone="good" />
-        <Stat label="Returned by customers" value={t.rate == null ? "—" : `${t.rate}%`} sub={`${n(t.returns)} of ${n(t.orders)} delivered`} tone="bad" />
-        <Stat label="RTO — never reached" value={n(t.rto)} sub={t.rto_rate == null ? "" : `${t.rto_rate}% of shipped · not in return %`} tone="warn" />
-        <Stat label="Still on the way" value={n(t.open)} sub="no result yet · not counted" />
+      <StatGrid min={170}>
+        <Stat label="Delivered to customers" value={num(t.orders)} sub={`of ${num(t.shipped)} shipped`} />
+        <Stat label="Returned by customers" value={t.rate == null ? "—" : `${t.rate}%`} sub={`${num(t.returns)} of ${num(t.orders)} delivered`} tone={t.rate > r.return_pct ? "bad" : t.rate >= r.watch_pct ? "warn" : undefined} />
+        <Stat label="Never delivered (RTO)" value={num(t.rto)} sub={t.rto_rate == null ? "" : `${t.rto_rate}% of shipped, not in the return rate`} />
+        <Stat label="Still on the way" value={num(t.open)} sub="No result yet, not counted" />
       </StatGrid>
 
       <AutoPause d={d} onChange={load} />
-      {choosing && (() => {
-        const p = d.products.find((x) => x.level === "parent" && x.business === choosing.business && x.key === choosing.key);
-        return p ? <PauseChooser e={p} d={d} onDone={load} onClose={() => setChoosing(null)} /> : null;
-      })()}
+      {choice && <PauseChooser e={choice} d={d} onDone={load} onClose={() => setChoosing(null)} />}
 
-      {/* Products */}
-      <Card pad={false} style={{ minWidth: 0 }}>
-        <Row gap={10} style={{ padding: "12px 14px", borderBottom: `1px solid ${C.sunken}` }}>
-          <div style={{ fontWeight: 700, fontSize: 16, color: C.ink, flex: "1 1 160px" }}>Products</div>
-          <div role="tablist" aria-label="Show" style={{ display: "flex", gap: 4, padding: 4, background: C.sunken, borderRadius: R.lg, overflowX: "auto", maxWidth: "100%" }}>
-            {FILTERS.map(([k, l]) => <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} style={{ ...seg(filter === k), whiteSpace: "nowrap" }}>{l} · {counts[k]}</button>)}
-          </div>
-          <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product or SKU…" aria-label="Search"
- style={{ width: mobile ? "100%" : 220 }} />
-        </Row>
-        <div style={{ padding: "8px 14px", fontSize: 13, color: C.muted, background: C.subtle }}>
-          Return % = returned by customers ÷ delivered to customers (RTO not counted).
-          <b style={{ color: STATUS.over.fg }}> Over limit</b> = above {r.return_pct}% with {r.min_orders}+ delivered ·
-          <b style={{ color: STATUS.high.fg }}> High</b> = {r.watch_pct}%+ · tap a product for its SKUs · “Pause…” lets you pause just one SKU.
-        </div>
-        {!mobile && (
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2.2fr) minmax(0, 1.6fr) 70px auto", gap: 14, padding: "8px 14px", fontSize: 12, fontWeight: 600,
-            color: C.muted }}>
-            <span>Product</span><span>Returned of delivered</span><span style={{ textAlign: "right" }}>Return %</span><span style={{ textAlign: "right", minWidth: 210 }}>Status</span>
-          </div>
-        )}
-        {list.length === 0
-          ? <div style={{ padding: 28, textAlign: "center", color: C.muted, fontSize: 13 }}>Nothing here.</div>
-          : list.map((e) => {
-            const k = `${e.level}|${e.business}|${e.key}`;
-            return (
-              <React.Fragment key={k}>
-                <SkuRow e={e} d={d} onDone={load} mobile={mobile} open={!!open[k]} onToggle={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
-                  onChoose={(p) => setChoosing({ business: p.business, key: p.key })} />
-                {open[k] && e.skus.map((s) => <SkuRow key={s.key} e={s} d={d} onDone={load} mobile={mobile} sub parentPaused={e.paused} />)}
-              </React.Fragment>
-            );
-          })}
+      <Card pad={false} title="Products" desc={`Returned by customers, of what was delivered. Over limit is above ${r.return_pct}% with ${r.min_orders} or more delivered; high is ${r.watch_pct}% and up.`}>
+        <Toolbar inCard>
+          <SearchInput value={q} onChange={setQ} placeholder="Product or SKU" aria-label="Search products" />
+          <FilterChips label="Show" value={filter} onChange={setFilter} options={FILTERS.map(([value, label]) => ({ value, label, count: counts[value] }))} />
+        </Toolbar>
+        <Table>
+          <thead><tr><Th>Product</Th><Th>Kept and returned</Th><Th num>Returned</Th><Th>Status</Th><Th /></tr></thead>
+          <tbody>
+            {list.length === 0 && <EmptyRow cols={5}>{q ? "No product matches that search." : filter === "all" ? "No orders in this period." : "Nothing here, which is good."}</EmptyRow>}
+            {list.map((e) => {
+              const k = `${e.level}|${e.business}|${e.key}`;
+              return (
+                <React.Fragment key={k}>
+                  <SkuRow e={e} d={d} onDone={load} open={!!open[k]} onToggle={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
+                    onChoose={(p) => setChoosing({ business: p.business, key: p.key })} />
+                  {open[k] && e.skus.map((s) => <SkuRow key={s.key} e={s} d={d} onDone={load} sub parentPaused={e.paused} />)}
+                </React.Fragment>
+              );
+            })}
+          </tbody>
+        </Table>
       </Card>
 
-      {/* Why */}
       {d.reasons.length > 0 && (
-        <Card>
-          <div style={{ fontWeight: 700, fontSize: 16, color: C.ink, marginBottom: 10 }}>Why customers send things back</div>
-          <Stack gap={8}>
-            {d.reasons.map((x) => (
-              <div key={x.reason} style={{ display: "grid", gridTemplateColumns: mobile ? "minmax(0, 1fr) 40px" : "minmax(0, 320px) minmax(0, 1fr) 48px", gap: 10, alignItems: "center" }}>
-                <span style={{ fontSize: 13, color: C.ink2, fontWeight: 500 }}>{x.reason}</span>
-                {!mobile && <span style={{ height: 10, borderRadius: R.sm, background: C.sunken }}><span style={{ display: "block", height: "100%", width: `${(100 * x.count) / maxReason}%`, background: C.bad, borderRadius: R.sm }} /></span>}
-                <span style={{ fontSize: 13, fontWeight: 700, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{n(x.count)}</span>
-              </div>
-            ))}
-          </Stack>
+        <Card title="Why customers send things back">
+          <BarList rows={d.reasons.map((x) => ({ key: x.reason, label: x.reason, value: x.count }))} />
         </Card>
       )}
     </Stack>

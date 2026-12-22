@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Badge, Button, C, Card, R, Row, Stack, Stat, StatGrid, useIsMobile } from "../../ui";
+import {
+  Alert, Badge, Button, C, Card, Count, EmptyState, ErrorState, List, ListRow, PageSkeleton, Segmented, Stack, Stat, StatGrid, Toolbar, at,
+  num,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
+import { Link } from "react-router-dom";
 
 /*
  * Overview → Flipkart → Labels: every Flipkart labels run — automatic, by hand,
@@ -9,14 +13,12 @@ import { API } from "../../lib/apiBase";
  * Server: flipkart_auto.label_runs_view / reprint_view.
  */
 
-const BLUE = C.flipkart;
 const STATUS = {
-  OK: { label: "Printed", color: C.good, bg: C.goodSoft },
-  PARTIAL: { label: "Partly printed", color: C.warn, bg: C.warnLine },
-  EMPTY: { label: "Nothing to print", color: C.ink2, bg: C.sunken },
-  FAILED: { label: "Failed", color: C.bad, bg: C.badSoft },
+  OK: { label: "Printed", tone: "good" },
+  PARTIAL: { label: "Partly printed", tone: "warn" },
+  EMPTY: { label: "Nothing to print", tone: "neutral" },
+  FAILED: { label: "Failed", tone: "bad" },
 };
-const at = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 const kindOf = (r) => (r.kind === "reprint" ? "Reprint" : r.kind === "rtd" ? (r.trigger === "AUTO" ? "RTD on scan" : "RTD by hand")
   : r.trigger === "AUTO" ? "Automatic" : "Run by hand");
 
@@ -34,7 +36,6 @@ async function pdfUrl(fileId, download) {
 }
 
 export function FlipkartLabelsDashboard() {
-  const mobile = useIsMobile();
   const [days, setDays] = useState(30);
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
@@ -75,96 +76,64 @@ export function FlipkartLabelsDashboard() {
     load();
   };
 
-  if (!d) return err ? <Card role="alert" style={{ color: C.bad, fontWeight: 600 }}>{err}</Card>
-    : <div style={{ padding: 40, textAlign: "center", color: C.faint }}>Loading the labels history…</div>;
+  if (!d) return err ? <Card><ErrorState title="The labels history didn't load" message={err} onRetry={load} /></Card> : <PageSkeleton />;
   const t = d.totals, td = d.today;
+  const what = (r) => (r.kind === "reprint" ? `${r.printed} reprinted` : r.kind === "rtd" ? `${r.rtd} marked ready to dispatch, packed at the scan desk`
+    : `${r.accepted} accepted, ${r.printed} printed, ${r.rtd} marked ready`);
 
   return (
-    <Stack gap={16} style={{ minWidth: 0 }}>
-      <Row gap={10}>
-        <div style={{ flex: "1 1 260px", fontSize: 13, color: C.muted }}>
-          Every Flipkart labels run — automatic, by hand, reprints — and its PDF, kept to print or download again.
-        </div>
-        <div role="tablist" aria-label="Period" style={{ display: "flex", gap: 3, padding: 3, borderRadius: R.md, background: C.sunken }}>
-          {[7, 30, 90].map((n) => (
-            <button key={n} role="tab" aria-selected={days === n} onClick={() => setDays(n)}
-              style={{ border: "none", borderRadius: R.md, padding: "6px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer",
-                background: days === n ? BLUE : "transparent", color: days === n ? C.onBrand : C.ink2 }}>{n} days</button>
-          ))}
-        </div>
-        <a href="/business-profile?section=flipkart&part=automation" style={{ fontSize: 13, fontWeight: 600, color: BLUE }}>Automation settings →</a>
-      </Row>
+    <Stack>
+      <Toolbar right={<Button to="/business-profile?section=flipkart&part=automation" icon="settings">Automation settings</Button>}>
+        <Segmented label="Period" value={days} onChange={setDays} options={[7, 30, 90].map((n) => ({ value: n, label: `${n} days` }))} />
+      </Toolbar>
 
-      <StatGrid>
-        <Stat label="Printed today" value={td.printed} sub={`${td.runs} run${td.runs === 1 ? "" : "s"} today`} tone={BLUE} />
-        <Stat label="Marked RTD today" value={td.rtd} tone="good" />
-        <Stat label={`Printed · ${days} days`} value={t.printed} sub={`${t.runs} runs · ${t.accepted} accepted`} tone={BLUE} />
-        <Stat label={`Marked RTD · ${days} days`} value={t.rtd} tone="good" />
-        <Stat label="Not printed / failed" value={`${t.not_printed} · ${t.failed}`} sub="orders left · runs failed" tone={t.failed || t.not_printed ? "bad" : undefined} />
+      <StatGrid min={165}>
+        <Stat label="Printed today" value={num(td.printed)} sub={`${td.runs} run${td.runs === 1 ? "" : "s"}`} />
+        <Stat label="Marked ready today" value={num(td.rtd)} />
+        <Stat label={`Printed in ${days} days`} value={num(t.printed)} sub={`${num(t.runs)} runs, ${num(t.accepted)} accepted`} />
+        <Stat label={`Marked ready in ${days} days`} value={num(t.rtd)} />
+        <Stat label="Labels not printed" value={num(t.not_printed)} tone={t.not_printed ? "bad" : undefined} sub={t.failed ? `${num(t.failed)} runs failed` : "No run failed"} />
       </StatGrid>
 
+      {note && <Alert tone={note.ok ? "good" : "bad"} onClose={() => setNote(null)}>{note.text}</Alert>}
       {d.businesses.length > 0 && (
-        <Card style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ fontWeight: 700, fontSize: 14, color: C.ink }}>Reprint</div>
-          <div style={{ fontSize: 13, color: C.muted }}>
-            The labels of every order already printed and waiting to be marked Ready to Dispatch, again — as Seller Hub's Reprint.
-            The PDF is kept below. Nothing is marked RTD.
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {d.businesses.map((b) => (
-              <Button key={b.business} onClick={() => reprint(b)} disabled={!b.connected || !!busy} title={b.connected ? "" : "Not connected — log in under Business Settings → Flipkart setup"}
- size="sm">
-                {busy === `r${b.business}` ? "Reprinting…" : `🖨 Reprint · ${b.business_name}`}{b.connected ? "" : " (not connected)"}
-              </Button>
-            ))}
-          </div>
-        </Card>
+        <Card title="Print again" desc="Every label already printed and still waiting to be marked ready to dispatch. The PDF is kept below, and nothing is marked."
+          actions={d.businesses.map((b) => (
+            <Button key={b.business} icon="printer" onClick={() => reprint(b)} disabled={!b.connected || !!busy} title={b.connected ? undefined : "Not connected. Log in under Business Settings → Flipkart setup"} size="sm">
+              {busy === `r${b.business}` ? "Reprinting…" : b.business_name}{b.connected ? "" : " (logged out)"}
+            </Button>
+          ))} />
       )}
-      {note && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad }}>{note.text}</div>}
 
-      <Card pad={false}>
-        <div style={{ padding: "12px 14px", fontWeight: 700, fontSize: 14, color: C.ink, borderBottom: `1px solid ${C.sunken}` }}>
-          Labels history · {d.runs.length} run{d.runs.length === 1 ? "" : "s"} in {days} days
-        </div>
+      <Card pad={false} title={<>Labels history <Count>{num(d.runs.length)}</Count></>} desc={`Every run in the last ${days} days, with its PDF to print or download again.`}>
         {d.runs.length === 0 ? (
-          <div style={{ padding: 22, fontSize: 13, color: C.muted }}>
-            No Flipkart labels runs yet. They run at the label times under Automation settings, or by Run now / the one-order test there.
-          </div>
-        ) : d.runs.map((r) => {
-          const st = STATUS[r.status] || STATUS.OK;
-          const isOpen = open === r.id;
-          return (
-            <Stack key={r.id} gap={6} style={{ borderTop: `1px solid ${C.sunken}`, padding: mobile ? "10px 12px" : "10px 14px" }}>
-              <Row gap={8}>
-                <span style={{ fontWeight: 700, fontSize: 13, color: C.ink, minWidth: 120 }}>{at(r.started_at)}</span>
-                <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>{r.business_name}</span>
-                <Badge>{kindOf(r)}</Badge>
-                <span style={{ fontSize: 12, fontWeight: 600, color: st.color, background: st.bg, borderRadius: R.full, padding: "2px 8px" }}>{st.label}</span>
-                <span style={{ fontSize: 13, color: C.ink2, flex: "1 1 200px" }}>
-                  {r.kind === "reprint" ? `${r.printed} reprinted` : r.kind === "rtd" ? `${r.rtd} marked RTD — packed at the scan desk`
-                    : `${r.accepted} accepted · ${r.printed} printed · ${r.rtd} marked RTD`}
-                  {r.not_printed ? <b style={{ color: C.bad }}> · {r.not_printed} not printed</b> : null}
-                </span>
-                {r.file && (
-                  <span style={{ display: "flex", gap: 6 }}>
-                    <Button icon="printer" onClick={() => print(r.file.id)} disabled={!!busy} variant="primary" size="sm">{busy === `p${r.file.id}` ? "Opening…" : "Print"}</Button>
-                    <Button icon="download" onClick={() => download(r.file.id, r.file.name)} disabled={!!busy} size="sm">Download</Button>
-                  </span>
-                )}
-                <button onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen}
-                  style={{ border: "none", background: "none", color: BLUE, fontWeight: 600, fontSize: 12, cursor: "pointer", padding: 0 }}>{isOpen ? "Less" : "Details"}</button>
-              </Row>
-              {r.error && <div style={{ fontSize: 13, color: C.bad }}>{r.error}</div>}
-              {isOpen && (
-                <Stack gap={3} style={{ fontSize: 13, color: C.ink2, background: C.subtle, borderRadius: R.md, padding: "8px 10px" }}>
-                  {(r.steps || []).map((s, i) => <div key={i}>• {s}</div>)}
-                  {r.file && <div>PDF: {r.file.labels} labels · {r.file.pages} pages{r.file.sorted ? " · sorted by parent SKU" : " · not sorted"} — also under <a href="/label-items" style={{ color: BLUE }}>Labels Downloaded</a></div>}
-                  <div>Took {r.finished_at ? Math.max(1, Math.round((new Date(r.finished_at) - new Date(r.started_at)) / 1000)) : "—"} s</div>
-                </Stack>
-              )}
-            </Stack>
-          );
-        })}
+          <EmptyState icon="tag" title="No Flipkart labels yet">They run at the label times under Automation settings, or by Run now there.</EmptyState>
+        ) : (
+          <List>
+            {d.runs.map((r) => {
+              const st = STATUS[r.status] || STATUS.OK;
+              const isOpen = open === r.id;
+              return (
+                <ListRow key={r.id} title={<>{at(r.started_at)} · {r.business_name} <Badge tone={st.tone}>{st.label}</Badge></>}
+                  sub={<>{kindOf(r)}. {what(r)}{r.not_printed ? <span style={{ color: C.bad }}>, {r.not_printed} not printed</span> : null}</>}
+                  actions={<>
+                    {r.file && <Button icon="printer" onClick={() => print(r.file.id)} disabled={!!busy} size="sm">{busy === `p${r.file.id}` ? "Opening…" : "Print"}</Button>}
+                    {r.file && <Button icon="download" onClick={() => download(r.file.id, r.file.name)} disabled={!!busy} size="sm">Download</Button>}
+                    <Button variant="quiet" iconRight={isOpen ? "up" : "down"} onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen} size="sm">{isOpen ? "Less" : "Details"}</Button>
+                  </>}>
+                  {r.error && <div style={{ color: C.bad, fontSize: 13 }}>{r.error}</div>}
+                  {isOpen && (
+                    <ul className="ui-notes">
+                      {(r.steps || []).map((s, i) => <li key={i}>{s}</li>)}
+                      {r.file && <li>PDF: {r.file.labels} labels on {r.file.pages} pages{r.file.sorted ? ", sorted by parent SKU" : ", not sorted"}. Also under <Link to="/label-items">Labels downloaded</Link></li>}
+                      <li>Took {r.finished_at ? Math.max(1, Math.round((new Date(r.finished_at) - new Date(r.started_at)) / 1000)) : "—"} seconds</li>
+                    </ul>
+                  )}
+                </ListRow>
+              );
+            })}
+          </List>
+        )}
       </Card>
     </Stack>
   );

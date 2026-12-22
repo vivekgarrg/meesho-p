@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { C, Card, Input, MONO, R, Row, Stack } from "../../ui";
+import {
+  Alert, Badge, Button, Card, Code, Count, ErrorState, Icon, List, ListRow, Loading, Row, SearchInput, Stack, StatusDot, Toolbar,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -12,11 +14,11 @@ import { API } from "../../lib/apiBase";
 const EVERY = 30;   // seconds
 
 const left = (exp, now) => {
-  if (!exp) return { text: "", tone: C.faint };
+  if (!exp) return { text: "", tone: "neutral" };
   const ms = new Date(exp) - now;
-  if (ms <= 0) return { text: "expired", tone: C.bad };
+  if (ms <= 0) return { text: "Expired", tone: "bad" };
   const m = Math.round(ms / 60000);
-  return { text: m < 60 ? `${m} min left` : `${Math.floor(m / 60)} h ${m % 60} min left`, tone: m < 30 ? C.warn : C.good };
+  return { text: m < 60 ? `${m} min left` : `${Math.floor(m / 60)} h ${m % 60} min left`, tone: m < 30 ? "warn" : "good" };
 };
 const ago = (iso, now) => {
   if (!iso) return "never";
@@ -33,36 +35,18 @@ function OtpRow({ o, now, needle }) {
     try { await navigator.clipboard.writeText(o.otp); setCopied(true); setTimeout(() => setCopied(false), 1200); } catch { /* blocked */ }
   };
   return (
-    <div style={{ borderTop: `1px solid ${C.sunken}`, background: hit ? C.brandSoft : undefined }}>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.4fr) auto minmax(0, 1fr) auto", gap: 10, alignItems: "center", padding: "6px 12px", fontSize: 13 }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-          {o.courier_icon && <img src={o.courier_icon} alt="" style={{ width: 16, height: 16, objectFit: "contain" }} />}
-          <span style={{ fontWeight: 600, color: C.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{o.courier || "Courier"}</span>
-        </span>
-        <button onClick={copy} disabled={!o.otp} title="Copy" aria-label={`OTP ${o.otp.split("").join(" ")} — copy`}
-          style={{ border: `1px solid ${C.line}`, background: C.surface, borderRadius: R.sm, padding: "2px 8px", cursor: "pointer",
-            fontFamily: MONO, fontSize: 16, fontWeight: 600,
-            color: l.tone === C.bad ? C.faint : C.ink, textDecoration: l.tone === C.bad ? "line-through" : "none" }}>
-          {copied ? "copied" : o.otp || "—"}
-        </button>
-        <span style={{ color: C.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {o.shipments} parcel{o.shipments === 1 ? "" : "s"}{l.text && <> · <span style={{ color: l.tone, fontWeight: 600 }}>{l.text}</span></>}
-        </span>
-        {o.awbs.length > 0 ? (
-          <button onClick={() => setOpen(!open)} style={{ border: "none", background: "none", color: C.brand, fontWeight: 600, fontSize: 12, cursor: "pointer", padding: 0 }}>
-            {open || hit ? "hide" : `${o.awbs.length} AWB${o.awbs.length === 1 ? "" : "s"}`}
-          </button>
-        ) : <span />}
-      </div>
+    <ListRow active={!!hit} title={<Row gap={6}>{o.courier_icon && <img src={o.courier_icon} alt="" style={{ width: 18, height: 18, objectFit: "contain" }} />}{o.courier || "Courier"}</Row>}
+      sub={<>{o.shipments} parcel{o.shipments === 1 ? "" : "s"}
+        {o.awbs.length > 0 && !hit && <> · <button type="button" className="ui-link" onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"} {o.awbs.length} AWB{o.awbs.length === 1 ? "" : "s"}</button></>}</>}
+      right={l.text && <StatusDot tone={l.tone}>{l.text}</StatusDot>}
+      actions={<button type="button" className={`ui-otp${l.tone === "bad" ? " is-old" : ""}`} onClick={copy} disabled={!o.otp} title="Copy" aria-label={`OTP ${o.otp.split("").join(" ")}, copy`}>
+        {copied ? "Copied" : o.otp || "—"}<Icon name={copied ? "check" : "copy"} size={15} /></button>}>
       {(open || hit) && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "0 12px 8px" }}>
-          {o.awbs.map((a) => (
-            <span key={a} style={{ fontSize: 11, padding: "1px 6px", borderRadius: R.sm, border: `1px solid ${C.line}`,
-              background: needle && a.toUpperCase().includes(needle) ? C.warnLine : C.subtle }}>{a}</span>
-          ))}
-        </div>
+        <Row gap={6} style={{ marginTop: 6 }}>
+          {o.awbs.map((a) => <Badge key={a} tone={needle && a.toUpperCase().includes(needle) ? "warn" : "neutral"}><Code>{a}</Code></Badge>)}
+        </Row>
       )}
-    </div>
+    </ListRow>
   );
 }
 
@@ -115,39 +99,22 @@ export function MeeshoOtps() {
       && (!needle || o.courier.toUpperCase().includes(needle) || o.awbs.some((a) => a.toUpperCase().includes(needle)))),
   })), [d, needle]);
 
-  if (!d) {
-    return err ? <Card role="alert" style={{ color: C.bad, fontWeight: 600 }}>{err} <button onClick={load}>Retry</button></Card>
-      : <div style={{ padding: 40, textAlign: "center", color: C.faint, fontSize: 13 }}>Asking Meesho for the OTPs…</div>;
-  }
-  const total = d.otps.length;
+  if (!d) return err ? <Card><ErrorState title="The OTPs didn't load" message={err} onRetry={load} /></Card> : <Loading>Asking Meesho for the OTPs…</Loading>;
 
   return (
-    <Stack gap={12} style={{ maxWidth: 980 }}>
-      <Row gap={10}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: busy ? C.muted : C.good }}>
-          <span aria-hidden style={{ width: 8, height: 8, borderRadius: R.sm, background: busy ? C.lineStrong : C.good }} />
-          {busy ? "Asking Meesho…" : `Live · next in ${nextIn}s`}
-        </span>
-        <span style={{ fontSize: 12, color: C.muted }}>{total} courier OTP{total === 1 ? "" : "s"} · {d.businesses.length} business{d.businesses.length === 1 ? "" : "es"}</span>
-        <button onClick={load} disabled={busy} style={{ border: `1px solid ${C.line}`, background: C.surface, borderRadius: R.md, padding: "4px 10px",
-          fontSize: 12, fontWeight: 600, cursor: busy ? "default" : "pointer", color: C.ink2 }}>Now</button>
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an AWB or courier…" aria-label="Find an AWB or courier"
- size="sm" style={{ width: 240, marginLeft: "auto" }} />
-      </Row>
-      {err && <div role="alert" style={{ fontSize: 12, color: C.bad, fontWeight: 600 }}>{err} — showing the last OTPs read.</div>}
+    <Stack>
+      <Toolbar right={<Button icon="refresh" onClick={load} disabled={busy}>Read now</Button>}>
+        <SearchInput value={q} onChange={setQ} placeholder="AWB or courier" aria-label="Find an AWB or courier" />
+        <StatusDot tone={busy ? "neutral" : "good"}>{busy ? "Asking Meesho…" : `Live, next in ${nextIn} s`}</StatusDot>
+      </Toolbar>
+      {err && <Alert tone="bad">{err}. Showing the last OTPs read.</Alert>}
 
       {groups.map((g) => (
-        <Card key={g.business_id} pad={false}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: C.subtle, fontSize: 13 }}>
-            <b style={{ color: C.ink }}>{g.business_name}</b>
-            <span style={{ color: g.live ? C.good : C.muted }}>{g.live ? "live" : "last read"} · {ago(g.read_at, now)}</span>
-            {g.problem && <span style={{ color: C.bad, fontWeight: 600, marginLeft: "auto", fontSize: 12 }}>{g.problem}</span>}
-          </div>
-          {g.rows.length === 0 ? (
-            <div style={{ padding: "8px 12px", fontSize: 12, color: C.muted }}>
-              {needle ? `No OTP here covers “${q}”.` : "No courier has returns to hand over right now."}
-            </div>
-          ) : g.rows.map((o) => <OtpRow key={`${o.courier}-${o.otp}`} o={o} now={now} needle={needle} />)}
+        <Card key={g.business_id} pad={false} title={<>{g.business_name} <Count>{g.rows.length}</Count></>}
+          desc={g.problem ? undefined : `${g.live ? "Live, read" : "Last read"} ${ago(g.read_at, now)}`} actions={g.problem && <StatusDot tone="bad">{g.problem}</StatusDot>}>
+          <List empty={needle ? `No OTP here covers “${q}”.` : "No courier has returns to hand over right now."}>
+            {g.rows.map((o) => <OtpRow key={`${o.courier}-${o.otp}`} o={o} now={now} needle={needle} />)}
+          </List>
         </Card>
       ))}
     </Stack>

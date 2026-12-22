@@ -183,7 +183,7 @@ function ParentGroups({ rows, phone, canLink, businesses, onLinked, automation }
     <>
       <div className="ui-bar">
         <span>{plural(groups.length - loose, "parent")}{loose ? `, ${plural(loose, "SKU")} with no parent` : ""}</span>
-        {groups.length > 1 && <Button size="sm" variant="ghost" onClick={() => setOpen(anyOpen ? {} : Object.fromEntries(groups.map((g) => [g.key, true])))}>{anyOpen ? "Collapse all" : "Expand all"}</Button>}
+        {groups.length > 1 && <Button size="sm" variant="quiet" onClick={() => setOpen(anyOpen ? {} : Object.fromEntries(groups.map((g) => [g.key, true])))}>{anyOpen ? "Collapse all" : "Expand all"}</Button>}
       </div>
       <List>
         {groups.map((g) => {

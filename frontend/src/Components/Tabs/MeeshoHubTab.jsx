@@ -207,7 +207,7 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
           </Stack>
         )}
         {tab === "linking" && <MeeshoLinkingTab />}
-        {tab === "returns" && <MeeshoReturnsTab part="returns" key="returns" />}
+        {tab === "returns" && <MeeshoReturnsTab />}
         {tab === "return-analysis" && <MeeshoReturnAnalysis key="return-analysis" />}
         {tab === "otps" && <MeeshoOtps key="otps" />}
         {tab === "inventory" && <MeeshoLiveInventoryTab embedded />}

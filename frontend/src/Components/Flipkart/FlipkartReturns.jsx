@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { C, Card, Input, MONO, R, Row, Stack, Stat, StatGrid, Table, Td, Th, fmt, useIsMobile } from "../../ui";
+import {
+  Badge, BarList, Button, C, CHART_COLORS, Card, Code, Columns, EmptyState, ErrorState, FilterChips, PageSkeleton, ProductCell, SearchInput,
+  SplitBar, Stack, Stat, StatGrid, StatusDot, Toolbar, dayLabel, fmt, num, words,
+} from "../../ui";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 import { useFlipkartApi } from "./FlipkartShared";
 
@@ -11,37 +14,15 @@ import { useFlipkartApi } from "./FlipkartShared";
  */
 
 const KIND = {
-  customer: { label: "Customer return", color: C.bad, bg: C.badSoft },
-  courier: { label: "Courier return", color: C.brand, bg: C.brandSoft },
-  unknown: { label: "Not known yet", color: C.muted, bg: C.sunken },
+  customer: { label: "Customer", tone: "bad", color: C.bad },
+  courier: { label: "Courier", tone: "brand", color: CHART_COLORS[3] },
+  unknown: { label: "Not known yet", tone: "neutral", color: C.faint },
 };
-const n = (v) => Number(v || 0).toLocaleString("en-IN");
-const day = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "—");
-const nice = (r) => String(r || "").replace(/_/g, " ").replace(/\b([a-z])/g, (m) => m.toUpperCase());
-const rateColor = (r) => (r == null ? C.faint : r >= 30 ? C.bad : r >= 15 ? C.warn : C.good);
-
-function Kind({ kind }) {
-  const k = KIND[kind] || KIND.unknown;
-  return <span style={{ fontSize: 12, fontWeight: 600, color: k.color, background: k.bg, padding: "2px 8px", borderRadius: R.full, whiteSpace: "nowrap" }}>{k.label}</span>;
-}
-
-/** Kept, sent back by the customer, brought back by the courier — one bar. */
-function SplitBar({ kept, customer, courier }) {
-  const total = kept + customer + courier;
-  if (!total) return <div style={{ height: 8, borderRadius: R.sm, background: C.sunken }} />;
-  const w = (v) => `${(100 * v) / total}%`;
-  return (
-    <div role="img" aria-label={`${kept} kept, ${customer} customer returns, ${courier} courier returns`}
-      style={{ display: "flex", height: 8, borderRadius: R.sm, overflow: "hidden", background: C.sunken, gap: kept && (customer || courier) ? 2 : 0 }}>
-      {kept > 0 && <span style={{ width: w(kept), background: C.goodLine }} />}
-      {customer > 0 && <span style={{ width: w(customer), background: KIND.customer.color }} />}
-      {courier > 0 && <span style={{ width: w(courier), background: KIND.courier.color }} />}
-    </div>
-  );
-}
+const KEPT = C.lineStrong;
+const nice = (r) => words(r);
+const rateTone = (r) => (r == null ? undefined : r >= 30 ? "bad" : r >= 15 ? "warn" : undefined);
 
 export function FlipkartReturns() {
-  const mobile = useIsMobile();
   const { label } = useDateFilter();
   const { data: d, loading, error, reload } = useFlipkartApi("/flipkart-returns/");
   const [kind, setKind] = useState("all");
@@ -55,160 +36,69 @@ export function FlipkartReturns() {
       && (!needle || [r.sku, r.title, r.order_id, r.order_item_id, r.return_id, r.tracking_id, r.reason].some((v) => String(v || "").toLowerCase().includes(needle))));
   }, [d, kind, q]);
 
-  if (error) return <Card role="alert" style={{ color: C.bad, fontWeight: 600 }}>{error} <button onClick={reload} style={{ marginLeft: 8 }}>Retry</button></Card>;
-  if (!d) return <div style={{ padding: 60, textAlign: "center", color: C.faint, fontWeight: 500 }}>{loading ? "Loading Flipkart returns…" : ""}</div>;
+  if (error) return <Card><ErrorState title="Flipkart returns didn't load" message={error} onRetry={reload} /></Card>;
+  if (!d) return <PageSkeleton />;
 
   const t = d.totals;
   const skus = d.by_sku.filter((s) => s.returns > 0);
   const shownSkus = showAllSkus ? skus : skus.slice(0, 10);
-  const maxReason = Math.max(1, ...d.reasons.map((r) => r.count));
-  const chips = [
-    ["all", `All · ${t.returns}`], ["customer", `Customer · ${t.customer}`], ["courier", `Courier · ${t.courier}`],
-    ["coming", `On the way back · ${t.return_requested}`],
+  const kinds = [
+    { value: "all", label: "All", count: t.returns }, { value: "customer", label: "Customer", count: t.customer },
+    { value: "courier", label: "Courier", count: t.courier }, { value: "coming", label: "On the way back", count: t.return_requested },
   ];
 
   if (!t.items) {
-    return <Card style={{ padding: 28, textAlign: "center", color: C.muted }}>No Flipkart orders for {label}. They're read from Seller Hub, or uploaded on Upload Data.</Card>;
+    return <Card><EmptyState icon="returns" title={`No Flipkart orders for ${label}`} action={<Button to="/upload" size="sm">Upload data</Button>}>They're read from Seller Hub, or uploaded on Upload data.</EmptyState></Card>;
   }
 
   return (
-    <Stack gap={16} style={{ minWidth: 0, opacity: loading ? 0.6 : 1 }}>
-      <div style={{ fontSize: 13, color: C.muted }}>
-        Flipkart orders placed in <b style={{ color: C.ink2 }}>{label}</b> · {n(t.items)} items. A return counts against the order's period; ones Flipkart is still bringing back are included.
-      </div>
+    <Stack style={{ opacity: loading ? 0.6 : 1 }}>
+      <p className="ui-muted ui-small">{num(t.items)} Flipkart items ordered in {label}. A return counts in the month its order was placed.</p>
 
-      <StatGrid>
-        <Stat label="Customer return %" value={t.customer_rate == null ? "—" : `${t.customer_rate}%`} sub={`${n(t.customer)} of ${n(t.delivered + t.customer)} that reached a customer`} tone={rateColor(t.customer_rate)} />
-        <Stat label="All returns" value={n(t.returns)} sub={`${t.return_rate ?? "—"}% of ${n(t.delivered + t.returns)} that ended`} tone="bad" />
-        <Stat label="Courier returns" value={n(t.courier)} sub="never delivered (RTO)" tone={KIND.courier.color} />
-        <Stat label="On the way back" value={n(t.return_requested)} sub={`${n(t.return_cancelled)} return${t.return_cancelled === 1 ? "" : "s"} cancelled`} tone="warn" />
-        <Stat label="Returns' payments" value={fmt(t.returns_net)} sub="what Flipkart paid on them, net" tone={t.returns_net < 0 ? "bad" : "good"} />
+      <StatGrid min={170}>
+        <Stat label="Returned by customers" value={t.customer_rate == null ? "—" : `${t.customer_rate}%`} sub={`${num(t.customer)} of ${num(t.delivered + t.customer)} that reached one`} tone={rateTone(t.customer_rate)} />
+        <Stat label="All returns" value={num(t.returns)} sub={`${t.return_rate ?? "—"}% of ${num(t.delivered + t.returns)} finished`} />
+        <Stat label="Never delivered (RTO)" value={num(t.courier)} sub="Brought back by the courier" />
+        <Stat label="On the way back" value={num(t.return_requested)} sub={`${num(t.return_cancelled)} return${t.return_cancelled === 1 ? "" : "s"} cancelled`} />
+        <Stat label="Paid on returns" value={fmt(t.returns_net)} sub="Flipkart's payments on them, net" tone={t.returns_net < 0 ? "bad" : undefined} />
       </StatGrid>
 
-      <div style={{ display: "grid", gap: 16, gridTemplateColumns: mobile ? "1fr" : "minmax(0, 3fr) minmax(0, 2fr)", alignItems: "start" }}>
-        {/* Worst SKUs */}
-        <Card pad={false}>
-          <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.sunken}` }}>
-            <div style={{ fontWeight: 700, fontSize: 16, color: C.ink }}>SKUs that come back most</div>
-            <div style={{ fontSize: 12, color: C.muted }}>
-              Worst return % first (SKUs with fewer than {d.min_ended} ended items last) · <span style={{ color: C.good }}>■</span> kept{" "}
-              <span style={{ color: KIND.customer.color }}>■</span> customer <span style={{ color: KIND.courier.color }}>■</span> courier
-            </div>
-          </div>
-          {skus.length === 0 ? <div style={{ padding: 20, color: C.muted, fontSize: 13 }}>No returns in {label}.</div> : (
-            <div style={{ overflowX: "auto" }}>
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>SKU</Th>
-                    <Th style={{ minWidth: 140 }}>Kept · returned</Th>
-                    <Th num>Return %</Th>
-                    <Th num>Payments</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shownSkus.map((s) => (
-                    <tr key={s.sku} style={{ opacity: s.enough ? 1 : 0.65 }}>
-                      <Td style={{ maxWidth: 260 }}>
-                        <div style={{ fontFamily: MONO, fontWeight: 600, color: C.ink }}>{s.sku}</div>
-                        <div style={{ fontSize: 12, color: C.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={s.title}>{s.title}</div>
-                      </Td>
-                      <Td>
-                        <SplitBar kept={s.delivered} customer={s.customer} courier={s.returns - s.customer} />
-                        <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>{s.delivered} kept · {s.customer} customer · {s.returns - s.customer} courier</div>
-                      </Td>
-                      <Td num strong style={{ color: rateColor(s.return_rate) }}>
-                        {s.return_rate == null ? "—" : `${s.return_rate}%`}
-                      </Td>
-                      <Td num tone={s.returns_net < 0 ? "bad" : undefined}>{fmt(s.returns_net)}</Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-              {skus.length > 10 && (
-                <button onClick={() => setShowAllSkus(!showAllSkus)} style={{ margin: 12, border: "none", background: "none", color: C.flipkart, fontWeight: 600, cursor: "pointer" }}>
-                  {showAllSkus ? "Show the worst 10" : `Show all ${skus.length} SKUs`}
-                </button>
-              )}
-            </div>
-          )}
+      <div className="ui-split-2">
+        <Card pad={false} title="SKUs that come back most" desc={`Highest return rate first. SKUs with fewer than ${d.min_ended} finished items come last.`}>
+          <Columns rows={shownSkus} rowKey={(s) => s.sku} empty={`No returns in ${label}.`} cols={[
+            { label: "SKU", render: (s) => <ProductCell noImage sku={s.sku} name={s.title} /> },
+            { label: "What happened", width: 220, render: (s) => <>
+              <SplitBar parts={[{ label: "Kept", value: s.delivered, color: KEPT }, { label: "Customer", value: s.customer, color: KIND.customer.color }, { label: "Courier", value: s.returns - s.customer, color: KIND.courier.color }]} />
+              <div className="ui-muted ui-small" style={{ marginTop: 4 }}>{s.delivered} kept, {s.customer} customer, {s.returns - s.customer} courier</div></> },
+            { label: "Returned", num: true, strong: true, tone: (s) => (s.enough ? rateTone(s.return_rate) : undefined), render: (s) => (s.return_rate == null ? "—" : `${s.return_rate}%`) },
+            { label: "Payments", num: true, tone: (s) => (s.returns_net < 0 ? "bad" : undefined), render: (s) => fmt(s.returns_net) },
+          ]} />
+          {skus.length > 10 && <div className="ui-foot"><Button size="sm" onClick={() => setShowAllSkus(!showAllSkus)}>{showAllSkus ? "Show the worst 10" : `Show all ${skus.length} SKUs`}</Button></div>}
         </Card>
 
-        {/* Reasons */}
-        <Card>
-          <div style={{ fontWeight: 700, fontSize: 16, color: C.ink }}>Why they come back</div>
-          <div style={{ fontSize: 12, color: C.muted, marginBottom: 10 }}>Flipkart's reason, and its detail</div>
-          {d.reasons.length === 0 ? <div style={{ fontSize: 13, color: C.muted }}>No returns in {label}.</div> : d.reasons.slice(0, 12).map((r) => (
-            <div key={r.reason} style={{ marginBottom: 10 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
-                <span style={{ fontWeight: 600, color: r.reason === "Not given" ? C.faint : C.ink }}>{nice(r.reason)}</span>
-                <span style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{r.count}</span>
-              </div>
-              <div style={{ height: 6, borderRadius: 3, background: C.sunken, marginTop: 3 }}>
-                <div style={{ width: `${(100 * r.count) / maxReason}%`, height: "100%", borderRadius: 3, background: r.reason === "Not given" ? C.lineStrong : C.flipkart }} />
-              </div>
-              {r.subs.length > 0 && (
-                <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>{r.subs.map((x) => `${nice(x.sub)} · ${x.count}`).join("  ·  ")}</div>
-              )}
-            </div>
-          ))}
+        <Card title="Why they come back" desc="Flipkart's reason, and its detail.">
+          {d.reasons.length === 0 ? <EmptyState compact icon="returns" title={`No returns in ${label}`} />
+            : <BarList rows={d.reasons.slice(0, 12).map((r) => ({ key: r.reason, label: nice(r.reason), value: r.count, tone: r.reason === "Not given" ? "neutral" : undefined,
+              sub: r.subs.map((x) => `${nice(x.sub)} ${x.count}`).join(", ") }))} />}
         </Card>
       </div>
 
-      {/* Every returned item */}
-      <Card pad={false}>
-        <Row gap={10} style={{ padding: "14px 16px", borderBottom: `1px solid ${C.sunken}` }}>
-          <div style={{ fontWeight: 700, fontSize: 16, color: C.ink, marginRight: "auto" }}>Returned items</div>
-          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-            {chips.map(([k, l]) => (
-              <button key={k} onClick={() => setKind(k)} aria-pressed={kind === k}
-                style={{ border: `1px solid ${kind === k ? C.flipkart : C.line}`, background: kind === k ? C.flipkart : C.surface, color: kind === k ? C.onBrand : C.ink2,
-                  borderRadius: R.full, padding: "5px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{l}</button>
-            ))}
-          </div>
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU, order, return id, tracking…" aria-label="Search returns"
- style={{ width: mobile ? "100%" : 280 }} />
-        </Row>
-        {rows.length === 0 ? <div style={{ padding: 20, color: C.muted, fontSize: 13 }}>Nothing matches.</div> : (
-          <div style={{ overflowX: "auto" }}>
-            <Table>
-              <thead>
-                <tr>
-                  <Th>Item</Th><Th>Who</Th><Th>Reason</Th><Th>Ordered</Th><Th>Delivered</Th><Th>Return</Th><Th>Courier</Th><Th num>Payments</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.order_item_id}>
-                    <Td style={{ maxWidth: 260 }}>
-                      <div style={{ fontFamily: MONO, fontWeight: 600 }}>{r.sku}{r.quantity > 1 ? ` × ${r.quantity}` : ""}</div>
-                      <div style={{ fontSize: 11, color: C.muted, fontFamily: MONO }}>{r.order_id}</div>
-                    </Td>
-                    <Td>
-                      <Kind kind={r.kind} />
-                      {r.status === "RETURN_REQUESTED" && <div style={{ fontSize: 11, color: C.warn, fontWeight: 600, marginTop: 3 }}>on the way back</div>}
-                    </Td>
-                    <Td style={{ maxWidth: 220 }}>
-                      <div style={{ fontWeight: 600, color: r.reason ? C.ink : C.faint }}>{r.reason ? nice(r.reason) : "Not given"}</div>
-                      {r.sub_reason && r.sub_reason !== r.reason && <div style={{ fontSize: 11, color: C.muted }}>{nice(r.sub_reason)}</div>}
-                    </Td>
-                    <Td nowrap>{day(r.order_date)}</Td>
-                    <Td nowrap tone={undefined}>{r.delivery_date ? day(r.delivery_date) : "never"}</Td>
-                    <Td nowrap>{day(r.return_date)}</Td>
-                    <Td nowrap>
-                      <div>{r.courier || "—"}</div>
-                      {r.tracking_id && <div style={{ fontSize: 11, color: C.muted, fontFamily: MONO }}>{r.tracking_id}</div>}
-                    </Td>
-                    <Td num tone={r.net == null ? undefined : r.net < 0 ? "bad" : undefined}>
-                      {r.net == null ? "not paid yet" : fmt(r.net)}
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-            {d.listed < t.returns && <div style={{ padding: 12, fontSize: 12, color: C.muted }}>The newest {d.listed} of {t.returns} — pick a shorter period above to see the rest.</div>}
-          </div>
-        )}
+      <Card pad={false} title="Returned items">
+        <Toolbar inCard>
+          <SearchInput value={q} onChange={setQ} placeholder="SKU, order, return id or tracking" aria-label="Search returns" />
+          <FilterChips label="Who sent it back" value={kind} onChange={setKind} options={kinds} />
+        </Toolbar>
+        <Columns rows={rows} rowKey={(r) => r.order_item_id} empty="Nothing matches." maxHeight={680} cols={[
+          { label: "Item", render: (r) => <><Code>{r.sku}</Code>{r.quantity > 1 ? ` × ${r.quantity}` : ""}<div><Code muted>{r.order_id}</Code></div></> },
+          { label: "Sent back by", nowrap: true, render: (r) => { const k = KIND[r.kind] || KIND.unknown; return <Stack gap={4} style={{ alignItems: "flex-start" }}><Badge tone={k.tone}>{k.label}</Badge>{r.status === "RETURN_REQUESTED" && <StatusDot tone="warn">On the way back</StatusDot>}</Stack>; } },
+          { label: "Reason", render: (r) => <>{r.reason ? nice(r.reason) : <span className="ui-faint">Not given</span>}{r.sub_reason && r.sub_reason !== r.reason && <div className="ui-muted ui-small">{nice(r.sub_reason)}</div>}</> },
+          { label: "Ordered", nowrap: true, render: (r) => dayLabel(r.order_date) },
+          { label: "Delivered", nowrap: true, render: (r) => (r.delivery_date ? dayLabel(r.delivery_date) : <span className="ui-faint">Never</span>) },
+          { label: "Returned", nowrap: true, render: (r) => dayLabel(r.return_date) },
+          { label: "Courier", nowrap: true, render: (r) => <>{r.courier || "—"}{r.tracking_id && <div><Code muted>{r.tracking_id}</Code></div>}</> },
+          { label: "Payments", num: true, tone: (r) => (r.net < 0 ? "bad" : undefined), render: (r) => (r.net == null ? <span className="ui-faint">Not paid yet</span> : fmt(r.net)) },
+        ]} />
+        {d.listed < t.returns && <div className="ui-foot">The newest {num(d.listed)} of {num(t.returns)}. Pick a shorter period above to see the rest.</div>}
       </Card>
     </Stack>
   );

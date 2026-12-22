@@ -7,7 +7,7 @@ import { useDateFilter } from '../../contexts/DateFilterContext';
 import { AppBarChart } from '../Charts/AppBarChart';
 import { AppLineChart } from '../Charts/AppLineChart';
 import { AppPieChart } from '../Charts/AppPieChart';
-import { SkuPaymentDetailRows } from '../Tabs/FlipkartProfitTab';
+import { SkuPayments } from "./FlipkartSkuPayments";
 import { SkuReportModal, pct, rateTone } from "../shared/SkuReport";
 
 /*
@@ -174,7 +174,7 @@ export function FlipkartSkuReport({ sku, onClose }) {
 
       {tab === "payments" && (
         <Card pad={false}>
-          <Table><tbody><SkuPaymentDetailRows sku={sku.sku_id} dateQuery={query} colSpan={12} /></tbody></Table>
+          <SkuPayments sku={sku.sku_id} dateQuery={query} />
         </Card>
       )}
 

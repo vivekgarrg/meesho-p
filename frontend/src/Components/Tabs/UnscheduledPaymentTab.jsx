@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Badge, Button, C, Card, Icon, Input, Loading, Row, Stack, Stat, StatGrid, Table, Td, Th, fmt, num } from "../../ui";
+import {
+  Alert, Card, Code, Columns, Count, Loading, Pagination, ProductCell, SearchInput, Segmented, Stack, Stat, StatGrid, Toolbar, dayLabel,
+  fmt, num,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 
@@ -10,82 +13,24 @@ import { useDateFilter } from "../../contexts/DateFilterContext";
 const PAGE_SIZE = 50;
 const THRESHOLDS = [20, 30, 40, 50, 100];
 
-const fmt2 = (n) =>
-  n === null || n === undefined
-    ? "—"
-    : `₹${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** A margin per unit: red when it's a loss or far under the limit, amber when under it. */
+const marginTone = (m, limit) => (m == null ? undefined : m < 0 || m / (limit || 50) < 0.4 ? "bad" : m < limit ? "warn" : undefined);
+const money = (v) => (v == null ? "—" : fmt(v));
 
-// Colour a per-unit margin by how close it is to the threshold.
-function marginColor(marginPU, threshold) {
-  if (marginPU === null || marginPU === undefined) return C.faint;
-  if (marginPU < 0) return C.bad;
-  const ratio = marginPU / (threshold || 50);
-  if (ratio < 0.4) return C.bad;
-  if (ratio < 1) return "#D97706"; // amber
-  return C.good;
-}
-
-function MarginAmt({ value, threshold }) {
-  const color = marginColor(value, threshold);
-  return (
-    <span style={{ fontWeight: 600, fontSize: 13, color }}>
-      {value === null || value === undefined ? "—" : `${value >= 0 ? "+" : ""}${fmt2(value)}`}
-    </span>
-  );
-}
-
-// ── Low-margin products panel — the "which product to stop" view ──
-function LowMarginProducts({ products, threshold }) {
+/** Which products to stop: too little left on orders shipped and not paid yet. */
+function LowMargin({ products, threshold }) {
   const flagged = products.filter((p) => p.is_low_margin);
-  if (flagged.length === 0) {
-    return (
-      <Card style={{ display: "flex", alignItems: "center", gap: 10, color: C.good }}>
-        <Icon name="check" size={24} />
-        <span style={{ fontSize: 13, fontWeight: 500 }}>
-          No products below ₹{threshold}/unit margin in the shipped-order pipeline.
-        </span>
-      </Card>
-    );
-  }
+  if (!flagged.length) return <Alert tone="good">No product makes less than ₹{threshold} a unit on the orders already shipped.</Alert>;
   return (
-    <Card pad={false} style={{ border: `1px solid ${C.badLine}` }}>
-      <div style={{ padding: "12px 20px", borderBottom: `1px solid ${C.sunken}`, background: C.badSoft, display: "flex", alignItems: "center", gap: 10 }}>
-        <Icon name="alert" size={20} style={{ color: C.bad }} />
-        <span style={{ fontWeight: 600, fontSize: 14, color: C.bad }}>
-          Low-margin products to review ({flagged.length})
-        </span>
-        <span style={{ fontSize: 12, color: C.muted }}>
-          avg margin below ₹{threshold}/unit on shipped-but-unpaid orders — candidates to stop
-        </span>
-      </div>
-
-        <Table>
-          <thead>
-            <tr>
-              <Th>SKU</Th><Th>Product</Th><Th style={{ textAlign: "center" }}>Orders</Th><Th style={{ textAlign: "center" }}>Units</Th><Th num>Avg Margin / unit</Th><Th num>Expected Payout</Th><Th num>Est. Margin</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {flagged.map((p, i) => (
-              <tr key={p.sku}>
-                <Td>
-                  <Badge tone="brand">{p.sku}</Badge>
-                </Td>
-                <Td style={{ maxWidth: 260 }}>
-                  <div style={{ fontSize: 11, color: C.ink2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 250 }} title={p.product_name}>
-                    {p.product_name || "—"}
-                  </div>
-                </Td>
-                <Td style={{ textAlign: "center" }}><Badge tone="warn">{p.order_count}</Badge></Td>
-                <Td style={{ textAlign: "center" }}>{p.total_quantity}</Td>
-                <Td num><MarginAmt value={p.avg_margin_per_unit} threshold={threshold} /></Td>
-                <Td num>{fmt2(p.total_expected)}</Td>
-                <Td num><MarginAmt value={p.total_margin} threshold={threshold} /></Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-
+    <Card pad={false} title={<>Products making too little <Count tone="bad">{flagged.length}</Count></>} desc={`Under ₹${threshold} a unit on orders shipped and not paid yet. Consider stopping them.`}>
+      <Columns maxHeight={420} rows={flagged} rowKey={(p) => p.sku} cols={[
+        { label: "Product", render: (p) => <ProductCell noImage sku={p.sku} name={p.product_name} /> },
+        { label: "Orders", num: true, render: (p) => num(p.order_count) },
+        { label: "Units", num: true, render: (p) => num(p.total_quantity) },
+        { label: "Expected payment", num: true, render: (p) => money(p.total_expected) },
+        { label: "Left in all", num: true, tone: (p) => (p.total_margin < 0 ? "bad" : undefined), render: (p) => money(p.total_margin) },
+        { label: "Left a unit", num: true, strong: true, tone: (p) => marginTone(p.avg_margin_per_unit, threshold), render: (p) => money(p.avg_margin_per_unit) },
+      ]} />
     </Card>
   );
 }
@@ -126,112 +71,41 @@ export function UnscheduledPaymentTab() {
   const setPage = (p) => setQuery((q) => ({ ...q, page: p }));
 
   const total = data?.total || 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const rows = data?.results || [];
   const products = data?.by_product || [];
   const threshold = query.threshold;
 
   return (
-    <Stack gap={16}>
-      {/* Header */}
-      <div>
-        <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink, margin: 0 }}>Unscheduled Payment</h1>
-        <p style={{ color: C.faint, fontSize: 13, margin: "4px 0 0" }}>
-          Expected payout for shipped orders whose settlement hasn't landed yet · gross estimate vs SKU cost to flag low-margin products
-        </p>
-      </div>
+    <Stack>
+      <StatGrid min={180}>
+        <Stat label="Shipped, not paid yet" value={num(data?.total ?? 0)} sub={periodLabel} loading={!data} />
+        <Stat label="Expected payment" value={fmt(data?.total_expected)} sub="Before Meesho's fees" loading={!data} />
+        <Stat label="Products making too little" value={num(data?.low_product_count ?? 0)} sub={`Under ₹${threshold} a unit`} tone={data?.low_product_count ? "bad" : undefined} loading={!data} />
+        <Stat label="Margin on those" value={fmt(data?.at_risk_margin)} sub="Estimated" loading={!data} />
+      </StatGrid>
 
-      {/* KPI cards */}
-      {data && (
-        <StatGrid>
-          <Stat label="Shipped / Awaiting Pay" value={num(data.total ?? 0)} sub={periodLabel} />
-          <Stat label="Expected Payout" value={fmt(data.total_expected)} sub="gross, before Meesho fees" tone="good" />
-          <Stat label="Low-Margin Products" value={num(data.low_product_count ?? 0)} sub={`below ₹${threshold}/unit`} tone="bad" />
-          <Stat label="At-Risk Margin" value={fmt(data.at_risk_margin)} sub="est. margin on flagged products" tone="bad" />
-        </StatGrid>
-      )}
+      <Toolbar>
+        <span className="ui-label">Flag products under</span>
+        <Segmented label="Margin limit a unit" value={threshold} onChange={setThreshold} options={THRESHOLDS.map((t) => ({ value: t, label: `₹${t}` }))} />
+        <span className="ui-muted ui-small">a unit. Expected payment less the SKU's cost.</span>
+      </Toolbar>
 
-      {/* Threshold + search */}
-      <Row gap={10}>
-        <span style={{ fontSize: 12, fontWeight: 500, color: C.muted }}>Flag margin below:</span>
-        {THRESHOLDS.map((t) => (
-          <Button key={t} onClick={() => setThreshold(t)} variant={threshold === t ? "primary" : "secondary"} size="sm">
-            ₹{t}
-          </Button>
-        ))}
-        <div style={{ position: "relative", marginLeft: "auto", minWidth: 220 }}>
-          <Icon name="search" size={16} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: C.faint }} />
-          <Input value={query.search} onChange={(e) => setSearch(e.target.value)} placeholder="Sub-order / SKU / product…" size="sm" />
-        </div>
-      </Row>
+      {data && !loading && <LowMargin products={products} threshold={threshold} />}
 
-      {/* Low-margin products panel */}
-      {data && !loading && <LowMarginProducts products={products} threshold={threshold} />}
-
-      {/* Orders table */}
-      <Card pad={false}>
-        <div style={{ padding: "12px 20px", borderBottom: `1px solid ${C.sunken}`, display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>Shipped Orders — expected payments</span>
-          <Badge>
-            {loading ? "…" : total.toLocaleString("en-IN")}
-          </Badge>
-          <span style={{ marginLeft: "auto", fontSize: 12, color: C.faint }}>{!loading && `Page ${query.page} / ${totalPages}`}</span>
-        </div>
-
-        {loading ? (
-          <Loading />
-        ) : (
-
-            <Table>
-              <thead>
-                <tr>
-                  <Th>Sub-Order No</Th><Th>SKU / Product</Th><Th>Order Date</Th><Th style={{ textAlign: "center" }}>Qty</Th><Th num>Expected Payout</Th><Th num>Cost</Th><Th num>Est. Margin / unit</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.length === 0 ? (
-                  <tr><Td colSpan={7} muted style={{ textAlign: "center" }}>No shipped orders awaiting payment for the selected filters.</Td></tr>
-                ) : rows.map((r, idx) => {
-                  const low = r.is_low_margin;
-                  return (
-                    <tr key={r.sub_order_no}>
-                      <Td>
-                        <Badge tone="info">{r.sub_order_no}</Badge>
-                      </Td>
-                      <Td style={{ maxWidth: 240 }}>
-                        {r.sku && <Badge tone="brand" style={{ marginBottom: 3 }}>{r.sku}</Badge>}
-                        <div style={{ fontSize: 11, color: C.ink2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 230 }} title={r.product_name}>{r.product_name || "—"}</div>
-                      </Td>
-                      <Td nowrap muted>{r.order_date || "—"}</Td>
-                      <Td style={{ textAlign: "center" }}>{r.quantity}</Td>
-                      <Td num>{fmt2(r.expected_payout)}</Td>
-                      <Td num tone={undefined}>
-                        {r.has_cost ? fmt2(r.cost) : "no price"}
-                      </Td>
-                      <Td num>
-                        <MarginAmt value={r.est_margin_per_unit} threshold={threshold} />
-                        {low && <Badge tone="bad" style={{ marginLeft: 6 }}>LOW</Badge>}
-                      </Td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </Table>
-
+      <Card pad={false} title={<>Orders shipped, not paid yet <Count>{loading ? "…" : num(total)}</Count></>}>
+        <Toolbar inCard><SearchInput value={query.search} onChange={setSearch} placeholder="Sub-order, SKU or product" aria-label="Search orders" /></Toolbar>
+        {loading ? <Loading /> : (
+          <Columns rows={rows} rowKey={(r) => r.sub_order_no} empty={query.search ? "No order matches that search." : `No shipped order is waiting for payment in ${periodLabel}.`} cols={[
+            { label: "Sub-order", render: (r) => <Code>{r.sub_order_no}</Code> },
+            { label: "Product", render: (r) => <ProductCell noImage sku={r.sku || "—"} name={r.product_name} /> },
+            { label: "Ordered", nowrap: true, render: (r) => dayLabel(r.order_date) },
+            { label: "Units", num: true, render: (r) => r.quantity },
+            { label: "Expected payment", num: true, render: (r) => money(r.expected_payout) },
+            { label: "Cost", num: true, muted: true, render: (r) => (r.has_cost ? money(r.cost) : "No price") },
+            { label: "Left a unit", num: true, strong: true, tone: (r) => marginTone(r.est_margin_per_unit, threshold), render: (r) => money(r.est_margin_per_unit) },
+          ]} />
         )}
-
-        {!loading && total > PAGE_SIZE && (
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 20px", borderTop: `1px solid ${C.sunken}` }}>
-            <span style={{ fontSize: 12, color: C.faint }}>
-              {Math.min((query.page - 1) * PAGE_SIZE + 1, total)}–{Math.min(query.page * PAGE_SIZE, total)} of {total.toLocaleString("en-IN")}
-            </span>
-            <div style={{ display: "flex", gap: 8 }}>
-              <Button icon="back" onClick={() => setPage(query.page - 1)} disabled={query.page === 1} size="sm">Prev</Button>
-              <span style={{ fontSize: 12, color: C.muted, alignSelf: "center", padding: "0 4px" }}>{query.page} / {totalPages}</span>
-              <Button iconRight="next" onClick={() => setPage(query.page + 1)} disabled={query.page >= totalPages} size="sm">Next</Button>
-            </div>
-          </div>
-        )}
+        {!loading && <Pagination page={query.page} pageSize={PAGE_SIZE} total={total} onChange={setPage} />}
       </Card>
     </Stack>
   );

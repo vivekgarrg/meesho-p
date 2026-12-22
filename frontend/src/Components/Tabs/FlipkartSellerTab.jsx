@@ -466,7 +466,7 @@ function AccountCard({ d, isAdmin, onState }) {
     <Card title={<>{d.business_name} <LoginState status={d.status} /></>} desc={d.username}
       actions={<>
         {d.connected && <Button icon="refresh" onClick={refresh} disabled={busy} size="sm">{busy ? "Reading Flipkart…" : "Read now"}</Button>}
-        {d.status && <Button iconRight={open ? "up" : "down"} variant="ghost" onClick={() => setOpen(!open)} aria-expanded={open} size="sm">{open ? "Less" : "More"}</Button>}
+        {d.status && <Button iconRight={open ? "up" : "down"} variant="quiet" onClick={() => setOpen(!open)} aria-expanded={open} size="sm">{open ? "Less" : "More"}</Button>}
       </>}>
       <Stack gap={14}>
         {d.connected && groups.length > 0 && (

@@ -221,7 +221,7 @@ button.ui-badge:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .ui-product__sku { font: 500 12.5px/1.4 var(--mono); color: var(--c-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.01em; }
 .ui-product__name { font-size: 12px; color: var(--c-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-product__meta { font-size: 12px; color: var(--c-faint); }
-.ui-table .ui-product { max-width: 320px; }
+.ui-table .ui-product { max-width: 280px; }
 
 /* ── Form fields ─────────────────────────────────────────────────────────── */
 .ui-input, .ui-select select, .ui-search input {
@@ -471,3 +471,12 @@ button.ui-badge:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .ui-group + .ui-group { border-top: 1px solid var(--c-line); }
 /* A wide card with a narrower one beside it */
 .ui-split-2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; } @media (max-width: 1100px) { .ui-split-2 { grid-template-columns: minmax(0, 1fr); } }
+
+.ui-bars__label small { display: block; font-size: 12px; color: var(--c-muted); white-space: normal; }
+.ui-notes { margin: 8px 0 0; padding: 10px 12px 10px 28px; background: var(--c-subtle); border-radius: var(--r-md); font-size: 13px; line-height: 1.6; color: var(--c-ink-2); }
+.ui-table tbody tr.is-sub > td { background: var(--c-subtle); }
+
+.ui-otp { display: inline-flex; align-items: center; gap: 10px; min-width: 116px; justify-content: space-between; height: 40px; padding: 0 12px; border: 1px solid var(--c-line-strong); border-radius: var(--r-md); background: var(--c-surface); font: 600 19px var(--mono); letter-spacing: .06em; color: var(--c-ink); cursor: pointer; }
+.ui-otp:hover { border-color: var(--c-brand); } .ui-otp.is-old { color: var(--c-faint); text-decoration: line-through; } .ui-otp:disabled { cursor: default; }
+.ui-link { border: 0; padding: 0; background: none; font: inherit; font-weight: 500; color: var(--c-brand); cursor: pointer; } .ui-link:hover { text-decoration: underline; }
+.ui-chipset { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-surface); }

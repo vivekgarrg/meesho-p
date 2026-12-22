@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Badge, Button, C, Card, Icon, Input, Loading, R, Row, Stack, Stat, StatGrid, Table, Td, Th, fmt, num } from "../../ui";
+import {
+  Card, Code, Columns, Count, EmptyRow, FilterChips, Icon, Loading, Money, OrderStatus, Pagination, ProductCell, Row, SearchInput, Stack,
+  Stat, StatGrid, StatusDot, Table, Td, Th, Toolbar, at, dayLabel, fmt, num,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 // Seller Hub as it is now — loaded only when its tab opens.
 const FlipkartLive = (name) => React.lazy(() => import("./FlipkartSellerTab").then((m) => ({ default: m[name] })));
@@ -13,124 +16,28 @@ import { FlipkartPaymentsPanel } from '../Flipkart/FlipkartPaymentsPanel';
 import { useSearchParams } from 'react-router-dom';
 import { useDateFilter } from '../../contexts/DateFilterContext';
 
-// ── constants ─────────────────────────────────────────────────────────────────
-
-const STATUS_META = {
-  DELIVERED: { label: 'Delivered', bg: C.good, light: C.goodLine, border: C.good },
-  RETURN: { label: 'Returned', bg: C.bad, light: C.badSoft, border: C.badLine },
-  RTO: { label: 'RTO', bg: C.brand, light: C.brandSoft, border: C.brandLine },
-  EXCHANGE: { label: 'Exchange', bg: C.info, light: C.infoSoft, border: C.infoLine },
-  CLAIM: { label: 'Claim', bg: C.warn, light: C.warnSoft, border: C.warnLine },
-  SHIPPED: { label: 'Shipped', bg: C.muted, light: C.sunken, border: C.line },
-  UNKNOWN: { label: 'Unknown', bg: C.faint, light: C.subtle, border: C.line },
-};
-
-const ALL_STATUSES = ['DELIVERED', 'RETURN', 'RTO', 'EXCHANGE', 'CLAIM', 'SHIPPED', 'UNKNOWN'];
+const STATUSES = [
+  ["DELIVERED", "Delivered"], ["RETURN", "Returned"], ["RTO", "RTO"], ["EXCHANGE", "Exchange"], ["CLAIM", "Claim"], ["SHIPPED", "Shipped"], ["UNKNOWN", "Unknown"],
+];
+const ALL_STATUSES = STATUSES.map(([key]) => key);
+const LABEL = Object.fromEntries(STATUSES);
 const PAGE_SIZE = 50;
 
-const fmt2 = (n) =>
-  n === null || n === undefined
-    ? '—'
-    : `₹${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-function StatusBadge({ status }) {
-  const m = STATUS_META[status] || STATUS_META.UNKNOWN;
+/** Every payment line behind one sub-order. */
+function PaymentLines({ rows }) {
+  const extras = (r) => [
+    r.tcs && `TCS ${fmt(r.tcs)}`, r.tds && `TDS ${fmt(r.tds)}`, r.claims > 0 && `Claim ${fmt(r.claims)}`, r.return_shipping_charge && `Return shipping ${fmt(r.return_shipping_charge)}`,
+  ].filter(Boolean).join(", ");
   return (
-    <span
-      style={{
-        display: 'inline-block',
-        padding: '3px 10px',
-        borderRadius: R.full,
-        background: m.light,
-        color: m.bg,
-        border: `1px solid ${m.border}`,
-        fontWeight: 600,
-        fontSize: 11,
-      }}
- >
-      {m.label}
-    </span>
+    <Columns dense rows={rows || []} rowKey={(r, i) => r.id ?? i} empty="No payment lines." cols={[
+      { label: "Status", render: (r) => <OrderStatus status={r.live_order_status} /> },
+      { label: "Paid on", nowrap: true, render: (r) => dayLabel(r.payment_date) },
+      { label: "Sale", num: true, render: (r) => fmt(r.total_sale_amount) },
+      { label: "Commission", num: true, render: (r) => fmt(r.meesho_commission_incl_gst) },
+      { label: "Payment", num: true, render: (r) => <Money value={r.final_settlement_amount} /> },
+      { label: "Also in it", muted: true, render: (r) => extras(r) || "—" },
+    ]} />
   );
-}
-
-function SettlementAmt({ value }) {
-  const n = Number(value || 0);
-  return (
-    <span
-      style={{
-
-        fontWeight: 600,
-        fontSize: 13,
-        color: n < 0 ? C.bad : n > 0 ? C.good : C.faint,
-      }}
- >
-      {n >= 0 ? '+' : ''}
-      {fmt2(n)}
-    </span>
-  );
-}
-
-function ExpandedRows({ rows }) {
-  if (!rows || rows.length === 0)
-    return (
-      <tr>
-        <td colSpan={7} style={{ padding: '14px 24px', color: C.faint, fontSize: 12, fontStyle: 'italic' }}>
-          No detail rows.
-        </td>
-      </tr>
-    );
-  return rows.map((r, i) => {
-    const status = (r.live_order_status || '').toUpperCase();
-    const m = STATUS_META[status];
-    return (
-      <tr key={r.id ?? i} style={{ background: C.infoSoft, borderBottom: `1px solid ${C.sunken}` }}>
-        <Td muted style={{ width: 32 }}>↳</Td>
-        <td>
-          {m ? (
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 500,
-                color: m.bg,
-                background: m.light,
-                padding: '2px 8px',
-                borderRadius: R.sm,
-                border: `1px solid ${m.border}`,
-              }}
- >
-              {r.live_order_status || '—'}
-            </span>
-          ) : (
-            <span style={{ color: C.faint, fontSize: 11 }}>{r.live_order_status || '—'}</span>
-          )}
-        </td>
-        <Td muted>{r.payment_date || '—'}</Td>
-        <td>
-          {fmt2(r.total_sale_amount)}
-        </td>
-        <td>
-          <span style={{ color: Number(r.final_settlement_amount) < 0 ? C.bad : C.good }}>
-            {fmt2(r.final_settlement_amount)}
-          </span>
-        </td>
-        <td style={{ color: C.brand }}>
-          {fmt2(r.meesho_commission_incl_gst)}
-        </td>
-        <td>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {r.tcs ? <span style={{ fontSize: 11, color: C.faint }}>TCS {fmt2(r.tcs)}</span> : null}
-            {r.tds ? <span style={{ fontSize: 11, color: C.faint }}>TDS {fmt2(r.tds)}</span> : null}
-            {r.claims > 0 ? (
-              <span style={{ fontSize: 11, fontWeight: 600, color: C.warn }}>Claim {fmt2(r.claims)}</span>
-            ) : null}
-            {r.return_shipping_charge ? (
-              <span style={{ fontSize: 11, color: C.bad }}>RetShip {fmt2(r.return_shipping_charge)}</span>
-            ) : null}
-          </div>
-        </td>
-      </tr>
-    );
-  });
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────
@@ -212,280 +119,53 @@ function MeeshoPaymentsTab() {
       return s;
     });
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const byStatus = kpi?.by_status || [];
+  const count = Object.fromEntries((kpi?.by_status || []).map((s) => [s.status, s.count]));
 
   return (
-    <Stack gap={16}>
-      {/* ── Header ── */}
-      <div>
-        <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink, margin: 0 }}>Payments</h1>
-        <p style={{ color: C.faint, fontSize: 13, margin: '4px 0 0' }}>
-          Orders grouped by sub-order number · classified by effective outcome
-        </p>
-      </div>
-
-      {/* ── KPI cards ── */}
+    <Stack>
       {kpi && (
-        <StatGrid>
-          <Stat label="Total Orders" value={num(kpi.total_groups ?? 0)} sub={periodLabel} />
-          <Stat label="Net Settlement" value={fmt(kpi.total_settlement)} sub="after deductions" tone={kpi.total_settlement >= 0 ? "good" : "bad"} />
-          {byStatus.map((s) => {
-            const m = STATUS_META[s.status] || STATUS_META.UNKNOWN;
-            return (
-              <Stat key={s.status} label={m.label} value={num(s.count ?? 0)} sub={fmt2(s.settlement)} tone={m.bg} />
-            );
-          })}
+        <StatGrid min={150}>
+          <Stat label="Orders" value={num(kpi.total_groups ?? 0)} sub={periodLabel} />
+          <Stat label="Net payment" value={fmt(kpi.total_settlement)} sub="After Meesho's deductions" tone={kpi.total_settlement < 0 ? "bad" : undefined} />
+          {(kpi.by_status || []).map((s) => (
+            <Stat key={s.status} label={LABEL[s.status] || LABEL.UNKNOWN} value={num(s.count ?? 0)} sub={fmt(s.settlement)}
+              active={query.status === s.status} onClick={() => setStatus(query.status === s.status ? "" : s.status)} />
+          ))}
         </StatGrid>
       )}
 
-      {/* ── Filters row ── */}
-      <Row gap={10}>
-        {/* Status pills */}
-        <Button
-          onClick={() => setStatus('')}
- variant={query.status === '' ? "primary" : "secondary"} size="sm"
- >
-          All
-        </Button>
-        {ALL_STATUSES.map((s) => {
-          const m = STATUS_META[s];
-          const active = query.status === s;
-          return (
-            <button
-              key={s}
-              onClick={() => setStatus(s)}
-              style={{
-                padding: '5px 14px',
-                borderRadius: R.full,
-                fontSize: 12,
-                fontWeight: active ? 600 : 500,
-                cursor: 'pointer',
-                background: active ? m.bg : m.light,
-                color: active ? C.onBrand : m.bg,
-                border: `1px solid ${active ? m.bg : m.border}`,
-              }}
- >
-              {m.label}
-            </button>
-          );
-        })}
-
-        {/* Search */}
-        <div style={{ position: 'relative', marginLeft: 'auto', minWidth: 220 }}>
-          <Icon name="search" size={16} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: C.faint }} />
-          <Input
-            value={query.search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Sub-order / SKU / product…"
- size="sm"
- />
-        </div>
-      </Row>
-
-      {/* ── Table ── */}
-      <Card pad={false}>
-        <div
-          style={{
-            padding: '12px 20px',
-            borderBottom: `1px solid ${C.sunken}`,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-          }}
- >
-          <span style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>Order Groups</span>
-          <Badge
- >
-            {loading ? '…' : total.toLocaleString('en-IN')}
-          </Badge>
-          <span style={{ marginLeft: 'auto', fontSize: 12, color: C.faint }}>
-            {!loading && `Page ${query.page} / ${totalPages}`}
-          </span>
-        </div>
-
-        {loading ? (
-          <Loading />
-        ) : (
-
-            <Table>
-              <thead>
-                <tr>
-                  {['', 'Sub-Order No', 'Status', 'SKU / Product', 'Order Date', 'Settlement', 'Rows', 'Updated at'].map((h) => (
-                    <Th key={h}>
-                      {h}
-                    </Th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {groups.length === 0 ? (
-                  <tr>
-                    <Td colSpan={8} muted style={{ textAlign: 'center' }}>
-                      No payment groups found for the selected filters.
-                    </Td>
-                  </tr>
-                ) : (
-                  groups.map((g, idx) => {
-                    const isOpen = expanded.has(g.sub_order_no);
-                    return (
-                      <React.Fragment key={g.sub_order_no}>
-                        <tr>
-                          {/* Expand toggle */}
-                          <Td style={{ width: 40, textAlign: 'center' }}>
-                            <button
-                              onClick={() => toggleExpand(g.sub_order_no)}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                cursor: 'pointer',
-                                color: C.brand,
-                                padding: 4,
-                                display: 'flex',
-                                alignItems: 'center',
-                              }}
- >
-                              {isOpen ? (
-                                <Icon name="up" size={20} />
-                              ) : (
-                                <Icon name="down" size={20} />
-                              )}
-                            </button>
-                          </Td>
-                          {/* Sub-order no */}
-                          <Td>
-                            <Badge
- tone="info"
- >
-                              {g.sub_order_no}
-                            </Badge>
-                          </Td>
-                          {/* Status */}
-                          <Td>
-                            <StatusBadge status={g.status} />
-                            {g.outstanding && <div style={{ marginTop: 3 }}><Badge tone="warn">Outstanding · not paid yet</Badge></div>}
-                          </Td>
-                          {/* SKU + Product */}
-                          <Td style={{ maxWidth: 220 }}>
-                            {g.sku && (
-                              <Badge
- tone="brand" style={{ marginBottom: 3 }}
- >
-                                {g.sku}
-                              </Badge>
-                            )}
-                            <div
-                              style={{
-                                fontSize: 11,
-                                color: C.ink2,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                                maxWidth: 210,
-                              }}
-                              title={g.product_name}
- >
-                              {g.product_name || '—'}
-                            </div>
-                          </Td>
-                          {/* Order date */}
-                          <Td nowrap muted>
-                            {g.order_date || '—'}
-                          </Td>
-                          {/* Settlement */}
-                          <Td num>
-                            <SettlementAmt value={g.settlement} />
-                          </Td>
-                          {/* Row count */}
-                          <Td style={{ textAlign: 'center' }}>
-                            <Badge tone={g.row_count > 1 ? "warn" : "neutral"}>{g.row_count}</Badge>
-                          </Td>
-                          {/* When it was last written — by an upload or the Meesho payments read */}
-                          <Td nowrap muted
-                            title={g.updated_at ? new Date(g.updated_at).toLocaleString('en-IN') : ''}>
-                            {g.updated_at ? new Date(g.updated_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'}
-                          </Td>
-                        </tr>
-
-                        {/* Expanded rows */}
-                        {isOpen && (
-                          <>
-                            <tr style={{ background: C.infoSoft }}>
-                              <Td colSpan={8}>
-                                <Table>
-                                  <thead>
-                                    <tr>
-                                      {[
-                                        '',
-                                        'Status',
-                                        'Payment Date',
-                                        'Sale ₹',
-                                        'Settlement ₹',
-                                        'Commission',
-                                        'Misc',
-                                      ].map((h) => (
-                                        <Th key={h}>
-                                          {h}
-                                        </Th>
-                                      ))}
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    <ExpandedRows rows={g.rows} />
-                                  </tbody>
-                                </Table>
-                              </Td>
-                            </tr>
-                            <tr style={{ height: 4, background: C.sunken }}>
-                              <Td colSpan={7} />
-                            </tr>
-                          </>
-                        )}
-                      </React.Fragment>
-                    );
-                  })
-                )}
-              </tbody>
-            </Table>
-
+      <Card pad={false} title={<>Payments by order <Count>{loading ? "…" : num(total)}</Count></>} desc="One line per sub-order. Open it for each payment behind it.">
+        <Toolbar inCard>
+          <SearchInput value={query.search} onChange={setSearch} placeholder="Sub-order, SKU or product" aria-label="Search payments" />
+          <FilterChips label="Status" value={query.status} onChange={setStatus} options={[{ value: "", label: "All" }, ...STATUSES.map(([value, label]) => ({ value, label, count: count[value] }))]} />
+        </Toolbar>
+        {loading ? <Loading /> : (
+          <Table>
+            <thead><tr><Th>Sub-order</Th><Th>Status</Th><Th>Product</Th><Th>Ordered</Th><Th num>Payment</Th><Th num>Lines</Th><Th>Updated</Th></tr></thead>
+            <tbody>
+              {groups.length === 0 && <EmptyRow cols={7}>{query.status || query.search ? "No payment matches these filters." : `No payments in ${periodLabel}.`}</EmptyRow>}
+              {groups.map((g) => {
+                const isOpen = expanded.has(g.sub_order_no);
+                return (
+                  <React.Fragment key={g.sub_order_no}>
+                    <tr onClick={() => toggleExpand(g.sub_order_no)} aria-expanded={isOpen} className={isOpen ? "is-click is-open" : "is-click"}>
+                      <Td nowrap><Row gap={8} wrap={false}><Icon name={isOpen ? "down" : "right"} size={18} /><Code>{g.sub_order_no}</Code></Row></Td>
+                      <Td nowrap><OrderStatus status={g.status} label={LABEL[g.status]} />{g.outstanding && <div style={{ marginTop: 4 }}><StatusDot tone="warn">Not paid yet</StatusDot></div>}</Td>
+                      <Td><ProductCell noImage sku={g.sku || "—"} name={g.product_name} /></Td>
+                      <Td nowrap>{dayLabel(g.order_date)}</Td>
+                      <Td num><Money value={g.settlement} /></Td>
+                      <Td num>{g.row_count}</Td>
+                      {/* When it was last written: by an upload or the Meesho payments read */}
+                      <Td nowrap muted title={g.updated_at ? new Date(g.updated_at).toLocaleString("en-IN") : ""}>{g.updated_at ? at(g.updated_at) : "—"}</Td>
+                    </tr>
+                    {isOpen && <tr className="is-sub"><Td colSpan={7}><PaymentLines rows={g.rows} /></Td></tr>}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </Table>
         )}
-
-        {/* Pagination */}
-        {!loading && total > PAGE_SIZE && (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '12px 20px',
-              borderTop: `1px solid ${C.sunken}`,
-            }}
- >
-            <span style={{ fontSize: 12, color: C.faint }}>
-              {Math.min((query.page - 1) * PAGE_SIZE + 1, total)}–{Math.min(query.page * PAGE_SIZE, total)} of{' '}
-              {total.toLocaleString('en-IN')}
-            </span>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Button icon="back"
-                onClick={() => setPage(query.page - 1)}
-                disabled={query.page === 1}
- size="sm"
- >
-                Prev
-              </Button>
-              <span style={{ fontSize: 12, color: C.muted, alignSelf: 'center', padding: '0 4px' }}>
-                {query.page} / {totalPages}
-              </span>
-              <Button iconRight="next"
-                onClick={() => setPage(query.page + 1)}
-                disabled={query.page >= totalPages}
- size="sm"
- >
-                Next
-              </Button>
-            </div>
-          </div>
-        )}
+        {!loading && <Pagination page={query.page} pageSize={PAGE_SIZE} total={total} onChange={setPage} />}
       </Card>
     </Stack>
   );
