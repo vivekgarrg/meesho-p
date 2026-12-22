@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Alert, Button, Card, Code, Columns, Count, EmptyRow, Icon, Loading, Pagination, ProductCell, Row, SearchInput, SectionTitle, Select,
-  Stack, Stat, StatGrid, StatusDot, Table, Td, Th, Toolbar, ago, dayLabel, num, words,
+  Stack, Stat, StatGrid, StatusDot, Table, Td, Th, Toolbar, Waiting, ago, dayLabel, num, words,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { Link } from "react-router-dom";
@@ -119,9 +119,11 @@ export function MeeshoReturnsTab() {
   const [note, setNote] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [stage, setStage] = useState("in_transit");
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     const r = await fetch(`${API}/meesho-orders/returns/`).catch(() => null);
+    setFailed(!r?.ok);
     if (r?.ok) setData(await r.json());
   }, []);
   const reading = data?.accounts.some((a) => ["QUEUED", "RUNNING"].includes(a.last_run?.status));
@@ -139,7 +141,7 @@ export function MeeshoReturnsTab() {
     load();
   };
 
-  if (!data) return <Loading />;
+  if (!data) return <Waiting failed={failed} onRetry={load} />;
   const r = data.returns;
 
   return (

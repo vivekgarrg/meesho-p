@@ -295,7 +295,7 @@ export function ExpensesTab() {
           </Card>
 
           <Card pad={false} title={<>Daily transport <Count>{days}</Count></>}>
-            <form className="ui-pad ui-pad--line ui-inline" onSubmit={(e) => { e.preventDefault(); addTransport(); }}>
+            <form className="ui-pad ui-pad--line ui-inline" style={{ flexWrap: "wrap" }} onSubmit={(e) => { e.preventDefault(); addTransport(); }}>
               <Input type="date" aria-label="Date" value={tForm.date} onChange={(e) => setTForm((f) => ({ ...f, date: e.target.value }))} style={{ flex: "0 1 160px" }} />
               <Input type="number" inputMode="decimal" aria-label="Amount in rupees" placeholder="Amount ₹" value={tForm.amount} onChange={(e) => setTForm((f) => ({ ...f, amount: e.target.value }))} style={{ flex: "0 1 130px" }} />
               <Input aria-label="Note" placeholder="Note, e.g. tempo to the hub" value={tForm.note} onChange={(e) => setTForm((f) => ({ ...f, note: e.target.value }))} style={{ flex: "1 1 180px" }} />

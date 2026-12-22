@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
-  Alert, Badge, Button, Card, Checkbox, Chip, Code, Columns, Count, EmptyState, Field, FilterChips, IconButton, Input, Loading, Modal,
-  PageHeader, PageSkeleton, Pagination, SearchInput, Stack, Stat, StatGrid, Tabs, Toolbar, confirm, useIsMobile, words,
+  Alert, Badge, Button, Card, Checkbox, Chip, Code, Columns, Count, EmptyState, Field, FilterChips, IconButton, Input, Modal, PageHeader,
+  Pagination, SearchInput, Stack, Stat, StatGrid, Tabs, Toolbar, Waiting, confirm, useIsMobile, words,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { Courier, CourierCards, DeskProgress, LiveDot, Parcel, ParcelGrid, ScanResult, cleanCourier } from "../shared/ScanDesk";
@@ -89,6 +89,7 @@ function Logs({ onChanged }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState({});        // log id → {awb, packet_id}
   const [busy, setBusy] = useState(null);
   const [note, setNote] = useState(null);
@@ -98,6 +99,7 @@ function Logs({ onChanged }) {
     if (errorsOnly) p.set("errors", "1");
     if (q.trim()) p.set("q", q.trim());
     const r = await call(`logs/?${p}`);
+    setFailed(!r.ok);
     if (r.ok) setData(r.data);
   }, [errorsOnly, q, page]);
   useEffect(() => { load(); }, [load]);
@@ -132,7 +134,7 @@ function Logs({ onChanged }) {
             : note.canOverride && <Button size="sm" onClick={() => retry(note.log, true)}>Link anyway</Button>}>{note.text}</Alert>
         </div>
       )}
-      {!data ? <Loading /> : (
+      {!data ? <Waiting failed={failed} onRetry={load} /> : (
         <Columns rows={data.logs} rowKey={(l) => l.id} empty={errorsOnly ? "No open problems." : "Nothing logged yet."}
           cols={[
             { label: "When", nowrap: true, muted: true, render: (l) => when(l.at) },
@@ -385,6 +387,7 @@ function RenameCourier({ c, onClose, onSave }) {
 export function MeeshoLinkingTab({ right }) {
   const isMobile = useIsMobile();
   const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [awb, setAwb] = useState("");
   const [packet, setPacket] = useState("");
   const [result, setResult] = useState(null);
@@ -425,6 +428,7 @@ export function MeeshoLinkingTab({ right }) {
     const p = new URLSearchParams();
     if (q.trim()) p.set("q", q.trim());
     const r = await call(`?${p}`);
+    setFailed(!r.ok);
     if (r.ok) { setData(r.data); setCountsAt(new Date()); }
   }, [q]);
   // The day's counts as the server has them right now — from a scan's own answer, or read again.
@@ -688,7 +692,7 @@ export function MeeshoLinkingTab({ right }) {
   };
 
   blockedRef.current = blocked;
-  if (!data) return <PageSkeleton />;
+  if (!data) return <Waiting failed={failed} onRetry={load} skeleton />;
   const r = result;
 
   return (

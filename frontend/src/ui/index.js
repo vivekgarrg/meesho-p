@@ -10,7 +10,7 @@ export { List, ListRow } from "./List";
 export { Table, Columns, Th, Td, EmptyRow, Pagination, Thumb, ProductCell, SelectionBar } from "./Table";
 export { Input, Textarea, Select, SearchInput, Field, FieldGrid, Checkbox, Radio, OptionCard, Switch, FileButton, FileDrop } from "./Form";
 export { Tabs, Segmented, FilterChips, Chip, Toolbar } from "./Tabs";
-export { Alert, EmptyState, ErrorState, Spinner, Loading, Skeleton, SkeletonRows, PageSkeleton, Meter, SplitBar, BarList, toast, ToastHost } from "./Feedback";
+export { Alert, EmptyState, ErrorState, Waiting, Spinner, Loading, Skeleton, SkeletonRows, PageSkeleton, Meter, SplitBar, BarList, toast, ToastHost } from "./Feedback";
 export { Modal, confirm, ConfirmHost } from "./Modal";
 export { PageHeader } from "./PageHeader";
 export { default as Tooltip } from "@mui/material/Tooltip";

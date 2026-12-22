@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert, Badge, Button, Card, Checkbox, Columns, Count, EmptyState, Field, FieldGrid, Input, Loading, SectionTitle, Setting, Stack, Switch,
-  Textarea, confirm, toast, words,
+  Textarea, Waiting, confirm, toast, words,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { useAuth } from "../../contexts/AuthContext";
@@ -75,6 +75,7 @@ export default function BusinessProfilePage() {
 
   // Business profile — details plus the calculation switches.
   const [profile, setProfile] = useState(null);
+  const [profileFailed, setProfileFailed] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
 
   // Cost settings — packaging outcomes and GST/exchange switches (per business).
@@ -154,10 +155,11 @@ export default function BusinessProfilePage() {
     if (!activeBusinessId) return;
     try {
       const res = await fetch(`/api/businesses/${activeBusinessId}/`);
+      setProfileFailed(!res.ok);
       if (!res.ok) return;
       const data = await res.json();
       setProfile(data?.profile ?? {});
-    } catch { /* leave the form empty; saving will still work */ }
+    } catch { setProfileFailed(true); }
   }, [activeBusinessId]);
 
   useEffect(() => { loadProfile(); }, [loadProfile]);
@@ -235,7 +237,7 @@ export default function BusinessProfilePage() {
   if (!activeBusiness) return <Card><EmptyState compact icon="business" title="No business chosen">Choose one at the top of the app.</EmptyState></Card>;
 
   const canEdit = user?.role === "super_admin";
-  const locked = !canEdit || profileSaving;
+  const locked = !canEdit || profileSaving || !profile;
   const charged = cost?.packaging_statuses || [];
 
   return (
@@ -243,13 +245,13 @@ export default function BusinessProfilePage() {
       {!canEdit && <Alert tone="info">Only a super admin can change these settings.</Alert>}
 
       <Card title={<>{activeBusiness.name} <Badge tone={activeBusiness.is_active ? "good" : "neutral"}>{activeBusiness.is_active ? "Active" : "Inactive"}</Badge></>} desc={`Business number ${activeBusiness.id}`}
-        actions={canEdit && <Button variant="primary" size="sm" onClick={() => saveProfile({})} loading={profileSaving}>Save details</Button>}>
-        <FieldGrid min={210}>
+        actions={canEdit && profile && <Button variant="primary" size="sm" onClick={() => saveProfile({})} loading={profileSaving}>Save details</Button>}>
+        {!profile ? <Waiting failed={profileFailed} onRetry={loadProfile} /> : <FieldGrid min={210}>
           {PROFILE_FIELDS.map(({ key, label, type }) => {
             const p = { disabled: !canEdit, value: profile?.[key] ?? "", onChange: (e) => setProfile((prev) => ({ ...(prev || {}), [key]: e.target.value })) };
             return <Field key={key} label={label} style={type === "textarea" ? { gridColumn: "1 / -1" } : undefined}>{type === "textarea" ? <Textarea rows={3} {...p} /> : <Input {...p} />}</Field>;
           })}
-        </FieldGrid>
+        </FieldGrid>}
       </Card>
 
       <Card title="How profit is worked out" desc="Every switch that changes this business's profit figures.">

@@ -1235,7 +1235,7 @@ function MissingSkuPanel({ missingSkus, ordersCount, onResolved }) {
           <div className="ui-pricelist">
             {pending.map(sku => (
               <div key={sku}>
-                <Code>{sku}</Code>
+                {sku ? <Code>{sku}</Code> : <span className="ui-muted">Orders with no SKU</span>}
                 <Row gap={6}>
                   <Button size="sm" icon="add" onClick={() => setAddDialog(sku)}>Add price</Button>
                   <Button size="sm" icon="link" onClick={() => setLinkDialog(sku)}>Link to a parent</Button>
@@ -1436,7 +1436,7 @@ function MeeshoSKUAnalysisTab() {
       {!loading && (profitSummary?.orders_missing_price ?? 0) > 0 && (() => {
         const left = profitSummary.excluded_no_unit_price || {};
         return (
-          <Alert tone="warn" title={`${num(profitSummary.orders_missing_price)} orders left out of profit for want of a unit price`}>
+          <Alert tone="warn" title={`${num(profitSummary.orders_missing_price)} orders left out of profit: no unit price`}>
             Their item had no price (or ₹0) on the day of the order. At ₹0 the whole payout, {fmt(Number(left.settlement ?? 0))}, would
             read as profit, so they stay out of every figure here until a price is added on SKU Pricing.
             {(left.zero_price_skus?.length ?? 0) > 0 && <> Priced at ₹0: <b>{left.zero_price_skus.join(", ")}</b>.</>}

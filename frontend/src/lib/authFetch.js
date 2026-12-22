@@ -1,3 +1,5 @@
+import { reportRead } from "./readHealth";
+
 const ACCESS_KEY = "access_token";
 const REFRESH_KEY = "refresh_token";
 const SETTLEMENT_KEY = "settlement_mode";
@@ -103,7 +105,15 @@ window.fetch = async function patchedFetch(input, init) {
 
   const doFetch = (token) => originalFetch(input, withAuthHeader(input, init, exempt ? null : token));
 
-  let response = await doFetch(getAccessToken());
+  const page = window.location.pathname;
+  const reading = (init?.method || input?.method || "GET").toUpperCase() === "GET";
+  let response;
+  try {
+    response = await doFetch(getAccessToken());
+  } catch (e) {
+    if (reading && e?.name !== "AbortError") reportRead(url, page, false);
+    throw e;
+  }
 
   if (!exempt && response.status === 401) {
     const refreshed = await refreshAccessToken();
@@ -117,5 +127,7 @@ window.fetch = async function patchedFetch(input, init) {
     }
   }
 
+  // Only a server that failed counts (500s): a 403 or 404 is an answer, and the page's to show.
+  if (reading) reportRead(url, page, response.status < 500);
   return response;
 };

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   Alert, Badge, Button, Card, Chip, Code, Columns, Count, EmptyState, FilterChips, IconButton, Input, Loading, Modal, PageHeader,
-  Pagination, SearchInput, Segmented, Select, SelectionBar, Stack, Stat, StatGrid, Switch, Tabs, Toolbar, ago, confirm, toast, useIsMobile,
+  Pagination, SearchInput, Segmented, Select, SelectionBar, Stack, Stat, StatGrid, Switch, Tabs, Toolbar, Waiting, ago, confirm, toast,
+  useIsMobile,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { BarcodeScanner } from "../shared/BarcodeScanner";
@@ -817,7 +818,7 @@ function useDeskList(desk, tabKeys) {
 
 function OrderList({ desk, list, sel, multi, compact, reloadAlerts }) {
   const { items, shown, tab } = list;
-  if (desk.loading && !desk.queue) return <Loading />;
+  if (!desk.queue) return <Waiting failed={!desk.loading} onRetry={desk.reload} />;
   if (!shown.length) {
     return !items.length ? <EmptyState compact icon="inbox" title="No orders for this day">Upload the day's labels first.</EmptyState>
       : tab === "pending" ? <EmptyState compact icon="checkCircle" title="Everything is packed" />
@@ -883,7 +884,7 @@ function MobilePack({ desk, platform, businesses, onScopeChanged, scopeTick, mul
       {showSummary && (
         <Modal onClose={() => setShowSummary(false)} title="Packed by courier" size="full"><CourierSummary platform={platform} day={date} /></Modal>
       )}
-      {loading && !queue ? <Loading /> : (
+      {!queue ? <Waiting failed={!loading} onRetry={desk.reload} /> : (
         <>
           <DayNotice desk={desk} compact />
           <Notices desk={desk} alerts={alerts} reloadAlerts={reloadAlerts} />
@@ -1165,8 +1166,10 @@ function UnshippedOrders({ isMobile, page, phoneNav, businesses, onScopeChanged 
   const [q, setQ] = useState("");
   const [checking, setChecking] = useState(false);
   const [readAt, setReadAt] = useState(null);
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     const res = await fetch(`${API}/order-scan/unshipped/`).catch(() => null);
+    setFailed(!res?.ok);
     if (res?.ok) { setData(await res.json()); setReadAt(new Date()); }
   }, []);
   useEffect(() => {
@@ -1192,7 +1195,7 @@ function UnshippedOrders({ isMobile, page, phoneNav, businesses, onScopeChanged 
   const sum = data?.summary || {};
   const filtered = needle || courier;
 
-  const body = !data ? <Loading /> : (
+  const body = !data ? <Waiting failed={failed} onRetry={load} /> : (
     <Stack>
       <StatGrid>
         <Stat label="Scanned, not shipped" value={sum.unshipped} sub={sum.old ? `${sum.old} waiting since an earlier day` : "none from an earlier day"} />

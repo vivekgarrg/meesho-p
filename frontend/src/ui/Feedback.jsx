@@ -42,6 +42,16 @@ export function ErrorState({ title = "This didn't load", message, onRetry, compa
   );
 }
 
+/**
+ * In place of a page or card whose first answer hasn't come: a placeholder while
+ * it's asked for, an error with a retry once it has failed. Never spins forever.
+ *   if (!data) return <Waiting failed={failed} onRetry={load} skeleton />;
+ */
+export function Waiting({ failed, onRetry, skeleton = false, title, children }) {
+  if (failed) return <div className="ui-card"><ErrorState title={title} message="The server didn't answer properly. Nothing is lost." onRetry={onRetry} /></div>;
+  return skeleton ? <PageSkeleton /> : <Loading>{children}</Loading>;
+}
+
 export function Spinner({ size = 18, label }) {
   return <span className="ui-spin" style={{ width: size, height: size }} role={label ? "status" : undefined} aria-label={label} aria-hidden={label ? undefined : true} />;
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Alert, Button, C, Card, Loading, PageHeader, Row, Segmented, Stack, StatusDot, ago } from "../../ui";
+import { Alert, Button, C, Card, Loading, PageHeader, Row, Segmented, Stack, StatusDot, Waiting, ago } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { useNavigate, useParams, useSearchParams, Navigate } from "react-router-dom";
 import { MeeshoOrdersTab } from "./MeeshoOrdersTab";
@@ -114,6 +114,7 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
 
   const [overview, setOverview] = useState(null);
   const [summary, setSummary] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [note, setNote] = useState(null);
   const [reconnect, setReconnect] = useState(null);
@@ -123,6 +124,7 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
       fetch(`${API}/meesho-orders/overview/`).catch(() => null),
       fetch(`${API}/meesho-orders/summary/`).catch(() => null),
     ]);
+    setFailed(!ov?.ok);
     if (ov?.ok) setOverview(await ov.json());
     if (su?.ok) setSummary(await su.json());
   }, []);
@@ -159,7 +161,7 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
   if (!embedded && (tab === "overview" || tab === "linking")) return <Navigate to={meeshoPath(tab)} replace />;
   if (!embedded && tab === "orders") return <Navigate to={meeshoPath(status.key)} replace />;
   if (!embedded && (tab === "return-analysis" || tab === "returns" || tab === "payments" || tab === "settings")) return <Navigate to={meeshoPath(tab === "return-analysis" ? "returns" : tab)} replace />;
-  if (!overview) return <Loading />;
+  if (!overview) return <Waiting failed={failed} onRetry={load} />;
 
   const about = (
     <>

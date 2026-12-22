@@ -187,12 +187,12 @@ function Business({ b, rule, admin, onAct, acting, showName }) {
       ) : <>
         <StatGrid min={175}>
           <Stat label="Ad spend" value={inrShort(t.spend)} sub={`${inr(t.cost_with_gst)} with GST`} />
-          <Stat label="Ad orders" value={num(t.orders)} sub={`${inr(t.cpo)} each, from ${pct(t.cvr, 2)} of clicks`} />
-          <Stat label="Ad revenue" value={inrShort(t.revenue)} sub={`${inr(t.aov)} an order`} />
+          <Stat label="Ad orders" value={num(t.orders)} sub={t.orders ? `${inr(t.cpo)} each, from ${pct(t.cvr, 2)} of clicks` : "None from ads yet"} />
+          <Stat label="Ad revenue" value={inrShort(t.revenue)} sub={t.orders ? `${inr(t.aov)} an order` : undefined} />
           <Stat label="Meesho ROI" value={x2(t.roi)} sub="Ad revenue for each ₹1 spent" tone={t.roi === null || t.roi >= 5 ? undefined : "bad"} />
           <Stat label="True profit from ads" value={inr(tp.profit)} tone={tp.spend_judged ? (tp.profit >= 0 ? "good" : "bad") : undefined}
             sub={tp.spend_judged ? `On ${inr(tp.spend_judged)} of spend${tp.spend_unpriced ? `. ${inr(tp.spend_unpriced)} has no cost price` : ""}` : "No daily catalog figures yet"} />
-          <Stat label="Clicks" value={num(t.clicks)} sub={`${pct(t.ctr, 2)} of ${num(t.views)} views, ${inr(t.cpc, 2)} each`} />
+          <Stat label="Clicks" value={num(t.clicks)} sub={t.clicks ? `${pct(t.ctr, 2)} of ${num(t.views)} views, ${inr(t.cpc, 2)} each` : `${num(t.views)} views`} />
         </StatGrid>
         {b.range.days_read < b.range.days && <Alert tone="info" compact>{b.range.days_read} of these {b.range.days} days have been read from Meesho so far.</Alert>}
         {deductedOff && (

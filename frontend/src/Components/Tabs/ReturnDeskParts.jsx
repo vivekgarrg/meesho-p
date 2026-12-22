@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
-  Alert, Badge, Button, Card, Chip, Code, EmptyState, FilterChips, IconButton, Input, Loading, Modal, PageHeader, Stack, Stat, StatGrid,
-  Toolbar, ago, useIsMobile,
+  Alert, Badge, Button, Card, Chip, Code, EmptyState, FilterChips, IconButton, Input, Modal, PageHeader, Stack, Stat, StatGrid, Toolbar,
+  Waiting, ago, useIsMobile,
 } from "../../ui";
 import { useNavigate } from "react-router-dom";
 import { API } from "../../lib/apiBase";
@@ -55,7 +55,7 @@ export function ReturnDesk({ desk, businesses, onScopeChanged, platform, setPlat
           {courier && <Chip active onRemove={() => { clearCourier(); refocus(); }}>{courier}</Chip>}
         </Toolbar>
       )}
-      {loading && !queue ? <Loading /> : rows.length === 0 ? <EmptyState compact {...empty} /> : <ParcelGrid single>{rows.map(row)}</ParcelGrid>}
+      {!queue ? <Waiting failed={!loading} onRetry={reload} /> : rows.length === 0 ? <EmptyState compact {...empty} /> : <ParcelGrid single>{rows.map(row)}</ParcelGrid>}
       {more && rows.length > 0 && <p className="ui-foot">{more}</p>}
     </Card>
   );
@@ -70,7 +70,7 @@ export function ReturnDesk({ desk, businesses, onScopeChanged, platform, setPlat
           <BarcodeScanner continuous title={scan.title} hint={scan.hint} progress={scan.progress} latest={latest} busy={busy} onDetected={(c) => record(c)} onClose={() => setCamera(false)}
             latestAction={<DamageLatest desk={desk} />} />
         )}
-        {loading && !queue ? <Loading /> : <>{board}{list}</>}
+        {!queue ? <Waiting failed={!loading} onRetry={reload} /> : <>{board}{list}</>}
       </PhoneDesk>
     );
   }
@@ -79,7 +79,7 @@ export function ReturnDesk({ desk, businesses, onScopeChanged, platform, setPlat
       <PageHeader title="Return scan" desc={desc} actions={<>{scope}{dayPicker}{toggle}</>} />
       <DamageDialog desk={desk} />
       <StatGrid min={130}>
-        {tabs.map((t) => <Stat key={t.key} label={t.label} value={t.n} sub={t.sub} tone={t.n ? t.tone : undefined} active={t.key === tab} onClick={() => pick(t.key)} loading={loading && !queue} />)}
+        {tabs.map((t) => <Stat key={t.key} label={t.label} value={queue || loading ? t.n : "—"} sub={t.sub} tone={t.n ? t.tone : undefined} active={t.key === tab} onClick={() => pick(t.key)} loading={loading && !queue} />)}
       </StatGrid>
       <DeskSplit aside={(
         <DeskCard title={scan.title}>
@@ -88,8 +88,7 @@ export function ReturnDesk({ desk, businesses, onScopeChanged, platform, setPlat
           <DamageLatest desk={desk} />
         </DeskCard>
       )}>
-        {board}
-        {list}
+        {queue || loading ? <>{board}{list}</> : <Waiting failed onRetry={reload} />}
       </DeskSplit>
     </Stack>
   );

@@ -8,6 +8,7 @@ import { itemVisible, navItemFor } from "../navConfig";
 import { CombinedViewNotice } from "./CombinedViewNotice";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { FlipkartLoginNotice } from "./FlipkartLoginNotice";
+import { LoadNotice } from "./LoadNotice";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import "./shell.css";
@@ -21,6 +22,7 @@ export function AppShell({ children }) {
   const drawer = useIsTablet();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sidebar_collapsed") === "true");
   const [open, setOpen] = useState(false);
+  const [reads, setReads] = useState(0);
 
   useEffect(() => { localStorage.setItem("sidebar_collapsed", String(collapsed)); }, [collapsed]);
 
@@ -44,10 +46,11 @@ export function AppShell({ children }) {
       <div className="sh-body">
         <TopBar showMenu={drawer} onOpenMenu={() => setOpen(true)} />
         {/* Keyed by business + settled-only, so changing either reads the page's
-            data afresh against the new scope (see SettlementModeContext). */}
-        <main className="sh-main" key={`${activeBusinessId ?? "none"}-${settlementMode}`}>
+            data afresh against the new scope (see SettlementModeContext). "Load it
+            again", when a read failed, does the same. */}
+        <main className="sh-main" key={`${activeBusinessId ?? "none"}-${settlementMode}-${reads}`}>
           <div className="sh-page">
-            <div className="sh-notices"><FlipkartLoginNotice /><CombinedViewNotice /></div>
+            <div className="sh-notices"><FlipkartLoginNotice /><CombinedViewNotice /><LoadNotice onRetry={() => setReads((n) => n + 1)} /></div>
             <ErrorBoundary resetKey={pathname} label={pathname}>
               <RouteGuard>
                 <React.Suspense fallback={<Loading />}>{children}</React.Suspense>

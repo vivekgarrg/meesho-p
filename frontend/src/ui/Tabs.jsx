@@ -1,7 +1,19 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Icon } from "./Icon";
 
 const cx = (...c) => c.filter(Boolean).join(" ");
+
+/** On a phone a row of tabs scrolls sideways: keep the one you are on in view. */
+function useShowActive(value, count) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const box = ref.current, on = box?.querySelector(".is-on");
+    if (!on || box.scrollWidth <= box.clientWidth) return;
+    const b = box.getBoundingClientRect(), o = on.getBoundingClientRect();
+    if (o.left < b.left || o.right > b.right) box.scrollLeft += o.left - b.left - (b.width - o.width) / 2;
+  }, [value, count]);
+  return ref;
+}
 
 /**
  * The sections of a page: a line of tabs under the page title.
@@ -9,9 +21,10 @@ const cx = (...c) => c.filter(Boolean).join(" ");
  */
 export function Tabs({ tabs, value, onChange, right, style, label = "Sections" }) {
   const shown = tabs.filter((t) => !t.hidden);
+  const list = useShowActive(value, shown.length);
   return (
     <div className="ui-tabs" style={style}>
-      <div role="tablist" aria-label={label} className="ui-tabs__list">
+      <div ref={list} role="tablist" aria-label={label} className="ui-tabs__list">
         {shown.map((t) => (
           <button key={t.key} role="tab" type="button" aria-selected={t.key === value} className={cx("ui-tab", t.key === value && "is-on")} onClick={() => onChange(t.key)}>
             {t.icon && <Icon name={t.icon} size={17} />}

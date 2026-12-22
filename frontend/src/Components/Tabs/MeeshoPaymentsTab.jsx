@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
-  Alert, Button, Card, Code, Columns, Count, EmptyState, Grid, List, ListRow, OrderStatus, PageSkeleton, ProductCell, SearchInput, Select,
-  Stack, Stat, StatGrid, StatusDot, Toolbar, at, dayLabel, fmt, inr, num,
+  Alert, Button, Card, Code, Columns, Count, EmptyState, Grid, List, ListRow, OrderStatus, ProductCell, SearchInput, Select, Stack, Stat,
+  StatGrid, StatusDot, Toolbar, Waiting, at, dayLabel, fmt, inr, num,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 
@@ -50,12 +50,14 @@ export function MeeshoPaymentsTab() {
   const [due, setDue] = useState("all");
   const [biz, setBiz] = useState("all");
   const [shown, setShown] = useState(100);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch(`${API}/meesho-orders/payments/`);
+      setFailed(!res.ok);
       if (res.ok) setData(await res.json());
-    } catch { /* keep the last state */ }
+    } catch { setFailed(true); /* the last state stays */ }
   }, []);
   useEffect(() => {
     load();
@@ -84,7 +86,7 @@ export function MeeshoPaymentsTab() {
       && (!needle || `${o.sub_order_no} ${o.sku} ${o.product} ${o.status}`.toLowerCase().includes(needle)));
   }, [outstanding, q, due]);
 
-  if (!data) return <PageSkeleton />;
+  if (!data) return <Waiting failed={failed} onRetry={load} skeleton />;
   if (!data.connected) {
     return <Card><EmptyState icon="link" title="No Meesho account is connected here yet" action={<Button to="/business-profile?section=meesho" size="sm">Open Meesho setup</Button>}>Connect one and its payments are read by themselves.</EmptyState></Card>;
   }

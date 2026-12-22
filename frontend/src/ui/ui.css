@@ -181,7 +181,7 @@ button.ui-badge:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .ui-status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--c-ink-2); }
 .ui-code { font-family: var(--mono); font-size: 12.5px; font-weight: 500; color: var(--c-ink); white-space: nowrap; letter-spacing: -0.01em; }
 .ui-code--muted { color: var(--c-faint); font-weight: 400; font-size: 12px; }
-.ui-code--wrap { white-space: normal; overflow-wrap: anywhere; }
+.ui-code--wrap, dd > .ui-code { white-space: normal; overflow-wrap: anywhere; }
 .ui-code--copy { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; border-radius: 4px; }
 .ui-code--copy .ui-icon { opacity: .35; }
 .ui-code--copy:hover .ui-icon { opacity: 1; }
@@ -209,6 +209,7 @@ button.ui-badge:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .ui-table td.is-good { color: var(--c-good); } .ui-table td.is-bad { color: var(--c-bad); } .ui-table td.is-warn { color: var(--c-warn); }
 .ui-table--dense th { padding-block: 7px; } .ui-table--dense td { padding-block: 6px; }
 .ui-table__empty:hover > td { background: none !important; }
+.ui-table__empty > td { padding: 0; } .ui-table__empty .ui-empty { position: sticky; left: 0; width: 100cqw; max-width: 100%; box-sizing: border-box; }
 .ui-card:not(.ui-card--flush) .ui-tablewrap { border: 1px solid var(--c-line); border-radius: var(--r-md); }
 .ui-sort { display: inline-flex; align-items: center; gap: 2px; background: none; border: 0; font: inherit; color: inherit; border-radius: 4px; }
 .ui-sort:hover, .ui-sort.is-on { color: var(--c-ink); }
@@ -482,7 +483,7 @@ button.ui-badge:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .ui-otp { display: inline-flex; align-items: center; gap: 10px; min-width: 116px; justify-content: space-between; height: 40px; padding: 0 12px; border: 1px solid var(--c-line-strong); border-radius: var(--r-md); background: var(--c-surface); font: 600 19px var(--mono); letter-spacing: .06em; color: var(--c-ink); cursor: pointer; }
 .ui-otp:hover { border-color: var(--c-brand); } .ui-otp.is-old { color: var(--c-faint); text-decoration: line-through; } .ui-otp:disabled { cursor: default; }
 .ui-link { border: 0; padding: 0; background: none; font: inherit; font-weight: 500; color: var(--c-brand); cursor: pointer; } .ui-link:hover { text-decoration: underline; }
-.ui-chipset { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-surface); }
+.ui-chipset { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-surface); }
 
 /* ── A photo or video to add: what it is, and how its upload stands ─────── */
 .ui-slot { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--c-line); border-radius: var(--r-lg); background: var(--c-surface); }

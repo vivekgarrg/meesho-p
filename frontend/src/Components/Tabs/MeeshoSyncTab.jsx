@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert, Badge, Button, Card, Columns, EmptyState, Facts, Field, FieldGrid, Input, Loading, Modal, Segmented, Select, Setting, Stack,
-  Switch, Textarea, ago, confirm, num, words,
+  Alert, Badge, Button, Card, Columns, EmptyState, Facts, Field, FieldGrid, Input, Modal, Segmented, Select, Setting, Stack, Switch,
+  Textarea, Waiting, ago, confirm, num, words,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
 import { SESSION_SAMPLE, SessionSteps } from "./MeeshoAccounts";
@@ -68,6 +68,7 @@ function SessionForm({ onSubmit, busy, existing, onCancel }) {
 
 export function MeeshoSyncTab() {
   const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -78,8 +79,9 @@ export function MeeshoSyncTab() {
   const load = useCallback(async () => {
     try {
       const res = await fetch(`${API}/meesho-sync/`);
+      setFailed(!res.ok);
       if (res.ok) setData(await res.json());
-    } catch { /* keep the last state */ }
+    } catch { setFailed(true); /* the last state stays */ }
   }, []);
 
   // Poll quickly while something is happening, slowly otherwise.
@@ -105,7 +107,7 @@ export function MeeshoSyncTab() {
     } finally { setBusy(false); }
   };
 
-  if (!data) return <Loading />;
+  if (!data) return <Waiting failed={failed} onRetry={load} />;
   const a = data.account;
   const admin = data.is_admin;
   const connected = a && a.status !== "DISABLED";
