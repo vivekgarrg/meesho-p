@@ -242,8 +242,9 @@ export function ExpensesTab() {
     } finally { setTSaving(false); }
   };
 
-  const deleteTransport = async (id) => {
-    await fetch(`${API}/expenses/transport/${id}/`, { method: "DELETE" });
+  const deleteTransport = async (t) => {
+    if (!(await confirm({ title: "Delete this charge?", body: `${dayLabel(t.date)}, ${fmt2(t.amount)}${t.note ? `, ${t.note}` : ""}`, action: "Delete", danger: true }))) return;
+    await fetch(`${API}/expenses/transport/${t.id}/`, { method: "DELETE" });
     load();
   };
 
@@ -305,7 +306,7 @@ export function ExpensesTab() {
               { label: "Date", nowrap: true, muted: true, render: (t) => dayLabel(t.date), foot: "Total" },
               { label: "Note", render: (t) => t.note || "—" },
               { label: "Amount", num: true, strong: true, render: (t) => fmt2(t.amount), foot: fmt2(transportTotal) },
-              { label: "", num: true, width: 56, render: (t) => <IconButton icon="trash" label="Delete this charge" size="sm" onClick={() => deleteTransport(t.id)} /> },
+              { label: "", num: true, width: 56, render: (t) => <IconButton icon="trash" label="Delete this charge" size="sm" onClick={() => deleteTransport(t)} /> },
             ]} />
           </Card>
         </>
