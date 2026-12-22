@@ -25,7 +25,7 @@ const BUCKET_META = [
 function fmtDay(iso) {
   if (!iso) return "";
   const d = new Date(`${iso}T00:00:00`);
-  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
 const pct = (n, of) => (of > 0 ? `${((n / of) * 100).toFixed(1)}%` : "—");

@@ -21,8 +21,8 @@ const SLA = {
 };
 const slaOf = (s) => SLA[s] || (s && s.includes("breach") ? SLA.breached : s ? { label: s.replace(/_/g, " "), tone: "neutral" } : null);
 const day = (iso) => (iso ? new Date(iso.length <= 10 ? `${iso}T00:00:00` : iso.replace(/([+-]\d\d)(\d\d)$/, "$1:$2"))
-  .toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "—");
-const time = (iso) => (iso ? new Date(iso.replace(/([+-]\d\d)(\d\d)$/, "$1:$2")).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+  .toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—");
+const time = (iso) => (iso ? new Date(iso.replace(/([+-]\d\d)(\d\d)$/, "$1:$2")).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 const labelDone = (r) => !(r.label === false || r.label === "Not Downloaded" || !r.label);
 const LABEL_FILTERS = [
   { key: "all", label: "All labels", test: () => true },

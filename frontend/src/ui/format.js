@@ -27,18 +27,18 @@ export const ago = (iso) => {
   if (s < 60) return "just now";
   if (s < 3600) return `${Math.round(s / 60)} min ago`;
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 };
 export const at = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { weekday: "short", hour: "numeric", minute: "2-digit" }) : DASH);
 export const dayLabel = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) : DASH);
 
-const KEEP = /\b(rto|cod|sla|gst|tds|tcs|sku|awb|neft)\b/gi;
+const KEEP = /\b(rto|cod|sla|gst|tds|tcs|sku|awb|neft|otp)(s?)\b/gi;
 /** READY_TO_SHIP → Ready to ship, rto_complete → RTO complete, "On hold" stays. */
 export const words = (s) => {
   const t = String(s ?? "").replace(/_/g, " ").trim();
   if (!t || (t !== t.toUpperCase() && t !== t.toLowerCase())) return t;
   if (t.length <= 3 && t === t.toUpperCase()) return t;
-  return (t[0].toUpperCase() + t.slice(1).toLowerCase()).replace(KEEP, (w) => w.toUpperCase());
+  return (t[0].toUpperCase() + t.slice(1).toLowerCase()).replace(KEEP, (_, w, s) => w.toUpperCase() + s);
 };
 
 /** What a chart axis says for a raw value: 2026-11-04 → 4 Nov, 2026-11 → Nov 26, READY_TO_SHIP → Ready to ship. */

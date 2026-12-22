@@ -79,14 +79,14 @@ export function Thumb({ src, size = 40, alt = "", onClick, zoom = false }) {
 }
 
 /** What can be done with the ticked rows — in reach at the foot of the screen while any are ticked. */
-export function SelectionBar({ count, note, onClear, disabled, children }) {
+export function SelectionBar({ count, note, onClear, disabled, children, label, clearLabel = "Clear" }) {
   if (!count) return null;
   return (
-    <div role="region" aria-label="Selected rows" className="ui-selected">
-      <b>{count.toLocaleString("en-IN")} selected</b>
+    <div role="region" aria-label={label || "Selected rows"} className="ui-selected">
+      <b>{label || `${count.toLocaleString("en-IN")} selected`}</b>
       {note && <span>{note}</span>}
       <div className="ui-actions ui-actions--end">
-        {onClear && <button type="button" className="ui-selected__clear" onClick={onClear} disabled={disabled}>Clear</button>}
+        {onClear && <button type="button" className="ui-selected__clear" onClick={onClear} disabled={disabled}>{clearLabel}</button>}
         {children}
       </div>
     </div>

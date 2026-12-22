@@ -40,7 +40,7 @@ export function MeeshoInventoryPage() {
   return (
     <TabbedPage
       title="Meesho inventory"
-      desc="What's live on Meesho and its stock — pause what doesn't sell, hold stock at 0 and give it back, stop a product when its pieces run out — and the stock sheets to upload."
+      desc="What's live on Meesho and how much stock it has."
       tabs={[
         { key: "live", label: "Live stock", icon: "inventory", Component: LiveInventory, hidden: !isPathVisible(MEESHO) },
         { key: "stock", label: "Stock sheets", icon: "grid", Component: MeeshoInventoryTab, hidden: !isPathVisible("/meesho-inventory") },
@@ -60,7 +60,7 @@ export function AdsPage() {
   return (
     <TabbedPage
       title="Ads & analysis"
-      desc="Every campaign and catalog with its true ROI (after GST and what an order really nets), the auto-pause rule — and, by SKU, whether the ads pay for themselves."
+      desc="What each campaign, catalog and SKU earns after its ads."
       tabs={[
         { key: "campaigns", label: "Campaigns & ROI", icon: "campaign", Component: MeeshoAdsTab, hidden: !isPathVisible(MEESHO) },
         { key: "skus", label: "SKU ads analysis", icon: "chart", Component: AdsAnalysisTab, hidden: !isPathVisible("/") && !isPathVisible(MEESHO) },
@@ -74,10 +74,10 @@ export function BusinessSettingsPage() {
   return (
     <TabbedPage
       title="Business settings"
-      desc="This business's details, and its marketplace logins: Meesho (accounts, automation and sync schedule) and Flipkart Seller Hub."
+      desc="This business's details, and its Meesho and Flipkart accounts."
       tabs={[
         { key: "profile", label: "Business profile", icon: "business", Component: BusinessProfilePage, hidden: !isPathVisible("/business-profile") },
-        { key: "meesho", label: "Meesho setup", icon: "sync", Component: MeeshoSetup, hidden: !isPathVisible(MEESHO) },
+        { key: "meesho", label: "Meesho setup", icon: "refresh", Component: MeeshoSetup, hidden: !isPathVisible(MEESHO) },
         { key: "flipkart", label: "Flipkart setup", icon: "cart", Component: FlipkartSetup, hidden: !isPathVisible("/flipkart-seller") },
       ]}
  />

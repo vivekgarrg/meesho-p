@@ -51,8 +51,9 @@ export function Field({ label, hint, error, required = false, optional = false, 
 }
 
 /** Fields side by side, as many as fit. */
-export function FieldGrid({ min = 200, children, style }) {
-  return <div className="ui-grid ui-fields" style={{ "--grid-min": `${min}px`, ...style }}>{children}</div>;
+/** Fields side by side. fill: a row of few fields keeps their width instead of stretching. */
+export function FieldGrid({ min = 200, fill = false, children, style }) {
+  return <div className={cx("ui-grid ui-fields", fill && "ui-fields--fill")} style={{ "--grid-min": `${min}px`, ...style }}>{children}</div>;
 }
 
 export function Checkbox({ checked, onChange, label, hint, indeterminate = false, disabled, children, className, style, ...rest }) {

@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Alert, Button, C, Card, Input, R, Row, SHADOW, Spinner, Stack, Stat, StatGrid, StatusDot, Table as UiTable, Td, Th, ago, confirm,
-  dayLabel, inr, inrShort, num, useIsMobile,
+  Alert, Badge, Button, C, Card, Columns, EmptyState, ErrorState, FilterChips, Input, Meter, PageSkeleton, SearchInput, SectionTitle,
+  Segmented, Stack, Stat, StatGrid, StatusDot, Switch, Thumb, Toolbar, ago, confirm, dayLabel, inr, inrShort, num, toast, words,
 } from "../../ui";
+import { DayColumns } from "../Charts/DayColumns";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -26,198 +27,86 @@ async function api(path = "", method = "GET", body) {
 
 const RANGES = [7, 14, 30, 90];
 const isoDay = (d) => d.toISOString().slice(0, 10);
-const pct = (v, d = 1) => (v === null || v === undefined ? "—" : `${Number(v).toFixed(d)}%`);
+const pct = (v, d = 1) => (v === null || v === undefined ? "—" : `${Number(v).toFixed(d).replace("-", "−")}%`);
 const x2 = (v) => (v === null || v === undefined ? "—" : Number(v).toFixed(2));
 const VERDICT = {
-  scale: { tone: "good", label: "Scale up" },
-  keep: { tone: "good", label: "Profitable" },
-  learning: { tone: "info", label: "Too early" },
-  losing: { tone: "bad", label: "Losing" },
-  pause: { tone: "bad", label: "Pause" },
-  loss_anyway: { tone: "bad", label: "Loss without ads" },
-  no_cost: { tone: "neutral", label: "No cost price" },
+  scale: ["good", "Scale up"], keep: ["good", "Profitable"], learning: ["info", "Too early"], losing: ["bad", "Losing"], pause: ["bad", "Pause it"], loss_anyway: ["bad", "Loss without ads"], no_cost: ["neutral", "No cost price"],
 };
-const PAUSE_TONE = { PAUSED: "warn", RESUMED: "good", FAILED: "bad", QUEUED: "info" };
-const th = { textAlign: "left", padding: "8px 10px", fontSize: 12, fontWeight: 600, color: C.muted,
-  borderBottom: `1px solid ${C.line}`, whiteSpace: "nowrap", background: C.subtle, position: "sticky", top: 0 };
-const td = { padding: "8px 10px", fontSize: 13, color: C.ink, borderBottom: `1px solid ${C.sunken}`, verticalAlign: "middle",
-  fontVariantNumeric: "tabular-nums" };
-const tdR = { ...td, textAlign: "right", whiteSpace: "nowrap" };
+const PAUSE_STATE = { PAUSED: ["warn", "Paused"], RESUMED: ["good", "Resumed"], FAILED: ["bad", "Failed"], QUEUED: ["info", "Sending"] };
 
-function Thumb({ src }) {
-  return src ? <img src={src} alt="" loading="lazy" style={{ width: 36, height: 36, borderRadius: R.sm, objectFit: "cover", flexShrink: 0, background: C.sunken }} />
-    : <span style={{ width: 36, height: 36, borderRadius: R.sm, background: C.sunken, flexShrink: 0 }} />;
-}
-
-function Name({ img, name, sub }) {
-  return (
-    <span style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0 }}>
-      <Thumb src={img} />
-      <span style={{ minWidth: 0 }}>
-        <span style={{ display: "block", fontWeight: 600, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 220 }}>{name || "—"}</span>
-        {sub && <span style={{ display: "block", fontSize: 12, color: C.muted }}>{sub}</span>}
-      </span>
-    </span>
-  );
-}
-
-function Table({ head, children, maxHeight = 520 }) {
-  return (
-
-      <UiTable minWidth={720} maxHeight={maxHeight}>
-        <thead><tr>{head.map((h) => <Th key={h.k || h} style={th}
-          onClick={h.onClick} title={h.hint}>{h.label || h}{h.sorted ? (h.sorted === "desc" ? " ↓" : " ↑") : ""}</Th>)}</tr></thead>
-        <tbody>{children}</tbody>
-      </UiTable>
-
-  );
-}
-
-/** Spend per day (bars, one series), the day's orders and ROI in the tooltip. */
-function DailyChart({ series }) {
-  const [hover, setHover] = useState(null);
-  const max = Math.max(1, ...series.map((d) => d.spend));
-  const H = 140;
-  const h = hover !== null ? series[hover] : null;
-  return (
-    <div style={{ position: "relative" }}>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 2, height: H, borderBottom: `1px solid ${C.line}` }}
-        onMouseLeave={() => setHover(null)}>
-        {series.map((d, i) => (
-          <div key={d.date} onMouseEnter={() => setHover(i)} style={{ flex: 1, height: "100%", display: "flex", alignItems: "flex-end", cursor: "default" }}>
-            <div style={{ width: "100%", height: `${d.read ? Math.max(d.spend ? 2 : 0, (100 * d.spend) / max) : 0}%`,
-              background: d.orders ? C.info : C.infoLine, borderRadius: "4px 4px 0 0", opacity: hover === null || hover === i ? 1 : 0.5 }} />
-          </div>
-        ))}
-      </div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: C.muted, marginTop: 4 }}>
-        <span>{dayLabel(series[0]?.date)}</span><span>{dayLabel(series[series.length - 1]?.date)}</span>
-      </div>
-      <div style={{ display: "flex", gap: 14, fontSize: 12, color: C.ink2, marginTop: 6 }}>
-        <span><span style={{ display: "inline-block", width: 10, height: 10, background: C.info, borderRadius: 2, marginRight: 4 }} />spend, with orders</span>
-        <span><span style={{ display: "inline-block", width: 10, height: 10, background: C.infoLine, borderRadius: 2, marginRight: 4 }} />spend, no order</span>
-      </div>
-      {h && (
-        <div style={{ position: "absolute", top: 0, right: 0, background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md,
-          padding: "8px 10px", fontSize: 12, boxShadow: SHADOW.pop, pointerEvents: "none" }}>
-          <div style={{ fontWeight: 600, color: C.ink }}>{dayLabel(h.date)}</div>
-          {h.read ? <>
-            <div>Spend {inr(h.spend, 2)} · orders {h.orders}</div>
-            <div>Ad revenue {inr(h.revenue)} · ROI {h.spend ? x2(h.revenue / h.spend) : "—"}</div>
-          </> : <div style={{ color: C.muted }}>not read yet</div>}
-        </div>
-      )}
-    </div>
-  );
-}
+const Name = ({ img, name, sub }) => (
+  <span className="ui-product"><Thumb src={img} size={36} /><span className="ui-product__text"><span className="ui-clip" style={{ maxWidth: 230 }} title={name}>{name || "—"}</span>{sub && <span className="ui-product__meta">{sub}</span>}</span></span>
+);
 
 function RuleCard({ rule, admin, onSaved }) {
   const [spend, setSpend] = useState(rule.spend);
   const [orders, setOrders] = useState(rule.orders);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState(null);
   useEffect(() => { setSpend(rule.spend); setOrders(rule.orders); }, [rule.spend, rule.orders]);
   const save = async (patch) => {
-    if (patch.auto_pause && !(await confirm(`Turn on auto-pause?\n\nEvery ${rule.every || 5} minutes, any catalog in a live campaign that has spent over ₹${spend} today with ${orders ? `${orders} or fewer orders` : "no order"} today is paused in that campaign on Meesho. The product stays live; only its ad stops.`))) return;
-    setBusy(true); setMsg(null);
+    if (patch.auto_pause && !(await confirm({ title: "Turn on auto-pause?", action: "Turn on", body: `Every ${rule.every || 5} minutes, any catalog in a live campaign that has spent over ₹${spend} today with ${Number(orders) ? `${orders} or fewer orders` : "no order"} is paused in that campaign on Meesho. The product stays live. Only its ad stops.` }))) return;
+    setBusy(true);
     const r = await api("rule/", "POST", patch);
     setBusy(false);
-    if (r.ok) { onSaved(r.data.rule); setMsg({ text: "Saved." }); } else setMsg({ bad: true, text: r.data.error || "Couldn't save." });
+    if (r.ok) { onSaved(r.data.rule); toast("Auto-pause saved.", "good"); } else toast(r.data.error || "Couldn't save it.", "bad");
   };
+  const changed = Number(spend) !== rule.spend || Number(orders) !== rule.orders;
   return (
-    <Card title="Auto-pause" desc={`Checked every ${rule.every || 5} minutes on each live campaign — today's figures (IST), read fresh each time`}
-      actions={<StatusDot tone={rule.auto_pause ? "good" : "neutral"}>{rule.auto_pause ? "On" : "Off"}</StatusDot>}>
-      <Row gap={10} style={{ fontSize: 13, color: C.ink2 }}>
-        <span>Pause a catalog in its campaign when today's spend is over</span>
-        <Input type="number" min={5} step={1} value={spend} disabled={!admin || busy} onChange={(e) => setSpend(e.target.value)}
- style={{ width: 80 }} aria-label="Spend limit, ₹" />
+    <Card title="Auto-pause" desc={`Every ${rule.every || 5} minutes, stops the ad of a catalog that spends too much without orders. The product stays live.`}
+      actions={admin ? <Switch label={rule.auto_pause ? "On" : "Off"} checked={!!rule.auto_pause} disabled={busy} onChange={() => save({ auto_pause: !rule.auto_pause, spend, orders })} /> : <StatusDot tone={rule.auto_pause ? "good" : "neutral"}>{rule.auto_pause ? "On" : "Off"}</StatusDot>}>
+      <div className="ui-actions ui-small">
+        <span>Pause when today's spend is over ₹</span>
+        <Input type="number" min={5} step={1} size="sm" value={spend} disabled={!admin || busy} onChange={(e) => setSpend(e.target.value)} style={{ width: 80 }} aria-label="Spend limit in rupees" />
         <span>with at most</span>
-        <Input type="number" min={0} max={20} value={orders} disabled={!admin || busy} onChange={(e) => setOrders(e.target.value)}
- style={{ width: 64 }} aria-label="Orders allowed" />
+        <Input type="number" min={0} max={20} size="sm" value={orders} disabled={!admin || busy} onChange={(e) => setOrders(e.target.value)} style={{ width: 64 }} aria-label="Orders allowed" />
         <span>orders today.</span>
-        {admin && <>
-          <Button size="sm" disabled={busy || (Number(spend) === rule.spend && Number(orders) === rule.orders)}
-            onClick={() => save({ spend, orders })}>Save</Button>
-          <Button variant={rule.auto_pause ? "secondary" : "primary"} size="sm" disabled={busy}
-            onClick={() => save({ auto_pause: !rule.auto_pause, spend, orders })}>{rule.auto_pause ? "Turn off" : "Turn on"}</Button>
-        </>}
-      </Row>
-      <div style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>
-        A catalog someone sets active again by hand is left alone for the rest of that day. Every pause is logged below with the figures it went by.
+        {admin && changed && <Button size="sm" variant="primary" loading={busy} onClick={() => save({ spend, orders })}>Save</Button>}
       </div>
-      {msg && <div style={{ fontSize: 13, marginTop: 6, color: msg.bad ? C.bad : C.good }}>{msg.text}</div>}
+      <p className="ui-small ui-muted" style={{ marginTop: 10 }}>A catalog you resume by hand is left alone for the rest of that day. Every pause is logged at the bottom of the page.</p>
     </Card>
-  );
-}
-
-function Insights({ items }) {
-  if (!items?.length) return null;
-  return (
-    <Stack gap={8}>
-      {items.map((i, k) => {
-        const tone = ["good", "bad"].includes(i.level) ? i.level : "warn";
-        return <Alert key={k} tone={tone} title={i.title}>{i.detail}</Alert>;
-      })}
-    </Stack>
   );
 }
 
 function LiveToday({ b, rule, admin, onAct, acting }) {
   const rows = b.today.catalogs;
   return (
-    <Card title="Live now — today" desc={`${dayLabel(b.today.date)} · ${inr(b.today.spend, 2)} spent · ${b.today.orders} orders · ROI ${x2(b.today.roi)}`}>
-      {!rows.length ? <div style={{ fontSize: 13, color: C.muted }}>No live campaign today.</div> : (
-        <Table head={["Catalog", "In campaign", { label: "Spend today", r: true }, { label: "Orders", r: true }, { label: "Revenue", r: true },
-          { label: "ROI", r: true }, { label: "Clicks", r: true }, { label: "CTR", r: true }, { label: "Rule", hint: `over ₹${rule.spend} with ≤${rule.orders} orders` }, ""]}>
-          {rows.map((r) => {
+    <Card pad={false} title="Live today" desc={`${dayLabel(b.today.date)}: ${inr(b.today.spend, 2)} spent, ${num(b.today.orders)} ${b.today.orders === 1 ? "order" : "orders"}, ROI ${x2(b.today.roi)}`}>
+      {!rows.length ? <EmptyState compact icon="campaign" title="No live campaign today" /> : (
+        <Columns rows={rows} rowKey={(r) => `${r.campaign_id}-${r.catalog_id}`} maxHeight={520} minWidth={980} cols={[
+          { label: "Catalog", render: (r) => <Name img={r.image} name={r.name} sub={r.catalog_id} /> },
+          { label: "Ad", nowrap: true, render: (r) => <StatusDot tone={r.status === "ACTIVE" ? "good" : "neutral"}>{r.status === "ACTIVE" ? "Active" : "Paused"}</StatusDot> },
+          { label: "Spend", num: true, strong: true, render: (r) => {
             const share = Math.min(100, (100 * r.spend) / Math.max(rule.spend, 1));
-            return (
-              <tr key={`${r.campaign_id}-${r.catalog_id}`}>
-                <Td style={td}><Name img={r.image} name={r.name} sub={`#${r.catalog_id}`} /></Td>
-                <Td style={td}><StatusDot tone={r.status === "ACTIVE" ? "good" : "neutral"}>{r.status === "ACTIVE" ? "Active" : "Paused"}</StatusDot></Td>
-                <Td style={tdR}>
-                  <div>{inr(r.spend, 2)}</div>
-                  {r.status === "ACTIVE" && r.orders <= rule.orders && (
-                    <div style={{ height: 4, background: C.sunken, borderRadius: 2, marginTop: 4, width: 90, marginLeft: "auto" }} title={`₹${rule.spend} limit`}>
-                      <div style={{ height: "100%", width: `${share}%`, background: share >= 100 ? C.bad : share > 70 ? C.warn : C.info, borderRadius: 2 }} />
-                    </div>
-                  )}
-                </Td>
-                <Td num style={tdR}>{r.orders}</Td>
-                <Td num style={tdR}>{inr(r.revenue)}</Td>
-                <Td style={tdR}>{x2(r.roi)}</Td>
-                <Td num style={tdR}>{num(r.clicks)}</Td>
-                <Td style={tdR}>{pct(r.ctr, 2)}</Td>
-                <Td style={td}>{r.over_limit ? <StatusDot tone="bad">Over — {rule.auto_pause ? "pausing" : "would pause"}</StatusDot>
-                  : r.left_before_pause !== null ? <span style={{ fontSize: 12, color: C.muted }}>{inr(r.left_before_pause, 2)} left</span>
-                  : <span style={{ fontSize: 12, color: C.faint }}>—</span>}</Td>
-                <Td style={tdR}>{admin && (
-                  <Button size="sm" disabled={acting}
-                    onClick={() => onAct(b, r, r.status === "ACTIVE" ? "pause" : "resume")}>{r.status === "ACTIVE" ? "Pause" : "Resume"}</Button>
-                )}</Td>
-              </tr>
-            );
-          })}
-        </Table>
+            return <>{inr(r.spend, 2)}{r.status === "ACTIVE" && r.orders <= rule.orders && <Meter label={`Spent of the ₹${rule.spend} limit`} value={share} height={4} tone={share >= 100 ? "bad" : share > 70 ? "warn" : "info"} style={{ width: 90, marginLeft: "auto", marginTop: 4 }} />}</>;
+          } },
+          { label: "Orders", num: true, render: (r) => num(r.orders) },
+          { label: "Revenue", num: true, render: (r) => inr(r.revenue) },
+          { label: "ROI", num: true, render: (r) => x2(r.roi) },
+          { label: "Clicks", num: true, render: (r) => num(r.clicks) },
+          { label: "Click rate", num: true, render: (r) => pct(r.ctr, 2) },
+          { label: "Auto-pause", nowrap: true, render: (r) => (r.over_limit ? <Badge tone="bad">{rule.auto_pause ? "Over, pausing" : "Over the limit"}</Badge> : r.left_before_pause !== null ? <span className="ui-muted">{inr(r.left_before_pause, 2)} left</span> : "—") },
+          ...(admin ? [{ label: "", num: true, render: (r) => <Button size="sm" disabled={acting} onClick={() => onAct(b, r, r.status === "ACTIVE" ? "pause" : "resume")}>{r.status === "ACTIVE" ? "Pause ad" : "Resume ad"}</Button> }] : []),
+        ]} />
       )}
     </Card>
   );
 }
 
+// v: what a column sorts by. hint: what it means, on hover and in the note under the table.
 const CAT_COLS = [
-  { k: "name", label: "Catalog" },
-  { k: "spend", label: "Spend", r: true, v: (c) => c.lifetime.spend },
-  { k: "orders", label: "Ad orders", r: true, v: (c) => c.lifetime.orders },
-  { k: "revenue", label: "Ad revenue", r: true, v: (c) => c.lifetime.revenue },
-  { k: "roi", label: "Meesho ROI", r: true, v: (c) => c.lifetime.roi, hint: "ad revenue ÷ spend" },
-  { k: "cpo", label: "Cost / order", r: true, v: (c) => c.lifetime.cpo, hint: "spend ÷ ad orders (before GST)" },
-  { k: "npo", label: "Earns / order", r: true, v: (c) => c.economics.net_per_order, hint: "what an order of this catalog nets: settled less item, packaging, tax; returns included — last 120 days" },
-  { k: "be", label: "Break-even ROI", r: true, v: (c) => c.breakeven_roi, hint: "below this Meesho ROI the ads cost more than the orders earn" },
-  { k: "ret", label: "Returns", r: true, v: (c) => c.economics.return_pct },
-  { k: "profit", label: "True profit", r: true, v: (c) => c.true_profit, hint: "ad orders × earns per order − spend × 1.18" },
-  { k: "troi", label: "True ROI", r: true, v: (c) => c.true_roi_pct, hint: "true profit ÷ ad cost with GST" },
-  { k: "verdict", label: "Verdict" },
-];
+  { k: "name", label: "Catalog", render: (c) => <Name img={c.image} name={c.name} sub={`${c.catalog_id}, ${c.campaigns} ${c.campaigns === 1 ? "campaign" : "campaigns"}${c.live_in.length ? ", live" : ""}`} /> },
+  { k: "verdict", label: "Verdict", render: (c) => { const [tone, label] = VERDICT[c.verdict] || VERDICT.no_cost; return <div style={{ minWidth: 200 }}><Badge tone={tone}>{label}</Badge><div className="ui-small ui-muted">{c.verdict_text}</div></div>; } },
+  { k: "profit", label: "True profit", num: true, strong: true, v: (c) => c.true_profit, tone: (c) => (c.true_profit === null ? undefined : c.true_profit >= 0 ? "good" : "bad"), render: (c) => inr(c.true_profit) },
+  { k: "troi", label: "True ROI", num: true, v: (c) => c.true_roi_pct, render: (c) => pct(c.true_roi_pct, 0) },
+  { k: "spend", label: "Spend", num: true, v: (c) => c.lifetime.spend, render: (c) => inr(c.lifetime.spend) },
+  { k: "orders", label: "Ad orders", num: true, v: (c) => c.lifetime.orders, render: (c) => num(c.lifetime.orders) },
+  { k: "revenue", label: "Ad revenue", num: true, v: (c) => c.lifetime.revenue, render: (c) => inr(c.lifetime.revenue) },
+  { k: "cpo", label: "Cost per order", num: true, v: (c) => c.lifetime.cpo, render: (c) => inr(c.lifetime.cpo) },
+  { k: "npo", label: "Earns per order", num: true, v: (c) => c.economics.net_per_order, render: (c) => <span title={`${c.economics.orders} orders judged${c.economics.unpriced ? `, ${c.economics.unpriced} without a cost price` : ""}`}>{inr(c.economics.net_per_order)}</span> },
+  { k: "roi", label: "Meesho ROI", num: true, v: (c) => c.lifetime.roi, render: (c) => x2(c.lifetime.roi) },
+  { k: "be", label: "Break-even ROI", num: true, v: (c) => c.breakeven_roi, tone: (c) => (c.breakeven_roi && c.lifetime.roi !== null ? (c.lifetime.roi >= c.breakeven_roi ? "good" : "bad") : undefined), render: (c) => x2(c.breakeven_roi) },
+  { k: "ret", label: "Returns", num: true, v: (c) => c.economics.return_pct, render: (c) => pct(c.economics.return_pct, 0) },
+].map((c) => ({ ...c, sort: c.v ? c.k : undefined }));
 
 function Catalogs({ b }) {
   const [sort, setSort] = useState({ k: "spend", dir: "desc" });
@@ -231,41 +120,17 @@ function Catalogs({ b }) {
     return xs;
   }, [b.catalogs, sort, only, q]);
   const counts = b.catalogs.reduce((m, c) => ({ ...m, [c.verdict]: (m[c.verdict] || 0) + 1 }), {});
-  const chip = (k, label) => (
-    <Button key={k} onClick={() => setOnly(k)} variant={only === k ? "primary" : "secondary"} size="sm">{label}</Button>
-  );
+  const live = b.catalogs.filter((c) => c.live_in.length).length;
   return (
-    <Card title="Catalogs — true ROI" desc="Every campaign each catalog has been in, together. Earns / order is from your own settled payments and SKU costs.">
-      <Row gap={6} style={{ marginBottom: 10 }}>
-        {chip("all", `All ${b.catalogs.length}`)}
-        {chip("live", `In a live campaign ${b.catalogs.filter((c) => c.live_in.length).length}`)}
-        {Object.entries(VERDICT).filter(([k]) => counts[k]).map(([k, v]) => chip(k, `${v.label} ${counts[k]}`))}
-        <Input placeholder="Find a catalog" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 180, marginLeft: "auto" }} />
-      </Row>
-      <Table head={CAT_COLS.map((c) => ({ ...c, onClick: c.v ? () => setSort((s) => ({ k: c.k, dir: s.k === c.k && s.dir === "desc" ? "asc" : "desc" })) : undefined,
-        sorted: sort.k === c.k ? sort.dir : null }))}>
-        {rows.map((c) => {
-          const v = VERDICT[c.verdict] || VERDICT.no_cost;
-          return (
-            <tr key={c.catalog_id}>
-              <Td style={td}><Name img={c.image} name={c.name}
-                sub={`#${c.catalog_id} · ${c.campaigns} campaign${c.campaigns === 1 ? "" : "s"}${c.live_in.length ? " · live" : ""}`} /></Td>
-              <Td num style={tdR}>{inr(c.lifetime.spend)}</Td>
-              <Td num style={tdR}>{c.lifetime.orders}</Td>
-              <Td num style={tdR}>{inr(c.lifetime.revenue)}</Td>
-              <Td style={tdR}>{x2(c.lifetime.roi)}</Td>
-              <Td num style={tdR}>{inr(c.lifetime.cpo)}</Td>
-              <Td num style={tdR} title={`${c.economics.orders} orders judged${c.economics.unpriced ? `, ${c.economics.unpriced} without a cost price` : ""}`}>{inr(c.economics.net_per_order)}</Td>
-              <Td tone={c.breakeven_roi && c.lifetime.roi !== null ? c.lifetime.roi >= c.breakeven_roi ? "good" : "bad" : undefined} style={tdR}>{x2(c.breakeven_roi)}</Td>
-              <Td style={tdR}>{pct(c.economics.return_pct, 0)}</Td>
-              <Td num strong tone={c.true_profit === null ? undefined : c.true_profit >= 0 ? "good" : "bad"} style={tdR}>{inr(c.true_profit)}</Td>
-              <Td style={tdR}>{pct(c.true_roi_pct, 0)}</Td>
-              <Td style={{ ...td, minWidth: 220 }}><StatusDot tone={v.tone}>{v.label}</StatusDot>
-                <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{c.verdict_text}</div></Td>
-            </tr>
-          );
-        })}
-      </Table>
+    <Card pad={false} title="What each catalog really earns" desc="All its campaigns together. True profit is its ad orders times what an order earns after every cost and return, less the ad spend with 18% GST.">
+      <Toolbar inCard>
+        <SearchInput value={q} onChange={setQ} placeholder="Search catalogs" />
+        <FilterChips value={only} onChange={setOnly} options={[{ value: "all", label: "All", count: b.catalogs.length }, { value: "live", label: "In a live campaign", count: live },
+          ...Object.entries(VERDICT).filter(([k]) => counts[k]).map(([k, [, label]]) => ({ value: k, label, count: counts[k] }))]} />
+      </Toolbar>
+      <Columns rows={rows} rowKey={(c) => c.catalog_id} maxHeight={560} minWidth={1320} empty="No catalog matches." sort={{ by: sort.k, dir: sort.dir }} cols={CAT_COLS}
+        onSort={(k) => setSort((s) => ({ k, dir: s.k === k && s.dir === "desc" ? "asc" : "desc" }))} />
+      <p className="ui-foot">Earns per order comes from your own settled payments and costs over the last 120 days. Below its break-even ROI, a catalog's ads cost more than its orders earn.</p>
     </Card>
   );
 }
@@ -274,26 +139,20 @@ function Campaigns({ b }) {
   const [all, setAll] = useState(false);
   const rows = all ? b.campaigns : b.campaigns.slice(0, 15);
   return (
-    <Card title="Campaigns" desc={`${b.campaigns.length} — lifetime figures from Meesho`}
-      actions={b.campaigns.length > 15 && <Button size="sm" onClick={() => setAll(!all)}>{all ? "Fewer" : "Show all"}</Button>}>
-      <Table head={["Campaign", "Status", "Ran", { label: "Catalogs", r: true }, { label: "Budget", r: true }, { label: "Spend", r: true },
-        { label: "Orders", r: true }, { label: "Revenue", r: true }, { label: "ROI", r: true }, { label: "Cost / order", r: true }, { label: "CTR", r: true }]}>
-        {rows.map((c) => (
-          <tr key={c.campaign_id}>
-            <Td style={td}><Name img={c.image} name={c.name} sub={`#${c.campaign_id} · ${c.bid_type || c.type}${c.bid ? ` · bid ${c.bid}` : ""}`} /></Td>
-            <Td style={td}><StatusDot tone={c.status === "LIVE" ? "good" : "neutral"}>{c.status === "LIVE" ? `Live${c.feedback ? ` · ${c.feedback.toLowerCase()}` : ""}` : (c.reason || c.status).replace(/_/g, " ").toLowerCase()}</StatusDot></Td>
-            <Td nowrap style={td}>{dayLabel(c.start)}{c.end ? ` → ${dayLabel(c.end)}` : ""}</Td>
-            <Td num style={tdR}>{c.catalog_count}</Td>
-            <Td num style={tdR}>{inr(c.budget)}</Td>
-            <Td num style={tdR}>{inr(c.spend)}</Td>
-            <Td num style={tdR}>{c.orders}</Td>
-            <Td num style={tdR}>{inr(c.revenue)}</Td>
-            <Td style={tdR}>{x2(c.roi)}</Td>
-            <Td num style={tdR}>{inr(c.cpo)}</Td>
-            <Td style={tdR}>{pct(c.ctr, 2)}</Td>
-          </tr>
-        ))}
-      </Table>
+    <Card pad={false} title="Campaigns" desc="Figures since each one started, from Meesho" actions={b.campaigns.length > 15 && <Button size="sm" onClick={() => setAll(!all)}>{all ? "Show the newest 15" : `Show all ${b.campaigns.length}`}</Button>}>
+      <Columns rows={rows} rowKey={(c) => c.campaign_id} maxHeight={520} minWidth={1080} cols={[
+        { label: "Campaign", render: (c) => <Name img={c.image} name={c.name} sub={[c.campaign_id, words(c.bid_type || c.type), c.bid && `bid ${c.bid}`].filter(Boolean).join(", ")} /> },
+        { label: "Status", nowrap: true, render: (c) => <StatusDot tone={c.status === "LIVE" ? "good" : "neutral"}>{c.status === "LIVE" ? `Live${c.feedback ? `, ${c.feedback.toLowerCase()}` : ""}` : words(c.reason || c.status)}</StatusDot> },
+        { label: "Ran", nowrap: true, render: (c) => <>{dayLabel(c.start)}{c.end && <div className="ui-small ui-muted">to {dayLabel(c.end)}</div>}</> },
+        { label: "Catalogs", num: true, render: (c) => num(c.catalog_count) },
+        { label: "Budget", num: true, render: (c) => inr(c.budget) },
+        { label: "Spend", num: true, strong: true, render: (c) => inr(c.spend) },
+        { label: "Orders", num: true, render: (c) => num(c.orders) },
+        { label: "Revenue", num: true, render: (c) => inr(c.revenue) },
+        { label: "ROI", num: true, render: (c) => x2(c.roi) },
+        { label: "Cost per order", num: true, render: (c) => inr(c.cpo) },
+        { label: "Click rate", num: true, render: (c) => pct(c.ctr, 2) },
+      ]} />
     </Card>
   );
 }
@@ -301,20 +160,15 @@ function Campaigns({ b }) {
 function PauseLog({ b }) {
   if (!b.pauses.length) return null;
   return (
-    <Card title="Pauses and resumes" desc="By the auto-pause rule or by hand — with the day's figures it went by">
-      <Table maxHeight={360} head={["When", "Catalog", "What", { label: "Spend that day", r: true }, { label: "Orders", r: true }, "Result"]}>
-        {b.pauses.map((p) => (
-          <tr key={p.id}>
-            <Td nowrap style={td}>{ago(p.at)}</Td>
-            <Td style={td}>{p.name || p.catalog_id}<div style={{ fontSize: 12, color: C.muted }}>#{p.catalog_id} in #{p.campaign_id}</div></Td>
-            <Td style={td}>{p.action === "PAUSE" ? "Pause" : "Resume"} · {p.trigger === "AUTO" ? `rule (₹${p.limit})` : `by ${p.by || "hand"}`}</Td>
-            <Td num style={tdR}>{inr(p.spend, 2)}</Td>
-            <Td num style={tdR}>{p.orders}</Td>
-            <Td style={td}><StatusDot tone={PAUSE_TONE[p.status] || "neutral"}>{p.status.toLowerCase()}</StatusDot>
-              {p.status === "FAILED" && <div style={{ fontSize: 12, color: C.muted }}>{p.message}</div>}</Td>
-          </tr>
-        ))}
-      </Table>
+    <Card pad={false} title="Ads paused and resumed" desc="By auto-pause or by hand, with the day's figures at the time">
+      <Columns rows={b.pauses} rowKey={(p) => p.id} maxHeight={360} minWidth={760} cols={[
+        { label: "When", nowrap: true, muted: true, render: (p) => ago(p.at) },
+        { label: "Catalog", render: (p) => <>{p.name || p.catalog_id}<div className="ui-small ui-muted">Catalog {p.catalog_id}, campaign {p.campaign_id}</div></> },
+        { label: "What", render: (p) => `${p.action === "PAUSE" ? "Pause" : "Resume"}, ${p.trigger === "AUTO" ? `auto-pause over ₹${p.limit}` : `by ${p.by || "hand"}`}` },
+        { label: "Spend that day", num: true, render: (p) => inr(p.spend, 2) },
+        { label: "Orders", num: true, render: (p) => num(p.orders) },
+        { label: "Result", render: (p) => { const [tone, label] = PAUSE_STATE[p.status] || ["neutral", words(p.status)]; return <><Badge tone={tone}>{label}</Badge>{p.status === "FAILED" && <div className="ui-small ui-muted">{p.message}</div>}</>; } },
+      ]} />
     </Card>
   );
 }
@@ -322,33 +176,36 @@ function PauseLog({ b }) {
 function Business({ b, rule, admin, onAct, acting, showName }) {
   const t = b.totals;
   const tp = b.true;
-  const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 };
   const deductedOff = b.deducted.ads_cost !== null && b.deducted.panel_with_gst
     && Math.abs(b.deducted.ads_cost - b.deducted.panel_with_gst) > Math.max(50, b.deducted.panel_with_gst * 0.1);
+  const spend = b.series.map((d) => ({ ...d, sold: d.orders ? d.spend : 0, unsold: d.orders ? 0 : d.spend }));
   return (
-    <Stack gap={16}>
-      {showName && <h2 style={{ margin: "8px 0 0", fontSize: 16, fontWeight: 700, color: C.ink }}>{b.business}</h2>}
+    <Stack>
+      {showName && <SectionTitle>{b.business}</SectionTitle>}
       {!b.campaigns.length ? (
-        <Card title="No ads read yet">
-          <div style={{ fontSize: 13, color: C.ink2 }}>{b.last_run ? `Last read: ${b.last_run.status.toLowerCase()} — ${b.last_run.message}` : "Press Refresh, or wait for the next read (every 5 minutes)."}</div>
-        </Card>
+        <Card><EmptyState compact icon="campaign" title="No ads read yet">{b.last_run ? `Last read: ${words(b.last_run.status).toLowerCase()}. ${b.last_run.message}` : "Press Refresh, or wait for the next read. Meesho is read every 5 minutes."}</EmptyState></Card>
       ) : <>
-        <StatGrid style={grid}>
-          <Stat label="Ad spend" value={inrShort(t.spend)} sub={`${inr(t.cost_with_gst)} with GST · ${b.range.days_read} of ${b.range.days} days read`} />
-          <Stat label="Ad orders" value={num(t.orders)} sub={`${inr(t.cpo)} per order · ${pct(t.cvr, 2)} of clicks`} />
+        <StatGrid min={175}>
+          <Stat label="Ad spend" value={inrShort(t.spend)} sub={`${inr(t.cost_with_gst)} with GST`} />
+          <Stat label="Ad orders" value={num(t.orders)} sub={`${inr(t.cpo)} each, from ${pct(t.cvr, 2)} of clicks`} />
           <Stat label="Ad revenue" value={inrShort(t.revenue)} sub={`${inr(t.aov)} an order`} />
-          <Stat label="Meesho ROI" value={x2(t.roi)} sub="ad revenue ÷ spend" tone={t.roi === null ? "neutral" : t.roi >= 10 ? "good" : t.roi >= 5 ? "warn" : "bad"} />
-          <Stat label="True profit from ads" value={inr(tp.profit)} sub={tp.spend_judged ? `on ${inr(tp.spend_judged)} of spend${tp.spend_unpriced ? ` · ${inr(tp.spend_unpriced)} not judged (no cost price)` : ""}` : "no daily catalog figures in these days yet"} tone={tp.spend_judged ? (tp.profit >= 0 ? "good" : "bad") : "neutral"} />
-          <Stat label="Clicks" value={num(t.clicks)} sub={`${pct(t.ctr, 2)} of ${num(t.views)} views · ${inr(t.cpc, 2)} a click`} />
+          <Stat label="Meesho ROI" value={x2(t.roi)} sub="Ad revenue for each ₹1 spent" tone={t.roi === null || t.roi >= 5 ? undefined : "bad"} />
+          <Stat label="True profit from ads" value={inr(tp.profit)} tone={tp.spend_judged ? (tp.profit >= 0 ? "good" : "bad") : undefined}
+            sub={tp.spend_judged ? `On ${inr(tp.spend_judged)} of spend${tp.spend_unpriced ? `. ${inr(tp.spend_unpriced)} has no cost price` : ""}` : "No daily catalog figures yet"} />
+          <Stat label="Clicks" value={num(t.clicks)} sub={`${pct(t.ctr, 2)} of ${num(t.views)} views, ${inr(t.cpc, 2)} each`} />
         </StatGrid>
+        {b.range.days_read < b.range.days && <Alert tone="info" compact>{b.range.days_read} of these {b.range.days} days have been read from Meesho so far.</Alert>}
         {deductedOff && (
-          <div style={{ fontSize: 13, color: C.warn, background: C.warnSoft, borderRadius: R.md, padding: "8px 12px" }}>
-            Meesho deducted {inr(b.deducted.ads_cost)} for ads in these days' payments (Ads Cost sheet), against {inr(b.deducted.panel_with_gst)} the panel shows with GST — the payment can cover other days' spend, or a payment file isn't uploaded yet.
-          </div>
+          <Alert tone="warn" title={`Meesho took ${inr(b.deducted.ads_cost)} for ads in these days' payments, but its panel shows ${inr(b.deducted.panel_with_gst)} with GST`}>
+            The payment can cover other days' spend, or a payment file isn't uploaded yet.
+          </Alert>
         )}
-        <Insights items={b.insights} />
+        {b.insights?.map((i, k) => <Alert key={k} tone={["good", "bad"].includes(i.level) ? i.level : "warn"} title={i.title}>{i.detail}</Alert>)}
         <LiveToday b={b} rule={rule} admin={admin} onAct={onAct} acting={acting} />
-        <Card title="Spend per day" desc={`${dayLabel(b.range.from)} – ${dayLabel(b.range.to)}`}><DailyChart series={b.series} /></Card>
+        <Card title="Spend per day" desc={`${dayLabel(b.range.from)} to ${dayLabel(b.range.to)}`}>
+          <DayColumns data={spend} height={190} format={(v) => inrShort(v)} ariaLabel="Ad spend per day" series={[{ k: "sold", label: "Days with orders", color: C.info }, { k: "unsold", label: "Days without an order", color: C.faint }]}
+            tip={(d) => (d.read ? <><div>Spend {inr(d.spend, 2)}, {num(d.orders)} orders</div><div>Revenue {inr(d.revenue)}, ROI {d.spend ? x2(d.revenue / d.spend) : "—"}</div></> : <div>Not read yet</div>)} />
+        </Card>
         <Catalogs b={b} />
         <Campaigns b={b} />
         <PauseLog b={b} />
@@ -358,12 +215,10 @@ function Business({ b, rule, admin, onAct, acting, showName }) {
 }
 
 export function MeeshoAdsTab() {
-  const isMobile = useIsMobile();
   const [days, setDays] = useState(30);
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [msg, setMsg] = useState(null);
   const [acting, setActing] = useState(false);
 
   const load = useCallback(async (quiet) => {
@@ -379,39 +234,32 @@ export function MeeshoAdsTab() {
   useEffect(() => { const t = setInterval(() => load(true), 60000); return () => clearInterval(t); }, [load]);
 
   const refresh = async () => {
-    setMsg(null);
     const r = await api("refresh/", "POST", {});
-    setMsg(r.ok ? { text: "Reading Meesho Ads — the page updates in a minute or so." } : { bad: true, text: r.data.error || "Couldn't start the read." });
+    toast(r.ok ? "Reading Meesho Ads. The page updates in a minute or so." : r.data.error || "Couldn't start the read.", r.ok ? "good" : "bad");
     if (r.ok) setTimeout(() => load(true), 45000);
   };
   const act = async (b, row, action) => {
-    const what = action === "pause" ? "Pause" : "Set active again";
-    if (!(await confirm(`${what} "${row.name || row.catalog_id}" in campaign #${row.campaign_id} on Meesho?\n\nToday: ${inr(row.spend, 2)} spent, ${row.orders} orders.${action === "resume" ? "\n\nThe auto-pause leaves it alone for the rest of today." : ""}`))) return;
-    setActing(true); setMsg(null);
+    const what = action === "pause" ? "Pause ad" : "Resume ad";
+    if (!(await confirm({ title: `${what} ${row.name || row.catalog_id}?`, action: what, body: `In campaign ${row.campaign_id} on Meesho. Today: ${inr(row.spend, 2)} spent, ${row.orders} orders.${action === "resume" ? " Auto-pause leaves it alone for the rest of today." : ""}` }))) return;
+    setActing(true);
     const r = await api("catalog/", "POST", { business: b.business_id, campaign_id: row.campaign_id, catalog_id: row.catalog_id, action });
     setActing(false);
-    setMsg(r.ok ? { text: `${what}: sent to Meesho — the log below shows when it's done.` } : { bad: true, text: r.data.error || "Couldn't send it." });
+    toast(r.ok ? "Sent to Meesho. The log at the bottom shows when it's done." : r.data.error || "Couldn't send it.", r.ok ? "good" : "bad");
     if (r.ok) { setTimeout(() => load(true), 8000); setTimeout(() => load(true), 25000); }
   };
 
-  if (loading && !data) return <div style={{ padding: 40, textAlign: "center" }}><Spinner size={28} /></div>;
-  if (err && !data) return <Card style={{ color: C.bad }}>{err}</Card>;
+  if (loading && !data) return <PageSkeleton />;
+  if (err && !data) return <ErrorState title="Couldn't load the ads" message={err} onRetry={() => load()} />;
   const many = data.businesses.length > 1;
   const lastRead = data.businesses.map((b) => b.last_read).filter(Boolean).sort().pop();
   return (
-    <Stack gap={16} style={{ minWidth: 0 }}>
-      <Row gap={8}>
-        <div style={{ display: "flex", gap: 4 }}>
-          {RANGES.map((n) => <Button key={n} variant={days === n ? "primary" : "secondary"} size="sm" onClick={() => setDays(n)}>{n} days</Button>)}
-        </div>
-        <span style={{ fontSize: 13, color: C.muted, marginLeft: isMobile ? 0 : "auto" }}>Read {ago(lastRead)}</span>
-        <Button icon="refresh" size="sm" onClick={refresh}>Refresh</Button>
-      </Row>
-      {msg && <div style={{ fontSize: 13, color: msg.bad ? C.bad : C.good }}>{msg.text}</div>}
+    <Stack>
+      <Toolbar right={<><span className="ui-small ui-muted">Read {ago(lastRead)}</span><Button size="sm" icon="refresh" onClick={refresh}>Refresh</Button></>}>
+        <Segmented label="Days" value={days} onChange={setDays} options={RANGES.map((n) => ({ value: n, label: `${n} days` }))} />
+      </Toolbar>
+      {err && <Alert tone="bad">{err}</Alert>}
       <RuleCard rule={data.rule} admin={data.admin} onSaved={(rule) => setData((d) => ({ ...d, rule }))} />
-      {data.businesses.map((b) => (
-        <Business key={b.business_id} b={b} rule={data.rule} admin={data.admin} onAct={act} acting={acting} showName={many} />
-      ))}
+      {data.businesses.map((b) => <Business key={b.business_id} b={b} rule={data.rule} admin={data.admin} onAct={act} acting={acting} showName={many} />)}
     </Stack>
   );
 }

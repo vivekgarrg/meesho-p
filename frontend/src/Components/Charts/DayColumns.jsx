@@ -18,7 +18,10 @@ function niceMax(v) {
 }
 const compact = (v) => (v >= 10000 ? `${Math.round(v / 1000)}K` : num(v));
 
-export function DayColumns({ data, series, height = 230, today, picked, onPick, tip, labelOf, format = num, ariaLabel }) {
+/** "3 Oct", or the day's number alone when the columns are narrow. */
+const shortDate = (d, isToday, tight) => (tight ? String(Number(d.date.slice(8))) : new Date(`${d.date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" }));
+
+export function DayColumns({ data, series, height = 230, today, picked, onPick, tip, labelOf = shortDate, format = num, ariaLabel }) {
   const [hover, setHover] = useState(null);
   const box = useRef(null);
   const [W, setW] = useState(600);

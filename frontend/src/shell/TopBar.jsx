@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
 import { Checkbox, Icon, IconButton, Switch } from "../ui";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useBusiness } from "../contexts/BusinessContext";
 import { useCombinedView } from "../contexts/CombinedViewContext";
@@ -58,7 +58,7 @@ function Combined() {
     <Popover width={300} trigger={({ open, toggle }) => (
       <button type="button" className={`sh-ctl${active ? " is-on" : ""}${open ? " is-open" : ""}`} onClick={toggle} aria-expanded={open}
         title="Overview, SKU Analysis, Daily Profit and Orders Panel for 2 or more businesses together">
-        <Icon name="layers" size={17} /><span>Combined{active ? ` · ${selected.size}` : ""}</span>
+        <Icon name="layers" size={17} /><span>Combined{active ? ` (${selected.size})` : ""}</span>
       </button>
     )}>
       {() => (
@@ -107,7 +107,8 @@ function UserMenu({ onChangePassword }) {
 }
 
 // Live desks and settings: pages that show things as they are now, where a period means nothing.
-const NO_PERIOD = ["/order-scan", "/return-scan", "/scan-lookup", "/meesho-sync", "/meesho-orders", "/meesho-live-inventory", "/meesho",
+const NO_PERIOD = ["/admin", "/bulk-listing", "/employees", "/extension", "/fraud", "/gst", "/inventory-labels", "/listing-hub", "/master-pricing", "/pricing", "/quadrant-cropper", "/tax-check",
+  "/order-scan", "/return-scan", "/scan-lookup", "/meesho-sync", "/meesho-orders", "/meesho-live-inventory", "/meesho",
   "/meesho-linking", "/return-claim", "/orders-panel", "/business-profile"];
 function usePeriodApplies() {
   const { pathname, search } = useLocation();
@@ -118,6 +119,7 @@ function usePeriodApplies() {
     || (pathname === "/orders" && (section || "live") === "live")
     || (pathname === "/payments" && section === "panel")
     || (!fk && pathname === "/return-analysis" && ["returns", "act", null].includes(section));
+  if (pathname === "/meesho/ads") return section === "skus";   // its figures follow the period; the campaigns have their own
   return !NO_PERIOD.includes(pathname) && !pathname.startsWith("/meesho/") && !live;
 }
 

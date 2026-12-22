@@ -1,6 +1,6 @@
 import React from "react";
-import { useLocation } from "react-router-dom";
 import { Alert } from "../ui";
+import { useLocation } from "react-router-dom";
 import { useCombinedView } from "../contexts/CombinedViewContext";
 
 // Pages that merge their own data when Combined is on (see lib/combinedMerge.js)
@@ -18,7 +18,7 @@ export function CombinedViewNotice() {
   if (!active || MERGE_AWARE_PATHS.includes(pathname)) return null;
   return (
     <Alert compact icon="layers">
-      Combined view is on ({selected.size} businesses) — this screen still shows only the active business.
+      Combined view is on ({selected.size} businesses), but this screen shows only the active business.
       Overview, SKU Analysis, Daily Profit and Orders Panel show them merged.
     </Alert>
   );

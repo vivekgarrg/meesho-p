@@ -30,7 +30,7 @@ const isPacket = (c) => /^KP[A-Z0-9]{6,}$/.test(c);
 // only the part before the "|" is the AWB.
 const clean = (c) => String(c || "").replace(/\s+/g, "").split("|")[0].toUpperCase();
 const time = (iso) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "—");
-const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
+const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 // Where each link stands on Meesho now (meesho_linking.link_state), from its latest Ready to ship / Shipped lists.
 const STATE = {
   linked: { label: "Linked on Meesho", tone: "good" },

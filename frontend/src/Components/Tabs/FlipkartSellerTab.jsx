@@ -25,7 +25,7 @@ const STATUS = {
   NEW: { label: "Connecting…", tone: "neutral" },
 };
 const GROUPS = [["sales", "Sales"], ["impressions", "Impressions"], ["out_of_stock", "Out of stock"]];
-const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" }) : "never");
+const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "never");
 // Seller Hub's own names for its figures, in words.
 const NAMES = {
   gross_units: "units", gross_gmv: "sales value", impressions_latest: "impressions (latest day)",

@@ -47,7 +47,7 @@ export class ErrorBoundary extends React.Component {
       <Card>
         <Stack gap={14}>
           <Alert tone="bad" title="This screen ran into a problem">
-            The rest of the app is still working — use the menu to go elsewhere, or try again. Nothing you've saved is affected.
+            The rest of the app is still working. Use the menu to go elsewhere, or try again. Nothing you've saved is affected.
           </Alert>
           <div className="ui-actions">
             <Button variant="primary" icon="refresh" onClick={() => this.setState({ error: null, info: null, showDetail: false })}>Try again</Button>

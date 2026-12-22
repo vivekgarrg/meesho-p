@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Button, C, Card, Icon, Input, R, Row, Spinner, StatusDot, Table, Td, Textarea, Th, ago } from "../../ui";
+import React, { useEffect, useState } from "react";
+import { Alert, Button, Columns, Field, Input, Modal, Segmented, Stack, StatusDot, Textarea, ago } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -10,33 +10,29 @@ import { API } from "../../lib/apiBase";
 
 export const accountTone = (b) => (!b.status ? "neutral" : b.needs_login ? "bad" : b.logging_in ? "info"
   : b.status === "DISABLED" ? "neutral" : "good");
-export const accountWord = (b) => (!b.status ? "Not connected" : b.needs_login ? "Session expired" : b.logging_in ? "Logging in…"
+export const accountWord = (b) => (!b.status ? "Not connected" : b.needs_login ? "Session expired" : b.logging_in ? "Logging in"
   : b.status === "DISABLED" ? "Disconnected" : "Connected");
 
-/** Red banner(s) for every business whose Meesho session broke. */
+/** One alert for every business whose Meesho session broke. */
 export function SessionAlerts({ businesses, isAdmin, onReconnect }) {
-  const broken = businesses.filter((b) => b.needs_login);
-  if (!broken.length) return null;
-  return (
-    <div role="alert" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      {broken.map((b) => (
-        <Row key={b.business_id} gap={12} style={{ padding: "12px 16px", borderRadius: R.lg, background: C.badSoft, border: `1px solid ${C.badLine}` }}>
-          <Icon name="lock" size={24} />
-          <div style={{ flex: 1, minWidth: 220 }}>
-            <div style={{ fontWeight: 600, color: C.bad, fontSize: 14 }}>{b.business_name}: the Meesho session has expired</div>
-            <div style={{ fontSize: 13, color: C.bad, marginTop: 2 }}>
-              Orders, stock and payments for this business aren't updating, and nothing is accepted or linked, until it's logged in again.
-              {b.status_message ? <span style={{ opacity: 0.8 }}> ({String(b.status_message).slice(0, 140)})</span> : null}
-            </div>
-          </div>
-          {isAdmin ? (
-            <Button onClick={() => onReconnect(b)} variant="primary" style={{ minWidth: 130 }}>Reconnect</Button>
-          ) : <span style={{ fontSize: 13, fontWeight: 600, color: C.bad }}>Ask an admin to reconnect it.</span>}
-        </Row>
-      ))}
-    </div>
-  );
+  return businesses.filter((b) => b.needs_login).map((b) => (
+    <Alert key={b.business_id} tone="bad" icon="lock" title={`${b.business_name}: the Meesho session has expired`}
+      actions={isAdmin && <Button size="sm" variant="primary" onClick={() => onReconnect(b)}>Reconnect</Button>}>
+      Its orders, stock and payments aren't updating, and nothing is accepted or linked, until it's logged in again.
+      {b.status_message ? ` Meesho said: ${String(b.status_message).slice(0, 140)}` : ""}{!isAdmin && " Ask an admin to reconnect it."}
+    </Alert>
+  ));
 }
+
+/** Copying a session out of Chrome, step by step. */
+export const SessionSteps = () => (
+  <ol className="ui-steps-list">
+    <li>In Chrome, log in to <b>supplier.meesho.com</b> and open the orders page.</li>
+    <li>Press F12, open <b>Network</b>, and click any request to supplier.meesho.com/api.</li>
+    <li>Right-click it, choose <b>Copy</b>, then <b>Copy as cURL (bash)</b>, and paste it below.</li>
+  </ol>
+);
+export const SESSION_SAMPLE = "curl 'https://supplier.meesho.com/api/…' -H 'cookie: connect.sid=…'";
 
 /** Log a business's Meesho account in again — and watch it until it's connected or refused. */
 export function ReconnectDialog({ business, onClose, onDone }) {
@@ -48,14 +44,7 @@ export function ReconnectDialog({ business, onClose, onDone }) {
   const [error, setError] = useState(null);
   const [watching, setWatching] = useState(false);
   const [state, setState] = useState(null);       // the account as the overview sees it while logging in
-  const first = useRef(null);
 
-  useEffect(() => { first.current?.focus(); }, [mode]);
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape" && !busy) onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
 
   // Follow the login the worker is doing.
   useEffect(() => {
@@ -86,103 +75,58 @@ export function ReconnectDialog({ business, onClose, onDone }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) setError(d.error || "Couldn't start the login.");
       else setWatching(true);
-    } catch { setError("Network error."); }
+    } catch { setError("Couldn't reach the server. Check your connection."); }
     finally { setBusy(false); }
   };
 
-  const done = state?.status === "ACTIVE";
+  const session_ = mode === "session";
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="reconnect-title" onClick={() => !busy && !watching && onClose()}
-      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(15,23,42,.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <Card onClick={(e) => e.stopPropagation()} as="div" pad={false} style={{ width: "100%", maxWidth: 480 }}>
-        <div style={{ padding: "18px 20px 12px", borderBottom: `1px solid ${C.sunken}` }}>
-          <h2 id="reconnect-title" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Reconnect {business.business_name}</h2>
-          <p style={{ margin: "4px 0 0", fontSize: 13, color: C.muted }}>
-            Log in to this business's Meesho supplier account again. The password is saved encrypted, so the sync can log in by itself next time.
-          </p>
-        </div>
-        <div style={{ display: "flex", gap: 4, padding: "12px 20px 0" }}>
-          {[["password", "Phone & password"], ["session", "Paste a browser session"]].map(([k, label]) => (
-            <Button key={k} onClick={() => { setMode(k); setError(null); }} disabled={watching}
- variant={mode === k ? "primary" : "secondary"} size="sm">{label}</Button>
-          ))}
-        </div>
-        <form onSubmit={submit} style={{ padding: "14px 20px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
-          {mode === "password" ? (
+    <Modal open onClose={onClose} busy={busy || watching} title={`Reconnect ${business.business_name}`}
+      desc="Log in to this business's Meesho supplier account again. The password is saved encrypted, so the sync can log in by itself next time."
+      footer={(
+        <>
+          <Button onClick={onClose} disabled={busy}>{watching ? "Close" : "Cancel"}</Button>
+          <Button type="submit" form="meesho-reconnect" variant="primary" loading={busy || watching}>{session_ ? "Use this session" : "Log in"}</Button>
+        </>
+      )}>
+      <form id="meesho-reconnect" onSubmit={submit}>
+        <Stack gap={14}>
+          <Segmented label="How to log in" value={mode} onChange={(m) => { if (!watching) { setMode(m); setError(null); } }} options={[{ value: "password", label: "Phone and password" }, { value: "session", label: "Session from a browser" }]} />
+          {!session_ ? (
             <>
-              <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 13, fontWeight: 600, color: C.ink2 }}>
-                Meesho login phone number
-                <Input ref={first} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" disabled={watching}
-                  placeholder={business.phone ? `Saved: ${business.phone} — leave blank to keep` : "10-digit mobile number"} />
-              </label>
-              <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 13, fontWeight: 600, color: C.ink2 }}>
-                Password
-                <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" disabled={watching}
-                  placeholder={business.has_password ? "Leave blank to try the saved one again" : "The Meesho password"}
-                  required={!business.has_password} />
-              </label>
+              <Field label="Meesho login phone number" hint={business.phone ? `Leave empty to keep ${business.phone}.` : undefined}>
+                <Input autoFocus value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" disabled={watching} placeholder="10 digits" />
+              </Field>
+              <Field label="Password" required={!business.has_password} hint={business.has_password ? "Leave empty to try the saved one again." : undefined}>
+                <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" disabled={watching} required={!business.has_password} />
+              </Field>
             </>
           ) : (
-            <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 13, fontWeight: 600, color: C.ink2 }}>
-              Session from your browser
-              <span style={{ fontWeight: 500, color: C.muted }}>
-                For when Meesho blocks the server's login. In Chrome, log in to supplier.meesho.com, open DevTools → Network, right-click any
-                supplier.meesho.com/api/… request → Copy → Copy as cURL, and paste it here.
-              </span>
-              <Textarea ref={first} value={session} onChange={(e) => setSession(e.target.value)} rows={5} required spellCheck={false} disabled={watching}
-                placeholder="curl 'https://supplier.meesho.com/api/…' -H 'cookie: connect.sid=…'" mono />
-            </label>
+            <>
+              <p className="ui-small ui-muted">For when Meesho blocks the server's own login.</p>
+              <SessionSteps />
+              <Field label="Session" required><Textarea autoFocus value={session} onChange={(e) => setSession(e.target.value)} rows={5} required spellCheck={false} disabled={watching} placeholder={SESSION_SAMPLE} mono /></Field>
+            </>
           )}
-
-          {watching && !done && (
-            <div role="status" style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 12px", borderRadius: R.md, background: C.infoSoft, color: C.info, fontSize: 13, fontWeight: 600 }}>
-              <Spinner size={16} />
-              {mode === "session" ? "Checking the session with Meesho…" : "Logging in to Meesho…"} {state?.status_message && state.status_message !== "Logging in…" ? `(${state.status_message})` : ""}
-            </div>
-          )}
-          {error && <div role="alert" style={{ padding: "10px 12px", borderRadius: R.md, background: C.badSoft, color: C.bad, fontSize: 13, fontWeight: 600 }}>{error}</div>}
-
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
-            <Button onClick={onClose} disabled={busy} >{watching ? "Close" : "Cancel"}</Button>
-            <Button type="submit" disabled={busy || watching} variant="primary" style={{ minWidth: 140 }}>
-              {busy ? "Sending…" : mode === "session" ? "Use this session" : "Log in"}
-            </Button>
-          </div>
-        </form>
-      </Card>
-    </div>
+          {watching && <Alert tone="info" title={session_ ? "Checking the session with Meesho" : "Logging in to Meesho"}>{state?.status_message && !/^Logging in/.test(state.status_message) ? state.status_message : "This takes a few seconds."}</Alert>}
+          {error && <Alert tone="bad">{error}</Alert>}
+        </Stack>
+      </form>
+    </Modal>
   );
 }
 
-/** Every business's Meesho account: connected?, and when each kind of data was last read. */
+/** Every business's Meesho account: is it connected, and when each kind of data was last read. */
 export function AccountsHealth({ businesses, isAdmin, onReconnect, compact = false }) {
+  const read = (x) => (!x ? "—" : x.status === "FAILED" ? <StatusDot tone="bad">Failed {ago(x.at)}</StatusDot> : <StatusDot tone={x.at ? "good" : "neutral"}>{ago(x.at)}</StatusDot>);
   return (
-
-      <Table>
-        <thead><tr><Th>Business</Th><Th>Meesho account</Th><Th>Orders</Th><Th>Inventory</Th><Th>Payments</Th><Th num aria-label="Actions" /></tr></thead>
-        <tbody>
-          {businesses.map((b) => {
-            const line = (x) => !x ? "—" : x.status === "FAILED" ? <StatusDot tone="bad">failed · {ago(x.at)}</StatusDot>
-              : <StatusDot tone={x.at ? "good" : "neutral"}>{ago(x.at)}</StatusDot>;
-            return (
-              <tr key={b.business_id}>
-                <Td strong nowrap>{b.business_name}{b.supplier_name && !compact ? <div style={{ fontSize: 12, color: C.faint, fontWeight: 500 }}>{b.supplier_name}</div> : null}</Td>
-                <Td nowrap><StatusDot tone={accountTone(b)}>{accountWord(b)}</StatusDot>{b.phone && !compact ? <div style={{ fontSize: 12, color: C.faint }}>{b.phone}</div> : null}</Td>
-                <Td nowrap>{b.status ? line({ at: b.orders?.at, status: b.orders?.status }) : "—"}</Td>
-                <Td nowrap>{b.status ? line(b.inventory) : "—"}</Td>
-                <Td nowrap>{b.status ? line(b.payments) : "—"}</Td>
-                <Td num>
-                  {isAdmin && b.status && b.status !== "DISABLED" && (
-                    <Button onClick={() => onReconnect(b)} variant={b.needs_login ? "primary" : "secondary"} size="sm" style={b.needs_login ? { background: C.bad, borderColor: C.bad } : {}}>
-                      {b.needs_login ? "Reconnect" : "Log in again"}
-                    </Button>
-                  )}
-                </Td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </Table>
-
+    <Columns rows={businesses} rowKey={(b) => b.business_id} minWidth={680} empty="No business yet." cols={[
+      { label: "Business", strong: true, nowrap: true, render: (b) => <>{b.business_name}{b.supplier_name && !compact && <div className="ui-small ui-muted" style={{ fontWeight: 400 }}>{b.supplier_name}</div>}</> },
+      { label: "Meesho account", nowrap: true, render: (b) => <><StatusDot tone={accountTone(b)}>{accountWord(b)}</StatusDot>{b.phone && !compact && <div className="ui-small ui-muted">{b.phone}</div>}</> },
+      { label: "Orders", nowrap: true, render: (b) => (b.status ? read({ at: b.orders?.at, status: b.orders?.status }) : "—") },
+      { label: "Inventory", nowrap: true, render: (b) => (b.status ? read(b.inventory) : "—") },
+      { label: "Payments", nowrap: true, render: (b) => (b.status ? read(b.payments) : "—") },
+      { label: "", num: true, render: (b) => isAdmin && b.status && b.status !== "DISABLED" && <Button size="sm" variant={b.needs_login ? "primary" : "secondary"} onClick={() => onReconnect(b)}>{b.needs_login ? "Reconnect" : "Log in again"}</Button> },
+    ]} />
   );
 }

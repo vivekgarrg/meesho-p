@@ -8,7 +8,6 @@
 .pr-link { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 16px; align-items: start; } .pr-target { position: sticky; top: 0; }
 .pr-scroll { max-height: 62vh; overflow-y: auto; } .pr-scroll--short { max-height: 44vh; } .pr-scroll > button { width: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; } .pr-scroll .is-drop { outline: 2px dashed var(--c-brand); outline-offset: -3px; background: var(--c-brand-soft); } .pr-scroll [draggable="true"] { cursor: grab; }
 .pr-target__do { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--c-line); }
-.pr-fix { border: 0 !important; border-radius: 0 !important; }
 @media (max-width: 1000px) { .pr-link { grid-template-columns: minmax(0, 1fr); } .pr-target { position: static; } }
 @media (max-width: 600px) { .pr-merge { grid-template-columns: 1fr; } .pr-merge > .ui-icon { transform: rotate(90deg); justify-self: center; } }
 .pr-scroll > button + button { border-top: 1px solid var(--c-line); } .pr-scroll > button.is-active { background: var(--c-brand-soft); }

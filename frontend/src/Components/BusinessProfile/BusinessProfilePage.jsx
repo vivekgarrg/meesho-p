@@ -1,22 +1,20 @@
-import React, { useEffect, useState, useCallback } from "react";
-import { Button, C, CHART_COLORS, Card, Field, Input, R, SectionTitle, Stack, Table, Textarea, confirm } from "../../ui";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  Alert, Badge, Button, Card, Checkbox, Columns, Count, EmptyState, Field, FieldGrid, Input, Loading, SectionTitle, Setting, Stack, Switch,
+  Textarea, confirm, toast, words,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
-import { btn } from "../../legacy";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBusiness } from "../../contexts/BusinessContext";
 
-function hashColor(name) {
-  let hash = 0;
-  const str = String(name || "");
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
-  }
-  return CHART_COLORS[hash % CHART_COLORS.length];
-}
+/*
+ * Business settings → Business profile: the business's details, everything that
+ * changes how its profit is worked out, fresh figures on demand, and who may see it.
+ */
 
 // Which profile fields the form exposes, in the order they're shown.
 const PROFILE_FIELDS = [
-  { key: "legal_name",     label: "Registered / legal name" },
+  { key: "legal_name",     label: "Registered name" },
   { key: "gstin",          label: "GSTIN" },
   { key: "pan",            label: "PAN" },
   { key: "supplier_id",    label: "Meesho supplier ID" },
@@ -37,42 +35,33 @@ const PROFILE_FIELDS = [
 const PROFIT_FLAGS = [
   {
     key: "deduct_transport_charges",
-    title: "Deduct transportation charges from profit",
-    help: "When on, the daily transport charges recorded under Expenses are subtracted from this business's net profit for the selected period. Off by default — the charges are always shown either way.",
+    title: "Deduct transport charges",
+    help: "Takes the daily transport charges recorded under Expenses off net profit. They are shown either way.",
   },
   {
     key: "deduct_employee_salaries",
-    title: "Deduct employee salaries from profit",
-    help: "When on, this business's salary cost for the selected period — earned salary from the Payroll Run, plus extra pay (Sunday / weekly-off working, overtime) and bonuses — is subtracted from net profit. A month counts in proportion to how much of it falls in the period. Off by default.",
+    title: "Deduct salaries",
+    help: "Takes earned salary, extra pay and bonuses off net profit. A month counts by how much of it falls in the period.",
   },
   {
     key: "deduct_owner_spent",
-    title: "Deduct owner spent from profit",
-    help: "When on, the money the owner took out of the business — recorded as \"Spent (owner draw)\" payments in the Employees tab — is subtracted from net profit for the selected period. It is never counted as salary. Off by default.",
+    title: "Deduct what the owner took out",
+    help: "Takes the payments recorded as owner draw under Employees off net profit. They never count as salary.",
   },
 ];
 
 const COST_FLAGS = [
   {
     key: "exchange_uses_two_packets",
-    title: "Exchange uses two packets",
-    help: "An exchange ships twice, so it consumes two boxes. Turn off if you reuse the customer's original packaging.",
+    title: "An exchange uses two packets",
+    help: "It ships twice, so it uses two boxes. Turn off if you reuse the customer's packaging.",
   },
   {
     key: "sale_price_includes_gst",
-    title: "Sale price includes GST",
-    help: "Meesho's sale figures are GST-inclusive, so the tax is the slice already inside the price. Turn off only if your sale amounts are pre-tax.",
+    title: "Sale prices include GST",
+    help: "Meesho's do: the tax is already inside the price. Turn off only if your sale amounts are before tax.",
   },
 ];
-
-function initialsOf(name) {
-  return (name || "?")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("");
-}
 
 export default function BusinessProfilePage() {
   const { user } = useAuth();
@@ -87,7 +76,6 @@ export default function BusinessProfilePage() {
   // Business profile — details plus the calculation switches.
   const [profile, setProfile] = useState(null);
   const [profileSaving, setProfileSaving] = useState(false);
-  const [profileMsg, setProfileMsg] = useState(null);
 
   // Cost settings — packaging outcomes and GST/exchange switches (per business).
   const [cost, setCost] = useState(null);
@@ -102,7 +90,6 @@ export default function BusinessProfilePage() {
 
   const saveCost = async (patch) => {
     setProfileSaving(true);
-    setProfileMsg(null);
     setCost((c) => ({ ...(c || {}), ...patch }));
     try {
       const res = await fetch(`${API}/cost-settings/`, {
@@ -112,14 +99,14 @@ export default function BusinessProfilePage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setProfileMsg({ type: "error", text: data?.error || "Could not save." });
+        toast(data?.error || "Couldn't save it.", "bad");
         loadCost();
         return;
       }
       setCost(data);
-      setProfileMsg({ type: "success", text: "Saved." });
+      toast("Saved.", "good");
     } catch {
-      setProfileMsg({ type: "error", text: "Network error while saving." });
+      toast("Couldn't save it. Check your connection.", "bad");
       loadCost();
     } finally {
       setProfileSaving(false);
@@ -130,7 +117,6 @@ export default function BusinessProfilePage() {
   // lets the owner force a fresh recompute.
   const [cacheInfo, setCacheInfo] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [cacheMsg, setCacheMsg] = useState(null);
   const loadCacheInfo = useCallback(async () => {
     if (!activeBusinessId) return;
     try {
@@ -142,7 +128,6 @@ export default function BusinessProfilePage() {
 
   const refreshData = async (scope) => {
     setRefreshing(true);
-    setCacheMsg(null);
     try {
       const res = await fetch(`${API}/cache/refresh/`, {
         method: "POST",
@@ -151,15 +136,15 @@ export default function BusinessProfilePage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setCacheMsg({ type: "error", text: data?.error || "Could not refresh." });
+        toast(data?.error || "Couldn't refresh it.", "bad");
         return;
       }
-      setCacheMsg({ type: "success", text: "Refreshed — reloading with fresh data…" });
+      toast("Refreshed. Reloading with fresh data.", "good");
       // Every screen fetched its numbers earlier; a reload makes all of them
       // ask again rather than leaving stale figures on the open page.
       setTimeout(() => window.location.reload(), 700);
     } catch {
-      setCacheMsg({ type: "error", text: "Network error while refreshing." });
+      toast("Couldn't refresh it. Check your connection.", "bad");
     } finally {
       setRefreshing(false);
     }
@@ -179,7 +164,6 @@ export default function BusinessProfilePage() {
 
   const saveProfile = async (patch) => {
     setProfileSaving(true);
-    setProfileMsg(null);
     const next = { ...(profile || {}), ...patch };
     setProfile(next);                       // optimistic, so a toggle feels instant
     try {
@@ -190,14 +174,14 @@ export default function BusinessProfilePage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setProfileMsg({ type: "error", text: data?.error || "Could not save. Only a super admin can edit a business." });
+        toast(data?.error || "Couldn't save it. Only a super admin can edit a business.", "bad");
         loadProfile();                      // roll back to what the server has
         return;
       }
       setProfile(data?.profile ?? next);
-      setProfileMsg({ type: "success", text: "Saved." });
+      toast("Saved.", "good");
     } catch {
-      setProfileMsg({ type: "error", text: "Network error while saving." });
+      toast("Couldn't save it. Check your connection.", "bad");
       loadProfile();
     } finally {
       setProfileSaving(false);
@@ -210,11 +194,11 @@ export default function BusinessProfilePage() {
     setError("");
     try {
       const res = await fetch(`/api/businesses/${activeBusinessId}/memberships/`);
-      if (!res.ok) throw new Error("Failed to load members");
+      if (!res.ok) throw new Error("Couldn't load the members.");
       const data = await res.json();
       setMembers(data);
     } catch (err) {
-      setError(err.message || "Failed to load members");
+      setError(err.message || "Couldn't load the members.");
     } finally {
       setLoading(false);
     }
@@ -237,267 +221,78 @@ export default function BusinessProfilePage() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.detail || body.error || "Failed to assign user");
+        throw new Error(body.detail || body.error || "Couldn't add that user.");
       }
       setUserId("");
       await loadMembers();
     } catch (err) {
-      setAssignError(err.message || "Failed to assign user");
+      setAssignError(err.message || "Couldn't add that user.");
     } finally {
       setAssigning(false);
     }
   };
 
-  if (!activeBusiness) {
-    return <Card>No active business selected.</Card>;
-  }
+  if (!activeBusiness) return <Card><EmptyState compact icon="business" title="No business chosen">Choose one at the top of the app.</EmptyState></Card>;
 
   const canEdit = user?.role === "super_admin";
-  const color = hashColor(activeBusiness.name);
+  const locked = !canEdit || profileSaving;
+  const charged = cost?.packaging_statuses || [];
 
   return (
-    <Stack gap={16}>
-      <Card style={{ display: "flex", alignItems: "center", gap: 16 }}>
-        <div
-          style={{
-            width: 56, height: 56, borderRadius: "50%", background: color,
-            display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: 20, fontWeight: 600, color: C.onBrand, flexShrink: 0,
-          }}
- >
-          {initialsOf(activeBusiness.name)}
-        </div>
-        <div>
-          <div style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>{activeBusiness.name}</div>
-          <div style={{ fontSize: 12, color: C.faint }}>
-            {activeBusiness.is_active ? "Active" : "Inactive"} · Business #{activeBusiness.id}
-          </div>
-        </div>
+    <Stack>
+      {!canEdit && <Alert tone="info">Only a super admin can change these settings.</Alert>}
+
+      <Card title={<>{activeBusiness.name} <Badge tone={activeBusiness.is_active ? "good" : "neutral"}>{activeBusiness.is_active ? "Active" : "Inactive"}</Badge></>} desc={`Business number ${activeBusiness.id}`}
+        actions={canEdit && <Button variant="primary" size="sm" onClick={() => saveProfile({})} loading={profileSaving}>Save details</Button>}>
+        <FieldGrid min={210}>
+          {PROFILE_FIELDS.map(({ key, label, type }) => {
+            const p = { disabled: !canEdit, value: profile?.[key] ?? "", onChange: (e) => setProfile((prev) => ({ ...(prev || {}), [key]: e.target.value })) };
+            return <Field key={key} label={label} style={type === "textarea" ? { gridColumn: "1 / -1" } : undefined}>{type === "textarea" ? <Textarea rows={3} {...p} /> : <Input {...p} />}</Field>;
+          })}
+        </FieldGrid>
       </Card>
 
-      {/* ── Calculation settings ───────────────────────────────────────── */}
-      <Card>
-        <SectionTitle>Profit calculation — all switches</SectionTitle>
-        {(() => {
-          const FlagRow = ({ checked, onChange, title, help, first }) => (
-            <label style={{
-              display: "flex", alignItems: "flex-start", gap: 12, cursor: canEdit ? "pointer" : "default",
-              padding: "12px 14px", borderRadius: R.md, marginTop: first ? 0 : 10,
-              border: `1px solid ${checked ? C.goodLine : C.line}`,
-              background: checked ? C.goodSoft : C.subtle,
-              opacity: canEdit ? 1 : 0.75,
-            }}>
-              <input
-                type="checkbox"
-                disabled={!canEdit || profileSaving}
-                checked={checked}
-                onChange={(e) => onChange(e.target.checked)}
-                style={{ width: 18, height: 18, marginTop: 2, cursor: canEdit ? "pointer" : "default", flexShrink: 0 }}
- />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>{title}</div>
-                <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>{help}</div>
-              </div>
-            </label>
-          );
-          return (
-            <>
-              <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: 8 }}>
-                Deductions from net profit
-              </div>
-              {PROFIT_FLAGS.map((f, i) => (
-                <FlagRow key={f.key} first={i === 0} title={f.title} help={f.help}
-                         checked={!!profile?.[f.key]} onChange={(v) => saveProfile({ [f.key]: v })} />
-              ))}
-              {cost && (
-                <>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, margin: "18px 0 8px" }}>
-                    Packaging & tax
-                  </div>
-                  <div style={{
-                    padding: "12px 14px", borderRadius: R.md, border: `1px solid ${C.line}`,
-                    background: C.subtle, opacity: canEdit ? 1 : 0.75,
-                  }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>Charge packaging on these order outcomes</div>
-                    <div style={{ fontSize: 12, color: C.muted, margin: "3px 0 10px" }}>
-                      A box is used the moment an order is packed. Tick the outcomes whose packaging cost counts against profit.
-                    </div>
-                    <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-                      {(cost.available_statuses || []).map(({ value, label }) => {
-                        const on = (cost.packaging_statuses || []).includes(value);
-                        return (
-                          <label key={value} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: C.ink, cursor: canEdit ? "pointer" : "default" }}>
-                            <input
-                              type="checkbox" checked={on} disabled={!canEdit || profileSaving}
-                              onChange={(e) => saveCost({
-                                packaging_statuses: e.target.checked
-                                  ? [...(cost.packaging_statuses || []), value]
-                                  : (cost.packaging_statuses || []).filter((x) => x !== value),
-                              })}
- />
-                            {label}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  {COST_FLAGS.map((f) => (
-                    <FlagRow key={f.key} title={f.title} help={f.help}
-                             checked={!!cost[f.key]} onChange={(v) => saveCost({ [f.key]: v })} />
-                  ))}
-                </>
-              )}
-            </>
-          );
-        })()}
-        {!canEdit && (
-          <div style={{ fontSize: 12, color: C.faint, marginTop: 8 }}>
-            Only a super admin can change these settings.
-          </div>
-        )}
-        {profileMsg && (
-          <div style={{
-            marginTop: 10, fontSize: 12, fontWeight: 500,
-            color: profileMsg.type === "success" ? C.good : C.bad,
-          }}>
-            {profileMsg.text}
-          </div>
-        )}
-      </Card>
-
-      {/* ── Data & cache ───────────────────────────────────────────────── */}
-      <Card>
-        <SectionTitle actions={(
-            <button
-              onClick={() => refreshData("business")}
-              disabled={refreshing}
-              style={{ ...btn("primary", "md"), opacity: refreshing ? 0.7 : 1 }}
- >
-              {refreshing ? "Refreshing…" : "🔄 Refresh data"}
-            </button>
-          )}>Data & speed</SectionTitle>
-        <div style={{ fontSize: 13, color: C.ink2, lineHeight: 1.7 }}>
-          To keep screens fast, answers are remembered until your data changes. They refresh
-          <b> automatically </b>after every upload, order update or edit, and expire on their own
-          after {cacheInfo ? Math.round(cacheInfo.ttl_seconds / 60) : 15} minutes. If a number ever looks out of date, press
-          <b> Refresh data </b>to recompute everything for this business now.
-        </div>
-        <div style={{ fontSize: 12, color: C.faint, marginTop: 8 }}>
-          {cacheInfo?.enabled === false
-            ? "Caching is switched off on this server."
-            : cacheInfo?.last_change
-              ? `Data last changed: ${new Date(cacheInfo.last_change * 1000).toLocaleString("en-IN")}`
-              : ""}
-        </div>
-        {user?.role === "super_admin" && (
-          <Button
-            onClick={async () => { if (await confirm("Refresh data for every business?")) refreshData("all"); }}
-            disabled={refreshing}
- size="sm" style={{ marginTop: 10 }}
- >
-            Refresh all businesses
-          </Button>
-        )}
-        {cacheMsg && (
-          <div style={{
-            marginTop: 10, fontSize: 12, fontWeight: 500,
-            color: cacheMsg.type === "success" ? C.good : C.bad,
-          }}>
-            {cacheMsg.text}
-          </div>
-        )}
-      </Card>
-
-      {/* ── Business details ───────────────────────────────────────────── */}
-      <Card>
-        <SectionTitle actions={canEdit ? (
-            <button
-              onClick={() => saveProfile({})}
-              disabled={profileSaving}
-              style={{ ...btn("primary", "md"), opacity: profileSaving ? 0.7 : 1 }}
- >
-              {profileSaving ? "Saving…" : "Save details"}
-            </button>
-          ) : undefined}>Business details</SectionTitle>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
-          {PROFILE_FIELDS.map(({ key, label, type }) => (
-            <div key={key} style={type === "textarea" ? { gridColumn: "1 / -1" } : undefined}>
-              <label className="ui-field__label">{label}</label>
-              {type === "textarea" ? (
-                <Textarea
- style={{ minHeight: 70, resize: "vertical" }}
-                  disabled={!canEdit}
-                  value={profile?.[key] ?? ""}
-                  onChange={(e) => setProfile((prev) => ({ ...(prev || {}), [key]: e.target.value }))}
- />
-              ) : (
-                <Input
-                  disabled={!canEdit}
-                  value={profile?.[key] ?? ""}
-                  onChange={(e) => setProfile((prev) => ({ ...(prev || {}), [key]: e.target.value }))}
- />
-              )}
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <Card>
-        <SectionTitle count={members.length}>Members</SectionTitle>
-        {loading ? (
-          <div style={{ color: C.faint, fontSize: 13 }}>Loading…</div>
-        ) : error ? (
-          <div style={{ color: C.bad, fontSize: 13 }}>{error}</div>
-        ) : (
-
-            <Table>
-              <thead>
-                <tr>
-                  <th>Username</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map((m) => (
-                  <tr key={m.id}>
-                    <td>{m.user.username}</td>
-                    <td>{m.user.email || "—"}</td>
-                    <td>{m.user.role}</td>
-                  </tr>
+      <Card title="How profit is worked out" desc="Every switch that changes this business's profit figures.">
+        {PROFIT_FLAGS.map((f) => <Setting key={f.key} title={f.title} desc={f.help} control={<Switch aria-label={f.title} disabled={locked} checked={!!profile?.[f.key]} onChange={(on) => saveProfile({ [f.key]: on })} />} />)}
+        {cost && (
+          <>
+            {COST_FLAGS.map((f) => <Setting key={f.key} title={f.title} desc={f.help} control={<Switch aria-label={f.title} disabled={locked} checked={!!cost[f.key]} onChange={(on) => saveCost({ [f.key]: on })} />} />)}
+            <Setting title="Orders whose packaging counts" desc="A box is used the moment an order is packed. Tick the outcomes whose packaging cost comes off profit.">
+              <div className="ui-actions" style={{ gap: "8px 18px" }}>
+                {(cost.available_statuses || []).map(({ value, label }) => (
+                  <Checkbox key={value} label={label} disabled={locked} checked={charged.includes(value)} onChange={(on) => saveCost({ packaging_statuses: on ? [...charged, value] : charged.filter((x) => x !== value) })} />
                 ))}
-                {members.length === 0 && (
-                  <tr>
-                    <td colSpan={3}>No members yet.</td>
-                  </tr>
-                )}
-              </tbody>
-            </Table>
-
+              </div>
+            </Setting>
+          </>
         )}
       </Card>
 
-      {user?.role === "super_admin" && (
-        <Card title="Assign user to this business">
-          <form onSubmit={handleAssign} style={{ display: "flex", alignItems: "flex-end", gap: 10 }}>
-            <Field label="User ID" style={{ maxWidth: 200 }}>
-              <Input
-                type="number"
-                min="1"
-                value={userId}
-                onChange={(e) => setUserId(e.target.value)}
-                required
- />
-            </Field>
-            <Button type="submit" disabled={assigning} variant="primary">
-              {assigning ? "Assigning…" : "Assign"}
-            </Button>
+      <Card title="Fresh figures" desc={`Answers are kept so screens open fast. They are worked out again after every upload or edit, and at the latest every ${cacheInfo ? Math.round(cacheInfo.ttl_seconds / 60) : 15} minutes. If a number looks out of date, refresh it here.`}
+        actions={(
+          <>
+            {canEdit && <Button size="sm" disabled={refreshing} onClick={async () => { if (await confirm({ title: "Refresh every business's figures?", action: "Refresh all" })) refreshData("all"); }}>Refresh all businesses</Button>}
+            <Button size="sm" icon="refresh" loading={refreshing} onClick={() => refreshData("business")}>Refresh</Button>
+          </>
+        )}>
+        {(cacheInfo?.enabled === false || cacheInfo?.last_change) && <p className="ui-small ui-muted">{cacheInfo.enabled === false ? "Keeping answers is switched off on this server." : `This business's data last changed ${new Date(cacheInfo.last_change * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.`}</p>}
+      </Card>
+
+      <Card pad={false} title={<>Members <Count>{members.length}</Count></>} desc="Who can open this business.">
+        {loading ? <Loading /> : error ? <div className="ui-card__body"><Alert tone="bad">{error}</Alert></div> : (
+          <Columns rows={members} rowKey={(m) => m.id} empty="No members yet." cols={[{ label: "Username", strong: true, render: (m) => m.user.username }, { label: "Email", render: (m) => m.user.email || "—" }, { label: "Role", render: (m) => words(m.user.role) }]} />
+        )}
+        {canEdit && (
+          <form className="ui-card__body" onSubmit={handleAssign}>
+            <SectionTitle small desc="Each user's number is listed in the Admin panel, under Users.">Add a user to this business</SectionTitle>
+            <div className="ui-actions" style={{ marginTop: 10 }}>
+              <Input type="number" min="1" value={userId} onChange={(e) => setUserId(e.target.value)} required aria-label="User number" placeholder="User number" style={{ width: 160 }} />
+              <Button type="submit" loading={assigning}>Add</Button>
+            </div>
+            {assignError && <Alert tone="bad" style={{ marginTop: 10 }}>{assignError}</Alert>}
           </form>
-          {assignError && (
-            <div style={{ marginTop: 10, fontSize: 12, color: C.bad }}>{assignError}</div>
-          )}
-        </Card>
-      )}
+        )}
+      </Card>
     </Stack>
   );
 }

@@ -186,7 +186,7 @@ export function SubmitToMeesho({ batchId, sscatId, categoryLabel, listings, canS
   const left = targets.filter((t) => t.connected && !sentTo.has(t.business_id));
 
   const submit = async (chosen, out = []) => {
-    if (!chosen.length || !confirmListing(chosen, listings, categoryLabel, out)) return;
+    if (!chosen.length || !(await confirmListing(chosen, listings, categoryLabel, out))) return;
     setBusy(true);
     setErr("");
     try {

@@ -66,7 +66,7 @@ const keyOf = (row) => `${isFk(row) ? "fk" : "m"}-${row.id}`;
 const rowUrl = (row) => (isFk(row) ? `${API}/returns/flipkart/${row.id}/` : `${API}/returns/${row.id}/`);
 const PLATFORM_KEY = "returns.platform";
 const isTransit = (row) => row.stage === "IN_TRANSIT";
-const fmtDay = (v) => (v ? new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : null);
+const fmtDay = (v) => (v ? new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null);
 
 // ── Hindi alongside English ───────────────────────────────────────────────────
 // Every step, question and button carries a Hindi line too, for staff who read

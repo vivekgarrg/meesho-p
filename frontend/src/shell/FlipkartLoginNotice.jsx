@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { Button, Icon, Input } from "../ui";
 import { Link } from "react-router-dom";
 import { API } from "../lib/apiBase";
-import { Button, Icon, Input } from "../ui";
 
 /**
  * On every page: each Flipkart Seller Hub login of this person's businesses that
@@ -43,7 +43,7 @@ export function FlipkartLoginNotice() {
     <div className="sh-login" role="alert">
       <button type="button" className="sh-login__head" aria-expanded={open} onClick={() => setChoice(!open)}>
         <Icon name="key" size={18} />
-        <span><b>Flipkart is logged out</b> — {d.accounts.map((a) => a.business_name).join(", ")}{waiting && !open ? (d.is_admin ? " · an OTP is waiting to be entered" : " · an OTP was sent") : ""}</span>
+        <span><b>Flipkart is logged out</b> for {d.accounts.map((a) => a.business_name).join(" and ")}{waiting && !open ? (d.is_admin ? ". An OTP is waiting to be entered." : ". An OTP was sent.") : ""}</span>
         <Icon name={open ? "up" : "down"} size={18} />
       </button>
       {open && d.accounts.map((a) => <Login key={a.business} a={a} admin={d.is_admin} reload={load} />)}
@@ -65,24 +65,24 @@ function Login({ a, admin, reload }) {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ business: a.business, ...body }),
       });
       const r = await res.json().catch(() => ({}));
-      if (!res.ok) setMsg({ bad: true, text: r.error || "That didn't work — try again." });
+      if (!res.ok) setMsg({ bad: true, text: r.error || "That didn't work. Try again." });
       else if (key === "otp") { setOtp(""); setMsg({ text: "Logged in to Flipkart again." }); }
-      else setMsg({ text: r.result === "logged_in" ? "Logged in again — no OTP was needed." : "A new OTP was sent to the phone." });
+      else setMsg({ text: r.result === "logged_in" ? "Logged in again. No OTP was needed." : "A new OTP was sent to the phone." });
       await reload();
-    } catch { setMsg({ bad: true, text: "Network error." }); }
+    } catch { setMsg({ bad: true, text: "Couldn't reach the server. Check your connection." }); }
     finally { setBusy(null); }
   };
 
   const text = waiting
     ? <>An OTP was sent to the phone ({a.username}) {since(a.otp_sent_at)}. Enter it to log in again.</>
     : refused
-      ? <>Flipkart refused the login — no OTP was sent{a.message ? `: ${a.message.replace(/^Flipkart refused the login( \(no OTP sent\))?:\s*/, "")}` : ""}.</>
-      : <>Flipkart ended the session {since(a.logged_out_at)}{a.message && /Couldn't log in again/.test(a.message) ? ` — ${a.message}` : " — sending a new OTP to the phone…"}</>;
+      ? <>Flipkart refused the login, so no OTP was sent{a.message ? `: ${a.message.replace(/^Flipkart refused the login( \(no OTP sent\))?:\s*/, "")}` : ""}.</>
+      : <>Flipkart ended the session {since(a.logged_out_at)}{a.message && /Couldn't log in again/.test(a.message) ? `. ${a.message}` : ". A new OTP is being sent to the phone."}</>;
 
   return (
     <div className="sh-login__row">
       <div>
-        <b>{a.business_name}</b> — {text} Nothing is read, accepted or printed for its Flipkart orders until then.
+        <b>{a.business_name}:</b> {text} Nothing is read, accepted or printed for its Flipkart orders until then.
         {waiting && a.next_otp_at && <span className="ui-muted"> If it isn't entered, a new OTP is sent by itself at {at(a.next_otp_at)}.</span>}
         {msg && <div className={msg.bad ? "ui-bad" : "ui-good"} style={{ fontWeight: 600 }}>{msg.text}</div>}
       </div>

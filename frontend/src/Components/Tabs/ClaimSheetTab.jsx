@@ -28,7 +28,7 @@ const VIEWS = [
   { key: "REOPENABLE", label: "Can reopen", stat: "reopenable" },
 ];
 
-const fmtDate = (v) => (v ? new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—");
+const fmtDate = (v) => (v ? new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
 
 export function ClaimSheetTab() {
   const { range, label: periodLabel } = useDateFilter();

@@ -1,14 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Alert, Badge, Button, C, Card, Field, Icon, Input, R, Row, SectionTitle, Select, Stack, Table, Td, Th, confirm, useIsMobile,
+  Alert, Badge, Button, Card, Checkbox, Columns, Count, EmptyState, Facts, Field, FieldGrid, Grid, Icon, Input, List, ListRow, Loading,
+  Modal, PageHeader, SearchInput, SectionTitle, Segmented, Select, Stack, Tabs, confirm, toast,
 } from "../../ui";
-import { btn } from "../../legacy";
 import { NAV_GROUPS, ALWAYS_VISIBLE_PATHS, ALL_PERMISSIONS } from "../../navConfig";
-
-// The rows an access rule can switch: one per permission — a group whose pages
-// share one (Meesho) shows a single row for all of them.
-const permissionRows = (group) => group.items.filter((i) => !i.access || i.accessLabel)
-  .map((i) => ({ ...i, path: i.access || i.path, label: i.accessLabel || i.label }));
 import { useAuth } from "../../contexts/AuthContext";
 import { useAccess } from "../../contexts/AccessContext";
 import {
@@ -18,29 +13,31 @@ import {
   getNavAccess, saveNavAccess,
 } from "../../lib/adminApi";
 
-// Format an ISO timestamp as a readable local date/time (or a dash when absent).
-function fmtDateTime(iso) {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("en-IN", {
-    day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
-  });
-}
+/*
+ * Admin panel (super admins only): the businesses and who works in them, the
+ * users, and which pages each of them can open.
+ */
 
-// Small labelled read-only attribute tile used in the user detail panel.
-function AttrTile({ label, children }) {
-  return (
-    <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md, padding: "8px 12px" }}>
-      <div style={{ fontSize: 11, fontWeight: 600, color: C.faint, marginBottom: 3 }}>{label}</div>
-      <div style={{ fontSize: 13, color: C.ink, fontWeight: 500 }}>{children}</div>
-    </div>
-  );
-}
+// The rows an access rule can switch: one per permission — a group whose pages
+// share one (Meesho) shows a single row for all of them.
+const permissionRows = (group) => group.items.filter((i) => !i.access || i.accessLabel)
+  .map((i) => ({ ...i, path: i.access || i.path, label: i.accessLabel || i.label }));
 
-// ── Expanded per-user details + management panel ────────────────────────────
-function UserDetailPanel({ user, businesses, onSaved, notify }) {
-  const isMobile = useIsMobile();
+const when = (iso) => {
+  const d = new Date(iso || "");
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+};
+const RoleBadge = ({ role }) => <Badge tone={role === "super_admin" ? "brand" : "neutral"}>{role === "super_admin" ? "Super admin" : "Business user"}</Badge>;
+
+/** Which businesses someone can open, as ticks. */
+const BusinessTicks = ({ businesses, selected, onToggle }) => (
+  <div className="ui-actions" style={{ gap: "8px 18px", maxHeight: 170, overflowY: "auto" }}>
+    {businesses.map((b) => <Checkbox key={b.id} label={b.name} checked={selected.has(b.id)} onChange={() => onToggle(b.id)} />)}
+  </div>
+);
+
+// ── One user: details, businesses and account ────────────────────────────────
+function UserDetail({ user, businesses, onSaved, children }) {
   const isAdmin = user.role === "super_admin";
   const [profile, setProfile] = useState({
     email: user.email || "", first_name: user.first_name || "", last_name: user.last_name || "",
@@ -74,9 +71,9 @@ function UserDetailPanel({ user, businesses, onSaved, notify }) {
     setSavingProfile(true);
     try {
       await updateUser(user.id, profile);
-      notify({ notice: "Profile updated." });
+      toast("Profile updated.", "good");
       onSaved();
-    } catch (e) { notify({ error: e.message }); }
+    } catch (e) { toast(e.message, "bad"); }
     finally { setSavingProfile(false); }
   };
 
@@ -84,104 +81,38 @@ function UserDetailPanel({ user, businesses, onSaved, notify }) {
     setSavingBiz(true);
     try {
       await updateUserBusinesses(user.id, [...bizSel]);
-      notify({ notice: "Businesses updated." });
+      toast("Businesses updated.", "good");
       onSaved();
-    } catch (e) { notify({ error: e.message }); }
+    } catch (e) { toast(e.message, "bad"); }
     finally { setSavingBiz(false); }
   };
 
 
+  const text = (key, label, type) => <Field label={label}><Input type={type} value={profile[key]} onChange={(e) => setProfile((p) => ({ ...p, [key]: e.target.value }))} /></Field>;
   return (
-    <div style={{ background: C.subtle, border: `1px solid ${C.line}`, borderRadius: R.md, padding: 16, margin: "4px 0 8px" }}>
-      {/* Attribute tiles */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 16 }}>
-        <AttrTile label="User ID">#{user.id}</AttrTile>
-        <AttrTile label="Role"><Badge tone={isAdmin ? "brand" : "info"}>{user.role}</Badge></AttrTile>
-        <AttrTile label="Status"><Badge tone={user.is_active !== false ? "good" : "bad"}>{user.is_active !== false ? "Active" : "Suspended"}</Badge></AttrTile>
-        <AttrTile label="Joined">{fmtDateTime(user.date_joined)}</AttrTile>
-        <AttrTile label="Last sign-in">{user.last_login ? fmtDateTime(user.last_login) : "Never"}</AttrTile>
-        <AttrTile label="Businesses">{isAdmin ? "All (admin)" : (user.business_ids || []).length}</AttrTile>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 16 }}>
-        {/* Editable profile */}
-        <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md, padding: 14 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>Profile</span>
-            <Button onClick={saveProfile} disabled={!profileDirty || savingProfile}
- variant="primary" size="sm">
-              {savingProfile ? "Saving…" : "Save profile"}
-            </Button>
-          </div>
-          <label className="ui-field__label">Email</label>
-          <Input style={{ marginBottom: 8 }} type="email" placeholder="email@example.com"
-            value={profile.email} onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))} />
-          <div style={{ display: "flex", gap: 8 }}>
-            <Field label="First name" style={{ flex: 1 }}>
-              <Input value={profile.first_name} onChange={(e) => setProfile((p) => ({ ...p, first_name: e.target.value }))} />
-            </Field>
-            <Field label="Last name" style={{ flex: 1 }}>
-              <Input value={profile.last_name} onChange={(e) => setProfile((p) => ({ ...p, last_name: e.target.value }))} />
-            </Field>
-          </div>
-        </div>
-
-        {/* Businesses management */}
-        <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.md, padding: 14 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>
-              Businesses {!isAdmin && bizSel.size > 0 && <span style={{ color: C.info }}>· {bizSel.size}</span>}
-            </span>
-            {!isAdmin && (
-              <Button onClick={saveBiz} disabled={!bizDirty || savingBiz}
- size="sm">
-                {savingBiz ? "Saving…" : "Save businesses"}
-              </Button>
-            )}
-          </div>
-          {isAdmin ? (
-            <p style={{ fontSize: 12, color: C.muted }}>Super admins can access <strong>every business</strong> — no assignment needed.</p>
-          ) : businesses.length === 0 ? (
-            <p style={{ fontSize: 12, color: C.faint }}>No businesses exist yet.</p>
-          ) : (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, maxHeight: 150, overflowY: "auto" }}>
-              {businesses.map((b) => {
-                const on = bizSel.has(b.id);
-                return (
-                  <label key={b.id} style={{
-                    display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer",
-                    fontSize: 12, fontWeight: 500, padding: "4px 10px", borderRadius: R.lg,
-                    border: `1px solid ${on ? C.info : C.line}`,
-                    background: on ? C.infoSoft : C.surface, color: on ? C.info : C.ink2,
-                  }}>
-                    <input type="checkbox" checked={on} onChange={() => toggleBiz(b.id)} />
-                    {b.name}
-                  </label>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+    <Stack gap={20}>
+      <Facts items={[["User number", user.id], ["Joined", when(user.date_joined)], ["Last sign-in", user.last_login ? when(user.last_login) : "Never"]]} />
+      <section>
+        <SectionTitle small actions={<Button size="sm" onClick={saveProfile} disabled={!profileDirty} loading={savingProfile}>Save details</Button>}>Details</SectionTitle>
+        <FieldGrid min={170} style={{ marginTop: 10 }}>{text("first_name", "First name")}{text("last_name", "Last name")}{text("email", "Email", "email")}</FieldGrid>
+      </section>
+      <section>
+        <SectionTitle small desc={isAdmin ? "Super admins open every business." : "The ones this user can open."}
+          actions={!isAdmin && <Button size="sm" onClick={saveBiz} disabled={!bizDirty} loading={savingBiz}>Save businesses</Button>}>Businesses</SectionTitle>
+        {!isAdmin && <div style={{ marginTop: 10 }}>{businesses.length ? <BusinessTicks businesses={businesses} selected={bizSel} onToggle={toggleBiz} /> : <p className="ui-small ui-muted">There are no businesses yet.</p>}</div>}
+      </section>
+      <section>
+        <SectionTitle small>Account</SectionTitle>
+        <div className="ui-actions" style={{ marginTop: 10 }}>{children}</div>
+      </section>
+    </Stack>
   );
 }
 
-function Banner({ error, notice }) {
-  if (!error && !notice) return null;
-  const isErr = !!error;
-  return (
-    <Alert tone={isErr ? "bad" : "good"} style={{ marginBottom: 14 }}>
-      {error || notice}
-    </Alert>
-  );
-}
-
-// ── Businesses section ────────────────────────────────────────────────────
-function BusinessesSection({ users, onChanged, notify }) {
-  const isMobile = useIsMobile();
+// ── Businesses ───────────────────────────────────────────────────────────────
+function BusinessesSection({ users, onChanged }) {
   const [businesses, setBusinesses] = useState([]);
-  const [newName, setNewName] = useState("");
+  const [naming, setNaming] = useState(null);     // { id, name }: a business being added (no id) or renamed
   const [selected, setSelected] = useState(null);
   const [members, setMembers] = useState([]);
   const [addUserId, setAddUserId] = useState("");
@@ -191,9 +122,9 @@ function BusinessesSection({ users, onChanged, notify }) {
     try {
       setBusinesses(await listBusinesses());
     } catch (e) {
-      notify({ error: e.message });
+      toast(e.message, "bad");
     }
-  }, [notify]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
 
@@ -203,168 +134,110 @@ function BusinessesSection({ users, onChanged, notify }) {
     try {
       setMembers(await listMembers(biz.id));
     } catch (e) {
-      notify({ error: e.message });
+      toast(e.message, "bad");
     }
-  }, [notify]);
+  }, []);
 
-  const handleCreate = async (e) => {
+  const saveName = async (e) => {
     e.preventDefault();
-    if (!newName.trim()) return;
+    const name = naming.name.trim();
+    if (!name) return;
     setBusy(true);
     try {
-      await createBusiness(newName.trim());
-      setNewName("");
-      notify({ notice: "Business created." });
+      if (naming.id) await updateBusiness(naming.id, { name });
+      else await createBusiness(name);
+      toast(naming.id ? "Business renamed." : "Business added.", "good");
+      setNaming(null);
       await load();
       onChanged();
-    } catch (e) { notify({ error: e.message }); }
+    } catch (e) { toast(e.message, "bad"); }
     finally { setBusy(false); }
-  };
-
-  const handleRename = async (biz) => {
-    const name = window.prompt("Rename business", biz.name);
-    if (!name || name.trim() === biz.name) return;
-    try {
-      await updateBusiness(biz.id, { name: name.trim() });
-      notify({ notice: "Business renamed." });
-      await load();
-      onChanged();
-    } catch (e) { notify({ error: e.message }); }
   };
 
   const handleToggleActive = async (biz) => {
     try {
       await updateBusiness(biz.id, { is_active: !biz.is_active });
-      notify({ notice: `Business ${biz.is_active ? "deactivated" : "activated"}.` });
+      toast(`Business ${biz.is_active ? "deactivated" : "activated"}.`, "good");
       await load();
       onChanged();
-    } catch (e) { notify({ error: e.message }); }
+    } catch (e) { toast(e.message, "bad"); }
   };
 
   const handleAddMember = async () => {
     if (!addUserId) return;
     try {
       await addMember(selected.id, Number(addUserId));
-      notify({ notice: "Member added." });
+      toast("Member added.", "good");
       await loadMembers(selected);
       onChanged();
-    } catch (e) { notify({ error: e.message }); }
+    } catch (e) { toast(e.message, "bad"); }
   };
 
   const handleRemoveMember = async (m) => {
-    if (!(await confirm(`Remove ${m.user.username} from ${selected.name}?`))) return;
+    if (!(await confirm({ title: `Remove ${m.user.username} from ${selected.name}?`, action: "Remove", danger: true }))) return;
     try {
       await removeMember(selected.id, m.id);
-      notify({ notice: "Member removed." });
+      toast("Member removed.", "good");
       await loadMembers(selected);
       onChanged();
-    } catch (e) { notify({ error: e.message }); }
+    } catch (e) { toast(e.message, "bad"); }
   };
 
   const memberUserIds = new Set(members.map((m) => m.user.id));
   const assignable = users.filter((u) => !memberUserIds.has(u.id));
 
   return (
-    <div style={{
-      display: "grid",
-      gridTemplateColumns: isMobile ? "1fr" : selected ? "1fr 1fr" : "1fr",
-      gap: 20,
-    }}>
-      {/* minWidth: 0 — without it a grid item sizes to its content's
-          min-content width, so the table inside widens the whole page
-          instead of scrolling within its own wrapper. */}
-      <Card style={{ minWidth: 0 }}>
-        <SectionTitle count={businesses.length}>Businesses</SectionTitle>
-        <form onSubmit={handleCreate} style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-          <Input style={{ flex: 1 }} placeholder="New business name"
-            value={newName} onChange={(e) => setNewName(e.target.value)} />
-          <Button icon="add" type="submit" disabled={busy} variant="primary">Add</Button>
-        </form>
-
-          <Table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Status</th>
-                <Th num>Actions</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {businesses.map((b) => (
-                <tr key={b.id}
- style={{ background: selected?.id === b.id ? C.brandSoft : C.surface, cursor: "pointer" }}
-                  onClick={() => loadMembers(b)}>
-                  <td><strong>{b.name}</strong></td>
-                  <td>
-                    <Badge tone={b.is_active ? "good" : "neutral"}>{b.is_active ? "Active" : "Inactive"}</Badge>
-                  </td>
-                  <Td num>
-                    <Button onClick={(e) => { e.stopPropagation(); handleRename(b); }} size="sm" style={{ marginRight: 6 }}>Rename</Button>
-                    <Button onClick={(e) => { e.stopPropagation(); handleToggleActive(b); }} variant={b.is_active ? "danger" : "primary"} size="sm">
-                      {b.is_active ? "Deactivate" : "Activate"}
-                    </Button>
-                  </Td>
-                </tr>
-              ))}
-              {businesses.length === 0 && (
-                <tr><Td colSpan={3} muted style={{ textAlign: "center" }}>No businesses yet</Td></tr>
-              )}
-            </tbody>
-          </Table>
-
+    <>
+      <Card pad={false} title={<>Businesses <Count>{businesses.length}</Count></>} desc="Choose one to see who works in it."
+        actions={<Button size="sm" variant="primary" icon="add" onClick={() => setNaming({ name: "" })}>Add business</Button>}>
+        <Columns rows={businesses} rowKey={(b) => b.id} onRow={loadMembers} minWidth={520} empty="No businesses yet." cols={[
+          { label: "Name", strong: true, render: (b) => b.name },
+          { label: "Status", render: (b) => <Badge tone={b.is_active ? "good" : "neutral"}>{b.is_active ? "Active" : "Inactive"}</Badge> },
+          { label: "", num: true, render: (b) => (
+            <span className="ui-actions ui-actions--end" style={{ flexWrap: "nowrap" }} onClick={(e) => e.stopPropagation()}>
+              <Button size="sm" icon="group" onClick={() => loadMembers(b)}>Members</Button>
+              <Button size="sm" onClick={() => setNaming({ id: b.id, name: b.name })}>Rename</Button>
+              <Button size="sm" variant={b.is_active ? "danger" : "secondary"} onClick={() => handleToggleActive(b)}>{b.is_active ? "Deactivate" : "Activate"}</Button>
+            </span>
+          ) },
+        ]} />
       </Card>
 
-      {selected && (
-        <Card>
-          <SectionTitle count={members.length} actions={<button onClick={() => setSelected(null)} style={btn("ghost", "sm")}>Close</button>}>{`Members · ${selected.name}`}</SectionTitle>
-          <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-            <Select style={{ flex: 1 }} value={addUserId} onChange={(e) => setAddUserId(e.target.value)}>
-              <option value="">Select user to add…</option>
-              {assignable.map((u) => (
-                <option key={u.id} value={u.id}>{u.username} ({u.role === "super_admin" ? "admin" : "user"})</option>
-              ))}
+      <Modal open={!!naming} size="sm" busy={busy} onClose={() => setNaming(null)} title={naming?.id ? "Rename business" : "Add a business"}
+        footer={<><Button onClick={() => setNaming(null)} disabled={busy}>Cancel</Button><Button type="submit" form="business-name" variant="primary" loading={busy} disabled={!naming?.name.trim()}>{naming?.id ? "Rename" : "Add"}</Button></>}>
+        <form id="business-name" onSubmit={saveName}><Field label="Name" required><Input autoFocus required value={naming?.name || ""} onChange={(e) => setNaming({ ...naming, name: e.target.value })} /></Field></form>
+      </Modal>
+
+      <Modal open={!!selected} onClose={() => setSelected(null)} title={`Who works in ${selected?.name}`} desc="Super admins open every business, whether they are listed here or not.">
+        <Stack gap={14}>
+          <div className="ui-actions" style={{ flexWrap: "nowrap" }}>
+            <Select aria-label="User to add" style={{ flex: 1 }} value={addUserId} onChange={(e) => setAddUserId(e.target.value)}>
+              <option value="">Choose a user to add</option>
+              {assignable.map((u) => <option key={u.id} value={u.id}>{u.username}{u.role === "super_admin" ? " (super admin)" : ""}</option>)}
             </Select>
-            <Button onClick={handleAddMember} disabled={!addUserId} >Add member</Button>
+            <Button onClick={handleAddMember} disabled={!addUserId}>Add</Button>
           </div>
-          <Table>
-            <thead>
-              <tr>
-                <th>User</th>
-                <th>Role</th>
-                <Th num></Th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((m) => (
-                <tr key={m.id}>
-                  <td>{m.user.username}</td>
-                  <td><Badge tone={m.user.role === "super_admin" ? "brand" : "info"}>{m.user.role}</Badge></td>
-                  <Td num>
-                    <Button onClick={() => handleRemoveMember(m)} variant="danger" size="sm">Remove</Button>
-                  </Td>
-                </tr>
-              ))}
-              {members.length === 0 && (
-                <tr><Td colSpan={3} muted style={{ textAlign: "center" }}>No members</Td></tr>
-              )}
-            </tbody>
-          </Table>
-          <p style={{ fontSize: 11, color: C.faint, marginTop: 10 }}>
-            Super admins can access every business regardless of membership.
-          </p>
-        </Card>
-      )}
-    </div>
+          <div className="ui-frame">
+            <Columns rows={members} rowKey={(m) => m.id} empty="Nobody has been added yet." cols={[
+              { label: "User", strong: true, render: (m) => m.user.username }, { label: "Role", render: (m) => <RoleBadge role={m.user.role} /> },
+              { label: "", num: true, render: (m) => <Button size="sm" variant="danger" onClick={() => handleRemoveMember(m)}>Remove</Button> },
+            ]} />
+          </div>
+        </Stack>
+      </Modal>
+    </>
   );
 }
 
-// ── Users section ─────────────────────────────────────────────────────────
-function UsersSection({ businesses, onChanged, notify, currentUserId }) {
+// ── Users ────────────────────────────────────────────────────────────────────
+function UsersSection({ businesses, onChanged, currentUserId }) {
   const [users, setUsers] = useState([]);
   const [form, setForm] = useState({ username: "", password: "", role: "business_user" });
   const [assignBiz, setAssignBiz] = useState(new Set()); // business ids to grant on create
   const [busy, setBusy] = useState(false);
-  const [expandedId, setExpandedId] = useState(null); // user row expanded into detail panel
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState(null);     // the user open in the dialog
+  const [reset, setReset] = useState(null);       // { user, password } while a new password is typed
 
   const toggleAssignBiz = (id) => {
     setAssignBiz((prev) => {
@@ -382,8 +255,8 @@ function UsersSection({ businesses, onChanged, notify, currentUserId }) {
 
   const load = useCallback(async () => {
     try { setUsers(await listUsers()); }
-    catch (e) { notify({ error: e.message }); }
-  }, [notify]);
+    catch (e) { toast(e.message, "bad"); }
+  }, []);
 
   useEffect(() => { load(); }, [load]);
 
@@ -400,172 +273,113 @@ function UsersSection({ businesses, onChanged, notify, currentUserId }) {
       await createUser(payload);
       setForm({ username: "", password: "", role: "business_user" });
       setAssignBiz(new Set());
-      notify({ notice: "User created." });
+      toast("User added.", "good");
+      setAdding(false);
       await load();
       onChanged();
-    } catch (e) { notify({ error: e.message }); }
+    } catch (e) { toast(e.message, "bad"); }
     finally { setBusy(false); }
   };
 
-  const handleResetPassword = async (u) => {
-    const pw = window.prompt(`New password for ${u.username} (min 4 chars)`);
-    if (!pw) return;
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
     try {
-      await updateUser(u.id, { password: pw });
-      notify({ notice: `Password reset for ${u.username}.` });
-    } catch (e) { notify({ error: e.message }); }
+      await updateUser(reset.user.id, { password: reset.password });
+      toast(`Password changed for ${reset.user.username}.`, "good");
+      setReset(null);
+    } catch (e) { toast(e.message, "bad"); }
   };
 
   const handleToggleRole = async (u) => {
     const newRole = u.role === "super_admin" ? "business_user" : "super_admin";
-    if (!(await confirm(`Change ${u.username}'s role to ${newRole}?`))) return;
+    if (!(await confirm(newRole === "super_admin"
+      ? { title: `Make ${u.username} a super admin?`, body: "They will be able to open every business and every page, and manage users.", action: "Make admin" }
+      : { title: `Make ${u.username} a business user?`, body: "They will only open the businesses they are added to.", action: "Make business user" }))) return;
     try {
       await updateUser(u.id, { role: newRole });
-      notify({ notice: "Role updated." });
+      toast("Role updated.", "good");
       await load();
       onChanged();
-    } catch (e) { notify({ error: e.message }); }
+    } catch (e) { toast(e.message, "bad"); }
   };
 
   const handleDelete = async (u) => {
-    if (!(await confirm(`Delete user ${u.username}? This cannot be undone.`))) return;
+    if (!(await confirm({ title: `Delete ${u.username}?`, body: "This can't be undone. To keep them out for now, suspend them instead.", action: "Delete", danger: true }))) return;
     try {
       await deleteUser(u.id);
-      notify({ notice: "User deleted." });
+      toast("User deleted.", "good");
+      setOpenId(null);
       await load();
       onChanged();
-    } catch (e) { notify({ error: e.message }); }
+    } catch (e) { toast(e.message, "bad"); }
   };
 
   const handleToggleActive = async (u) => {
     const suspend = u.is_active !== false;
-    const verb = suspend ? "Suspend" : "Reactivate";
-    if (suspend && !(await confirm(
-      `Suspend ${u.username}? They will be signed out immediately and cannot log in until reactivated.`
-    ))) return;
+    if (suspend && !(await confirm({ title: `Suspend ${u.username}?`, body: "They are signed out at once, and can't log in until you activate them again.", action: "Suspend", danger: true }))) return;
     try {
       await updateUser(u.id, { is_active: !suspend });
-      notify({ notice: `${u.username} ${suspend ? "suspended" : "reactivated"}.` });
+      toast(`${u.username} ${suspend ? "suspended" : "reactivated"}.`, "good");
       await load();
       onChanged();
-    } catch (e) { notify({ error: e.message }); }
+    } catch (e) { toast(e.message, "bad"); }
   };
 
+  const open = users.find((u) => u.id === openId);
+  const active = (u) => u.is_active !== false;
+  const isSelf = open?.id === currentUserId;
   return (
-    <Card>
-      <SectionTitle count={users.length}>Users</SectionTitle>
-      <form onSubmit={handleCreate} style={{ marginBottom: 16 }}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Input style={{ flex: "1 1 160px" }} placeholder="Username"
-            value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))} />
-          <Input style={{ flex: "1 1 160px" }} type="password" placeholder="Password"
-            value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
-          <Select style={{ flex: "0 0 160px" }} value={form.role}
-            onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
-            <option value="business_user">Business user</option>
-            <option value="super_admin">Super admin</option>
-          </Select>
-          <Button icon="add" type="submit" disabled={busy} variant="primary">Create user</Button>
-        </div>
+    <>
+      <Card pad={false} title={<>Users <Count>{users.length}</Count></>} desc="Everyone who can sign in."
+        actions={<Button size="sm" variant="primary" icon="add" onClick={() => setAdding(true)}>Add user</Button>}>
+        <Columns rows={users} rowKey={(u) => u.id} onRow={(u) => setOpenId(u.id)} minWidth={760} empty="No users yet." cols={[
+          { label: "Number", num: true, muted: true, width: 80, render: (u) => u.id },
+          { label: "Username", render: (u) => <><b>{u.username}</b>{u.id === currentUserId && <span className="ui-muted"> (you)</span>}{u.email && <div className="ui-small ui-muted">{u.email}</div>}</> },
+          { label: "Role", nowrap: true, render: (u) => <RoleBadge role={u.role} /> },
+          { label: "Status", nowrap: true, render: (u) => <Badge tone={active(u) ? "good" : "bad"}>{active(u) ? "Active" : "Suspended"}</Badge> },
+          { label: "Businesses", render: (u) => (u.role === "super_admin" ? "All" : (u.business_ids || []).map((id) => bizName[id] || `Number ${id}`).join(", ") || "None") },
+          { label: "", num: true, render: (u) => <Button size="sm" onClick={(e) => { e.stopPropagation(); setOpenId(u.id); }}>Manage</Button> },
+        ]} />
+      </Card>
 
-        {/* Assign businesses at creation (business users only — admins see all). */}
-        {form.role === "business_user" && (
-          <div style={{ marginTop: 10, border: `1px solid ${C.line}`, borderRadius: R.md, padding: "10px 12px", background: C.subtle }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: C.ink2, marginBottom: 8 }}>
-              Assign businesses to manage {assignBiz.size > 0 && <span style={{ color: C.info }}>· {assignBiz.size} selected</span>}
-            </div>
-            {businesses.length === 0 ? (
-              <span style={{ fontSize: 12, color: C.faint }}>No businesses yet — create one first, or assign later.</span>
-            ) : (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {businesses.map((b) => {
-                  const on = assignBiz.has(b.id);
-                  return (
-                    <label key={b.id} style={{
-                      display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer",
-                      fontSize: 12, fontWeight: 500, padding: "4px 10px", borderRadius: R.lg,
-                      border: `1px solid ${on ? C.info : C.line}`,
-                      background: on ? C.infoSoft : C.surface, color: on ? C.info : C.ink2,
-                    }}>
-                      <input type="checkbox" checked={on} onChange={() => toggleAssignBiz(b.id)} />
-                      {b.name}
-                    </label>
-                  );
-                })}
-              </div>
+      <Modal open={adding} busy={busy} onClose={() => setAdding(false)} title="Add a user"
+        footer={<><Button onClick={() => setAdding(false)} disabled={busy}>Cancel</Button><Button type="submit" form="user-add" variant="primary" loading={busy} disabled={!form.username.trim() || !form.password}>Add user</Button></>}>
+        <form id="user-add" onSubmit={handleCreate} autoComplete="off">
+          <Stack gap={14}>
+            <FieldGrid min={200}>
+              <Field label="Username" required><Input autoFocus autoComplete="off" value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))} /></Field>
+              <Field label="Password" required hint="At least 4 characters."><Input type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} /></Field>
+            </FieldGrid>
+            <Field label="Role" hint={form.role === "super_admin" ? "Opens every business and every page, and manages users." : "Opens only the businesses ticked below, and the pages allowed under Access."}>
+              <Select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}><option value="business_user">Business user</option><option value="super_admin">Super admin</option></Select>
+            </Field>
+            {form.role === "business_user" && (
+              <section>
+                <SectionTitle small desc={businesses.length ? undefined : "There are none yet. Add one first, or choose later."}>Businesses</SectionTitle>
+                <div style={{ marginTop: 8 }}><BusinessTicks businesses={businesses} selected={assignBiz} onToggle={toggleAssignBiz} /></div>
+              </section>
             )}
-          </div>
+          </Stack>
+        </form>
+      </Modal>
+
+      <Modal open={!!open} size="lg" onClose={() => setOpenId(null)} title={open && <>{open.username} <RoleBadge role={open.role} /> {!active(open) && <Badge tone="bad">Suspended</Badge>}</>}>
+        {open && (
+          <UserDetail user={open} businesses={businesses} onSaved={async () => { await load(); onChanged(); }}>
+            <Button size="sm" icon="key" onClick={() => setReset({ user: open, password: "" })}>Change password</Button>
+            <Button size="sm" onClick={() => handleToggleRole(open)}>{open.role === "super_admin" ? "Make business user" : "Make super admin"}</Button>
+            <Button size="sm" onClick={() => handleToggleActive(open)} disabled={isSelf}>{active(open) ? "Suspend" : "Activate"}</Button>
+            <Button size="sm" variant="danger" onClick={() => handleDelete(open)} disabled={isSelf}>Delete</Button>
+            {isSelf && <span className="ui-small ui-muted">You can't suspend or delete your own account.</span>}
+          </UserDetail>
         )}
-      </form>
+      </Modal>
 
-        <Table>
-          <thead>
-            <tr>
-              <th>Username</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Businesses</th>
-              <Th num>Actions</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => {
-              const active = u.is_active !== false;
-              const isSelf = u.id === currentUserId;
-              const expanded = expandedId === u.id;
-              return (
-              <React.Fragment key={u.id}>
-              <tr style={{ opacity: active ? 1 : 0.6, background: expanded ? C.brandSoft : undefined }}>
-                <td>
-                  <button onClick={() => setExpandedId(expanded ? null : u.id)}
-                    style={{ background: "none", border: "none", cursor: "pointer", color: C.faint, fontSize: 11, marginRight: 6, padding: 0 }}
-                    title={expanded ? "Collapse" : "Show details"}>{<Icon name={expanded ? "down" : "right"} size={16} />}</button>
-                  <strong>{u.username}</strong>
-                  {isSelf && <span style={{ marginLeft: 6, fontSize: 11, color: C.faint }}>(you)</span>}
-                </td>
-                <td><Badge tone={u.role === "super_admin" ? "brand" : "info"}>{u.role}</Badge></td>
-                <td><Badge tone={active ? "good" : "bad"}>{active ? "Active" : "Suspended"}</Badge></td>
-                <td>
-                  {u.role === "super_admin"
-                    ? <span style={{ fontSize: 12, color: C.faint }}>all</span>
-                    : (u.business_ids || []).length
-                      ? (u.business_ids || []).map((id) => <span key={id} style={{ marginRight: 4 }}><Badge>{bizName[id] || `#${id}`}</Badge></span>)
-                      : <span style={{ fontSize: 12, color: C.faint }}>—</span>}
-                </td>
-                <Td num>
-                  <Button onClick={() => setExpandedId(expanded ? null : u.id)}
- variant={expanded ? "secondary" : "secondary"} size="sm" style={{ marginRight: 6 }}>
-                    {expanded ? "Close" : "Manage"}
-                  </Button>
-                  <Button onClick={() => handleResetPassword(u)} size="sm" style={{ marginRight: 6 }}>Reset PW</Button>
-                  <Button onClick={() => handleToggleRole(u)} size="sm" style={{ marginRight: 6 }}>
-                    {u.role === "super_admin" ? "Make user" : "Make admin"}
-                  </Button>
-                  <Button onClick={() => handleToggleActive(u)} disabled={isSelf}
- variant={active ? "secondary" : "primary"} size="sm" style={{ marginRight: 6 }}
-                    title={isSelf ? "You cannot suspend your own account" : undefined}>
-                    {active ? "Suspend" : "Activate"}
-                  </Button>
-                  <Button onClick={() => handleDelete(u)} disabled={isSelf}
- variant="danger" size="sm">Delete</Button>
-                </Td>
-              </tr>
-              {expanded && (
-                <tr>
-                  <td colSpan={5}>
-                    <UserDetailPanel user={u} businesses={businesses}
-                      notify={notify}
-                      onSaved={async () => { await load(); onChanged(); }} />
-                  </td>
-                </tr>
-              )}
-              </React.Fragment>
-              );
-            })}
-          </tbody>
-        </Table>
-
-    </Card>
+      <Modal open={!!reset} size="sm" onClose={() => setReset(null)} title={`New password for ${reset?.user.username}`}
+        footer={<><Button onClick={() => setReset(null)}>Cancel</Button><Button type="submit" form="user-password" variant="primary" disabled={!reset?.password}>Change password</Button></>}>
+        <form id="user-password" onSubmit={handleResetPassword}><Field label="New password" required hint="At least 4 characters."><Input autoFocus type="password" autoComplete="new-password" value={reset?.password || ""} onChange={(e) => setReset({ ...reset, password: e.target.value })} /></Field></form>
+      </Modal>
+    </>
   );
 }
 
@@ -575,9 +389,9 @@ function UsersSection({ businesses, onChanged, notify, currentUserId }) {
 // areas" — an empty selection clears the rule and falls back to the next level.
 
 const SCOPES = [
-  { id: "global",   label: "Everyone",   hint: "The default for every user in every business." },
+  { id: "global",   label: "Everyone",   hint: "The rule for every user in every business, unless they have their own." },
   { id: "business", label: "Businesses", hint: "Applies to everyone working in that business." },
-  { id: "user",     label: "Users",      hint: "Applies to one person, wherever they log in." },
+  { id: "user",     label: "Users",      hint: "Applies to one person, in every business." },
 ];
 
 const ALL_NAV_PATHS = ALL_PERMISSIONS;
@@ -586,50 +400,12 @@ const ALL_NAV_PATHS = ALL_PERMISSIONS;
 const PRESETS = [
   { label: "Everything", paths: () => ALL_NAV_PATHS },
   { label: "Labels only", paths: () => ["/labels"] },
-  { label: "Labels + packing", paths: () => ["/labels", "/inventory-labels"] },
+  { label: "Labels and packing", paths: () => ["/labels", "/inventory-labels"] },
   { label: "Analytics only", paths: () => ["/", "/sku-analysis", "/daily-profit", "/return-analysis"] },
   { label: "Uploads only", paths: () => ["/upload"] },
 ];
 
-/** A row in the Businesses / Users picker. */
-function TargetRow({ label, sub, configured, count, active, onClick }) {
-  return (
-    <button
-      onClick={onClick}
-      style={{
-        display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left",
-        padding: "9px 11px", borderRadius: R.md, cursor: "pointer", minWidth: 0,
-        border: `1px solid ${active ? C.brand : C.line}`,
-        background: active ? C.brandSoft : C.surface,
-        marginBottom: 6,
-      }}
- >
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{
-          display: "block", fontSize: 13, fontWeight: 600,
-          color: active ? C.brand : C.ink,
-          overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-        }}>
-          {label}
-        </span>
-        {sub && (
-          <span style={{
-            display: "block", fontSize: 11, color: C.faint, marginTop: 1,
-            overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-          }}>
-            {sub}
-          </span>
-        )}
-      </span>
-      {configured
-        ? <Badge color="orange">{count} areas</Badge>
-        : <span style={{ fontSize: 11, color: C.faint, fontWeight: 600, flexShrink: 0 }}>INHERITS</span>}
-    </button>
-  );
-}
-
-function AccessSection({ notify }) {
-  const isMobile = useIsMobile();
+function AccessSection() {
   const { refreshAccess } = useAccess();
 
   const [data, setData] = useState(null);
@@ -644,9 +420,9 @@ function AccessSection({ notify }) {
     try {
       setData(await getNavAccess());
     } catch (e) {
-      notify({ error: e.message });
+      toast(e.message, "bad");
     }
-  }, [notify]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
 
@@ -701,9 +477,9 @@ function AccessSection({ notify }) {
       // reflects the change immediately instead of after a reload.
       await refreshAccess();
       setDirty(false);
-      notify({ notice: paths.length ? "Access updated." : "Rule cleared — this scope now inherits." });
+      toast(paths.length ? "Access saved." : "Rule cleared.", "good");
     } catch (e) {
-      notify({ error: e.message });
+      toast(e.message, "bad");
     } finally {
       setBusy(false);
     }
@@ -725,263 +501,89 @@ function AccessSection({ notify }) {
     return list.filter((t) => (t.name || t.username || "").toLowerCase().includes(q));
   }, [data, scope, query]);
 
-  if (!data) {
-    return <Card style={{ fontSize: 13, color: C.muted }}>Loading access rules…</Card>;
-  }
+  if (!data) return <Card><Loading /></Card>;
 
-  const restrictedBusinesses = data.businesses.filter((b) => b.configured).length;
-  const restrictedUsers = data.users.filter((u) => u.configured).length;
+  const pick = (id) => { setScope(id); setTargetId(null); setQuery(""); };
+  const ruleCount = { business: data.businesses.filter((b) => b.configured).length, user: data.users.filter((u) => u.configured).length };
+  const about = (t) => (scope !== "user" ? null
+    : t.role === "super_admin" ? "Super admin, never restricted" : (t.businesses || []).map((b) => b.name).join(", ") || "No business");
+  const clear = async () => {
+    if (await confirm({ title: "Clear this rule?", body: scope === "global" ? "Everyone opens every page again." : `${targetLabel} goes back to following ${scope === "user" ? "their business's rule, or the one for everyone" : "the rule for everyone"}.`, action: "Clear rule" })) save([]);
+  };
 
-  return (
-    <Stack gap={16}>
-
-      {/* Scope picker + what's configured right now */}
-      <Card>
-        <SectionTitle count={data.global.configured ? "custom default" : "open by default"}>Access Control</SectionTitle>
-        <p style={{ fontSize: 12, color: C.muted, marginBottom: 14, lineHeight: 1.6 }}>
-          Choose which areas of the app each business and each user can reach.
-          The most specific rule wins: <strong>a user's own rule</strong> beats
-          <strong> their business's rule</strong>, which beats
-          <strong> the default for everyone</strong>. Hidden areas are blocked on the
-          server too, not just removed from the sidebar.
-        </p>
-
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {SCOPES.map((sc) => {
-            const active = scope === sc.id;
-            const badge =
-              sc.id === "business" ? restrictedBusinesses
-                : sc.id === "user" ? restrictedUsers
-                  : null;
+  const areas = targetIsSuperAdmin ? (
+    <Card><EmptyState icon="shield" title={`${targetLabel} is a super admin`}>Super admins manage these rules, so they are never restricted. To restrict this person, make them a business user under Users first.</EmptyState></Card>
+  ) : needsTarget ? (
+    <Card><EmptyState icon="lock" title={scope === "business" ? "Choose a business" : "Choose a user"}>Then tick the pages {scope === "business" ? "its people" : "they"} can open.</EmptyState></Card>
+  ) : (
+    <Card title={<>{targetLabel} <Count>{selected.size} of {ALL_NAV_PATHS.length}</Count></>}
+      desc={currentRule?.configured ? "Has its own rule. Only the ticked pages can be opened." : scope === "global" ? "No rule yet, so everyone opens every page." : scope === "business" ? "No rule of its own. It follows the one for everyone." : "No rule of their own. They follow their business, then the one for everyone."}
+      actions={(
+        <>
+          {currentRule?.configured && <Button size="sm" onClick={clear} disabled={busy}>Clear rule</Button>}
+          <Button size="sm" variant="primary" onClick={() => save([...selected])} disabled={!dirty} loading={busy}>Save</Button>
+        </>
+      )}>
+      <Stack gap={16}>
+        <div className="ui-actions">
+          <span className="ui-small ui-muted">Tick</span>
+          {PRESETS.map((p) => <Button key={p.label} size="sm" onClick={() => apply(p.paths())}>{p.label}</Button>)}
+          <Button size="sm" onClick={() => apply([])}>Nothing</Button>
+        </div>
+        {dirty && selected.size === 0 && <Alert tone="info">Saving with nothing ticked clears the rule. It doesn't hide every page.</Alert>}
+        <Grid min={230} gap={24}>
+          {NAV_GROUPS.map((group) => {
+            const rows = permissionRows(group);
+            const allOn = rows.every((i) => selected.has(i.path));
             return (
-              <Button
-                key={sc.id}
-                onClick={() => { setScope(sc.id); setTargetId(null); setQuery(""); }}
-                title={sc.hint}
- variant={active ? "primary" : "secondary"}
- >
-                {sc.label}
-                {badge ? (
-                  <span style={{
-                    fontSize: 11, fontWeight: 600, padding: "1px 6px", borderRadius: R.full,
-                    background: active ? "rgba(255,255,255,0.25)" : C.brandSoft,
-                    color: active ? C.onBrand : C.brand,
-                  }}>
-                    {badge} restricted
-                  </span>
-                ) : null}
-              </Button>
+              <section key={group.label}>
+                <SectionTitle small actions={<Button size="sm" variant="quiet" onClick={() => toggleGroup(group)} aria-label={`${allOn ? "Untick" : "Tick"} all of ${group.label}`}>{allOn ? "Untick all" : "Tick all"}</Button>}>{group.label}</SectionTitle>
+                <Stack gap={9} style={{ marginTop: 6 }}>
+                  {rows.map((item) => (
+                    <Checkbox key={item.path} checked={selected.has(item.path)} onChange={() => toggle(item.path)}
+                      label={<span className="ui-inline"><Icon name={item.icon} size={16} /> {item.label}{isLocked(item.path) && <Icon name="lock" size={14} title="Only super admins open this, and they are never restricted" />}</span>} />
+                  ))}
+                </Stack>
+              </section>
             );
           })}
-        </div>
-        <p style={{ fontSize: 12, color: C.faint, marginTop: 10 }}>
-          {SCOPES.find((sc) => sc.id === scope)?.hint}
-        </p>
+        </Grid>
+      </Stack>
+    </Card>
+  );
+
+  return (
+    <Stack>
+      <Card title="Who can open what" desc="A user's own rule comes first, then their business's, then the one for everyone. Pages that aren't ticked are blocked on the server too, not just taken off the menu. Super admins are never restricted.">
+        <Segmented label="Rules for" value={scope} onChange={pick} options={SCOPES.map((sc) => ({ value: sc.id, label: ruleCount[sc.id] ? `${sc.label} (${ruleCount[sc.id]} with a rule)` : sc.label }))} />
+        <p className="ui-small ui-muted" style={{ marginTop: 8 }}>{SCOPES.find((sc) => sc.id === scope)?.hint}</p>
       </Card>
-
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: isMobile || scope === "global" ? "1fr" : "minmax(0, 280px) minmax(0, 1fr)",
-        gap: 14, alignItems: "start",
-      }}>
-        {/* Target picker */}
-        {scope !== "global" && (
-          <Card style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: C.ink2, marginBottom: 10 }}>
-              {scope === "business" ? "Select a business" : "Select a user"}
-            </div>
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={scope === "business" ? "Search businesses…" : "Search users…"}
- size="sm" style={{ marginBottom: 10 }}
- />
-            <div style={{ maxHeight: 420, overflowY: "auto", margin: "0 -2px", padding: "0 2px" }}>
-              {targets.length === 0 && (
-                <p style={{ fontSize: 12, color: C.faint }}>Nothing matches that search.</p>
-              )}
+      {scope === "global" ? areas : (
+        <div className="ui-pick">
+          <Card pad={false} title={scope === "business" ? "Businesses" : "Users"}>
+            <div className="ui-card__body"><SearchInput value={query} onChange={setQuery} placeholder={scope === "business" ? "Search businesses" : "Search users"} /></div>
+            <List maxHeight={460} empty="Nothing matches that search.">
               {targets.map((t) => (
-                <TargetRow
-                  key={t.id}
-                  label={t.name || t.username}
-                  sub={
-                    scope === "user"
-                      ? [
-                          t.role === "super_admin" ? "Super admin · not restricted" : null,
-                          (t.businesses || []).length
-                            ? (t.businesses || []).map((b) => b.name).join(", ")
-                            : "No business assigned",
-                        ].filter(Boolean).join(" · ")
-                      : null
-                  }
-                  configured={t.configured}
-                  count={(t.visible_paths || []).length}
-                  active={t.id === targetId}
-                  onClick={() => setTargetId(t.id)}
- />
+                <ListRow key={t.id} title={t.name || t.username} sub={about(t)} active={t.id === targetId} onClick={() => setTargetId(t.id)}
+                  right={t.configured ? <Badge tone="brand">{(t.visible_paths || []).length} {(t.visible_paths || []).length === 1 ? "page" : "pages"}</Badge> : <span className="ui-small ui-muted">No rule</span>} />
               ))}
-            </div>
+            </List>
           </Card>
-        )}
-
-        {/* Area matrix */}
-        <Card style={{ minWidth: 0 }}>
-          {targetIsSuperAdmin ? (
-            <div style={{ padding: "26px 4px", textAlign: "center" }}>
-              <Icon name="shield" size={28} style={{ marginBottom: 8, marginInline: "auto" }} />
-              <p style={{ fontSize: 14, fontWeight: 600, color: C.ink, marginBottom: 6 }}>
-                {targetLabel} is a super admin
-              </p>
-              <p style={{ fontSize: 13, color: C.muted, lineHeight: 1.6, maxWidth: 380, margin: "0 auto" }}>
-                Super admins are never restricted — they manage these rules, so limiting
-                one could lock them out of the screen needed to undo it. To restrict this
-                person, change their role to Business User under <strong>Users</strong> first.
-              </p>
-            </div>
-          ) : needsTarget ? (
-            <div style={{ padding: "26px 4px", textAlign: "center" }}>
-              <div style={{ fontSize: 24, marginBottom: 8 }}>{scope === "business" ? "" : ""}</div>
-              <p style={{ fontSize: 13, color: C.muted }}>
-                Pick {scope === "business" ? "a business" : "a user"} to set what they can see.
-              </p>
-            </div>
-          ) : (
-            <>
-              <SectionTitle count={`${selected.size}/${ALL_NAV_PATHS.length}`} actions={
-                  <button
-                    onClick={() => save([...selected])}
-                    disabled={busy || !dirty}
-                    style={btn(dirty ? "primary" : "ghost", "sm")}
- >
-                    {busy ? "Saving…" : dirty ? "Save changes" : "Saved"}
-                  </button>
-                }>{`Areas for ${targetLabel}`}</SectionTitle>
-
-              {/* Where this target's access comes from right now */}
-              <Row gap={8} style={{ padding: "8px 11px", borderRadius: R.md, marginBottom: 12, background: currentRule?.configured ? C.brandSoft : C.subtle, border: `1px solid ${currentRule?.configured ? C.brandLine : C.line}` }}>
-                <span style={{ fontSize: 12, color: C.ink2, fontWeight: 500 }}>
-                  {currentRule?.configured
-                    ? `Custom rule active — ${(currentRule.visible_paths || []).length} area(s).`
-                    : scope === "global"
-                      ? "No default set — everyone sees every area."
-                      : scope === "business"
-                        ? "No rule — this business follows the default for everyone."
-                        : "No rule — this user follows their business, then the default."}
-                </span>
-                {currentRule?.configured && (
-                  <Button
-                    onClick={async () => {
-                      if (!(await confirm(
-                        scope === "global"
-                          ? "Clear the default so everyone sees every area again?"
-                          : `Clear this rule? ${targetLabel} will fall back to the next level.`
-                      ))) return;
-                      save([]);
-                    }}
-                    disabled={busy}
- size="sm"
- >
-                    Clear rule
-                  </Button>
-                )}
-              </Row>
-
-              {/* Presets */}
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: C.faint, alignSelf: "center", marginRight: 2 }}>
-                  QUICK SET
-                </span>
-                {PRESETS.map((preset) => (
-                  <Button key={preset.label} onClick={() => apply(preset.paths())}
- size="sm">
-                    {preset.label}
-                  </Button>
-                ))}
-                <Button onClick={() => apply([])} size="sm">
-                  Clear all
-                </Button>
-              </div>
-
-              <div style={{
-                display: "grid",
-                gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(220px, 1fr))",
-                gap: 12,
-              }}>
-                {NAV_GROUPS.map((group) => {
-                  const rows = permissionRows(group);
-                  const paths = rows.map((i) => i.path);
-                  const onCount = paths.filter((p) => selected.has(p)).length;
-                  return (
-                    <div key={group.label} style={{ border: `1px solid ${C.line}`, borderRadius: R.md, padding: "11px 13px", minWidth: 0 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 9 }}>
-                        <span style={{ width: 8, height: 8, borderRadius: "50%", background: group.color, flexShrink: 0 }} />
-                        <span style={{ fontSize: 11, fontWeight: 600, color: C.ink2, flex: 1, minWidth: 0 }}>
-                          {group.label}
-                        </span>
-                        <button
-                          onClick={() => toggleGroup(group)}
-                          style={{ background: "none", border: "none", cursor: "pointer", fontSize: 11, fontWeight: 600, color: C.faint, padding: 0 }}
- >
-                          {onCount === paths.length ? "NONE" : "ALL"}
-                        </button>
-                      </div>
-                      <Stack gap={4}>
-                        {rows.map((item) => {
-                          const locked = isLocked(item.path);
-                          return (
-                            <label
-                              key={item.path}
-                              title={locked ? "Only super admins can reach this, and they are never restricted" : undefined}
-                              style={{
-                                display: "flex", alignItems: "center", gap: 9, minWidth: 0,
-                                fontSize: 13, color: C.ink2, cursor: "pointer",
-                                padding: "3px 5px", borderRadius: R.sm,
-                              }}
- >
-                              <input
-                                type="checkbox"
-                                checked={selected.has(item.path)}
-                                onChange={() => toggle(item.path)}
- />
-                              <span style={{ fontSize: 14, width: 18, textAlign: "center", flexShrink: 0 }}>{item.icon}</span>
-                              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                {item.label}
-                              </span>
-                              {locked && <Icon name="lock" size={15} style={{ color: C.faint }} />}
-                            </label>
-                          );
-                        })}
-                      </Stack>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <p style={{ fontSize: 12, color: C.faint, marginTop: 14, lineHeight: 1.6 }}>
-                Unchecking everything and saving clears the rule rather than hiding
-                everything — use it to hand access back to the level above.
-                Rules apply to business users; super admins are never restricted.
-              </p>
-            </>
-          )}
-        </Card>
-      </div>
+          {areas}
+        </div>
+      )}
     </Stack>
   );
 }
 
-// ── Admin panel root ────────────────────────────────────────────────────────
+// ── The page ─────────────────────────────────────────────────────────────────
+const TABS = [{ key: "businesses", label: "Businesses", icon: "business" }, { key: "users", label: "Users", icon: "group" }, { key: "access", label: "Access", icon: "lock" }];
+
 export default function AdminPanel() {
   const { user, isSuperAdmin, refreshUser } = useAuth();
   const [tab, setTab] = useState("businesses");
   const [businesses, setBusinesses] = useState([]);
   const [users, setUsers] = useState([]);
-  const [msg, setMsg] = useState({ error: "", notice: "" });
-
-  const notify = useCallback((m) => {
-    setMsg({ error: m.error || "", notice: m.notice || "" });
-    if (m.notice) setTimeout(() => setMsg((cur) => (cur.notice === m.notice ? { error: "", notice: "" } : cur)), 3000);
-  }, []);
 
   // Shared refresh: keep businesses+users lists (used for cross-references and
   // the switcher) and the auth user (switcher/permissions) in sync.
@@ -991,49 +593,22 @@ export default function AdminPanel() {
       setBusinesses(bs);
       setUsers(us);
     } catch {
-      // section-level errors already surface via notify
+      // each section shows its own errors
     }
     refreshUser();
   }, [refreshUser]);
 
   useEffect(() => { refreshShared(); }, [refreshShared]);
 
-  if (!isSuperAdmin) {
-    return (
-      <Card style={{ maxWidth: 480 }}>
-        <h2 style={{ fontSize: 16, fontWeight: 600, color: C.ink, marginBottom: 8 }}>Admin Panel</h2>
-        <p style={{ fontSize: 13, color: C.muted }}>You need super-admin access to view this page.</p>
-      </Card>
-    );
-  }
-
-  const TabBtn = ({ id, label }) => (
-    <Button onClick={() => setTab(id)}
- variant={tab === id ? "primary" : "secondary"}>{label}</Button>
-  );
+  if (!isSuperAdmin) return <Card><EmptyState icon="lock" title="Super admins only">Ask a super admin to change businesses, users or access.</EmptyState></Card>;
 
   return (
-    <div>
-      <Row gap={10} style={{ marginBottom: 18 }}>
-        <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Admin Panel</h1>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <TabBtn id="businesses" label="Businesses & Members" />
-          <TabBtn id="users" label="Users" />
-          <TabBtn id="access" label="Access Control" />
-        </div>
-      </Row>
-
-      <Banner error={msg.error} notice={msg.notice} />
-
-      {tab === "businesses" && (
-        <BusinessesSection users={users} onChanged={refreshShared} notify={notify} />
-      )}
-      {tab === "users" && (
-        <UsersSection businesses={businesses} onChanged={refreshShared} notify={notify} currentUserId={user?.id} />
-      )}
-      {tab === "access" && (
-        <AccessSection notify={notify} />
-      )}
-    </div>
+    <Stack>
+      <PageHeader title="Admin panel" desc="Businesses, the people who use them, and the pages each can open." />
+      <Tabs tabs={TABS} value={tab} onChange={setTab} label="Admin panel" />
+      {tab === "businesses" && <BusinessesSection users={users} onChanged={refreshShared} />}
+      {tab === "users" && <UsersSection businesses={businesses} onChanged={refreshShared} currentUserId={user?.id} />}
+      {tab === "access" && <AccessSection />}
+    </Stack>
   );
 }

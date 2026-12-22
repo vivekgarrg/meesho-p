@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { Badge, Button, C, Card, R, Row, Stack, ago, confirm, inr, num } from "../../ui";
+import React, { useCallback, useEffect, useState } from "react";
+import { Alert, Badge, Button, Card, Code, Columns, Field, Input, Modal, Stack, Switch, Thumb, ago, confirm, inr, num } from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -15,19 +15,18 @@ import { API } from "../../lib/apiBase";
  */
 
 const STATE = {
-  OPEN: { label: "Selling at a loss", tone: "bad" },
-  PAUSING: { label: "Pausing on Meesho…", tone: "warn" },
-  PAUSED: { label: "Paused on Meesho", tone: "neutral" },
-  FIXED: { label: "Fixed", tone: "good" },
-  DISMISSED: { label: "Kept selling", tone: "neutral" },
+  OPEN: ["bad", "Selling at a loss"], PAUSING: ["warn", "Pausing on Meesho"], PAUSED: ["neutral", "Paused on Meesho"], FIXED: ["good", "Fixed"], DISMISSED: ["neutral", "Kept selling"],
 };
 const s = (n, one, many) => `${num(n)} ${n === 1 ? one : many || `${one}s`}`;
+const money = (v) => inr(v, v % 1 ? 2 : 0);
 
 export function LossAlerts({ emptyHint = false }) {
   const [d, setD] = useState(null);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const [showClosed, setShowClosed] = useState(false);
+  const [keeping, setKeeping] = useState(null);   // the alert being dismissed, while its reason is asked
+  const [why, setWhy] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch(`${API}/meesho-orders/loss-alerts/`).catch(() => null);
@@ -39,17 +38,17 @@ export function LossAlerts({ emptyHint = false }) {
     return () => clearInterval(t);
   }, [load]);
 
-  const post = async (key, path, body, confirmText) => {
-    if (confirmText && !(await confirm(confirmText))) return;
+  const post = async (key, path, body, ask) => {
+    if (ask && !(await confirm(ask))) return;
     setBusy(key); setError(null);
     try {
       const res = await fetch(`${API}/meesho-orders/loss-alerts/${path}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}),
       });
       const r = await res.json().catch(() => ({}));
-      if (!res.ok) setError(r.error || "That didn't work — try again.");
+      if (!res.ok) setError(r.error || "That didn't work. Try again.");
       await load();
-    } catch { setError("Network error."); }
+    } catch { setError("Couldn't reach the server. Check your connection."); }
     finally { setBusy(null); }
   };
 
@@ -58,87 +57,53 @@ export function LossAlerts({ emptyHint = false }) {
   const closed = d.alerts.filter((a) => !(a.state === "OPEN" || a.state === "PAUSING"));
   if (!emptyHint && !active.length) return null;
 
-  const subtitle = d.open
-    ? `${s(d.open, "SKU")} selling below cost · about ${inr(d.open_loss)} lost on the orders labelled`
-    : active.length ? "Being paused on Meesho" : "Every SKU in the labels made sells above its cost";
-
-  return (
-    <Card title={d.open ? "Selling at a loss" : "Selling at a loss"} desc={subtitle}
-      actions={d.can_act ? (
-        <label title="As soon as labels show a SKU selling below cost, pause its losing listings on Meesho without asking"
-          style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: C.ink2, cursor: "pointer", whiteSpace: "nowrap" }}>
-          <input type="checkbox" checked={!!d.auto_pause} disabled={busy === "auto"}
-            onChange={(e) => post("auto", "auto/", { on: e.target.checked })} />
-          Pause on Meesho by itself
-        </label>
-      ) : (d.auto_pause ? <span style={{ fontSize: 12, color: C.muted }}>Auto-pause on</span> : null)}>
-      <Stack gap={8}>
-        {error && <div role="alert" style={{ fontSize: 13, fontWeight: 600, color: C.bad }}>{error}</div>}
-        {!active.length && (
-          <div style={{ fontSize: 13, color: C.muted }}>
-            Each time labels are made, every SKU on them is checked: its price on Meesho, less what Meesho keeps
-            (about {Math.round((d.share_default || 0.97) * 100)}% is paid out), against its cost on SKU Pricing.
-            One selling below cost shows here and is sent on Telegram / WhatsApp / email.
-          </div>
-        )}
-        {active.map((a) => <Alert key={a.id} a={a} canAct={d.can_act} busy={busy} post={post} />)}
-        {closed.length > 0 && (
-          <>
-            <Button onClick={() => setShowClosed((v) => !v)} size="sm" style={{ alignSelf: "flex-start" }}>
-              {showClosed ? "Hide closed" : `Closed in the last week (${closed.length})`}
-            </Button>
-            {showClosed && closed.map((a) => <Alert key={a.id} a={a} canAct={d.can_act} busy={busy} post={post} />)}
-          </>
-        )}
-      </Stack>
-    </Card>
+  const askPause = (a) => ({ title: `Pause ${a.sku} on Meesho?`, action: "Pause", danger: true,
+    body: `Its ${s((a.listings || []).length, "listing")} selling below cost ${(a.listings || []).length === 1 ? "goes" : "go"} off sale. To sell it again, raise its price and give it stock in Meesho inventory.` });
+  const table = (rows) => (
+    <Columns rows={rows} rowKey={(a) => a.id} minWidth={d.can_act ? 900 : 720} cols={[
+      { label: "SKU id", render: (a) => (
+        <span className="ui-product"><Thumb src={a.image} size={40} /><span className="ui-product__text"><Code wrap>{a.sku}</Code><span className="ui-product__meta">{[a.business_name, a.parent].filter(Boolean).join(", ")}</span>
+          {a.listings?.length > 0 && <span className="ui-product__meta">{a.listings.length === 1 ? "Catalog" : "Catalogs"} {a.listings.map((l) => l.catalog_id).join(", ")}</span>}</span></span>
+      ) },
+      { label: "Meesho pays", num: true, render: (a) => <>{inr(a.payout)}<div className="ui-small ui-muted">of {inr(a.price)}{a.listings?.length > 1 ? ", the lowest price" : ""}</div></> },
+      { label: "It costs", num: true, render: (a) => money(a.cost) },
+      { label: "Loss a unit", num: true, strong: true, tone: "bad", render: (a) => money(a.loss_per_unit) },
+      { label: "Lost so far", num: true, render: (a) => <>{inr(a.loss)}<div className="ui-small ui-muted">{s(a.orders, "order")}{a.units !== a.orders ? `, ${s(a.units, "unit")}` : ""}</div></> },
+      { label: "Status", render: (a) => { const [tone, label] = STATE[a.state] || ["neutral", a.state]; return <><Badge tone={tone}>{label}</Badge><div className="ui-small ui-muted">Since {ago(a.created_at)}{a.note ? `. ${a.note}` : ""}{a.acted_by ? ` (${a.acted_by})` : ""}</div></>; } },
+      ...(d.can_act ? [{ label: "", num: true, render: (a) => a.state === "OPEN" && (
+        <span className="ui-actions ui-actions--end" style={{ flexWrap: "nowrap" }}>
+          <Button size="sm" variant="danger" disabled={!!busy} loading={busy === `p${a.id}`} onClick={() => post(`p${a.id}`, `${a.id}/pause/`, {}, askPause(a))}>Pause</Button>
+          <Button size="sm" variant="quiet" disabled={!!busy} onClick={() => { setKeeping(a); setWhy(""); }}>Keep selling</Button>
+        </span>
+      ) }] : []),
+    ]} />
   );
-}
 
-function Alert({ a, canAct, busy, post }) {
-  const st = STATE[a.state] || { label: a.state, tone: "neutral" };
-  const open = a.state === "OPEN";
-  const listings = a.listings || [];
   return (
-    <div style={{ display: "flex", gap: 10, padding: "9px 10px", borderRadius: R.md, minWidth: 0,
-      border: `1px solid ${open ? C.badLine : C.line}`, background: open ? C.badSoft : "transparent" }}>
-      {a.image
-        ? <img src={a.image} alt="" loading="lazy" style={{ width: 44, height: 44, borderRadius: R.md, objectFit: "cover", flexShrink: 0, background: C.sunken }} />
-        : <span style={{ width: 44, height: 44, borderRadius: R.md, background: C.sunken, flexShrink: 0 }} />}
-      <Stack gap={4} style={{ minWidth: 0, flex: 1, fontSize: 13 }}>
-        <Row gap={8}>
-          <b style={{ color: C.ink, wordBreak: "break-all" }}>{a.sku}</b>
-          <Badge tone={st.tone}>{st.label}</Badge>
-          <span style={{ color: C.muted }}>{a.business_name}{a.parent ? ` · ${a.parent}` : ""}</span>
-        </Row>
-        <div style={{ color: C.ink }}>
-          Meesho price <b>{inr(a.price)}</b>{listings.length > 1 ? ` (lowest of ${listings.length} listings)` : ""} → Meesho pays ~<b>{inr(a.payout)}</b>
-          {" · "}costs <b>{inr(a.cost, a.cost % 1 ? 2 : 0)}</b>
-          {" · "}<b style={{ color: C.bad }}>loses {inr(a.loss_per_unit, a.loss_per_unit % 1 ? 2 : 0)} a unit</b>
+    <Card pad={false} title="Selling at a loss"
+      desc={d.open ? `${s(d.open, "SKU")} selling below cost, about ${inr(d.open_loss)} lost on the orders labelled` : active.length ? "Being paused on Meesho" : "Every SKU in the labels made sells above its cost"}
+      actions={d.can_act ? <Switch label="Pause them without asking" title="As soon as labels show a SKU selling below cost, pause its losing listings on Meesho" checked={!!d.auto_pause} disabled={busy === "auto"} onChange={(on) => post("auto", "auto/", { on })} />
+        : d.auto_pause && <Badge>Paused without asking</Badge>}>
+      {(error || !active.length) && (
+        <div className="ui-card__body">
+          <Stack gap={10}>
+            {error && <Alert tone="bad">{error}</Alert>}
+            {!active.length && (
+              <p className="ui-small ui-muted">
+                Each time labels are made, the price of every SKU on them, less what Meesho keeps (about {Math.round((d.share_default || 0.97) * 100)}% is paid out), is checked against its cost in SKU pricing.
+                One that sells below cost is listed here and sent on Telegram, WhatsApp or email.
+              </p>
+            )}
+          </Stack>
         </div>
-        <div style={{ color: C.ink2 }}>
-          {s(a.orders, "order")} labelled{a.units !== a.orders ? ` (${s(a.units, "unit")})` : ""} · about {inr(a.loss)} lost · since {ago(a.created_at)}
-          {listings.length > 0 && <> · catalog{listings.length === 1 ? "" : "s"} {listings.map((l) => l.catalog_id).join(", ")}</>}
-        </div>
-        {a.note && <div style={{ color: C.muted }}>{a.note}{a.acted_by ? ` — ${a.acted_by}` : ""}</div>}
-        {canAct && open && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
-            <Button disabled={!!busy} variant="danger" size="sm"
-              onClick={() => post(`p${a.id}`, `${a.id}/pause/`, {},
-                `Pause ${a.sku} on Meesho?\n\nIts ${s(listings.length, "listing")} selling below cost go${listings.length === 1 ? "es" : ""} off sale. ` +
-                "To sell it again, raise its price and give it stock on Meesho Inventory.")}>
-              {busy === `p${a.id}` ? "Pausing…" : "Pause on Meesho"}
-            </Button>
-            <Button disabled={!!busy} size="sm"
-              onClick={() => {
-                const note = window.prompt(`Keep selling ${a.sku} at a loss? Say why (optional) — it's alerted again only if it starts losing more.`, "");
-                if (note !== null) post(`d${a.id}`, `${a.id}/dismiss/`, { note });
-              }}>
-              Keep selling
-            </Button>
-          </div>
-        )}
-      </Stack>
-    </div>
+      )}
+      {active.length > 0 && table(active)}
+      {closed.length > 0 && <div className="ui-foot"><Button size="sm" onClick={() => setShowClosed((v) => !v)}>{showClosed ? "Hide closed" : `Closed in the last week (${closed.length})`}</Button></div>}
+      {showClosed && closed.length > 0 && table(closed)}
+      <Modal open={!!keeping} size="sm" onClose={() => setKeeping(null)} title={`Keep selling ${keeping?.sku} at a loss?`} desc="You're alerted again only if it starts losing more."
+        footer={<><Button onClick={() => setKeeping(null)}>Cancel</Button><Button variant="primary" onClick={() => { post(`d${keeping.id}`, `${keeping.id}/dismiss/`, { note: why }); setKeeping(null); }}>Keep selling</Button></>}>
+        <Field label="Why" optional><Input autoFocus value={why} onChange={(e) => setWhy(e.target.value)} placeholder="e.g. clearing old stock" /></Field>
+      </Modal>
+    </Card>
   );
 }

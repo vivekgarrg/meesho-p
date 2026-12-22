@@ -1455,7 +1455,7 @@ export function PricingTab() {
           ]} />
       )}
       {!loading && visibleParents.length > 0 && (
-        <div className="ui-foot"><span>{visibleParents.length === parents.length ? plural(parents.length, "group") : `${visibleParents.length} of ${parents.length} groups`}</span>
+        <div className="ui-foot ui-actions ui-actions--between"><span>{visibleParents.length === parents.length ? plural(parents.length, "group") : `${visibleParents.length} of ${parents.length} groups`}</span>
           {trueUnlinkedCount > 0 && <Button variant="link" onClick={() => setView("link")}>{plural(trueUnlinkedCount, "SKU has", "SKUs have")} no parent yet</Button>}</div>
       )}
     </Card>
@@ -1544,7 +1544,7 @@ export function PricingTab() {
         <Stat label="SKUs with a parent" value={num(totalSkus)} />
       </StatGrid>
       <Card title="Needs attention" pad={false}>
-        <StatGrid className="pr-fix">
+        <StatGrid className="ui-stats--in">
           <Stat label="Never sold" value={waiting ? "…" : num(neverSold)} onClick={() => goFix("never_sold")} />
           <Stat label="No price history" value={num(noHistory)} onClick={() => goFix("no_history")} />
           <Stat label="No picture" value={num(missingImage)} onClick={() => goFix("no_image")} />

@@ -2083,7 +2083,7 @@ export function BulkListingTab() {
           setMsg({ type: "error", text: "No business is logged in to Meesho — connect one on Meesho → Sync first. Nothing was generated." });
           return;
         }
-        if (!confirmListing(t.ready, rows.length, catalog?.category_label, t.out)) return;
+        if (!(await confirmListing(t.ready, rows.length, catalog?.category_label, t.out))) return;
         targets = t.ready;
       }
       const res = await fetch(`${API}/bulk-listing/generate/`, { method: "POST", body: fd });

@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Button, C, Card, Input, Loading, MONO, R, Row, Select, Stack, Table, Td, Th, confirm, useIsMobile } from "../../ui";
+import {
+  Alert, Badge, Button, Card, Checkbox, Code, Columns, ErrorState, Field, FieldGrid, Input, Loading, Modal, SearchInput, Segmented, Stack,
+  Stat, StatGrid, Toolbar, confirm, num, toast,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 
 /*
@@ -10,17 +13,11 @@ import { API } from "../../lib/apiBase";
  */
 
 const STATUS = {
-  SCHEDULED: { label: "Scheduled", color: C.info, bg: C.infoSoft },
-  PAUSING: { label: "Pausing…", color: C.warn, bg: C.warnLine },
-  ON_LEAVE: { label: "On leave", color: C.bad, bg: C.warnSoft },
-  RESUMING: { label: "Bringing back…", color: C.warn, bg: C.warnLine },
-  ENDED: { label: "Ended", color: C.good, bg: C.goodSoft },
-  CANCELLED: { label: "Cancelled", color: C.ink2, bg: C.sunken },
-  FAILED: { label: "Failed", color: C.bad, bg: C.badSoft },
+  SCHEDULED: ["info", "Scheduled"], PAUSING: ["warn", "Pausing"], ON_LEAVE: ["warn", "On leave"], RESUMING: ["warn", "Bringing back"],
+  ENDED: ["good", "Ended"], CANCELLED: ["neutral", "Cancelled"], FAILED: ["bad", "Failed"],
 };
 const ITEM = {
-  PAUSED: ["Paused", "#7C2D12"], PAUSE_FAILED: ["Not paused", C.bad], RESUMED: ["Back", "#15803D"],
-  RESUME_FAILED: ["Not back yet", C.bad], KEPT_PAUSED: ["Stays paused (no stock)", C.ink2],
+  PAUSED: ["warn", "Paused"], PAUSE_FAILED: ["bad", "Not paused"], RESUMED: ["good", "Back"], RESUME_FAILED: ["bad", "Not back yet"], KEPT_PAUSED: ["neutral", "Stays paused, no stock"],
 };
 const at = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 // <input type="datetime-local"> value ↔ ISO.
@@ -34,133 +31,132 @@ async function call(path, method = "GET", body) {
   return { ok: r.ok, data: await r.json().catch(() => ({})) };
 }
 
-function Chip({ status }) {
-  const s = STATUS[status] || STATUS.SCHEDULED;
-  return <span style={{ fontSize: 12, fontWeight: 600, color: s.color, background: s.bg, borderRadius: R.full, padding: "3px 10px", whiteSpace: "nowrap" }}>{s.label}</span>;
-}
+const State = ({ of, value }) => { const [tone, label] = of[value] || ["neutral", value]; return <Badge tone={tone}>{label}</Badge>; };
 
-function Items({ leave, onClose }) {
+/** Every SKU a leave paused, with the stock it had. */
+function Items({ leave }) {
   const [d, setD] = useState(null);
   const [q, setQ] = useState("");
   useEffect(() => { call(`${leave.id}/items/`).then((r) => setD(r.ok ? r.data : { items: [], error: r.data.error })); }, [leave.id]);
   const rows = (d?.items || []).filter((x) => !q || `${x.sku_id} ${x.catalog_id}`.toLowerCase().includes(q.toLowerCase()));
+  if (!d) return <Loading />;
+  if (d.error) return <Alert tone="bad">{d.error}</Alert>;
   return (
-    <Stack gap={8} style={{ borderTop: `1px solid ${C.sunken}`, paddingTop: 10 }}>
-      <Row gap={8}>
-        <b style={{ fontSize: 13 }}>SKUs this leave paused · {d?.items?.length ?? "…"}</b>
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a SKU or catalog…" size="sm" style={{ width: 220 }} />
-        <Button onClick={onClose} size="sm" style={{ marginLeft: "auto" }}>Hide</Button>
-      </Row>
-      {d?.error && <div style={{ color: C.bad, fontSize: 13 }}>{d.error}</div>}
-
-        <Table maxHeight={360}>
-          <thead><tr><Th>SKU</Th><Th>Catalog</Th><Th>Stock then</Th><Th>Now</Th><Th>Found live again</Th></tr></thead>
-          <tbody>
-            {rows.map((x) => {
-              const [label, color] = ITEM[x.state] || [x.state, C.ink2];
-              return (
-                <tr key={`${x.product_id}-${x.variation_id}`}>
-                  <Td strong style={{ fontFamily: MONO }}>{x.sku_id || x.product_id}{x.variation && x.variation !== "Free Size" ? ` · ${x.variation}` : ""}</Td>
-                  <Td muted style={{ fontFamily: MONO }}>{x.catalog_id}</Td>
-                  <Td>{x.stock ?? "—"}</Td>
-                  <Td><b style={{ color }}>{label}</b>{x.message ? <div style={{ fontSize: 11, color: C.muted }}>{x.message}</div> : null}</Td>
-                  <Td>{x.times_repaused ? `${x.times_repaused}× — paused again` : "—"}</Td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
-
+    <Stack gap={10}>
+      <SearchInput value={q} onChange={setQ} placeholder="Search SKU or catalog" />
+      <div className="ui-frame">
+        <Columns dense rows={rows} rowKey={(x) => `${x.product_id}-${x.variation_id}`} maxHeight={360} minWidth={560} empty="No SKU matches." cols={[
+          { label: "SKU id", render: (x) => <><Code wrap>{x.sku_id || x.product_id}</Code>{x.variation && x.variation !== "Free Size" && <div className="ui-small ui-muted">{x.variation}</div>}</> },
+          { label: "Catalog", render: (x) => <Code muted>{x.catalog_id}</Code> },
+          { label: "Stock before", num: true, render: (x) => x.stock ?? "—" },
+          { label: "Now", render: (x) => <><State of={ITEM} value={x.state} />{x.message && <div className="ui-small ui-muted">{x.message}</div>}</> },
+          { label: "Went live again", num: true, render: (x) => (x.times_repaused ? `${x.times_repaused} ${x.times_repaused === 1 ? "time" : "times"}` : "—") },
+        ]} />
+      </div>
     </Stack>
   );
 }
 
-function LeaveCard({ b, admin, reload, setNote }) {
+function LeaveCard({ b, admin, reload }) {
   const l = b.leave;
   const [ends, setEnds] = useState(toLocal(l?.ends_at));
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
   useEffect(() => { setEnds(toLocal(l?.ends_at)); }, [l?.ends_at]);
-  if (!l) {
-    return (
-      <Card style={{ display: "flex", gap: 10, alignItems: "center" }}>
-        <b style={{ fontSize: 14 }}>{b.business_name}</b>
-        <span style={{ fontSize: 13, color: C.muted }}>{b.connected ? "Not on leave — selling as usual." : "Meesho account not connected."}</span>
-      </Card>
-    );
-  }
+  if (!l) return <Card title={b.business_name} desc={b.connected ? "Selling as usual." : "Meesho account not connected."} />;
+  const scheduled = l.status === "SCHEDULED";
   const end = async () => {
-    const what = l.status === "SCHEDULED" ? `Cancel ${b.business_name}'s leave? Nothing has been paused yet.`
-      : `End ${b.business_name}'s leave now? Every catalog it paused is brought back on Meesho.`;
-    if (!(await confirm(what))) return;
+    if (!(await confirm(scheduled ? { title: `Cancel ${b.business_name}'s leave?`, body: "Nothing has been paused yet.", action: "Cancel leave" }
+      : { title: `End ${b.business_name}'s leave now?`, body: "Every catalog it paused is brought back on Meesho.", action: "End leave" }))) return;
     setBusy(true);
     const r = await call(`${l.id}/end/`, "POST", {});
     setBusy(false);
-    setNote(r.ok ? { ok: true, text: `${b.business_name}: ${l.status === "SCHEDULED" ? "cancelled" : "bringing every catalog back now"}.` }
-      : { ok: false, text: r.data.error || "Couldn't end it." });
+    toast(r.ok ? `${b.business_name}: ${scheduled ? "leave cancelled" : "bringing every catalog back now"}.` : r.data.error || "Couldn't end it.", r.ok ? "good" : "bad");
     reload();
   };
   const saveEnd = async () => {
     setBusy(true);
     const r = await call(`${l.id}/`, "PATCH", { ends_at: fromLocal(ends) });
     setBusy(false);
-    setNote(r.ok ? { ok: true, text: `${b.business_name}: ends ${ends ? at(fromLocal(ends)) : "when you end it"}.` } : { ok: false, text: r.data.error || "Couldn't change it." });
+    toast(r.ok ? `${b.business_name}: the leave ends ${ends ? at(fromLocal(ends)) : "when you end it"}.` : r.data.error || "Couldn't change it.", r.ok ? "good" : "bad");
     reload();
   };
   const c = l.counts || {};
   return (
-    <Card style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <Row gap={10}>
-        <b style={{ fontSize: 16 }}>{b.business_name}</b>
-        <Chip status={l.status} />
-        {l.note && <span style={{ fontSize: 13, color: C.muted }}>“{l.note}”</span>}
-        <span style={{ fontSize: 13, color: C.ink2, marginLeft: "auto" }}>
-          {at(l.starts_at)} → {l.ends_at ? at(l.ends_at) : "until ended"}</span>
-      </Row>
-      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
-        {[["SKUs paused", c.PAUSED || 0], ["Catalogs", l.catalogs], ["Found live again", l.repaused, "and paused again"],
-          ["Last hourly check", l.last_guard_at ? new Date(l.last_guard_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "—"],
-          ...(c.PAUSE_FAILED ? [["Not paused yet", c.PAUSE_FAILED, "tried again hourly"]] : [])].map(([k, v, sub]) => (
-          <div key={k} style={{ background: C.subtle, borderRadius: R.md, padding: "8px 10px" }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>{k}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: C.ink }}>{v}</div>
-            {sub && <div style={{ fontSize: 11, color: C.muted }}>{sub}</div>}
-          </div>
-        ))}
-      </div>
-      {l.message && <div style={{ fontSize: 13, color: C.ink2 }}>{l.message}</div>}
-      <Row gap={8}>
-        {admin && ["SCHEDULED", "ON_LEAVE"].includes(l.status) && (
-          <Button icon="play" onClick={end} disabled={busy} variant={l.status === "SCHEDULED" ? "secondary" : "primary"} size="sm">
-            {l.status === "SCHEDULED" ? "Cancel" : "End leave now — bring everything back"}</Button>
-        )}
-        {admin && ["SCHEDULED", "PAUSING", "ON_LEAVE"].includes(l.status) && (
-          <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ fontSize: 13, color: C.ink2 }}>Ends</span>
-            <Input type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} size="sm" style={{ width: "auto" }} />
-            <Button onClick={saveEnd} disabled={busy || ends === toLocal(l.ends_at)} size="sm">Save</Button>
-            {ends && <Button onClick={() => setEnds("")} size="sm" title="Until I end it">No end</Button>}
-          </span>
-        )}
-        {l.skus > 0 && <Button onClick={() => setShow(!show)} size="sm">{show ? "Hide SKUs" : `See the ${l.skus} SKUs`}</Button>}
-      </Row>
-      {show && <Items leave={l} onClose={() => setShow(false)} />}
+    <Card pad={false} title={<>{b.business_name} <State of={STATUS} value={l.status} /></>} desc={`From ${at(l.starts_at)} ${l.ends_at ? `to ${at(l.ends_at)}` : "until you end it"}${l.note ? `. ${l.note}` : ""}`}
+      actions={(
+        <>
+          {l.skus > 0 && <Button size="sm" onClick={() => setShow(true)}>See {num(l.skus)} SKUs</Button>}
+          {admin && ["SCHEDULED", "ON_LEAVE"].includes(l.status) && <Button size="sm" icon={scheduled ? undefined : "play"} variant={scheduled ? "secondary" : "primary"} onClick={end} loading={busy}>{scheduled ? "Cancel leave" : "End leave and sell again"}</Button>}
+        </>
+      )}>
+      <StatGrid className="ui-stats--in">
+        <Stat label="SKUs paused" value={num(c.PAUSED || 0)} />
+        <Stat label="Catalogs" value={num(l.catalogs)} />
+        <Stat label="Went live, paused again" value={num(l.repaused)} />
+        <Stat label="Last hourly check" value={l.last_guard_at ? new Date(l.last_guard_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "—"} />
+        {c.PAUSE_FAILED > 0 && <Stat label="Not paused yet" value={num(c.PAUSE_FAILED)} tone="bad" sub="Tried again every hour" />}
+      </StatGrid>
+      {(l.message || (admin && ["SCHEDULED", "PAUSING", "ON_LEAVE"].includes(l.status))) && (
+        <div className="ui-card__body">
+          {l.message && <p className="ui-small">{l.message}</p>}
+          {admin && ["SCHEDULED", "PAUSING", "ON_LEAVE"].includes(l.status) && (
+            <div className="ui-actions" style={{ marginTop: l.message ? 12 : 0 }}>
+              <label className="ui-inline ui-small">Ends <Input type="datetime-local" size="sm" value={ends} onChange={(e) => setEnds(e.target.value)} style={{ width: "auto" }} /></label>
+              <Button size="sm" onClick={saveEnd} disabled={busy || ends === toLocal(l.ends_at)}>Save</Button>
+              {ends && <Button size="sm" variant="quiet" onClick={() => setEnds("")}>No end date</Button>}
+            </div>
+          )}
+        </div>
+      )}
+      <Modal open={show} onClose={() => setShow(false)} size="lg" title="SKUs this leave paused" desc={b.business_name}>{show && <Items leave={l} />}</Modal>
     </Card>
   );
 }
 
-export function MeeshoLeaveTab() {
-  const mobile = useIsMobile();
-  const [d, setD] = useState(null);
-  const [err, setErr] = useState(null);
-  const [note, setNote] = useState(null);
+function NewLeave({ free, onClose, onDone }) {
   const [pick, setPick] = useState({});
   const [startNow, setStartNow] = useState(true);
   const [starts, setStarts] = useState("");
   const [ends, setEnds] = useState("");
   const [why, setWhy] = useState("");
   const [busy, setBusy] = useState(false);
-  const [openPast, setOpenPast] = useState(null);
+  const [err, setErr] = useState(null);
+  const chosen = free.filter((b) => pick[b.business]);
+
+  const go = async () => {
+    const names = chosen.map((b) => b.business_name).join(", ");
+    const when = startNow ? "now" : at(fromLocal(starts));
+    if (!(await confirm({ title: `Put ${names} on leave?`, action: "Go on leave", body: `From ${when} ${ends ? `until ${at(fromLocal(ends))}` : "until you end it"}. `
+      + "Every catalog live on Meesho is paused, with each SKU's stock recorded first, and kept paused. They all come back at the end." }))) return;
+    setBusy(true); setErr(null);
+    const r = await call("", "POST", { businesses: chosen.map((b) => b.business), starts_at: startNow ? "" : fromLocal(starts), ends_at: fromLocal(ends), note: why });
+    setBusy(false);
+    if (!r.ok) { setErr(r.data.error || "Couldn't start the leave."); return; }
+    toast(`${names}: ${startNow ? "pausing every live catalog now" : `on leave from ${when}`}.`, "good");
+    onDone();
+  };
+  return (
+    <Modal open onClose={onClose} busy={busy} title="Go on leave" desc="Every catalog live on Meesho is paused and kept paused, then brought back at the end."
+      footer={<><Button onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" onClick={go} loading={busy} disabled={!chosen.length || (!startNow && !starts)}>{chosen.length > 1 ? `Go on leave for ${chosen.length} businesses` : "Go on leave"}</Button></>}>
+      <Stack gap={14}>
+        <Field label="Businesses" required><Stack gap={8}>{free.map((b) => <Checkbox key={b.business} label={b.business_name} checked={!!pick[b.business]} onChange={(on) => setPick({ ...pick, [b.business]: on })} />)}</Stack></Field>
+        <Field label="Starts"><div className="ui-actions"><Segmented label="Starts" value={startNow ? "now" : "at"} onChange={(v) => setStartNow(v === "now")} options={[{ value: "now", label: "Now" }, { value: "at", label: "At a set time" }]} />
+          {!startNow && <Input type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} aria-label="Start time" style={{ width: "auto" }} />}</div></Field>
+        <FieldGrid min={200}>
+          <Field label="Ends" optional hint="Empty means until you end it."><Input type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} /></Field>
+          <Field label="Note" optional><Input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="e.g. Diwali holidays" maxLength={200} /></Field>
+        </FieldGrid>
+        {err && <Alert tone="bad">{err}</Alert>}
+      </Stack>
+    </Modal>
+  );
+}
+
+export function MeeshoLeaveTab() {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState(null);
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     const r = await call("");
@@ -173,96 +169,34 @@ export function MeeshoLeaveTab() {
     return () => clearInterval(t);
   }, [load, moving]);
 
-  if (!d) return err ? <Card role="alert" style={{ color: C.bad, fontWeight: 600 }}>{err}</Card>
-    : <Loading />;
+  if (!d) return err ? <ErrorState title="Couldn't load the leaves" message={err} onRetry={load} /> : <Loading />;
   const free = d.businesses.filter((b) => b.connected && !b.leave);
-  const chosen = free.filter((b) => pick[b.business]);
-
-  const go = async () => {
-    const names = chosen.map((b) => b.business_name).join(", ");
-    const when = startNow ? "now" : at(fromLocal(starts));
-    if (!(await confirm(`Put ${names} on leave from ${when}${ends ? ` until ${at(fromLocal(ends))}` : " until you end it"}?\n\n`
-      + "Every catalog live on Meesho is paused (each SKU's stock is recorded first), kept paused — checked every hour — and brought back at the end."))) return;
-    setBusy(true); setNote(null);
-    const r = await call("", "POST", { businesses: chosen.map((b) => b.business), starts_at: startNow ? "" : fromLocal(starts), ends_at: fromLocal(ends), note: why });
-    setBusy(false);
-    if (r.ok) { setNote({ ok: true, text: `${names}: ${startNow ? "pausing every live catalog now." : `on leave from ${when}.`}` }); setPick({}); setWhy(""); }
-    else setNote({ ok: false, text: r.data.error || "Couldn't start the leave." });
+  const retry = async (l) => {
+    const r = await call(`${l.id}/end/`, "POST", {});
+    toast(r.ok ? `${l.business_name}: bringing the rest back.` : r.data.error || "Couldn't bring them back.", r.ok ? "good" : "bad");
     load();
   };
 
   return (
-    <Stack gap={16} style={{ maxWidth: 1100 }}>
-      <p style={{ fontSize: 13, color: C.muted, margin: 0, maxWidth: 860 }}>
-        Away for a while? Put a business on leave: every catalog live on Meesho is paused — each SKU's stock recorded first — and
-        kept paused (every hour, anything live again is paused again). At the end time, or when you end it, every catalog the leave
-        paused comes back on.
-      </p>
-      {note && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: note.ok ? C.good : C.bad }}>{note.text}</div>}
-
-      {d.businesses.map((b) => <LeaveCard key={b.business} b={b} admin={d.is_admin} reload={load} setNote={setNote} />)}
-
-      {d.is_admin && free.length > 0 && (
-        <Card style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <b style={{ fontSize: 16 }}>New leave</b>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {free.map((b) => (
-              <label key={b.business} style={{ display: "inline-flex", gap: 6, alignItems: "center", padding: "6px 12px", borderRadius: R.md, cursor: "pointer",
-                border: `1px solid ${pick[b.business] ? C.warn : C.line}`, background: pick[b.business] ? C.warnSoft : C.surface, fontWeight: 600, fontSize: 13 }}>
-                <input type="checkbox" checked={!!pick[b.business]} onChange={(e) => setPick({ ...pick, [b.business]: e.target.checked })} />
-                {b.business_name}
-              </label>
-            ))}
-          </div>
-          <div style={{ display: "grid", gap: 12, gridTemplateColumns: mobile ? "1fr" : "repeat(3, minmax(0, 1fr))" }}>
-            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, fontWeight: 600, color: C.ink2 }}>
-              Starts
-              <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <Select value={startNow ? "now" : "at"} onChange={(e) => setStartNow(e.target.value === "now")}>
-                  <option value="now">Now</option><option value="at">At…</option>
-                </Select>
-                {!startNow && <Input type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} style={{ width: "auto" }} />}
-              </span>
-            </label>
-            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, fontWeight: 600, color: C.ink2 }}>
-              Ends (empty: until you end it)
-              <Input type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} style={{ width: "auto" }} />
-            </label>
-            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, fontWeight: 600, color: C.ink2 }}>
-              Note (optional)
-              <Input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="e.g. Diwali holidays" maxLength={200} />
-            </label>
-          </div>
-          <Button onClick={go} disabled={busy || !chosen.length || (!startNow && !starts)}
- variant="primary" style={{ alignSelf: "flex-start" }}>
-            {busy ? "Starting…" : `🏖 Go on leave${chosen.length ? ` · ${chosen.length} business${chosen.length === 1 ? "" : "es"}` : ""}`}
-          </Button>
-        </Card>
-      )}
-
+    <Stack>
+      {err && <Alert tone="bad">{err}</Alert>}
+      <Toolbar right={d.is_admin && free.length > 0 && <Button variant="primary" icon="leave" onClick={() => setAdding(true)}>Go on leave</Button>}>
+        <p className="ui-small ui-muted" style={{ flex: "1 1 320px", maxWidth: 760 }}>Away for a while? A business on leave has every live catalog paused on Meesho, checked every hour so nothing comes back early, and all of them brought back at the end.</p>
+      </Toolbar>
+      {d.businesses.map((b) => <LeaveCard key={b.business} b={b} admin={d.is_admin} reload={load} />)}
       {d.past.length > 0 && (
-        <Card pad={false}>
-          <div style={{ padding: "12px 14px", fontWeight: 700, fontSize: 14, borderBottom: `1px solid ${C.sunken}` }}>Past leaves</div>
-          {d.past.map((l) => (
-            <Stack key={l.id} gap={6} style={{ padding: "10px 14px", borderTop: `1px solid ${C.sunken}` }}>
-              <Row gap={8} style={{ fontSize: 13 }}>
-                <b>{l.business_name}</b><Chip status={l.status} />
-                <span style={{ color: C.ink2 }}>{at(l.starts_at)} → {at(l.resumed_at || l.ends_at)}</span>
-                <span style={{ color: C.muted }}>{l.ended_how === "manual" ? `ended by ${l.ended_by || "hand"}` : l.ended_how === "auto" ? "ended at its time" : ""}</span>
-                <span style={{ color: C.ink2 }}>{(l.counts.RESUMED || 0)} back{l.counts.RESUME_FAILED ? ` · ${l.counts.RESUME_FAILED} not back yet` : ""}{l.counts.KEPT_PAUSED ? ` · ${l.counts.KEPT_PAUSED} stay paused` : ""}</span>
-                {d.is_admin && l.can_retry && (
-                  <Button onClick={async () => { const r = await call(`${l.id}/end/`, "POST", {}); setNote(r.ok ? { ok: true, text: `${l.business_name}: bringing the rest back.` } : { ok: false, text: r.data.error }); load(); }}
- variant="primary" size="sm">Bring the rest back</Button>
-                )}
-                {l.skus > 0 && <Button onClick={() => setOpenPast(openPast === l.id ? null : l.id)} size="sm" style={{ marginLeft: "auto" }}>
-                  {openPast === l.id ? "Hide" : `${l.skus} SKUs`}</Button>}
-              </Row>
-              {l.message && <div style={{ fontSize: 12, color: C.muted }}>{l.message}</div>}
-              {openPast === l.id && <Items leave={l} onClose={() => setOpenPast(null)} />}
-            </Stack>
-          ))}
+        <Card pad={false} title="Past leaves">
+          <Columns rows={d.past} rowKey={(l) => l.id} minWidth={720} detail={(l) => (l.skus > 0 ? <Items leave={l} /> : <p className="ui-small ui-muted">Nothing was paused.</p>)} cols={[
+            { label: "Business", strong: true, render: (l) => l.business_name },
+            { label: "Status", nowrap: true, render: (l) => <State of={STATUS} value={l.status} /> },
+            { label: "From", nowrap: true, render: (l) => at(l.starts_at) },
+            { label: "To", render: (l) => <>{at(l.resumed_at || l.ends_at)}{l.ended_how && <div className="ui-small ui-muted">{l.ended_how === "manual" ? `Ended by ${l.ended_by || "hand"}` : l.ended_how === "auto" ? "Ended at its time" : ""}</div>}</> },
+            { label: "SKUs back", render: (l) => <>{num(l.counts.RESUMED || 0)}{l.counts.RESUME_FAILED > 0 && <span className="ui-bad">, {num(l.counts.RESUME_FAILED)} not yet</span>}{l.counts.KEPT_PAUSED > 0 && <span className="ui-muted">, {num(l.counts.KEPT_PAUSED)} stay paused</span>}{l.message && <div className="ui-small ui-muted">{l.message}</div>}</> },
+            { label: "", num: true, render: (l) => d.is_admin && l.can_retry && <Button size="sm" variant="soft" onClick={(e) => { e.stopPropagation(); retry(l); }}>Bring the rest back</Button> },
+          ]} />
         </Card>
       )}
+      {adding && <NewLeave free={free} onClose={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} />}
     </Stack>
   );
 }

@@ -1,18 +1,20 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Badge, Button, C, Card, Icon, Input, Loading, MONO, R, Row, SHADOW, Spinner, Stack, Table, Td, Th } from "../../ui";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  Alert, Badge, Button, Card, Code, Columns, FileDrop, FilterChips, Icon, Input, Loading, Modal, Pagination, SearchInput, SelectionBar,
+  Stack, Stat, StatGrid, Toolbar, num, toast,
+} from "../../ui";
+import { Link } from "react-router-dom";
 import { API } from "../../lib/apiBase";
-import { Tooltip } from "@mui/material";
+
+/*
+ * Meesho inventory → Stock sheets: every product's stock on Meesho beside the
+ * count you set yourself, kept up to date by the sync (or from an uploaded
+ * sheet), and downloaded again as Meesho's own stock sheet.
+ */
 
 const PAGE_SIZE = 50;
-
-function StatPill({ label, value, accent }) {
-  return (
-    <Stack gap={4} style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: R.lg, padding: "14px 22px", minWidth: 140 }}>
-      <span style={{ fontSize: 11, fontWeight: 600, color: C.faint }}>{label}</span>
-      <span style={{ fontSize: 24, fontWeight: 600, color: C.ink }}>{value ?? "—"}</span>
-    </Stack>
-  );
-}
+const when = (iso) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const STOCK_TYPE = { IN_STOCK: ["good", "In stock"], OUT_OF_STOCK: ["bad", "Out of stock"] };
 
 export function MeeshoInventoryTab() {
   const [items, setItems]           = useState([]);
@@ -24,11 +26,8 @@ export function MeeshoInventoryTab() {
   const [activeTab, setActiveTab]   = useState("low"); // "all" | "low"
   const [search, setSearch]         = useState("");
   const [page, setPage]             = useState(1);
-  const [uploadMsg, setUploadMsg]   = useState(null); // {type, text}
   const [edits, setEdits]           = useState({});   // {id: value}
   const [savedIds, setSavedIds]     = useState(new Set());
-  const fileRef                     = useRef();
-  const [dragging, setDragging]     = useState(false);
   const [sync, setSync]             = useState(null);   // kept up to date from the Meesho panel?
   const [showUpload, setShowUpload] = useState(false);
 
@@ -57,20 +56,20 @@ export function MeeshoInventoryTab() {
     const form = new FormData();
     form.append("file", file);
     setUploading(true);
-    setUploadMsg(null);
     try {
       const res  = await fetch(`${API}/meesho-inventory/upload/`, { method: "POST", body: form });
       const data = await res.json();
       if (data.success) {
-        setUploadMsg({ type: "success", text: `Uploaded — ${data.created} new, ${data.updated} updated, ${data.skipped} skipped.` });
+        toast(`Uploaded: ${data.created} new, ${data.updated} updated, ${data.skipped} skipped.`, "good");
+        setShowUpload(false);
         setEdits({});
         setSavedIds(new Set());
         fetchData();
       } else {
-        setUploadMsg({ type: "error", text: data.error || "Upload failed." });
+        toast(data.error || "Upload failed.", "bad");
       }
     } catch {
-      setUploadMsg({ type: "error", text: "Network error during upload." });
+      toast("Upload failed. Check your connection.", "bad");
     } finally {
       setUploading(false);
     }
@@ -96,10 +95,10 @@ export function MeeshoInventoryTab() {
         return next;
       });
       setEdits({});
-      setUploadMsg({ type: "success", text: `Saved ${data.updated} stock update(s).` });
+      toast(`Stock saved for ${data.updated} ${data.updated === 1 ? "product" : "products"}.`, "good");
       fetchData();
     } catch {
-      setUploadMsg({ type: "error", text: "Failed to save changes." });
+      toast("Couldn't save the changes.", "bad");
     } finally {
       setSaving(false);
     }
@@ -113,11 +112,10 @@ export function MeeshoInventoryTab() {
   }, [sync, fetchData]);
 
   const syncNow = async () => {
-    setUploadMsg(null);
     const res = await fetch(`${API}/meesho-live-inventory/refresh/`, { method: "POST" }).catch(() => null);
     if (!res || !res.ok) {
       const d = res ? await res.json().catch(() => ({})) : {};
-      setUploadMsg({ type: "error", text: d.error || "Couldn't start a sync." });
+      toast(d.error || "Couldn't start a sync.", "bad");
       return;
     }
     setSync((s) => ({ ...s, running: true }));
@@ -129,290 +127,66 @@ export function MeeshoInventoryTab() {
 
   // Pagination slice
   const pageItems = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-
-  const stockColor = (n) => {
-    if (n === 0)   return C.bad;
-    if (n < 20)    return "#E11D48";
-    if (n < 50)    return C.warn;
-    if (n < 100)   return "#D97706";
-    return C.good;
-  };
 
   const pendingCount = Object.keys(edits).length;
+  const zero = items.filter((i) => i.system_stock_count === 0).length;
+  const drop = <FileDrop onFiles={(f) => handleFile(f[0])} accept=".xlsx,.xls,.csv" busy={uploading} title="Drop Meesho's inventory sheet here, or choose it" hint="Excel or CSV, as downloaded from Meesho" />;
 
   return (
-    <Stack gap={16}>
-
-      {/* ── Header ── */}
-      <Row gap={12} style={{ justifyContent: "space-between" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Icon name="inventory" size={24} style={{ color: C.brand }} />
-          <h1 style={{ fontSize: 20, fontWeight: 600, color: C.ink }}>Meesho Inventory</h1>
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          {pendingCount > 0 && (
-            <Button onClick={handleSave} disabled={saving} variant="primary">
-              {saving ? <Spinner size={14} /> : <Icon name="save" size={16} />}
-              &nbsp;Save {pendingCount} change{pendingCount !== 1 ? "s" : ""}
-            </Button>
-          )}
-          <Button onClick={handleDownload} variant="soft">
-            <Icon name="download" size={16} />&nbsp;Download Excel
-          </Button>
-        </div>
-      </Row>
-
-      {/* ── Kept in step with the Meesho panel ── */}
+    <Stack>
       {sync?.connected && (
-        <Row gap={12} style={{ padding: "12px 16px", borderRadius: R.lg, background: C.goodSoft, border: `1px solid ${C.goodLine}`, color: C.good, fontSize: 13 }}>
-          <Icon name="checkCircle" size={20} style={{ color: C.good }} />
-          <span style={{ flex: 1, minWidth: 220 }}>
-            <b>Synced from Meesho</b> — catalog IDs, products, variations and stock update by themselves every half hour; no sheet to upload.
-            {" "}{sync.running ? "Syncing now…" : sync.last_ok_at ? `Last synced ${new Date(sync.last_ok_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}.` : "First sync not done yet."}
-            {sync.last_status === "FAILED" && <span style={{ color: C.bad }}> Last attempt failed: {sync.last_message}</span>}
-          </span>
-          <Button icon="refresh" onClick={syncNow} disabled={sync.running} size="sm">
-            {sync.running ? <Spinner size={12} /> : ""}&nbsp;Sync now
-          </Button>
-          <Button onClick={() => setShowUpload((v) => !v)} size="sm">
-            {showUpload ? "Hide upload" : "Upload a sheet instead"}
-          </Button>
-        </Row>
+        <Alert tone={sync.last_status === "FAILED" ? "warn" : "info"} icon="refresh" title="Kept up to date from Meesho every half hour" actions={(
+          <><Button size="sm" onClick={() => setShowUpload(true)}>Upload a sheet instead</Button><Button size="sm" icon="refresh" onClick={syncNow} loading={sync.running}>Sync now</Button></>
+        )}>
+          {sync.running ? "Syncing now." : sync.last_ok_at ? `Last synced ${when(sync.last_ok_at)}.` : "The first sync isn't done yet."}
+          {sync.last_status === "FAILED" && <> The last try failed: {sync.last_message}</>}
+        </Alert>
       )}
       {sync && !sync.connected && (
-        <div style={{ fontSize: 13, color: C.muted }}>
-          Connect this business's Meesho account on <a href="/meesho/settings" style={{ color: C.brand, fontWeight: 600 }}>Meesho → Settings</a> and this list keeps itself up to date — no more sheet uploads.
-        </div>
+        <>
+          <Alert tone="info"><Link to="/meesho/settings">Connect this business's Meesho account</Link> and this list keeps itself up to date, with no sheets to upload.</Alert>
+          {drop}
+        </>
       )}
+      <Modal open={showUpload && !!sync?.connected} onClose={() => setShowUpload(false)} busy={uploading} title="Upload a stock sheet" desc="Adds new products and updates the ones already here.">{drop}</Modal>
 
-      {/* ── Upload card ── */}
-      {(!sync?.connected || showUpload) && <div
-        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => { e.preventDefault(); setDragging(false); handleFile(e.dataTransfer.files[0]); }}
-        onClick={() => fileRef.current?.click()}
-        style={{
-          border: `2px dashed ${dragging ? C.brand : C.line}`,
-          borderRadius: R.lg, padding: "28px 20px",
-          background: dragging ? C.brandSoft : C.subtle,
-          textAlign: "center", cursor: "pointer",
-        }}
- >
-        <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" style={{ display: "none" }}
-          onChange={(e) => handleFile(e.target.files[0])} />
-        {uploading ? (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
-            <Spinner size={20} />
-            <span style={{ color: C.muted, fontSize: 14 }}>Uploading…</span>
-          </div>
-        ) : (
-          <>
-            <Icon name="upload" size={36} style={{ color: C.lineStrong, marginBottom: 6 }} />
-            <p style={{ fontSize: 14, fontWeight: 500, color: C.ink2 }}>Drop Meesho Inventory Excel here, or click to browse</p>
-            <p style={{ fontSize: 12, color: C.faint, marginTop: 4 }}>Supports .xlsx / .xls / .csv — matches Meesho stock upload format</p>
-          </>
-        )}
-      </div>}
+      <StatGrid>
+        <Stat label="Products" value={num(total)} />
+        <Stat label="Low stock" sub="Fewer than 100" value={num(lowCount)} />
+        <Stat label="Out of stock" value={num(zero)} tone={zero ? "bad" : undefined} />
+      </StatGrid>
 
-      {/* ── Upload message ── */}
-      {uploadMsg && (
-        <div style={{
-          padding: "12px 18px", borderRadius: R.md, fontSize: 13, fontWeight: 500,
-          background: uploadMsg.type === "success" ? C.goodSoft : C.badSoft,
-          color:      uploadMsg.type === "success" ? C.good       : C.bad,
-          border: `1px solid ${uploadMsg.type === "success" ? C.goodLine : C.badLine}`,
-          display: "flex", alignItems: "center", gap: 8,
-        }}>
-          {uploadMsg.type === "success"
-            ? <Icon name="checkCircle" size={20} />
-            : <Icon name="alert" size={20} />}
-          {uploadMsg.text}
-          <button onClick={() => setUploadMsg(null)} style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: "inherit", fontSize: 16 }}>×</button>
-        </div>
-      )}
-
-      {/* ── Stats ── */}
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-        <StatPill label="Total Products"   value={total}    accent={C.brand} />
-        <StatPill label="Low Stock (<100)" value={lowCount} accent={C.warn} />
-        <StatPill label="Zero Stock"       value={items.filter(i => i.system_stock_count === 0).length || (activeTab === "all" ? undefined : undefined)} accent={C.bad} />
-      </div>
-
-      {/* ── Tab switcher + search ── */}
-      <Row gap={12} style={{ justifyContent: "space-between" }}>
-        <div style={{ display: "flex", gap: 4, background: C.sunken, borderRadius: R.md, padding: 4 }}>
-          {[
-            { id: "low", label: `⚠ Low Stock (<100)`, count: lowCount },
-            { id: "all", label: "All Products",        count: total },
-          ].map(t => (
-            <Button key={t.id} onClick={() => setActiveTab(t.id)} variant={activeTab === t.id ? "primary" : "secondary"} size="sm">
-              {t.label}&nbsp;
-              <span style={{
-                background: activeTab === t.id ? "rgba(255,255,255,0.25)" : C.line,
-                color: activeTab === t.id ? C.onBrand : C.muted,
-                borderRadius: R.md, padding: "1px 7px", fontSize: 11, fontWeight: 600,
-              }}>{t.count}</span>
-            </Button>
-          ))}
-        </div>
-
-        <div style={{ position: "relative", minWidth: 260 }}>
-          <Icon name="search" size={20} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: C.faint }} />
-          <Input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search catalog / product / style…"
- />
-        </div>
-      </Row>
-
-      {/* ── Table ── */}
       <Card pad={false}>
-        {loading ? (
-          <Loading />
-        ) : (
-          <>
-
-              <Table>
-                <thead>
-                  <tr>
-                    {["#", "Catalog", "Product / Style ID", "Variation", "Stock Type", "System Stock", "Your Stock Count"].map(h => (
-                      <Th key={h}>{h}</Th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {pageItems.length === 0 ? (
-                    <tr><Td colSpan={7} muted style={{ textAlign: "center" }}>
-                      {total === 0 ? (sync?.connected ? "Nothing synced yet — press Sync now" : "No inventory data — upload a Meesho inventory sheet to get started") : "No results matching your search"}
-                    </Td></tr>
-                  ) : pageItems.map((item, idx) => {
-                    const globalIdx = (page - 1) * PAGE_SIZE + idx;
-                    const sysStock  = item.system_stock_count ?? 0;
-                    const editVal   = edits[item.id];
-                    const isSaved   = savedIds.has(item.id);
-                    const hasEdit   = editVal !== undefined;
-                    const displaySeller = hasEdit ? editVal : (item.seller_stock_count ?? "");
-
-                    return (
-                      <tr key={item.id}>
-                        <Td muted style={{ width: 40 }}>{item.serial_no}</Td>
-
-                        {/* Catalog */}
-                        <Td style={{ maxWidth: 180 }}>
-                          <div style={{ fontWeight: 500, color: C.ink2, fontSize: 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 170 }}
-                            title={item.catalog_name}>
-                            {item.catalog_name}
-                          </div>
-                          <div style={{ fontSize: 11, color: C.faint, fontFamily: MONO }}>{item.catalog_id}</div>
-                        </Td>
-
-                        {/* Product / Style */}
-                        <Td style={{ maxWidth: 260 }}>
-                          <div style={{ fontSize: 12, color: C.ink2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 250 }}
-                            title={item.product_name}>
-                            {item.product_name}
-                          </div>
-                          <div style={{ fontSize: 11, fontFamily: MONO, color: C.brand, background: C.brandSoft, display: "inline-block", padding: "1px 5px", borderRadius: R.sm, marginTop: 2 }}>
-                            {item.style_id}
-                          </div>
-                        </Td>
-
-                        {/* Variation */}
-                        <Td>
-                          <Badge>{item.variation || "Free Size"}</Badge>
-                        </Td>
-
-                        {/* Stock type */}
-                        <Td>
-                          <Badge tone={item.stock_type === "IN_STOCK" ? "good" : item.stock_type === "OUT_OF_STOCK" ? "bad" : "neutral"}>
-                            {item.stock_type}
-                          </Badge>
-                        </Td>
-
-                        {/* System stock */}
-                        <Td>
-                          <span style={{
-                            fontWeight: 600, fontSize: 14,
-                            color: stockColor(sysStock),
-                          }}>
-                            {sysStock.toLocaleString()}
-                          </span>
-                          {sysStock < 100 && (
-                            <Icon name="alert" size={14} style={{ color: C.warn, marginLeft: 4, verticalAlign: "middle" }} />
-                          )}
-                        </Td>
-
-                        {/* Editable seller stock */}
-                        <Td style={{ width: 160 }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <Input
-                              type="number"
-                              min={0}
-                              value={displaySeller}
-                              placeholder="—"
-                              onChange={e => {
-                                setEdits(prev => ({ ...prev, [item.id]: e.target.value }));
-                                setSavedIds(prev => { const s = new Set(prev); s.delete(item.id); return s; });
-                              }}
- size="sm" mono style={{ width: 90 }}
- />
-                            {isSaved && !hasEdit && (
-                              <Tooltip title="Saved">
-                                <Icon name="checkCircle" size={16} style={{ color: C.good }} />
-                              </Tooltip>
-                            )}
-                          </div>
-                        </Td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </Table>
-
-
-            {/* Pagination */}
-            {items.length > PAGE_SIZE && (
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 20px", borderTop: `1px solid ${C.sunken}` }}>
-                <span style={{ fontSize: 12, color: C.faint }}>
-                  {Math.min((page - 1) * PAGE_SIZE + 1, items.length)}–{Math.min(page * PAGE_SIZE, items.length)} of {items.length}
+        <Toolbar inCard right={<Button size="sm" icon="download" onClick={handleDownload}>Download Excel</Button>}>
+          <SearchInput value={search} onChange={setSearch} placeholder="Search catalog, product or style" />
+          <FilterChips value={activeTab} onChange={setActiveTab} options={[{ value: "low", label: "Low stock", count: lowCount }, { value: "all", label: "All products", count: total }]} />
+        </Toolbar>
+        {loading && !items.length ? <Loading /> : (
+          <Columns rows={pageItems} rowKey={(i) => i.id} minWidth={820}
+            empty={total === 0 ? (sync?.connected ? "Nothing synced yet. Press Sync now." : "Nothing here yet. Upload a Meesho inventory sheet to start.") : search ? "No product matches." : "Nothing is low on stock."} cols={[
+              { label: "Product", render: (i) => <><div className="ui-clip" style={{ maxWidth: 320 }} title={i.product_name}>{i.product_name}</div><Code muted>{i.style_id}</Code></> },
+              { label: "Catalog", render: (i) => <><div className="ui-clip" style={{ maxWidth: 220 }} title={i.catalog_name}>{i.catalog_name}</div><Code muted>{i.catalog_id}</Code></> },
+              { label: "Variation", nowrap: true, render: (i) => i.variation || "Free size" },
+              { label: "On Meesho", nowrap: true, render: (i) => { const [tone, label] = STOCK_TYPE[i.stock_type] || ["neutral", i.stock_type]; return <Badge tone={tone}>{label}</Badge>; } },
+              { label: "Meesho stock", num: true, strong: true, tone: (i) => ((i.system_stock_count ?? 0) === 0 ? "bad" : i.system_stock_count < 100 ? "warn" : undefined), render: (i) => num(i.system_stock_count ?? 0) },
+              { label: "Your count", width: 150, render: (i) => (
+                <span className="ui-inline">
+                  <Input type="number" min={0} size="sm" aria-label={`Your count of ${i.style_id}`} value={edits[i.id] ?? i.seller_stock_count ?? ""} style={{ width: 96 }}
+                    onChange={(e) => {
+                      setEdits((prev) => ({ ...prev, [i.id]: e.target.value }));
+                      setSavedIds((prev) => { const n = new Set(prev); n.delete(i.id); return n; });
+                    }} />
+                  {savedIds.has(i.id) && edits[i.id] === undefined && <span className="ui-good" title="Saved"><Icon name="check" size={16} /></span>}
                 </span>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <Button icon="back" onClick={() => setPage(p => p - 1)} disabled={page === 1} size="sm">Prev</Button>
-                  <span style={{ fontSize: 12, color: C.muted, padding: "0 6px", alignSelf: "center" }}>Page {page} / {totalPages}</span>
-                  <Button iconRight="next" onClick={() => setPage(p => p + 1)} disabled={page >= totalPages} size="sm">Next</Button>
-                </div>
-              </div>
-            )}
-          </>
+              ) },
+            ]} />
         )}
+        <Pagination page={page} pageSize={PAGE_SIZE} total={items.length} onChange={setPage} />
       </Card>
 
-      {/* ── Sticky save bar ── */}
-      {pendingCount > 0 && (
-        <div style={{
-          position: "fixed", bottom: 24, right: 32,
-          background: C.brand, color: C.onBrand,
-          borderRadius: R.lg, padding: "14px 24px",
-          boxShadow: SHADOW.pop,
-          display: "flex", alignItems: "center", gap: 14, zIndex: 999,
-        }}>
-          <span style={{ fontSize: 13, fontWeight: 500 }}>{pendingCount} unsaved change{pendingCount !== 1 ? "s" : ""}</span>
-          <button onClick={handleSave} disabled={saving} style={{
-            background: C.surface, color: C.brand, border: "none",
-            borderRadius: R.md, padding: "7px 18px", fontWeight: 600,
-            cursor: "pointer", fontSize: 13,
-          }}>
-            {saving ? "Saving…" : "Save All"}
-          </button>
-          <button onClick={() => setEdits({})} style={{
-            background: "rgba(255,255,255,0.15)", color: C.onBrand, border: "none",
-            borderRadius: R.md, padding: "7px 12px", cursor: "pointer",
-            fontSize: 13,
-          }}>Discard</button>
-        </div>
-      )}
+      <SelectionBar count={pendingCount} label={`${pendingCount} unsaved ${pendingCount === 1 ? "change" : "changes"}`} clearLabel="Discard" onClear={() => setEdits({})} disabled={saving}>
+        <Button variant="primary" size="sm" icon="save" onClick={handleSave} loading={saving}>Save</Button>
+      </SelectionBar>
     </Stack>
   );
 }

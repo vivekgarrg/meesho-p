@@ -19,7 +19,7 @@ import { ParentLinkButton } from "./ParentLink";
  *    downloaded straight away — Meesho's own links expire.
  */
 
-const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
+const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 const timeLabel = (t) => {
   const [h, m] = t.split(":").map(Number);
   return new Date(2000, 0, 1, h, m).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
@@ -389,7 +389,7 @@ export function LabelItems({ file, onClose, inline = false }) {
   }, {})).sort((a, b) => b.qty - a.qty || String(a.name).localeCompare(String(b.name)));
   const canLink = new Set(data?.can_link || []);
   const pieces = orders.reduce((n, o) => n + o.qty, 0);
-  const title = `Labels ${new Date(file.created_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" })}`;
+  const title = `Labels ${new Date(file.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`;
 
   const csv = () => {
     const rows = view === "parents"

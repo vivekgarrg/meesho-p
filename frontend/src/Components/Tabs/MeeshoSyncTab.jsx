@@ -1,144 +1,77 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert, Badge, Button, C, Card as UiCard, Input, Loading, MONO, R, Row, Select, Spinner, Stack, Table, Td, Textarea, Th, confirm,
+  Alert, Badge, Button, Card, Columns, EmptyState, Facts, Field, FieldGrid, Input, Loading, Modal, Segmented, Select, Setting, Stack,
+  Switch, Textarea, ago, confirm, num, words,
 } from "../../ui";
 import { API } from "../../lib/apiBase";
+import { SESSION_SAMPLE, SessionSteps } from "./MeeshoAccounts";
 
 /*
- * Meesho Sync — log the business's Meesho supplier account in once; the sync
+ * This business's Meesho connection — log its supplier account in once; the sync
  * worker (Rails + Sidekiq, sync/) keeps the session and pulls the data on a
  * schedule (every 5 minutes by default). Refresh pulls straight away.
  */
 
 const STATUS = {
-  NEW:        { label: "Logging in…", tone: "info" },
-  LOGGING_IN: { label: "Logging in…", tone: "info" },
-  ACTIVE:     { label: "Connected", tone: "good" },
-  FAILED:     { label: "Login failed", tone: "bad" },
-  DISABLED:   { label: "Disconnected", tone: "neutral" },
+  NEW: { label: "Logging in", tone: "info" }, LOGGING_IN: { label: "Logging in", tone: "info" }, ACTIVE: { label: "Connected", tone: "good" }, FAILED: { label: "Login failed", tone: "bad" }, DISABLED: { label: "Disconnected", tone: "neutral" },
 };
-const RUN_TONE = { QUEUED: "neutral", RUNNING: "info", OK: "good", FAILED: "bad", STUCK: "warn" };
-const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—");
-const ago = (iso) => {
-  if (!iso) return "never";
-  const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000));
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  return when(iso);
-};
+const RUN = { QUEUED: ["neutral", "Waiting"], RUNNING: ["info", "Running"], OK: ["good", "Done"], FAILED: ["bad", "Failed"], STUCK: ["warn", "Stuck"] };
+const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 
-function Card({ title, children, right }) {
-  return (
-    <UiCard style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Row gap={10} style={{ justifyContent: "space-between" }}>
-        <div style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>{title}</div>
-        {right}
-      </Row>
-      {children}
-    </UiCard>
-  );
-}
-
-function Field({ label, children, hint }) {
-  return (
-    <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-      <span style={{ fontSize: 13, fontWeight: 600, color: C.ink2 }}>{label}</span>
-      {children}
-      {hint && <span style={{ fontSize: 12, color: C.faint }}>{hint}</span>}
-    </label>
-  );
-}
-
+/** Phone and password: the server logs in by itself. */
 function LoginForm({ onSubmit, busy, existing, onCancel }) {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [adv, setAdv] = useState(false);
-  const [extra, setExtra] = useState({ device_id: existing?.advanced?.device_id || "", instance: existing?.advanced?.instance || "",
-    browser_id: existing?.advanced?.browser_id || "", supplier_identifier: existing?.supplier_identifier || "" });
-  const submit = (e) => { e.preventDefault(); onSubmit({ phone_number: phone, password, ...extra }); };
+  const [extra, setExtra] = useState({ device_id: existing?.advanced?.device_id || "", instance: existing?.advanced?.instance || "", browser_id: existing?.advanced?.browser_id || "", supplier_identifier: existing?.supplier_identifier || "" });
+  const more = (k, label, hint) => <Field label={label} hint={hint}><Input mono value={extra[k]} onChange={(e) => setExtra({ ...extra, [k]: e.target.value })} /></Field>;
   return (
-    <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 440 }} autoComplete="off">
-      <Field label="Meesho login phone number">
-        <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" placeholder="10-digit mobile number" required autoComplete="off" />
-      </Field>
-      <Field label="Password" hint="Saved encrypted on the server so the sync can log in again by itself. It is never shown again.">
-        <Input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required autoComplete="new-password" />
-      </Field>
-      <Button onClick={() => setAdv((v) => !v)} size="sm" style={{ alignSelf: "flex-start" }}>
-        {adv ? "Hide" : "Show"} advanced (from the panel's login request)
-      </Button>
-      {adv && (
-        <Stack gap={10} style={{ padding: 12, borderRadius: R.md, background: C.subtle, border: `1px solid ${C.line}` }}>
-          <Field label="Supplier code" hint="The short code in the panel's address, e.g. …/fulfillment/xzvey/orders. Found automatically after login — set it only if orders don't pull.">
-            <Input value={extra.supplier_identifier} onChange={(e) => setExtra({ ...extra, supplier_identifier: e.target.value })} mono />
-          </Field>
-          <Field label="device_id" hint="Leave blank to use the phone number (what the panel sends).">
-            <Input value={extra.device_id} onChange={(e) => setExtra({ ...extra, device_id: e.target.value })} mono />
-          </Field>
-          <Field label="instance">
-            <Input value={extra.instance} onChange={(e) => setExtra({ ...extra, instance: e.target.value })} mono />
-          </Field>
-          <Field label="browser-id header">
-            <Input value={extra.browser_id} onChange={(e) => setExtra({ ...extra, browser_id: e.target.value })} mono />
-          </Field>
-        </Stack>
-      )}
-      <div style={{ display: "flex", gap: 8 }}>
-        <Button type="submit" disabled={busy} variant="primary">{busy ? "Saving…" : "Log in to Meesho"}</Button>
-        {onCancel && <Button onClick={onCancel} >Cancel</Button>}
-      </div>
+    <form onSubmit={(e) => { e.preventDefault(); onSubmit({ phone_number: phone, password, ...extra }); }} autoComplete="off">
+      <Stack gap={14}>
+        <p className="ui-small ui-muted">The server logs in by itself. If Meesho refuses it (error 403), use a session from your browser instead.</p>
+        <FieldGrid min={220}>
+          <Field label="Meesho login phone number" required><Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" placeholder="10 digits" required autoComplete="off" /></Field>
+          <Field label="Password" required hint="Saved encrypted, and never shown again."><Input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required autoComplete="new-password" /></Field>
+        </FieldGrid>
+        <div><Button size="sm" variant="quiet" icon={adv ? "up" : "down"} onClick={() => setAdv((v) => !v)}>Advanced</Button></div>
+        {adv && (
+          <FieldGrid min={220}>
+            {more("supplier_identifier", "Supplier code", "The short code in the panel's address, as in fulfillment/xzvey/orders. Found by itself after login, so set it only if orders don't come.")}
+            {more("device_id", "Device id", "Empty uses the phone number, as the panel does.")}
+            {more("instance", "Instance")}
+            {more("browser_id", "Browser id")}
+          </FieldGrid>
+        )}
+        <div className="ui-actions"><Button type="submit" variant="primary" loading={busy}>Log in to Meesho</Button>{onCancel && <Button onClick={onCancel}>Cancel</Button>}</div>
+      </Stack>
     </form>
   );
 }
 
+/** A session copied out of a browser that is already logged in. */
 function SessionForm({ onSubmit, busy, existing, onCancel }) {
   const [session, setSession] = useState("");
   const [phone, setPhone] = useState("");
-  const submit = (e) => { e.preventDefault(); onSubmit({ session, phone_number: phone }); };
   return (
-    <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 640 }} autoComplete="off">
-      <ol style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: C.ink2, display: "flex", flexDirection: "column", gap: 3 }}>
-        <li>In Chrome, log in to <b>supplier.meesho.com</b> and open the orders page.</li>
-        <li>Open DevTools (F12) → <b>Network</b>, and click any request to <span >supplier.meesho.com/api/…</span></li>
-        <li>Right-click it → <b>Copy</b> → <b>Copy as cURL (bash)</b>, and paste it below.</li>
-      </ol>
-      <Field label="Session from your browser" hint="A cURL command, the request's cookie header, or a cookie-extension JSON export. Saved encrypted and never shown again. Don't log out of Meesho in that browser — it ends this session too.">
-        <Textarea value={session} onChange={(e) => setSession(e.target.value)} required rows={6} spellCheck={false}
-          placeholder="curl 'https://supplier.meesho.com/api/…' -H 'cookie: connect.sid=…'"
- mono style={{ resize: "vertical" }} />
-      </Field>
-      {!existing?.phone && (
-        <Field label="Meesho login phone number (optional)" hint="Only to show which account is connected.">
-          <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" style={{ maxWidth: 260 }} autoComplete="off" />
+    <form onSubmit={(e) => { e.preventDefault(); onSubmit({ session, phone_number: phone }); }} autoComplete="off">
+      <Stack gap={14}>
+        <SessionSteps />
+        <Field label="Session" required hint="A cURL command, a cookie header or a cookie export. Saved encrypted, and never shown again. Logging out of Meesho in that browser ends this session too.">
+          <Textarea value={session} onChange={(e) => setSession(e.target.value)} required rows={6} spellCheck={false} placeholder={SESSION_SAMPLE} mono />
         </Field>
-      )}
-      <div style={{ display: "flex", gap: 8 }}>
-        <Button type="submit" disabled={busy} variant="primary">{busy ? "Saving…" : "Use this session"}</Button>
-        {onCancel && <Button onClick={onCancel} >Cancel</Button>}
-      </div>
+        {!existing?.phone && <Field label="Meesho login phone number" optional hint="Only to show which account is connected."><Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" autoComplete="off" style={{ maxWidth: 260 }} /></Field>}
+        <div className="ui-actions"><Button type="submit" variant="primary" loading={busy}>Use this session</Button>{onCancel && <Button onClick={onCancel}>Cancel</Button>}</div>
+      </Stack>
     </form>
   );
 }
 
-function SetupNotice({ setup }) {
-  if (!setup) return null;
-  const issues = [];
-  if (!setup.key) issues.push(`Server not set up: ${setup.key_message || "MEESHO_SYNC_KEY is missing."}`);
-  if (!setup.queue) issues.push("The job queue (Redis) can't be reached on the server.");
-  else if (!setup.worker) issues.push("The sync worker (Sidekiq) isn't running — logins and pulls will wait in the queue until it starts.");
-  if (!issues.length) return null;
-  return (
-    <Alert tone="warn">
-      {issues.map((i) => <span key={i}>{i}</span>)}
-    </Alert>
-  );
-}
-
-export function MeeshoSyncTab({ embedded = false }) {
+export function MeeshoSyncTab() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [supplier, setSupplier] = useState(null);   // the supplier details while they are edited
   const [mode, setMode] = useState("session");   // how to connect: "session" (pasted from a browser) or "login"
   const timer = useRef(null);
 
@@ -168,7 +101,7 @@ export function MeeshoSyncTab({ embedded = false }) {
       if (!res.ok) setError(d.error || "Something went wrong.");
       return res.ok;
     } catch {
-      setError("Network error."); return false;
+      setError("Couldn't reach the server. Check your connection."); return false;
     } finally { setBusy(false); }
   };
 
@@ -177,157 +110,91 @@ export function MeeshoSyncTab({ embedded = false }) {
   const admin = data.is_admin;
   const connected = a && a.status !== "DISABLED";
   const st = a ? STATUS[a.status] || STATUS.NEW : null;
-  const lastRun = data.runs.find((r) => r.kind === "SYNC");
+
+  const connect = (
+    <Stack gap={14}>
+      <Segmented label="How to log in" value={mode} onChange={setMode} options={[{ value: "session", label: "Session from a browser" }, { value: "login", label: "Phone and password" }]} />
+      {mode === "session"
+        ? <SessionForm busy={busy} existing={a} onCancel={connected ? () => setEditing(false) : null} onSubmit={async (body) => { if (await call("session/", "POST", body)) setEditing(false); }} />
+        : <LoginForm busy={busy} existing={a} onCancel={connected ? () => setEditing(false) : null} onSubmit={async (body) => { if (await call("connect/", "POST", body)) setEditing(false); }} />}
+    </Stack>
+  );
 
   return (
-    <Stack gap={16} style={{ maxWidth: 1000 }}>
-      <div>
-        {!embedded && <h1 style={{ fontSize: 24, fontWeight: 600, color: C.ink, margin: 0 }}>Meesho Sync</h1>}
-        <p style={{ fontSize: 13, color: C.muted, marginTop: embedded ? 0 : 3 }}>
-          Log in to the Meesho supplier panel once — the data is then pulled automatically every few minutes. Refresh pulls it now.
-        </p>
-      </div>
-      <SetupNotice setup={data.setup} />
-      {error && <Alert tone="bad">{error}</Alert>}
+    <Stack>
+      {data.setup && !data.setup.key && <Alert tone="warn">This server isn't set up for Meesho yet: {data.setup.key_message || "MEESHO_SYNC_KEY is missing."}</Alert>}
+      {error && <Alert tone="bad" onClose={() => setError(null)}>{error}</Alert>}
 
-      {(!connected || editing) ? (
-        <Card title={connected ? "Change the Meesho login" : "Connect your Meesho account"}>
-          {admin ? (
-            <>
-              <div style={{ display: "flex", gap: 6 }}>
-                {[["session", "Paste session from browser"], ["login", "Phone & password"]].map(([k, label]) => (
-                  <Button key={k} onClick={() => setMode(k)} variant={mode === k ? "primary" : "secondary"} size="sm">{label}</Button>
-                ))}
-              </div>
-              {mode === "session" ? (
-                <SessionForm busy={busy} existing={a} onCancel={connected ? () => setEditing(false) : null}
-                  onSubmit={async (body) => { if (await call("session/", "POST", body)) setEditing(false); }} />
-              ) : (
-                <>
-                  <div style={{ fontSize: 13, color: C.muted }}>The server logs in by itself. If Meesho's bot protection refuses it (HTTP 403), paste a session from your browser instead.</div>
-                  <LoginForm busy={busy} existing={a} onCancel={connected ? () => setEditing(false) : null}
-                    onSubmit={async (body) => { if (await call("connect/", "POST", body)) setEditing(false); }} />
-                </>
-              )}
-            </>
-          ) : (
-            <div style={{ fontSize: 13, color: C.ink2 }}>Ask an admin to connect the Meesho account.</div>
-          )}
-          {a?.status === "DISABLED" && <div style={{ fontSize: 13, color: C.muted }}>{a.status_message}</div>}
+      {!connected ? (
+        <Card title="Connect your Meesho account" desc="Log in to the Meesho supplier panel once. Its data is then read by itself every few minutes.">
+          {admin ? connect : <p className="ui-small">Ask an admin to connect the Meesho account.</p>}
+          {a?.status === "DISABLED" && a.status_message && <p className="ui-small ui-muted" style={{ marginTop: 12 }}>{a.status_message}</p>}
         </Card>
       ) : (
-        <>
-          <Card title="Meesho account" right={st && <Badge tone={st.tone}>{st.label}</Badge>}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 12 }}>
-              <div><div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>Login</div><div style={{ fontFamily: MONO, fontWeight: 600 }}>{a.phone || <span style={{ color: C.muted }}>browser session</span>}</div></div>
-              <div><div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>Supplier</div>
-                <div style={{ fontWeight: 600 }}>{a.supplier_name || <span style={{ color: C.faint }}>name not set</span>} · {a.supplier_id || <span style={{ color: C.bad }}>ID not set</span>}
-                  {admin && <button onClick={() => {
-                    const id = window.prompt("Meesho supplier ID (a number, e.g. 4313711 — shown in the panel):", a.supplier_id || ""); if (id === null) return;
-                    const name = window.prompt("Supplier name as on Meesho:", a.supplier_name || ""); if (name === null) return;
-                    call("settings/", "PATCH", { supplier_id: id, supplier_name: name });
-                  }} style={{ marginLeft: 6, border: "none", background: "none", color: C.brand, fontWeight: 600, cursor: "pointer", fontSize: 12 }}>edit</button>}
-                </div></div>
-              <div><div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>Supplier code</div>
-                <div style={{ fontFamily: MONO, fontWeight: 600 }}>
-                  {a.supplier_identifier || <span style={{ color: C.faint }}>not known yet</span>}
-                  {admin && <button onClick={() => { const v = window.prompt("Supplier code (from the panel's address, e.g. …/fulfillment/xzvey/orders):", a.supplier_identifier || ""); if (v !== null) call("settings/", "PATCH", { supplier_identifier: v }); }}
-                    style={{ marginLeft: 6, border: "none", background: "none", color: C.brand, fontWeight: 600, cursor: "pointer", fontSize: 12 }}>edit</button>}
-                </div></div>
-              <div><div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>Last login</div><div style={{ fontWeight: 600 }}>{when(a.last_login_at)}</div></div>
-              <div><div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>Session</div><div style={{ fontWeight: 600, color: a.has_session ? C.good : C.muted }}>{a.has_session ? "Held" : "None"}</div></div>
-            </div>
-            {a.status_message && (
-              <div style={{ fontSize: 13, fontWeight: 500, color: a.status === "FAILED" ? C.bad : C.ink2 }}>
-                {["NEW", "LOGGING_IN"].includes(a.status) && <Spinner size={13} />}
-                {a.status_message}
-              </div>
-            )}
+        <Card title={<>This business's connection <Badge tone={st.tone}>{st.label}</Badge></>} desc="The Meesho account of the business chosen at the top of the app."
+          actions={<Button size="sm" icon="refresh" onClick={() => call("refresh/")} disabled={busy} loading={!!active}>Read now</Button>}>
+          <Stack gap={16}>
+            {a.status_message && a.status !== "ACTIVE" && <Alert tone={a.status === "FAILED" ? "bad" : "info"}>{a.status_message}</Alert>}
+            <Facts keepEmpty items={[["Login", a.phone || "Browser session"], ["Supplier", a.supplier_name], ["Supplier id", a.supplier_id, true], ["Supplier code", a.supplier_identifier, true], ["Last login", when(a.last_login_at)], ["Session", a.has_session ? "Held" : "None"]]} />
             {admin && (
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <Button onClick={() => { setMode("session"); setEditing(true); }} variant={a.status === "FAILED" ? "primary" : "secondary"} size="sm">Paste new session</Button>
-                <Button onClick={() => { setMode("login"); setEditing(true); }} size="sm">{a.status === "FAILED" && a.has_password ? "Fix the login" : "Change login"}</Button>
-                <Button onClick={async () => { if (await confirm("Disconnect Meesho? The saved password and session are deleted and syncing stops.")) call("disconnect/"); }}
- variant="danger" size="sm">Disconnect</Button>
+              <div className="ui-actions">
+                <Button size="sm" variant={a.status === "FAILED" ? "primary" : "secondary"} onClick={() => { setMode(a.status === "FAILED" && a.has_password ? "login" : "session"); setEditing(true); }}>Log in again</Button>
+                <Button size="sm" onClick={() => setSupplier({ supplier_id: a.supplier_id || "", supplier_name: a.supplier_name || "", supplier_identifier: a.supplier_identifier || "" })}>Edit supplier details</Button>
+                <Button size="sm" variant="danger" onClick={async () => { if (await confirm({ title: "Disconnect Meesho?", body: "The saved password and session are deleted, and nothing more is read.", action: "Disconnect", danger: true })) call("disconnect/"); }}>Disconnect</Button>
               </div>
             )}
-          </Card>
-
-          <Card title="Sync" right={
-            <Button icon="refresh" onClick={() => call("refresh/")} disabled={busy || active} variant="primary" style={{ minWidth: 150 }}>
-              {active ? <><Spinner size={14} />Syncing…</> : "Refresh now"}
-            </Button>
-          }>
-            <Row gap={18} style={{ fontSize: 13 }}>
-              <span>Last pull: <b>{ago(a.last_sync_at)}</b>{a.last_sync_status && <> · <Badge tone={a.last_sync_status === "OK" ? "good" : "bad"}>{a.last_sync_status}</Badge></>}</span>
-              {a.sync_enabled && a.next_sync_at && <span style={{ color: C.muted }}>Next: {when(a.next_sync_at)}</span>}
-              {admin ? (
-                <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                  <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontWeight: 600 }}>
-                    <input type="checkbox" checked={a.sync_enabled} onChange={(e) => call("settings/", "PATCH", { sync_enabled: e.target.checked })} />
-                    Auto-pull every
-                  </label>
-                  <Select value={a.sync_interval_minutes} onChange={(e) => call("settings/", "PATCH", { sync_interval_minutes: Number(e.target.value) })}
- size="sm">
-                    {[1, 2, 5, 10, 15, 30, 60].map((m) => <option key={m} value={m}>{m} min</option>)}
-                  </Select>
-                </span>
-              ) : <span style={{ color: C.muted }}>{a.sync_enabled ? `Auto-pull every ${a.sync_interval_minutes} min` : "Auto-pull is off"}</span>}
-            </Row>
-            {a.last_sync_message && <div style={{ fontSize: 13, color: a.last_sync_status === "FAILED" ? C.bad : C.ink2 }}>{a.last_sync_message}</div>}
-            {lastRun && lastRun.status === "FAILED" && lastRun.message !== a.last_sync_message && <div style={{ fontSize: 13, color: C.bad }}>{lastRun.message}</div>}
-          </Card>
-
-          <Card title="What's fetched">
-            {data.snapshots.length === 0 ? (
-              <div style={{ fontSize: 13, color: C.muted }}>Nothing pulled yet. Each Meesho endpoint the sync reads shows here with when it was last fetched.</div>
-            ) : (
-              data.snapshots.map((s) => (
-                <Stack key={s.endpoint} gap={8}>
-                  <div style={{ display: "flex", gap: 14, alignItems: "baseline", flexWrap: "wrap", fontSize: 13 }}>
-                    <span style={{ fontWeight: 600, fontSize: 14 }}>{s.endpoint.replace(/_/g, " ")}</span>
-                    <span><b style={{ fontSize: 16 }}>{s.rows ?? "—"}</b> rows</span>
-                    <span style={{ color: C.muted }}>fetched {when(s.fetched_at)} · HTTP {s.http_status}</span>
-                  </div>
-                  {s.preview.length > 0 && (
-
-                      <Table minWidth={"100%"}>
-                        <thead><tr>{s.columns.map((c) => <Th key={c}>{c}</Th>)}</tr></thead>
-                        <tbody>{s.preview.map((row, i) => (
-                          <tr key={i}>{row.map((v, j) => <Td key={j} nowrap style={{ maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis" }}>{v === null || v === undefined ? "—" : String(v)}</Td>)}</tr>
-                        ))}</tbody>
-                      </Table>
-
-                  )}
-                  {s.rows > s.preview.length && <span style={{ fontSize: 12, color: C.muted }}>Showing the first {s.preview.length} of {s.rows}.</span>}
-                </Stack>
-              ))
+          </Stack>
+          <Setting title="Read this business on a schedule"
+            desc={<>Last read {ago(a.last_sync_at)}{a.last_sync_status === "FAILED" ? <span className="ui-bad">, but it failed</span> : ""}.{a.sync_enabled && a.next_sync_at ? ` Next at ${when(a.next_sync_at)}.` : ""}{a.last_sync_message ? ` ${a.last_sync_message}` : ""}</>}
+            control={admin ? <Switch aria-label="Read this business on a schedule" checked={a.sync_enabled} onChange={(on) => call("settings/", "PATCH", { sync_enabled: on })} /> : a.sync_enabled ? `Every ${a.sync_interval_minutes} min` : "Off"}>
+            {admin && a.sync_enabled && (
+              <Select size="sm" aria-label="How often" value={a.sync_interval_minutes} onChange={(e) => call("settings/", "PATCH", { sync_interval_minutes: Number(e.target.value) })} style={{ width: "auto" }}>
+                {[1, 2, 5, 10, 15, 30, 60].map((m) => <option key={m} value={m}>{m === 60 ? "Every hour" : m === 1 ? "Every minute" : `Every ${m} minutes`}</option>)}
+              </Select>
             )}
-          </Card>
-        </>
+          </Setting>
+        </Card>
+      )}
+
+      {connected && (
+        <Card pad={false} title="What's read">
+          {data.snapshots.length === 0 ? <EmptyState compact icon="download" title="Nothing read yet">Everything read from Meesho is listed here, with when it was last read.</EmptyState> : (
+            <Columns rows={data.snapshots} rowKey={(x) => x.endpoint} minWidth={520} cols={[
+              { label: "Data", strong: true, render: (x) => words(x.endpoint) }, { label: "Rows", num: true, render: (x) => num(x.rows) }, { label: "Last read", nowrap: true, render: (x) => when(x.fetched_at) },
+              { label: "Answer", nowrap: true, render: (x) => <Badge tone={x.http_status < 300 ? "good" : "bad"}>HTTP {x.http_status}</Badge> },
+            ]} detail={(x) => (x.preview.length ? (
+              <Stack gap={8}>
+                <div className="ui-frame"><Columns dense rows={x.preview} minWidth={x.columns.length * 130} cols={x.columns.map((c, j) => ({ label: c, nowrap: true, render: (row) => <span className="ui-clip" style={{ display: "block", maxWidth: 260 }}>{row[j] === null || row[j] === undefined ? "—" : String(row[j])}</span> }))} /></div>
+                {x.rows > x.preview.length && <p className="ui-small ui-muted">The first {x.preview.length} of {num(x.rows)}.</p>}
+              </Stack>
+            ) : <p className="ui-small ui-muted">No rows to show.</p>)} />
+          )}
+        </Card>
       )}
 
       {a && (
-        <Card title="Recent runs">
-
-            <Table>
-              <thead><tr><Th>Queued</Th><Th>What</Th><Th>Status</Th><Th>Rows</Th><Th>Details</Th></tr></thead>
-              <tbody>
-                {data.runs.length === 0 && <tr><Td colSpan={5} muted style={{ textAlign: "center" }}>No runs yet.</Td></tr>}
-                {data.runs.map((r) => (
-                  <tr key={r.id}>
-                    <Td nowrap muted>{when(r.queued_at)}</Td>
-                    <Td nowrap>{r.kind === "LOGIN" ? "Login" : "Pull"} · {r.trigger === "MANUAL" ? "manual" : "scheduled"}</Td>
-                    <Td><Badge tone={RUN_TONE[r.status] || "neutral"}>{r.status}</Badge></Td>
-                    <Td>{r.records || "—"}</Td>
-                    <Td tone={r.status === "FAILED" ? "bad" : undefined}>{r.message}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-
+        <Card pad={false} title="Recent runs">
+          <Columns dense rows={data.runs} rowKey={(r) => r.id} maxHeight={420} minWidth={640} empty="No runs yet." cols={[
+            { label: "When", nowrap: true, muted: true, render: (r) => when(r.queued_at) },
+            { label: "What", nowrap: true, render: (r) => `${r.kind === "LOGIN" ? "Login" : "Read"}, ${r.trigger === "MANUAL" ? "by hand" : "on schedule"}` },
+            { label: "Result", nowrap: true, render: (r) => { const [tone, label] = RUN[r.status] || ["neutral", words(r.status)]; return <Badge tone={tone}>{label}</Badge>; } },
+            { label: "Rows", num: true, render: (r) => r.records || "—" },
+            { label: "Details", render: (r) => <span className={r.status === "FAILED" ? "ui-bad" : undefined}>{r.message}</span> },
+          ]} />
         </Card>
       )}
+
+      <Modal open={editing && !!connected} onClose={() => setEditing(false)} busy={busy} title="Log in to Meesho again" size="lg">{connect}</Modal>
+      <Modal open={!!supplier} onClose={() => setSupplier(null)} busy={busy} title="Supplier details" desc="As shown in the Meesho panel."
+        footer={<><Button onClick={() => setSupplier(null)}>Cancel</Button><Button variant="primary" loading={busy} onClick={async () => { if (await call("settings/", "PATCH", supplier)) setSupplier(null); }}>Save</Button></>}>
+        {supplier && (
+          <Stack gap={14}>
+            <Field label="Supplier name"><Input value={supplier.supplier_name} onChange={(e) => setSupplier({ ...supplier, supplier_name: e.target.value })} /></Field>
+            <Field label="Supplier id" hint="A number, e.g. 4313711."><Input mono inputMode="numeric" value={supplier.supplier_id} onChange={(e) => setSupplier({ ...supplier, supplier_id: e.target.value })} /></Field>
+            <Field label="Supplier code" hint="From the panel's address, as in fulfillment/xzvey/orders."><Input mono value={supplier.supplier_identifier} onChange={(e) => setSupplier({ ...supplier, supplier_identifier: e.target.value })} /></Field>
+          </Stack>
+        )}
+      </Modal>
     </Stack>
   );
 }

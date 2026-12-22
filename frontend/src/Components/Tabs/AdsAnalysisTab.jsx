@@ -1,40 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Badge, C, Card, Code, Input, MONO, R, Row, Spinner, Stat, StatGrid, Table, Td, Th, Tooltip, fmt, num } from "../../ui";
+import {
+  Alert, Badge, C, Card, Code, Columns, ErrorState, Money, PageSkeleton, SearchInput, Stack, Stat, StatGrid, Toolbar, fmt, num,
+} from "../../ui";
 import { API } from "../../lib/apiBase";
 import { AppBarChart } from "../Charts/AppBarChart";
-import { Stack } from "@mui/material";
 import { useDateFilter } from "../../contexts/DateFilterContext";
 
-function SectionLoader() {
-  return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", paddingBlock: 64 }}>
-      <Spinner size={36} />
-    </div>
-  );
-}
-
-function OrderBadge({ icon, count, color, bg, border }) {
-  if (!count) return null;
-  return (
-    <span style={{
-      fontSize: 11, fontWeight: 500, color, background: bg,
-      padding: "1px 6px", borderRadius: R.full, border: `1px solid ${border}`,
-    }}>{icon} {count}</span>
-  );
-}
-
-function ProfitCell({ value, sub }) {
-  if (value == null) return <div style={{ color: C.lineStrong, fontFamily: MONO, fontSize: 12 }}>—</div>;
-  const pos = value >= 0;
-  return (
-    <div style={{ textAlign: "right" }}>
-      <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 13, color: pos ? C.good : C.bad }}>
-        {pos ? "+" : ""}{fmt(value)}
-      </div>
-      {sub && <div style={{ fontSize: 11, color: C.faint }}>{sub}</div>}
-    </div>
-  );
-}
+/*
+ * Ads → SKU ads analysis: the orders that came through Meesho Ads, SKU by SKU,
+ * beside the same SKU's orders without ads. Meesho gives no ad spend per SKU, so
+ * the spend is only ever the total.
+ */
 
 function fmtMonth(m) {
   if (!m || m === "Unknown") return "Unknown";
@@ -42,31 +18,18 @@ function fmtMonth(m) {
   return new Date(y, mo - 1, 1).toLocaleString("en-IN", { month: "short", year: "2-digit" });
 }
 
-// ── Per-SKU recommendation — cheap heuristic, not a backend concern ───────────
-function recommendation(r) {
+// What to do about a SKU's ads: a simple rule of thumb over the same figures the row shows.
+const ADVICE = {
+  pause: ["bad", "Losing money, pause its ads"], scale: ["good", "Beats organic, scale it up"], review: ["warn", "Earns less than organic, review targeting"], healthy: ["good", "Healthy"],
+};
+function advice(r) {
   if (r.order_count < 3) return null; // not enough signal yet
-  if (r.net_profit < 0) {
-    return { label: "Pause — losing money via ads", color: C.bad, bg: C.badSoft, border: C.badLine };
-  }
+  if (r.net_profit < 0) return "pause";
   const hasOrganic = r.organic_avg_profit_per_piece != null && r.avg_profit_per_piece != null && r.organic_delivered_count >= 3;
-  if (hasOrganic && r.avg_profit_per_piece >= r.organic_avg_profit_per_piece && r.net_profit > 0) {
-    return { label: "Scale up — beats organic", color: C.good, bg: C.goodSoft, border: C.goodLine };
-  }
-  if (hasOrganic && r.avg_profit_per_piece < r.organic_avg_profit_per_piece * 0.5) {
-    return { label: "Review targeting — underperforms organic", color: C.warn, bg: C.warnSoft, border: C.warnLine };
-  }
-  if (r.net_profit > 0) {
-    return { label: "Healthy", color: C.good, bg: C.goodSoft, border: C.goodLine };
-  }
-  return null;
+  if (hasOrganic && r.avg_profit_per_piece >= r.organic_avg_profit_per_piece && r.net_profit > 0) return "scale";
+  if (hasOrganic && r.avg_profit_per_piece < r.organic_avg_profit_per_piece * 0.5) return "review";
+  return r.net_profit > 0 ? "healthy" : null;
 }
-
-const SORT_OPTIONS = [
-  { key: "order_count",             label: "Ad Orders" },
-  { key: "avg_profit_per_piece",    label: "Avg Profit/pc via Ads" },
-  { key: "delivered_count",         label: "Delivered" },
-  { key: "net_profit",              label: "Net P&L" },
-];
 
 export function AdsAnalysisTab() {
   const { range } = useDateFilter();
@@ -110,197 +73,60 @@ export function AdsAnalysisTab() {
     });
   }, [data, search, sortKey, sortDir]);
 
-  const netBenefit = Number(s.net_benefit ?? 0);
+  if (loading && !data) return <PageSkeleton />;
+  if (!data) return <ErrorState title="Couldn't load the ads analysis" onRetry={load} />;
+
+  const net = Number(s.net_benefit ?? 0);
   const hasSpend = s.total_ads_spend > 0;
-  const benefitVerdict = !hasSpend
-    ? { label: "No ads spend recorded for this period", color: C.muted, bg: C.subtle, border: C.line }
-    : netBenefit >= 0
-      ? { label: "Ads are paying off — profit from ad orders covers ad spend", color: C.good, bg: C.goodSoft, border: C.goodLine }
-      : { label: "Ads are running at a net loss this period", color: C.bad, bg: C.badSoft, border: C.badLine };
-
-  const pauseCount = (data?.results || []).filter(r => recommendation(r)?.label.startsWith("⏸")).length;
-  const scaleCount = (data?.results || []).filter(r => recommendation(r)?.label.startsWith("📈")).length;
-
-  const monthly = data?.monthly_trend || [];
-  const chartDataset = monthly.map(m => ({
-    month: fmtMonth(m.month),
-    "Ad Profit": m.ad_profit,
-    "Ads Spend": -Math.abs(m.ads_spend),
-    "Net Benefit": m.net_benefit,
-  }));
-
-  const campaigns = data?.campaigns || [];
+  const count = (k) => (data.results || []).filter((r) => advice(r) === k).length;
+  const pause = count("pause"), scale = count("scale");
+  const plural = (n) => `${num(n)} ${n === 1 ? "SKU" : "SKUs"}`;
+  const todo = [pause > 0 && `${plural(pause)} losing money through ads`, scale > 0 && `${plural(scale)} worth scaling`].filter(Boolean).join(", ");
+  const monthly = (data.monthly_trend || []).map((m) => ({ month: fmtMonth(m.month), "Ad profit": m.ad_profit, "Ad spend": -Math.abs(m.ads_spend), Net: m.net_benefit }));
+  const campaigns = data.campaigns || [];
 
   return (
-    <div style={{ padding: 24, maxWidth: 1400, marginInline: "auto" }}>
-      <div style={{ marginBottom: 24 }}>
-        <div style={{ fontSize: 20, fontWeight: 600, fontWeight: 800, color: C.ink }}>Ads Analysis</div>
-        <div style={{ fontSize: 12, color: C.muted }}>
-          Per-SKU performance of orders that came through Meesho Ads (order_source = "Ad order") — use the period filter above to change the range
-        </div>
-      </div>
+    <Stack style={{ opacity: loading ? 0.6 : 1 }}>
+      <Alert tone={!hasSpend ? "info" : net >= 0 ? "good" : "bad"} title={!hasSpend ? "No ad spend recorded in this period" : net >= 0 ? `Ads paid for themselves, with ${fmt(net)} left over` : `Ads cost ${fmt(-net)} more than their orders earned`}>{todo && `${todo}.`}</Alert>
 
-      {loading ? <SectionLoader /> : !data ? (
-        <div style={{ textAlign: "center", paddingBlock: 64, color: C.muted }}>Failed to load ads analysis.</div>
-      ) : (
-        <Stack gap={20}>
-          {/* Benefit banner */}
-          <Card>
-            <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1}>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 16, color: benefitVerdict.color }}>{benefitVerdict.label}</div>
-                {(pauseCount > 0 || scaleCount > 0) && (
-                  <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>
-                    {pauseCount > 0 && <>{pauseCount} SKU{pauseCount === 1 ? "" : "s"} losing money via ads</>}
-                    {pauseCount > 0 && scaleCount > 0 && " · "}
-                    {scaleCount > 0 && <>{scaleCount} SKU{scaleCount === 1 ? "" : "s"} worth scaling</>}
-                  </div>
-                )}
-              </div>
-              {hasSpend && (
-                <div style={{ fontFamily: MONO, fontWeight: 600, fontSize: 20, color: benefitVerdict.color }}>
-                  {netBenefit >= 0 ? "+" : ""}{fmt(netBenefit)} net
-                </div>
-              )}
-            </Stack>
-          </Card>
+      <StatGrid>
+        <Stat label="Ad orders" value={num(s.total_ad_orders || 0)} />
+        <Stat label="Delivered" value={s.ad_delivery_rate_pct != null ? `${s.ad_delivery_rate_pct}%` : "—"} sub={s.organic_delivery_rate_pct != null ? `${s.organic_delivery_rate_pct}% without ads` : undefined}
+          tone={s.ad_delivery_rate_pct != null && s.organic_delivery_rate_pct != null && s.ad_delivery_rate_pct < s.organic_delivery_rate_pct ? "warn" : undefined} />
+        <Stat label="Returned" value={num(s.total_ad_return || 0)} />
+        <Stat label="RTO" value={num(s.total_ad_rto || 0)} />
+        <Stat label="Claims" value={num(s.total_ad_claim || 0)} />
+        <Stat label="Profit from ad orders" value={fmt(s.total_ad_net_profit)} tone={s.total_ad_net_profit >= 0 ? "good" : "bad"} />
+        <Stat label="Ad spend" value={fmt(s.total_ads_spend)} sub={s.roi_pct != null ? `ROI ${s.roi_pct}%` : "None recorded"} />
+      </StatGrid>
 
-          {/* KPI row */}
-
-          <StatGrid>
-            <Stat label="Ad Orders" value={num(s.total_ad_orders || 0)} />
-            <Stat label="Ad Delivery Rate" value={s.ad_delivery_rate_pct != null ? `${s.ad_delivery_rate_pct}%` : "—"} sub={s.organic_delivery_rate_pct != null ? `organic: ${s.organic_delivery_rate_pct}%` : ""} tone={s.ad_delivery_rate_pct != null && s.organic_delivery_rate_pct != null && s.ad_delivery_rate_pct < s.organic_delivery_rate_pct ? "warn" : "good"} />
-            <Stat label="Returned" value={num(s.total_ad_return || 0)} tone="bad" />
-            <Stat label="RTO" value={num(s.total_ad_rto || 0)} tone="warn" />
-            <Stat label="Claims" value={num(s.total_ad_claim || 0)} />
-            <Stat label="Profit from Ad Orders" value={fmt(s.total_ad_net_profit)} tone={s.total_ad_net_profit >= 0 ? "good" : "bad"} />
-            <Stat label="Total Ads Spend" value={fmt(s.total_ads_spend)} sub={s.roi_pct != null ? `ROI ${s.roi_pct}%` : "no spend recorded"} />
-          </StatGrid>
-
-          <div style={{ fontSize: 11, color: C.faint }}>
-            Ads spend is only available in aggregate — Meesho's Ads Cost export has no SKU/catalog link, so it can't be split per SKU.
-            "Profit from Ad Orders" is computed the same way as the SKU Analysis tab, restricted to orders sourced through ads.
-          </div>
-
-          {/* Monthly trend */}
-          {chartDataset.length > 1 && (
-            <Card>
-              <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Ads Profit vs Spend — Monthly Trend</div>
-              <div style={{ fontSize: 12, color: C.faint, marginBottom: 12 }}>Green = profit earned from ad orders · Red = ad spend · Net benefit is the gap</div>
-              <AppBarChart
-                dataset={chartDataset}
-                indexKey="month"
-                series={[
-                  { dataKey: "Ad Profit", label: "Ad Profit", color: C.good },
-                  { dataKey: "Ads Spend", label: "Ads Spend", color: C.bad },
-                  { dataKey: "Net Benefit", label: "Net Benefit", color: C.info },
-                ]}
-                valueFormatter={fmt}
-                height={260}
- />
-            </Card>
-          )}
-
-          {/* Campaign spend breakdown */}
-          {campaigns.length > 0 && (
-            <Card pad={false}>
-              <div style={{ paddingInline: 20, paddingBlock: 12, borderBottom: `1px solid ${C.line}` }}>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>Spend by Campaign</div>
-                <div style={{ fontSize: 11, color: C.faint }}>Top {campaigns.length} campaigns by total cost — no SKU link available in Meesho's export</div>
-              </div>
-              <Card pad={false} style={{ maxHeight: 260, overflow: "auto" }}>
-                <Table dense>
-                  <thead>
-                    <tr>
-                      <Th>Campaign ID</Th><Th>Entries</Th><Th num>Total Cost</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {campaigns.map(c => (
-                      <tr key={c.campaign_id}>
-                        <Td style={{ fontFamily: MONO }}>{c.campaign_id}</Td>
-                        <Td muted>{c.entries}</Td>
-                        <Td num strong tone="bad" style={{ fontFamily: MONO }}>{fmt(c.total_cost)}</Td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </Card>
-            </Card>
-          )}
-
-          {/* SKU table */}
-          <Row gap={8} justify="space-between" align="center">
-            <div style={{ fontSize: 13, fontWeight: 600, fontWeight: 700 }}>
-              Per-SKU Ad Performance — {results.length} of {s.sku_count || 0} SKUs
-            </div>
-            <Row gap={8} align="center">
-              <Input
-                value={search} onChange={e => setSearch(e.target.value)} placeholder="Search SKU or parent…"
- size="sm" style={{ width: 220 }}
- />
-            </Row>
-          </Row>
-
-          <Card pad={false}>
-            <Table dense>
-              <thead>
-                <tr>
-                  <Th>SKU</Th>
-                  {SORT_OPTIONS.map((opt, i) => (
-                    <Th key={opt.key} num>
-                      {opt.label}{sortKey === opt.key ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
-                    </Th>
-                  ))}
-                  <Th num>Organic Avg/pc</Th>
-                  <Th>Recommendation</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {results.length === 0 ? (
-                  <tr><Td colSpan={7} muted style={{ textAlign: "center" }}>No ad-sourced orders found for this period.</Td></tr>
-                ) : results.map(r => {
-                  const rec = recommendation(r);
-                  return (
-                    <tr key={r.sku_id}>
-                      <Td>
-                        <Code>{r.sku_id}</Code>
-                        {r.parent_sku && <div style={{ fontSize: 11, color: C.faint, marginTop: 2.4 }}>↳ {r.parent_sku}</div>}
-                      </Td>
-                      <Td num>
-                        <Row gap={4} justify="flex-end" align="stretch">
-                          <OrderBadge icon="inventory" count={r.order_count} color={C.info} bg={C.infoSoft} border={C.infoLine} />
-                          <OrderBadge icon="checkCircle" count={r.delivered_count} color={C.good} bg={C.goodSoft} border={C.goodLine} />
-                          <OrderBadge icon="returns" count={r.return_count} color={C.bad} bg={C.badSoft} border={C.badLine} />
-                          <OrderBadge icon="refresh" count={r.rto_count} color={C.warn} bg={C.warnSoft} border={C.warnLine} />
-                          <OrderBadge icon="alert" count={r.claim_count} color={C.brand} bg={C.brandSoft} border={C.brandLine} />
-                        </Row>
-                      </Td>
-                      <Td><ProfitCell value={r.avg_profit_per_piece} /></Td>
-                      <Td num style={{ fontFamily: MONO }}>{r.delivered_count}</Td>
-                      <Td>
-                        <div style={{ textAlign: "right" }}>
-                          <Code>{`${r.net_profit >= 0 ? "+" : ""}${fmt(r.net_profit)}`}</Code>
-                        </div>
-                      </Td>
-                      <Td>
-                        <Tooltip title={r.organic_delivered_count ? `${r.organic_delivered_count} delivered organically` : "No organic sales for this SKU"}>
-                          <div><ProfitCell value={r.organic_avg_profit_per_piece} /></div>
-                        </Tooltip>
-                      </Td>
-                      <Td>
-                        {rec ? (
-                          <Badge>{rec.label}</Badge>
-                        ) : <div style={{ fontSize: 11, color: C.lineStrong }}>—</div>}
-                      </Td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </Table>
-          </Card>
-        </Stack>
+      {monthly.length > 1 && (
+        <Card title="Profit and spend by month" desc="What ad orders earned, what the ads cost, and what was left.">
+          <AppBarChart dataset={monthly} indexKey="month" valueFormatter={fmt} height={260}
+            series={[{ dataKey: "Ad profit", label: "Ad profit", color: C.good }, { dataKey: "Ad spend", label: "Ad spend", color: C.bad }, { dataKey: "Net", label: "Net", color: C.info }]} />
+        </Card>
       )}
-    </div>
+
+      <Card pad={false} title="Orders from ads, by SKU" desc="Profit is worked out as in SKU analysis, before the ad spend: Meesho doesn't say which SKU the spend was for.">
+        <Toolbar inCard right={<span className="ui-small ui-muted">{num(results.length)} of {plural(s.sku_count || 0)}</span>}><SearchInput value={search} onChange={setSearch} placeholder="Search SKU or parent" /></Toolbar>
+        <Columns rows={results} rowKey={(r) => r.sku_id} maxHeight={640} minWidth={940} empty={search ? "No SKU matches." : "No orders came from ads in this period."} sort={{ by: sortKey, dir: sortDir }} onSort={toggleSort} cols={[
+          { label: "SKU id", render: (r) => <><Code wrap>{r.sku_id}</Code>{r.parent_sku && <div className="ui-small ui-muted">{r.parent_sku}</div>}</> },
+          { label: "Ad orders", num: true, strong: true, sort: "order_count", render: (r) => <>{num(r.order_count)}{(r.return_count || r.rto_count || r.claim_count) > 0 && <div className="ui-small ui-muted" style={{ fontWeight: 400 }}>{[r.return_count > 0 && `${r.return_count} returned`, r.rto_count > 0 && `${r.rto_count} RTO`, r.claim_count > 0 && `${r.claim_count} claimed`].filter(Boolean).join(", ")}</div>}</> },
+          { label: "Delivered", num: true, sort: "delivered_count", render: (r) => num(r.delivered_count) },
+          { label: "Net profit", num: true, sort: "net_profit", render: (r) => <Money value={r.net_profit} /> },
+          { label: "Per piece, ads", num: true, sort: "avg_profit_per_piece", render: (r) => <Money value={r.avg_profit_per_piece} strong={false} /> },
+          { label: "Per piece, organic", num: true, render: (r) => <span title={r.organic_delivered_count ? `${r.organic_delivered_count} delivered without ads` : "No sales without ads"}><Money value={r.organic_avg_profit_per_piece} strong={false} /></span> },
+          { label: "What to do", render: (r) => { const a = ADVICE[advice(r)]; return a ? <Badge tone={a[0]}>{a[1]}</Badge> : <span className="ui-muted">{r.order_count < 3 ? "Too few orders" : "—"}</span>; } },
+        ]} />
+      </Card>
+
+      {campaigns.length > 0 && (
+        <Card pad={false} title="Spend by campaign" desc="From the Ads Cost sheet of your payment files">
+          <Columns dense rows={campaigns} rowKey={(c) => c.campaign_id} maxHeight={300} cols={[
+            { label: "Campaign id", render: (c) => <Code>{String(c.campaign_id).replace(/\.0$/, "")}</Code> }, { label: "Entries", num: true, muted: true, render: (c) => num(c.entries) }, { label: "Total cost", num: true, strong: true, render: (c) => fmt(c.total_cost) },
+          ]} />
+        </Card>
+      )}
+    </Stack>
   );
 }

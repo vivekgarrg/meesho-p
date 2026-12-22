@@ -138,8 +138,8 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
     try {
       const rs = await Promise.all(["meesho-orders/refresh/", "meesho-live-inventory/refresh/", "meesho-orders/payments/refresh/"]
         .map((p) => fetch(`${API}/${p}`, { method: "POST" }).catch(() => null)));
-      setNote(rs.some((r) => r?.ok) ? { ok: true, text: "Reading orders, stock and payments from Meesho — the numbers update as each finishes." }
-        : { ok: false, text: "Couldn't start a refresh — is a Meesho account connected?" });
+      setNote(rs.some((r) => r?.ok) ? { ok: true, text: "Reading orders, stock and payments from Meesho. The numbers update as each finishes." }
+        : { ok: false, text: "Couldn't start a refresh. Is a Meesho account connected?" });
       load();
     } finally { setRefreshing(false); }
   };
@@ -153,7 +153,7 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
     : (!overview.queue || !overview.worker) ? { tone: "bad", text: !overview.queue ? "Job queue unreachable" : "Sync worker stopped" }
       : broken ? { tone: "bad", text: `${broken} session${broken === 1 ? "" : "s"} expired` }
         : failing ? { tone: "warn", text: `${failing} business${failing === 1 ? "" : "es"} with sync errors` }
-          : connected ? { tone: "good", text: `In sync · ${ago(latest)}` } : { tone: "neutral", text: "Not connected" };
+          : connected ? { tone: "good", text: `In sync, ${ago(latest)}` } : { tone: "neutral", text: "Not connected" };
   if (oldStatus) return <Navigate to={meeshoPath(oldStatus.key)} replace />;
   // Sections that moved: their old addresses land where they are now.
   if (!embedded && (tab === "overview" || tab === "linking")) return <Navigate to={meeshoPath(tab)} replace />;
@@ -189,7 +189,7 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
       <SessionAlerts businesses={businesses} isAdmin={overview.is_admin} onReconnect={setReconnect} />
       {(!overview.queue || !overview.worker) && (
         <Alert tone="warn">
-          {!overview.queue ? "The job queue (Redis) can't be reached" : "The sync worker (Sidekiq) isn't running"} — nothing is read from Meesho, and nothing updates, until it is.
+          {!overview.queue ? "The job queue (Redis) can't be reached" : "The sync worker (Sidekiq) isn't running"}. Until it is, nothing is read from Meesho and nothing updates.
         </Alert>
       )}
       {note && <Alert tone={note.ok ? "good" : "bad"} compact onClose={() => setNote(null)}>{note.text}</Alert>}
@@ -210,37 +210,28 @@ export function MeeshoHubTab({ forceSection, forceStatus } = {}) {
         {tab === "returns" && <MeeshoReturnsTab />}
         {tab === "return-analysis" && <MeeshoReturnAnalysis key="return-analysis" />}
         {tab === "otps" && <MeeshoOtps key="otps" />}
-        {tab === "inventory" && <MeeshoLiveInventoryTab embedded />}
+        {tab === "inventory" && <MeeshoLiveInventoryTab />}
         {tab === "payments" && <MeeshoPaymentsTab />}
         {tab === "ads" && <MeeshoAdsTab />}
         {tab === "settings" && (
           <Stack>
             <AutomationCard />
             <SyncScheduleCard isAdmin={overview.is_admin} />
-            {overview.is_admin && (
-              <Card title="Job queue"
-                desc="Every job the sync worker runs — waiting, running, scheduled, retrying and failed — on Sidekiq's own dashboard. It asks for its own username and password."
-                actions={<Button href="/sidekiq/" target="_blank" rel="noreferrer" size="sm" iconRight="open">Open job queue</Button>}>
-                <div style={{ fontSize: 13, color: C.muted }}>
-                  Queues: <b>critical</b> (Refresh, accept, labels, linking) and <b>default</b> (scheduled reads). The Cron tab shows the every-minute scheduler.
-                </div>
-              </Card>
-            )}
-            <Card title="Meesho accounts" pad={false}
-              desc="One Meesho supplier account per business. When a session expires, log in again here — the sync picks up straight after.">
+            <Card title="Meesho accounts" pad={false} desc="One Meesho supplier account for each business. When a session expires, log in again here.">
               <AccountsHealth businesses={businesses} isAdmin={overview.is_admin} onReconnect={setReconnect} />
             </Card>
-            <Card title="This business's connection"
-              desc={`The account of the business on screen — supplier details, schedule and recent runs.${businesses.length > 1 ? " Switch business at the top of the app to manage another." : ""}`}>
-              <MeeshoSyncTab embedded />
-            </Card>
+            <MeeshoSyncTab />
+            {overview.is_admin && (
+              <Card title="Job queue" desc="Everything the sync does in the background: waiting, running, retrying and failed. It opens in a new tab and asks for its own username and password."
+                actions={<Button href="/sidekiq/" target="_blank" rel="noreferrer" size="sm" iconRight="open">Open job queue</Button>} />
+            )}
           </Stack>
         )}
       </div>
 
       {reconnect && (
         <ReconnectDialog business={reconnect} onClose={() => { setReconnect(null); load(); }}
-          onDone={() => { setNote({ ok: true, text: `${reconnect.business_name} is connected again — reading its data now.` }); setReconnect(null); load(); }} />
+          onDone={() => { setNote({ ok: true, text: `${reconnect.business_name} is connected again. Reading its data now.` }); setReconnect(null); load(); }} />
       )}
     </Stack>
   );
