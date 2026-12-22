@@ -13,10 +13,10 @@ export const Textarea = React.forwardRef(function Textarea({ mono = false, inval
 });
 
 /** <Select options={[{ value, label }]} /> or plain <option> children. */
-export const Select = React.forwardRef(function Select({ size = "md", options, className, children, style, ...rest }, ref) {
+export const Select = React.forwardRef(function Select({ size = "md", invalid = false, options, className, children, style, ...rest }, ref) {
   return (
-    <span className={cx("ui-select", size !== "md" && `ui-select--${size}`, className)} style={style}>
-      <select ref={ref} {...rest}>
+    <span className={cx("ui-select", size !== "md" && `ui-select--${size}`, invalid && "is-invalid", className)} style={style}>
+      <select ref={ref} aria-invalid={invalid || undefined} {...rest}>
         {options ? options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>) : children}
       </select>
       <Icon name="down" size={18} />

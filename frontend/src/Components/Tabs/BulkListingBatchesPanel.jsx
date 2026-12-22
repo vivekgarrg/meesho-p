@@ -1,18 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Badge, C, Card, Icon, Loading, R } from "../../ui";
+import { Badge, Card, Count, EmptyState, IconButton, List, ListRow, Loading, SearchInput } from "../../ui";
 import { API } from "../../lib/apiBase";
-import { IconButton, Tooltip } from "@mui/material";
-import { InputAdornment, TextField } from "@mui/material";
 
-const fmtDate = (iso) => {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "2-digit" });
-};
+const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 
 /**
- * Every bulk listing sheet ever generated on this business — "generate once,
- * reuse forever" (points 2 & 6 of the Bulk Listing rework): download the
+ * Every bulk listing sheet ever generated on this business: download the
  * exact same file again with no re-entry, or load it back into the form to
  * tweak and regenerate. Review status comes straight off the WorkerTask/
  * TaskListing rows the generation seeded, so it doubles as a quick read on
@@ -23,7 +16,7 @@ const fmtDate = (iso) => {
  * which is not just noise: a Meesho batch cannot be loaded back into the
  * Flipkart form at all, so every one of those rows was a dead end.
  */
-export function BulkListingBatchesPanel({ isMobile, refreshKey, onLoadToEdit, onDuplicate, platform }) {
+export function BulkListingBatchesPanel({ refreshKey, onLoadToEdit, onDuplicate, platform }) {
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [downloadingId, setDownloadingId] = useState(null);
@@ -72,115 +65,34 @@ export function BulkListingBatchesPanel({ isMobile, refreshKey, onLoadToEdit, on
     }
   };
 
+  const flipkart = platform === "flipkart";
   return (
-    <Card pad={false} style={{ width: isMobile ? "100%" : 340, flexShrink: 0, position: isMobile ? "static" : "sticky", top: isMobile ? undefined : 16, maxHeight: isMobile ? undefined : "calc(100vh - 32px)", display: "flex", flexDirection: "column" }}>
-      <div style={{ padding: "12px 16px", borderBottom: `1px solid ${C.sunken}`, display: "flex", alignItems: "center", gap: 8 }}>
-        <Icon name="history" size={16} style={{ color: C.faint }} />
-        <span style={{ fontWeight: 600, fontSize: 13, color: C.ink }}>
-          {platform === "flipkart" ? "Flipkart Files" : platform === "meesho" ? "Meesho Files" : "Generated Files"}
-        </span>
-        <Badge>
-          {batches.length}
-        </Badge>
-      </div>
-
-      <div style={{ padding: "10px 12px", borderBottom: `1px solid ${C.sunken}` }}>
-        <TextField
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search SKU, file or category…"
-          size="small"
-          fullWidth
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <Icon name="search" size={16} style={{ color: C.faint }} />
-              </InputAdornment>
-            ),
-            endAdornment: search ? (
-              <InputAdornment position="end">
-                <IconButton size="small" onClick={() => setSearch("")} title="Clear search">
-                  <Icon name="close" size={16} />
-                </IconButton>
-              </InputAdornment>
-            ) : undefined,
-            sx: { fontSize: 13, borderRadius: R.md },
-          }}
- />
-      </div>
-
-      <div style={{ overflowY: "auto", flex: 1 }}>
-        {loading ? (
-          <Loading />
-        ) : batches.length === 0 ? (
-          <div style={{ padding: "20px 16px", fontSize: 12, color: C.faint }}>
-            {search.trim() ? (
-              <>
-                No sheet matches "<strong>{search.trim()}</strong>". The search covers the file name,
-                the category, and every SKU inside each sheet.
-              </>
-            ) : (
-              <>
-                Nothing generated yet. Every sheet you generate is saved here — SKUs, titles and all —
-                so you can re-download it or reload it to edit without retyping anything.
-              </>
-            )}
-          </div>
-        ) : (
-          batches.map((b) => {
-            const approved = b.approved_count;
-            const total = b.total_count;
-            const fullyApproved = approved !== null && approved === total && total > 0;
+    <Card pad={false} className="bl-side" title={<>{flipkart ? "Flipkart sheets" : "Meesho sheets"} <Count>{batches.length}</Count></>} desc="Every sheet made here. Download it again, or start from it.">
+      <div className="ui-card__body"><SearchInput value={search} onChange={setSearch} placeholder="SKU id, file or category" /></div>
+      {loading && !batches.length ? <Loading /> : batches.length === 0 ? (
+        <EmptyState compact icon="doc" title={search.trim() ? "No sheet matches" : "None made yet"}>{search.trim() ? "The search covers the file name, the category and every SKU id in each sheet." : "Each sheet you generate is kept here."}</EmptyState>
+      ) : (
+        <List>
+          {batches.map((b) => {
+            const all = b.approved_count !== null && b.approved_count === b.total_count && b.total_count > 0;
             return (
-              <div key={b.id} style={{ padding: "10px 16px", borderBottom: `1px solid ${C.sunken}` }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: C.ink, wordBreak: "break-all" }}>
-                  {b.filename}
+              <ListRow key={b.id} title={<span style={{ wordBreak: "break-all" }}>{b.filename}</span>}
+                sub={<>{b.first_sku_id}{b.row_count > 1 ? ` and ${b.row_count - 1} more` : ""}, {b.category_label || b.platform}<br />{day(b.created_at)}</>}>
+                <div className="ui-actions ui-actions--between" style={{ marginTop: 6 }}>
+                  {b.approved_count !== null ? <Badge tone={all ? "good" : "warn"}>{b.approved_count} of {b.total_count} approved</Badge> : <span />}
+                  <span className="ui-inline" style={{ gap: 0 }}>
+                    {/* A sheet's SKU ids are taken the moment it's made, so making it again under them is refused: copying is
+                        usually what's wanted. With a sheet of your own loaded it brings only the details (see duplicateBatch). */}
+                    {!flipkart && b.platform !== "flipkart" && <IconButton size="sm" icon="copy" label="Copy its details into the form" onClick={() => onDuplicate?.(b)} />}
+                    {!flipkart && b.platform !== "flipkart" && <IconButton size="sm" icon="edit" label="Open it in the form" onClick={() => onLoadToEdit(b)} />}
+                    <IconButton size="sm" icon="download" label="Download it again" onClick={() => download(b)} disabled={downloadingId === b.id} />
+                  </span>
                 </div>
-                <div style={{ fontSize: 11, color: C.faint, marginTop: 2 }}>
-                  {b.first_sku_id}{b.row_count > 1 ? ` +${b.row_count - 1} more` : ""} · {b.category_label || b.platform}
-                </div>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
-                  <Badge tone={fullyApproved ? "good" : "warn"}>
-                    {approved !== null ? `${approved}/${total} approved` : "—"}
-                  </Badge>
-                  <span style={{ fontSize: 11, color: C.faint }}>{fmtDate(b.created_at)}</span>
-                </div>
-                <div style={{ display: "flex", gap: 4, marginTop: 6, justifyContent: "flex-end" }}>
-                  {/* Duplicate rather than edit is usually what's wanted: every
-                      SKU a generation produces is registered immediately, so
-                      re-generating this batch under its own SKUs is always
-                      rejected as a clash.
-
-                      What it copies depends on what is already loaded — with a
-                      sheet uploaded it brings the fields only and leaves those
-                      photos alone, otherwise it brings photos too. See
-                      duplicateBatch in BulkListingTab. */}
-                  <Tooltip title="Duplicate — copy this listing's fields onto the sheet you've uploaded (or everything, if nothing is loaded)">
-                    <span>
-                      <IconButton size="small" onClick={() => onDuplicate?.(b)}
-                        disabled={b.platform === "flipkart" || !onDuplicate}>
-                        <Icon name="copy" />
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                  <Tooltip title="Load into the form to edit">
-                    <span>
-                      <IconButton size="small" onClick={() => onLoadToEdit(b)} disabled={b.platform === "flipkart"}>
-                        <Icon name="edit" />
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                  <Tooltip title="Download again">
-                    <IconButton size="small" onClick={() => download(b)} disabled={downloadingId === b.id}>
-                      <Icon name="download" />
-                    </IconButton>
-                  </Tooltip>
-                </div>
-              </div>
+              </ListRow>
             );
-          })
-        )}
-      </div>
+          })}
+        </List>
+      )}
     </Card>
   );
 }
