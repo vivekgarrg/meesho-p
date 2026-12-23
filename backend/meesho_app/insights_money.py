@@ -64,6 +64,7 @@ def _norm_issue(issue):
 def claims_analysis(business, win):
     """Every claim ticket, costed, plus period and all-time summaries."""
     from .models import ClaimTicket, Order, OrderPayment
+    from .master_pricing import order_day
     from .views import _PriceResolver
 
     tickets = list(ClaimTicket.objects.filter(business=business))
@@ -84,7 +85,7 @@ def claims_analysis(business, win):
     for t in tickets:
         o, p = orders.get(t.suborder_no, {}), pay.get(t.suborder_no, {})
         sku = t.sku or o.get("sku") or p.get("supplier_sku") or ""
-        od = o.get("order_date") or (p.get("order_date").date() if p.get("order_date") else None)
+        od = o.get("order_date") or order_day(p.get("order_date"))
         created = timezone.localtime(t.created_at_meesho).date() if t.created_at_meesho else None
         qty = t.qty or o.get("quantity") or 1
         cost = Decimal("0")

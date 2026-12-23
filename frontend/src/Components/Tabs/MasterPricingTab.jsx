@@ -21,7 +21,9 @@ import { API } from "../../lib/apiBase";
  * A master item's price is the thing that actually moves — the supplier put
  * Katori up. Each change is recorded as a dated entry
  * (MasterItemPriceHistory), and the latest entry by date IS the item's
- * current price, so the trail and the price can never disagree. Recording an
+ * current price, so the trail and the price can never disagree. The first
+ * change also keeps the price it replaced, and profit costs each order at the
+ * price on the day it was placed. Recording an
  * update cascades the same way a hand edit does: every parent built from the
  * item is repriced, and so is every child SKU under those parents.
  */
@@ -140,7 +142,7 @@ function PriceUpdatePanel({ item, onRecorded, onDeleted, notify }) {
   const newest = [...history].reverse();
   return (
     <div className="ui-halves">
-      <Card title="Record a new price" desc="The latest date wins. A second price for the same date replaces the first.">
+      <Card title="Record a new price" desc="Orders placed from this date on are costed at the new price in profit; earlier orders keep the old one. A second price for the same date replaces the first.">
         <form onSubmit={(e) => { e.preventDefault(); record(); }}>
           <Stack gap={12}>
             <FieldGrid min={150}>

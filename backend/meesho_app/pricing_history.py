@@ -25,7 +25,7 @@ needs ensure_baseline() first.
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
-from django.db.models import Min
+from django.db.models import Max, Min
 from django.utils import timezone
 
 PRICE_FIELDS = ("item_price", "tax_percent", "packaging_cost", "final_price")
@@ -104,7 +104,11 @@ def record_change(parent, old, on=None):
     the old price for earlier orders (first time only) and date the new one
     from `on` (today by default). Same-day changes replace that day's entry
     rather than stacking. No-op if nothing actually changed, or if the new
-    price is not a complete one."""
+    price is not a complete one.
+
+    `on` comes from a master item's dated price change. The parent's newest
+    entry is its current price, so a change dated before one already there
+    updates that one instead."""
     from .models import ParentPriceHistory
 
     new = price_snapshot(parent)
@@ -124,7 +128,8 @@ def record_change(parent, old, on=None):
         # save here would fire the signal again.
         ParentItemPrice.objects.filter(pk=parent.pk).update(final_price=parent.final_price)
 
-    on = on or timezone.localdate()
+    newest = on and ParentPriceHistory.objects.filter(parent=parent).aggregate(d=Max("effective_from"))["d"]
+    on = max(on, newest or on) if on else timezone.localdate()
     ensure_baseline(parent, old, on)
     entry, _created = ParentPriceHistory.objects.update_or_create(
         parent=parent,

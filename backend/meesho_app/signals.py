@@ -37,7 +37,7 @@ def _parent_item_price_saved(sender, instance, created, **kwargs):
         pricing_sync.sync_parent_renamed(instance.business, old_item_id, instance.item_id)
     before = getattr(instance, "_price_before", None)
     if not created and before is not None:
-        pricing_history.record_change(instance, before)
+        pricing_history.record_change(instance, before, on=getattr(instance, "_price_effective_on", None))
     pricing_sync.sync_parent_saved(instance)
 
 

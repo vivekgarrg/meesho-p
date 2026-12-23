@@ -81,6 +81,7 @@ def sync_parent_saved(parent):
                 if getattr(sibling, field) != val:
                     setattr(sibling, field, val)
                     changed = True
+            sibling._price_effective_on = getattr(parent, "_price_effective_on", None)
             if changed:
                 sibling.save()
 
@@ -216,6 +217,7 @@ def sync_master_item_saved(item):
                 if getattr(sibling, field) != val:
                     setattr(sibling, field, val)
                     changed = True
+            sibling._price_effective_on = getattr(item, "_price_effective_on", None)
             if changed:
                 sibling.save()
 

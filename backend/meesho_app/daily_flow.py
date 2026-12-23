@@ -75,6 +75,7 @@ class _Costs:
     def __init__(self, business):
         from .sale_loss import _Book
         self.book = _Book(business.pk)
+        self.pricing = _views()._PriceResolver(business)
         self.share = Decimal(str(self.book.share))
         self.cost = {}
         for k, fp in self.book.costs.items():
@@ -82,9 +83,11 @@ class _Costs:
             if c and c > 0:
                 self.cost[k] = c
 
-    def cost_of(self, sku, size=""):
+    def cost_of(self, sku, size, day):
+        """Its cost per unit on the day it was ordered."""
         fp = self.book.sku_of(sku or "", size or "")
-        return self.cost.get(_key(fp.sku_id)) if fp else None
+        now = self.cost.get(_key(fp.sku_id)) if fp else None
+        return now and (self.pricing.effective_price(fp.sku_id, day)[0] or now)
 
     def meesho_price(self, sku, size=""):
         """Its price on Meesho now: the lowest live listing's (any listing's when none is live)."""
@@ -146,7 +149,7 @@ def meesho_orders(business, costs, d_from, d_to, days):
         d["orders"] += 1
         d["meesho_orders"] += 1
         d["units"] += qty
-        cost = costs.cost_of(o["sku"], o["size"])
+        cost = costs.cost_of(o["sku"], o["size"], o["first_day"])
         if sub in paid:
             payout = paid[sub]
         else:
@@ -185,7 +188,7 @@ def flipkart_orders(business, costs, d_from, d_to, days, today):
         d["orders"] += 1
         d["flipkart_orders"] += 1
         d["units"] += qty
-        cost = costs.cost_of(r["sku"])
+        cost = costs.cost_of(r["sku"], "", r["order_date"])
         payout = paid.get(r["order_item_id"])
         if payout is None and _key(r["sku"]) in avg:
             payout = avg[_key(r["sku"])] * qty

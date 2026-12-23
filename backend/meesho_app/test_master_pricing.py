@@ -201,8 +201,9 @@ class MasterItemPriceUpdateTests(MasterPricingTestCase):
         self._record("2026-10-01", "35")
         self._record("2026-10-01", "36")
         trail = self.client.get(f"{self.base}/master-items/{self.item.id}/price-history/").data["results"]
-        self.assertEqual(len(trail), 1)
-        self.assertEqual(trail[0]["unit_price"], "36.00")
+        # The price it replaced, then the corrected one — not a third line.
+        self.assertEqual([(t["effective_from"], t["unit_price"]) for t in trail],
+                         [("2026-09-30", "30.00"), ("2026-10-01", "36.00")])
 
     def test_effective_from_defaults_to_today(self):
         from django.utils import timezone
@@ -228,8 +229,7 @@ class MasterItemPriceUpdateTests(MasterPricingTestCase):
         self.client.patch(f"{self.base}/master-items/{self.item.id}/",
                           {"name": "Katori", "unit_price": "42"}, format="json")
         trail = MasterItemPriceHistory.objects.filter(master_item=self.item)
-        self.assertEqual(trail.count(), 1)
-        self.assertEqual(trail.first().unit_price, Decimal("42"))
+        self.assertEqual([(t.unit_price, t.opening) for t in trail], [(Decimal("30"), True), (Decimal("42"), False)])
 
     def test_an_edit_that_does_not_touch_the_price_logs_nothing(self):
         self.client.patch(f"{self.base}/master-items/{self.item.id}/",
@@ -240,7 +240,7 @@ class MasterItemPriceUpdateTests(MasterPricingTestCase):
         """So the tab can draw a row's timeline and impact without N requests."""
         self._record("2026-10-01", "35")
         row = self.client.get(f"{self.base}/master-items/").data["results"][0]
-        self.assertEqual(len(row["price_history"]), 1)
+        self.assertEqual([h["unit_price"] for h in row["price_history"]], ["30.00", "35.00"])
         self.assertEqual(row["used_in_count"], 1)
         self.assertEqual(row["used_in_parents"], [{"item_id": "P1", "quantity": "2.000"}])
 

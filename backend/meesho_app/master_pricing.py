@@ -20,7 +20,21 @@ recompute just that parent). A parent with no components is a complete
 no-op here, same as pricing_sync's "no pricing_group = no-op" gate.
 """
 
+from datetime import datetime, timedelta
 from decimal import Decimal
+
+from django.utils import timezone
+
+OPENING_NOTE = "Price before the first recorded change (recorded automatically)"
+
+
+def order_day(value):
+    """The calendar day of an order's date, in the shop's own time. Order times
+    come back from the database in UTC, where anything placed before 5:30 am
+    is still the day before."""
+    if isinstance(value, datetime):
+        return (timezone.localtime(value) if timezone.is_aware(value) else value).date()
+    return value
 
 
 def compute_final_price(item_price, tax_percent, packaging_cost):
@@ -45,11 +59,12 @@ def compute_parent_item_price(parent):
     return total if has_any else None
 
 
-def reprice_parent(parent):
+def reprice_parent(parent, on=None):
     """Recompute `parent`'s item_price/final_price from its components (if
     it has any) and save if that changed anything — covers both "a
     component's master item got a new price" and "the recipe itself
-    changed" (added/removed/requantified a line)."""
+    changed" (added/removed/requantified a line). `on`: the day the new
+    price took effect, for the parent's own price history (today if None)."""
     new_item_price = compute_parent_item_price(parent)
     if new_item_price is None:
         return False
@@ -58,6 +73,7 @@ def reprice_parent(parent):
         return False
     parent.item_price = new_item_price
     parent.final_price = new_final_price
+    parent._price_effective_on = on
     parent.save(update_fields=["item_price", "final_price"])
     push_children_and_mirror(parent)
     return True
@@ -68,9 +84,69 @@ def reprice_parents_using(master_item):
     from it, in this same business."""
     from .models import ParentItemPrice
 
+    on = getattr(master_item, "_price_effective_on", None)
     parents = ParentItemPrice.objects.filter(master_components__master_item=master_item).distinct()
     for parent in parents:
-        reprice_parent(parent)
+        reprice_parent(parent, on)
+
+
+def _shared_items(item):
+    """`item` and its namesake in every linked business. They share one price
+    list, so a dated change to one is a dated change to all."""
+    from . import pricing_sync
+    from .models import MasterItem
+
+    linked = pricing_sync.linked_businesses(item.business)
+    return [item, *MasterItem.objects.filter(business__in=linked, name=item.name)]
+
+
+def _keep_opening_price(item, on, new_price):
+    """An item's first recorded change also records the price it replaces, just
+    before it: the old number is about to be overwritten, and removing the
+    change has to bring it back. It stays the earliest entry — a change
+    recorded later with an earlier date moves it back."""
+    from .models import MasterItemPriceHistory
+
+    first = item.price_history.order_by("effective_from").first()
+    if first is None:
+        if item.unit_price is not None and item.unit_price != new_price:
+            MasterItemPriceHistory.objects.create(
+                master_item=item, unit_price=item.unit_price, opening=True, notes=OPENING_NOTE,
+                # A change dated ahead: the old price still applies from now until then.
+                effective_from=min(on - timedelta(days=1), timezone.localdate()),
+            )
+    elif first.opening and on <= first.effective_from:
+        first.effective_from = on - timedelta(days=1)
+        first.save(update_fields=["effective_from"])
+
+
+def record_price(item, on, unit_price, notes=""):
+    """Date a new price for a master item, in every linked business too. Call
+    it before unit_price is overwritten. A second price for a day already
+    recorded replaces that day's."""
+    from . import api_cache
+    from .models import MasterItemPriceHistory
+
+    entries = []
+    for each in _shared_items(item):
+        _keep_opening_price(each, on, unit_price)
+        entry, _created = MasterItemPriceHistory.objects.update_or_create(
+            master_item=each, effective_from=on,
+            defaults={"unit_price": unit_price, "notes": notes, "opening": False},
+        )
+        entries.append(entry)
+        api_cache.note_change(each.business_id)
+    return entries[0]
+
+
+def remove_price(item, on):
+    """Take a day's price off the trail, in every linked business too."""
+    from . import api_cache
+    from .models import MasterItemPriceHistory
+
+    for each in _shared_items(item):
+        MasterItemPriceHistory.objects.filter(master_item=each, effective_from=on).delete()
+        api_cache.note_change(each.business_id)
 
 
 def push_children_and_mirror(parent):
@@ -120,12 +196,15 @@ class MasterPriceBook:
       2. parent price   (its dated history, else current)
       3. the SKU's own price
 
-    Loaded once per business. `price_at` is None for a parent with no
-    components, or whose master items carry no price yet — the caller then
-    falls through to tier 2/3 exactly as before. The date picks each master
-    item's dated entry (an order older than every entry gets the earliest, an
-    undated order gets the current price), so a supplier raise dated today
+    Loaded once per business. The date picks each master item's dated entry
+    (an undated order gets the current price), so a supplier raise dated today
     reprices today's orders without recosting last month's.
+
+    `price_at` is None when the master list can't say — the caller then falls
+    through to tier 2/3: a parent with no components or no prices, one none of
+    whose items has ever changed price, and an order older than the first
+    change on record. The parent's own dated history knows those; taking the
+    first change's price for them would recost old orders at the new price.
     """
 
     def __init__(self, business):
@@ -139,34 +218,28 @@ class MasterPriceBook:
         ):
             self.components[c[0]].append((c[1], c[2]))
         self.current = dict(MasterItem.objects.filter(business=business).values_list("id", "unit_price"))
-        self.history = defaultdict(list)  # master_item_id -> [(effective_from, unit_price)]
-        for mid, day, price in MasterItemPriceHistory.objects.filter(
+        self.history = defaultdict(list)  # master_item_id -> [(effective_from, unit_price, opening)]
+        for mid, day, price, opening in MasterItemPriceHistory.objects.filter(
             master_item__business=business
-        ).order_by("effective_from").values_list("master_item_id", "effective_from", "unit_price"):
-            self.history[mid].append((day, price))
-
-    def _unit_price(self, master_id, on_date):
-        entries = self.history.get(master_id)
-        if entries and on_date is not None:
-            chosen = entries[0]
-            for entry in entries:
-                if entry[0] <= on_date:
-                    chosen = entry
-                else:
-                    break
-            return chosen[1] or Decimal("0")
-        return self.current.get(master_id) or Decimal("0")
+        ).order_by("effective_from").values_list("master_item_id", "effective_from", "unit_price", "opening"):
+            self.history[mid].append((day, price, opening))
 
     def price_at(self, parent_id, on_date=None):
         comps = self.components.get(parent_id)
         if not comps:
             return None
-        if on_date is not None and hasattr(on_date, "date"):
-            on_date = on_date.date()
-        # A master item with no dated entries can't say what it cost on a past
-        # date — using its current price would recost old orders. Leave those
-        # to the parent's own dated history (tier 2).
-        if on_date is not None and any(not self.history.get(mid) for mid, _q in comps):
-            return None
-        total = sum((qty * self._unit_price(mid, on_date) for mid, qty in comps), Decimal("0"))
-        return total if total > 0 else None
+        day = order_day(on_date)
+        total = Decimal("0")
+        dated = day is None                       # some item had changed price by this day
+        for master_id, quantity in comps:
+            trail = self.history.get(master_id)
+            if day is None or not trail:          # no change on record: it has always been this
+                price = self.current.get(master_id)
+            else:
+                since, price, opening = next((e for e in reversed(trail) if e[0] <= day), trail[0])
+                if not opening:                   # (opening: the price its first change replaced)
+                    if since > day:
+                        return None
+                    dated = True
+            total += quantity * (price or Decimal("0"))
+        return total if dated and total > 0 else None

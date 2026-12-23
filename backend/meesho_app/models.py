@@ -90,6 +90,9 @@ class MasterItemPriceHistory(models.Model):
     effective_from = models.DateField()
     unit_price = models.DecimalField(max_digits=12, decimal_places=2)
     notes = models.CharField(max_length=500, blank=True)
+    # The price the first recorded change replaced, kept just before it (see
+    # master_pricing.record_price) — not a change anyone entered.
+    opening = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

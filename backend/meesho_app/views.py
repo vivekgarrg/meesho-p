@@ -1150,12 +1150,15 @@ def unscheduled_payments(request, business_id):
     cost_by_sku = _SkuMap()
     for fp in FinalPrice.objects.filter(business=business).only("sku_id", "final_price", "item_price"):
         cost_by_sku[fp.sku_id] = fp.final_price if fp.final_price is not None else fp.item_price
+    pricing = _PriceResolver(business)
 
     def estimate(order):
         qty = order.quantity or 1
         expected = (order.supplier_discounted_price or order.supplier_listed_price or Decimal("0")) * qty
         unit_cost = cost_by_sku.get(order.sku)
         has_cost = unit_cost is not None
+        if has_cost:                                   # what it cost on the day it was ordered
+            unit_cost = pricing.effective_price(order.sku, order.order_date)[0] or unit_cost
         cost = (unit_cost or Decimal("0")) * qty
         margin = expected - cost if has_cost else None
         margin_pu = (margin / qty) if (has_cost and qty) else None
@@ -1163,7 +1166,7 @@ def unscheduled_payments(request, business_id):
 
     # ── Per-product aggregation across the WHOLE unsettled set ──
     agg = {}
-    for o in unsettled_qs.only("sku", "product_name", "quantity",
+    for o in unsettled_qs.only("sku", "product_name", "quantity", "order_date",
                                "supplier_discounted_price", "supplier_listed_price").iterator():
         expected, unit_cost, cost, margin, margin_pu, has_cost = estimate(o)
         key = o.sku or "—"
@@ -1751,17 +1754,26 @@ _PROFIT_FIELDS = (
 
 def _orders_by_sub(business, subs):
     """
-    {sub_order_no: {"sub_order_no", "sku", "quantity"}} for these sub-orders, in
-    as few queries as it takes — the row `.first()` picked one order at a time
-    (newest order_date first), which was one query per order.
+    {sub_order_no: {"sub_order_no", "sku", "quantity", "order_date", "placed"}}
+    for these sub-orders, in as few queries as it takes — the row `.first()`
+    picked one order at a time (newest order_date first), which was one query
+    per order. "placed" is the first day the order has a row for.
     """
     subs = list(subs)
     out = {}
     for i in range(0, len(subs), 1000):
         for o in (Order.objects.filter(business=business, sub_order_no__in=subs[i:i + 1000])
-                  .order_by("-order_date", "pk").values("sub_order_no", "sku", "quantity")):
-            out.setdefault(o["sub_order_no"], o)
+                  .order_by("-order_date", "pk").values("sub_order_no", "sku", "quantity", "order_date")):
+            row = out.setdefault(o["sub_order_no"], o)
+            row["placed"] = o["order_date"] or row.get("placed")      # newest first, so the last one is the earliest
     return out
+
+
+def _priced_on(order, payment):
+    """The day whose price an order is costed at: the day it was placed, as
+    every profit period counts it — the payment sheet's date only when the
+    order isn't on file."""
+    return order.get("placed") or payment.order_date
 
 
 SETTLEMENT_SETTLED = "settled"
@@ -1949,8 +1961,7 @@ class _PriceResolver:
         if pid:
             # Dated parent price history wins when we know when the order was placed.
             if order_date:
-                od = order_date.date() if hasattr(order_date, "date") else order_date
-                entry = _history_entry_at(self.parent_histories[pid], od)
+                entry = _history_entry_at(self.parent_histories[pid], order_date)
                 if entry:
                     _, fp, pkg, ip, tax = entry
                     if ip:
@@ -2011,6 +2022,8 @@ def sku_order_payments(request, business_id):
         for o in Order.objects.filter(business=business, sub_order_no__in=list(order_groups))
         .values("sub_order_no", "sku", "quantity", "order_date", "size")
     }
+    for sub_no, o in _orders_by_sub(business, order_groups).items():
+        order_map[sub_no]["placed"] = o["placed"]
 
     pricing = _PriceResolver(business)
     unique_statuses = list(_PROFIT_STATUSES)
@@ -2024,7 +2037,7 @@ def sku_order_payments(request, business_id):
         if _sku_key(sku) not in targets or sku not in pricing.price_map:
             continue
         qty = order.get("quantity") or primary.quantity
-        eff_price, eff_pkg, eff_item_price, eff_tax_pct = pricing.effective_price(sku, primary.order_date)
+        eff_price, eff_pkg, eff_item_price, eff_tax_pct = pricing.effective_price(sku, _priced_on(order, primary))
         if not _has_unit_price(eff_item_price):
             continue
         result = compute_order_net(payments, eff_price, eff_pkg, qty, unique_statuses,
@@ -2091,7 +2104,7 @@ def _sku_profit_row(business, groups, targets, pricing, cost_setting, merged=Fal
         sku = order.get("sku") or primary.supplier_sku
         if _sku_key(sku) not in targets or sku not in pricing.price_map:
             continue
-        eff_price, eff_pkg, eff_item_price, eff_tax_pct = pricing.effective_price(sku, primary.order_date)
+        eff_price, eff_pkg, eff_item_price, eff_tax_pct = pricing.effective_price(sku, _priced_on(order, primary))
         if not _has_unit_price(eff_item_price):
             continue
         qty = order.get("quantity") or primary.quantity
@@ -2282,7 +2295,7 @@ def compute_profit_summary(business, date_from="", date_to="", request=None):
         # the whole payout read as profit. See _has_unit_price.
         eff_item_price = None
         if sku and sku in price_map:
-            eff_price, eff_pkg, eff_item_price, eff_tax_pct = get_eff_price(sku, primary.order_date)
+            eff_price, eff_pkg, eff_item_price, eff_tax_pct = get_eff_price(sku, _priced_on(order, primary))
         if not _has_unit_price(eff_item_price):
             missing_sku.append(sku)
             orders_missing_price += 1
@@ -2750,8 +2763,7 @@ def profit_daily_summary(request, business_id):
         pid = sku_parent_map.get(sku_id)
         if pid:
             if order_date:
-                od = order_date.date() if hasattr(order_date, "date") else order_date
-                entry = _history_entry_at(_parent_histories[pid], od)
+                entry = _history_entry_at(_parent_histories[pid], order_date)
                 if entry:
                     _, fp, pkg, ip, tax = entry
                     if ip:
@@ -2818,7 +2830,7 @@ def profit_daily_summary(request, business_id):
 
         eff_item_price = None
         if sku and sku in price_map:
-            eff_price, eff_pkg, eff_item_price, eff_tax_pct = get_eff_price(sku, primary.order_date)
+            eff_price, eff_pkg, eff_item_price, eff_tax_pct = get_eff_price(sku, d)
         if not _has_unit_price(eff_item_price):
             bucket["missing_price_count"] += 1
             bucket["unknown_count"] += 1
@@ -2959,8 +2971,6 @@ def _estimated_profit_pricing_lookup(business):
         return ip, pkg, tax
 
     def _parent_or_sku_price(sku_id, order_date):
-        if order_date is not None and hasattr(order_date, "date"):
-            order_date = order_date.date()
         # Parent price first, SKU price only as a fallback — and a parent with no
         # price of its own must not zero out the cost.
         pid = sku_parent_map.get(sku_id)
@@ -4028,8 +4038,7 @@ def _pricing_engine(business):
         if pid:
             # Dated parent price history wins when we know when the order was placed.
             if order_date:
-                od = order_date.date() if hasattr(order_date, "date") else order_date
-                entry = _history_entry_at(_parent_histories[pid], od)
+                entry = _history_entry_at(_parent_histories[pid], order_date)
                 if entry:
                     _, fp, pkg, ip, tax = entry
                     if ip:
@@ -4106,7 +4115,7 @@ def ads_sku_analysis(request, business_id):
         if not sku or sku not in price_map:
             continue
 
-        eff_price, eff_pkg, eff_item_price, eff_tax_pct = get_eff_price(sku, primary.order_date)
+        eff_price, eff_pkg, eff_item_price, eff_tax_pct = get_eff_price(sku, _priced_on(order, primary))
         if not _has_unit_price(eff_item_price):
             continue
         result = compute_order_net(payments, eff_price, eff_pkg, qty, unique_statuses,
@@ -4926,6 +4935,8 @@ def _sync_master_item_current_price(item):
     if not latest or item.unit_price == latest.unit_price:
         return
     item.unit_price = latest.unit_price
+    # The parents built from it date their own change the same day.
+    item._price_effective_on = latest.effective_from
     item.save(update_fields=["unit_price", "updated_at"])
 
 
@@ -4972,23 +4983,23 @@ def master_item_detail(request, business_id, pk):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     partial = request.method == "PATCH"
-    previous_price = obj.unit_price
     serializer = MasterItemSerializer(obj, data=request.data, partial=partial)
     serializer.is_valid(raise_exception=True)
+    new_price = serializer.validated_data.get("unit_price")
+    repriced = new_price is not None and new_price != obj.unit_price
     try:
-        serializer.save()
+        with transaction.atomic():
+            # Editing the price inline IS a price update — log it against today
+            # so the trail is complete however the change was made, rather than
+            # only when someone remembers to use the price-update form. Before
+            # the save, while the price it replaces is still there to be kept.
+            if repriced:
+                master_pricing.record_price(obj, timezone.localdate(), new_price, "Edited inline")
+            serializer.save()
     except IntegrityError:
         return Response({"name": ["A master item with that name already exists."]}, status=status.HTTP_400_BAD_REQUEST)
-    # Editing the price inline IS a price update — log it against today so the
-    # trail is complete however the change was made, rather than only when
-    # someone remembers to use the price-update form. Same-day corrections
-    # overwrite today's entry instead of stacking (unique_together).
     obj.refresh_from_db()
-    if obj.unit_price is not None and obj.unit_price != previous_price:
-        MasterItemPriceHistory.objects.update_or_create(
-            master_item=obj, effective_from=timezone.localdate(),
-            defaults={"unit_price": obj.unit_price, "notes": "Edited inline"},
-        )
+    if repriced:
         # The trail is the single authority on what the price is, so that the
         # two can never disagree — which also means a price already dated
         # ahead of today still wins over an edit made today.
@@ -5022,15 +5033,12 @@ def master_item_price_history_list(request, business_id, pk):
     # A second entry for a date already recorded is a correction of that day's
     # price, not a duplicate — so replace it rather than 400 on the
     # unique_together.
-    entry, _created = MasterItemPriceHistory.objects.update_or_create(
-        master_item=item,
-        effective_from=serializer.validated_data["effective_from"],
-        defaults={
-            "unit_price": serializer.validated_data["unit_price"],
-            "notes": serializer.validated_data.get("notes", ""),
-        },
-    )
-    _sync_master_item_current_price(item)
+    with transaction.atomic():
+        entry = master_pricing.record_price(
+            item, serializer.validated_data["effective_from"], serializer.validated_data["unit_price"],
+            serializer.validated_data.get("notes", ""),
+        )
+        _sync_master_item_current_price(item)
     item.refresh_from_db()
     return Response(
         {
@@ -5051,8 +5059,9 @@ def master_item_price_history_detail(request, business_id, pk, hid):
     except MasterItemPriceHistory.DoesNotExist:
         return Response({"error": "Not found."}, status=status.HTTP_404_NOT_FOUND)
     item = entry.master_item
-    entry.delete()
-    _sync_master_item_current_price(item)
+    with transaction.atomic():
+        master_pricing.remove_price(item, entry.effective_from)
+        _sync_master_item_current_price(item)
     item.refresh_from_db()
     return Response({"deleted": True, "item": MasterItemSerializer(item).data})
 
@@ -5321,8 +5330,7 @@ def _history_entry_at(entries, on_date):
     """
     if not entries or on_date is None:
         return None
-    if hasattr(on_date, "date"):
-        on_date = on_date.date()
+    on_date = master_pricing.order_day(on_date)
     chosen = None
     for entry in entries:
         if entry[0] <= on_date:
